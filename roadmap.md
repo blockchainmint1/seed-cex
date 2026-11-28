@@ -4,12 +4,13 @@
 - [x] Add XMR to marketplace filters and listing forms with native-Monero receive addresses and reference pricing
 - [x] Connect XMR reservations, set-asides, cold-signed payout and the existing seller Telegram approval
 - [x] Run focused tests, typecheck and signed-in UI checks; 1,766 tests pass and XMR appears with its live reference price
-- [ ] Independent review, funded P2P trade test and publishing (blocked: auditor; no ad or payout attempted)
+- [x] Independent review (cleared) and publishing of the XMR P2P support
+- [ ] Funded P2P XMR sale test (blocked: owner funds; tester-only gate is live)
 
 ## Balances page: no button that doesn't work (Bobby, Nov 28)
 - [x] Remove the Monero row's Swap link (Seeds has no XMR swap route) and make a row's Swap link appear only when the swap form can plan that pair
 - [x] Stop offering actions a row's own screen would refuse: Zcash loses Deposit (one-way) and Withdraw (no signer); Monero keeps Deposit/Withdraw, loses Swap; the revoke note no longer dangles a swap phrase for a coin that can't swap
-- [ ] Publish the Balances action fix (blocked: independent review)
+- [x] Publish the Balances action fix (independently reviewed and published)
 
 ## Bobby's personal Monero test (Nov 28)
 - [ ] Explain recovery checks for Bobby's old Monero wallet and verify whether Seeds has an XMR buying route (old wallet check blocked: Bobby identifies wallet; never take recovery words or private keys)
@@ -18,14 +19,15 @@
 - [ ] Finish first historical scan and verify balance (blocked: ready wallet restore height 0, refresh timed out; no balance recorded and no deposit instructed)
 - [x] Verify no Seeds XMR buying route exists in current swap integrations; ask Bobby which old wallet/device held his XMR, never accept secret recovery material
 - [ ] Small owner-funded deposit and ten-block unlock (blocked: Bobby's outside XMR and transfer)
-- [ ] Small withdrawal with normal email, 2FA and Telegram approvals (blocked: auditor review of d21a481 and owner funds/destination)
+- [ ] Small withdrawal with normal email, 2FA and Telegram approvals (blocked: owner funds and destination; auditor has cleared the code)
 
 ## Approved MG1 / EG1 audit safeguards (Bobby, Nov 28)
 - [x] Prepare corrected private RAM-only Monero proxy mounts for /tmp and /var/tmp with PrivateTmp=false; prior PrivateTmp=true masked both hosts' intended RAM mount with ext4 (Bobby's Nov 28 evidence); revised blocks require exact mount and writability checks
 - [x] Require the full ten-minute Sui epoch-start margin before a missing expired send can fail; invalid epoch timing keeps waiting
 - [x] Run focused regression tests and prepare auditor handoff; 1,750 Bun tests and 21 Python tooling tests pass, preview build OK
 - [x] Bobby applied corrected commands on both hosts; both /tmp and /var/tmp verified private writable RAM, and both gateways answered authenticated get_version after restart (18:34 UTC)
-- [ ] Independent review, small Monero deposit/withdrawal test and publishing (blocked: auditor and owner-approved funds)
+- [x] Independent review and publishing of the MG1/EG1 safeguards
+- [ ] Small Monero deposit/withdrawal test (blocked: owner-approved funds)
 
 ## QA-0018 AI basket start failure (Bobby, Nov 27)
 - [x] Trace the approved five-buy basket to the interrupted-start fallback with no recorded swap; the exact request interruption was not retained in logs
