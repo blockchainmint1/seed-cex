@@ -16,6 +16,7 @@ import { maybeBroadcast } from "@/lib/broadcast-rules";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { PROTOCOL_LABEL, swapCoin, type Protocol, type SwapCoin } from "./assets";
+import { paidOut } from "./paid-out";
 import { gasWalletConfigured } from "./gas.server";
 import { toBaseUnits } from "./safety";
 import { landsOutsideHmeWallet, receivePocket, requoteOk, sendSource, swapLimitsFor } from "./send-rules";
@@ -708,7 +709,9 @@ async function followLeg(r: Row, coin: SwapCoin, go: (p: Partial<Row>) => Promis
     if (buy) {
       const hmeNote = landsOutsideHmeWallet(coin) ? ` HME Wallet can't hold ${coin.symbol} — swap it back to TSD on Seeds before you revoke Seeds' access.` : "";
       void notify(r, `Done: your ${coin.symbol} is in your trading pocket. Tx ${s.out_txid ?? s.txid}.${hmeNote}`);
-      return go(move("done", { amount_out: s.expected_out }));
+      // QA-0023: record what the swap network actually paid out, not the quote.
+      const paid = s.txid ? await legOutputAsset(legProtocol(r), s.txid, coin.asset) : null;
+      return go(move("done", { amount_out: paid ?? s.expected_out }));
     }
     const out = await legOutputUsdc(legProtocol(r), s.txid!);
     return go(move("minting", { usdc_amount: out ?? Number(s.expected_out) }));
@@ -723,14 +726,16 @@ async function followLeg(r: Row, coin: SwapCoin, go: (p: Partial<Row>) => Promis
 
 /** USDC the swap network actually paid out on Ethereum (1e8 units in /tx/status), or null if unreadable. */
 async function legOutputUsdc(protocol: Protocol, txid: string): Promise<number | null> {
+  return legOutputAsset(protocol, txid, usdc().asset);
+}
+
+/** Amount of `asset` the swap network actually paid out (OUT memo, 1e8 units), or null if unreadable. */
+async function legOutputAsset(protocol: Protocol, txid: string, asset: string): Promise<number | null> {
   const { protocolTxStatus } = await import("./router.server");
   const { thorTxId } = await import("./send-rules");
   const s = (await protocolTxStatus(protocol, thorTxId(txid))) as { out_txs?: Array<{ memo?: string; chain?: string; coins?: Array<{ asset?: string; amount?: string }> }> } | null;
-  // Maya also lists CACAO payouts on its own chain; only the Ethereum USDC payout counts.
-  const out = s?.out_txs?.find((o) => /^OUT/i.test(o.memo ?? "") && (o.coins ?? []).some((x) => (x.asset ?? "").toUpperCase() === usdc().asset.toUpperCase()));
-  const c = out?.coins?.find((x) => (x.asset ?? "").toUpperCase() === usdc().asset.toUpperCase());
-  const n = c?.amount ? Number(c.amount) / 1e8 : NaN;
-  return Number.isFinite(n) && n > 0 ? n : null;
+  // Maya also lists CACAO payouts on its own chain; only the payout in the wanted asset counts.
+  return paidOut(s?.out_txs, asset);
 }
 
 /** Claim and advance one route, up to 4 steps in a row. Safe to call from anywhere, any time. */
