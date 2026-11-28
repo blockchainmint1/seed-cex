@@ -317,7 +317,7 @@ function OfferForm({ offer, onDone }: { offer: OfferRow | null; onDone: () => vo
         : !r.verified ? "Saved, but no verified funds yet"
         : r.shown && !r.shown.live ? `Saved, but hidden: your pocket can't cover the $${r.shown.min} minimum yet`
         : r.shown?.reduced ? `Saved — buyers see up to $${Math.floor(r.shown.max).toLocaleString()} until your pocket covers your full $${Number(f.maxFiat).toLocaleString()}`
-        : `Saved — ${r.verified} ${f.asset} verified`,
+        : `Saved — ${Number(Number(r.verified).toFixed(8))} ${f.asset} verified`,
       );
       qc.invalidateQueries({ queryKey: P2P_ME_QUERY });
       onDone();
