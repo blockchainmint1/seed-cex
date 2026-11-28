@@ -160,3 +160,9 @@ export function lookalikeOf(from: string | null | undefined, sentTo: readonly st
   }
   return null;
 }
+
+/** AP2: a lookalike address shown in a warning is cut to first 6 and last 4 so it can't be copied whole. */
+export function shortAddr(a: string): string {
+  const t = a.trim();
+  return t.length <= 12 ? t : `${t.slice(0, 6)}…${t.slice(-4)}`;
+}

@@ -66,7 +66,7 @@ describe("deposit rules", () => {
   });
 });
 
-import { lookalikeOf } from "./deposit-rules";
+import { lookalikeOf, shortAddr } from "./deposit-rules";
 
 describe("lookalike senders (QA-0012)", () => {
   const sent = ["0x8197050e2821d6E3660E3F52A43F088ea19B530c"];
@@ -78,5 +78,11 @@ describe("lookalike senders (QA-0012)", () => {
   });
   test("an unrelated sender is not flagged", () => {
     expect(lookalikeOf("0x1234c46695c33577bff563d8d66ed421ed3b9999", sent)).toBeNull();
+  });
+});
+
+describe("shortAddr (AP2)", () => {
+  test("keeps only first 6 and last 4", () => {
+    expect(shortAddr("0x8197c46695c33577bff563d8d66ed421ed3b530c")).toBe("0x8197…530c");
   });
 });
