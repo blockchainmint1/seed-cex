@@ -9,6 +9,9 @@ import { DEFAULT_PRICES, LISTING_NETWORKS, PAYMENT_LABEL, packageById, pricedPac
 import { LAUNCH_DATE_LABEL } from "@/lib/launch";
 import { shownEmail } from "@/lib/key-signin/rules";
 import { storedSignupRef } from "@/lib/referral-capture";
+import { EmbeddedDeck } from "@/components/deck/embedded-player";
+import { listingSlides } from "@/components/deck/listing-slides";
+import deckPdf from "@/assets/deck/seeds-listing-deck.pdf.asset.json";
 
 const TITLE = "List on Seeds — bring your community, keep your holders safe";
 const desc = (from: number) => `List your coin on Seeds from ${usd(from)}. No trading-volume minimum, no liquidity or market-maker requirements, and no Seeds fee on trades, ever. Holders keep their coins in their own wallets.`;
@@ -94,6 +97,10 @@ function ListOnSeeds() {
           </a>
         </div>
         <p className="mt-4 text-sm text-muted-foreground">Trading on Seeds opens {LAUNCH_DATE_LABEL}. Applications are open now.</p>
+      </section>
+
+      <section className="mt-10">
+        <EmbeddedDeck slides={listingSlides} label="Seeds listing deck" pdfUrl={deckPdf.url} pdfName="Seeds-listing-deck.pdf" />
       </section>
 
       {/* Why */}
