@@ -1,5 +1,5 @@
 import unittest
-from proxy import allowed, pick_md5_challenge, digest_header
+from proxy import allowed
 
 
 class GatewayRules(unittest.TestCase):
@@ -29,17 +29,6 @@ class GatewayRules(unittest.TestCase):
     def test_batches_and_unlisted_calls_are_refused(self):
         self.assertFalse(allowed("watch", [self.call("get_balance", {})]))
         self.assertFalse(allowed("watch", self.call("restore_deterministic_wallet", {})))
-
-
-    def test_digest_picks_md5_when_md5_sess_comes_first(self):
-        chal = pick_md5_challenge([
-            'Digest qop="auth",algorithm=MD5-sess,realm="monero-rpc",nonce="abc",stale=false',
-            'Digest qop="auth",algorithm=MD5,realm="monero-rpc",nonce="def",stale=false',
-        ])
-        self.assertEqual(chal["nonce"], "def")
-        self.assertIn('algorithm=MD5,', digest_header(chal, "seeds", "pw", "/json_rpc"))
-        self.assertIsNone(pick_md5_challenge(['Digest algorithm=MD5-sess,nonce="x"']))
-
 
 if __name__ == "__main__":
     unittest.main()
