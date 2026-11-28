@@ -276,6 +276,9 @@ export async function autoSettleTrade(tradeId: string): Promise<AutoLegResult[]>
         if (stopperOrder) await supabaseAdmin.from("orders").update({ status: "cancelled" }).eq("id", stopperOrder).in("status", ["open", "partial"]);
         await restoreFills(stopperOrder ? [otherOrder] : [trade.maker_order_id, trade.taker_order_id], Number(trade.amount));
         await cancelApprovals({ purpose: "trade_leg", refId: tradeId }, "The trade was cancelled because one side didn't approve.");
+        // QA-0020: a side already reserved (spent, never sent) gives its amount back to its order's tap.
+        const { voidReservedApprovals } = await import("./pocket-send/approvals.server");
+        await voidReservedApprovals(tradeId, "The trade was cancelled before this side was sent.");
         await supabaseAdmin.from("trade_events").insert({ trade_id: tradeId, actor_id: null, event: "cancelled_approval", detail: { by: stopper, why } });
         const { alertSettlementFailed } = await import("./alerts.server");
         await alertSettlementFailed({
