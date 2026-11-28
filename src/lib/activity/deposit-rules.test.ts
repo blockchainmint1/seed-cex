@@ -65,3 +65,18 @@ describe("deposit rules", () => {
     expect(seedsLabel("def", { abc: "Seeds swap" })).toBeNull();
   });
 });
+
+import { lookalikeOf } from "./deposit-rules";
+
+describe("lookalike senders (QA-0012)", () => {
+  const sent = ["0x8197050e2821d6E3660E3F52A43F088ea19B530c"];
+  test("same start and end but a different address is flagged", () => {
+    expect(lookalikeOf("0x8197c46695c33577bff563d8d66ed421ed3b530c", sent)).toBe(sent[0]);
+  });
+  test("the real address itself, any case, is not flagged", () => {
+    expect(lookalikeOf("0x8197050e2821d6e3660e3f52a43f088ea19b530c", sent)).toBeNull();
+  });
+  test("an unrelated sender is not flagged", () => {
+    expect(lookalikeOf("0x1234c46695c33577bff563d8d66ed421ed3b9999", sent)).toBeNull();
+  });
+});

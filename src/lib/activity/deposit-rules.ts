@@ -142,3 +142,21 @@ export function seedsLabel(txid: string, known: SeedsTx): string | null {
 export const SYNC_EVERY_MS = 2 * 60_000;
 /** Most history pages read on the first look (25 transactions each on Esplora, 100 on Alchemy). */
 export const FIRST_PAGES = 8;
+
+/**
+ * QA-0012 address poisoning: a deposit whose sender looks like an address the member sent to
+ * (same first 4 and last 4 characters after any 0x, case-insensitive) but isn't it. Scammers send
+ * dust from such lookalikes hoping the member copies the wrong address from their history.
+ */
+export function lookalikeOf(from: string | null | undefined, sentTo: readonly string[]): string | null {
+  if (!from) return null;
+  const norm = (a: string) => a.trim().replace(/^0x/i, "").toLowerCase();
+  const f = norm(from);
+  if (f.length < 12) return null;
+  for (const raw of sentTo) {
+    const t = norm(raw);
+    if (t.length < 12 || t === f) continue;
+    if (t.slice(0, 4) === f.slice(0, 4) && t.slice(-4) === f.slice(-4)) return raw;
+  }
+  return null;
+}

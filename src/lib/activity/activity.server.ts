@@ -7,7 +7,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getPair } from "@/lib/chains";
 import { PROTOCOL_LABEL, SWAP_COINS, swapCoin } from "@/lib/xchain/assets";
 import { AI_CATALOG } from "@/lib/ai/catalog";
-import { NETWORK_LABEL } from "./deposit-rules";
+import { NETWORK_LABEL, lookalikeOf } from "./deposit-rules";
 import { trackerUrl } from "@/lib/xchain/send-rules";
 import { DEX_NETWORKS, type DexNetwork } from "@/lib/dex/venues";
 import { withdrawCoin } from "@/lib/withdraw/catalog";
@@ -40,7 +40,7 @@ export async function loadActivity(userId: string) {
     supabaseAdmin.from("ai_plan_moves").select("id, side, coin_id, usd, amount, amount_in, amount_out, status, route_id, error, created_at").eq("user_id", me).order("created_at", { ascending: false }).limit(300),
     supabaseAdmin.from("send_approvals").select("id, purpose, asset, amount, status, expires_at, created_at").eq("user_id", me).eq("status", "pending").order("created_at", { ascending: false }).limit(20),
     supabaseAdmin.from("hme_links").select("id, source, mode, status, created_at, revoked_at").eq("user_id", me).order("created_at", { ascending: false }).limit(50),
-    supabaseAdmin.from("pocket_deposits").select("id, network, coin, amount, txid, tx_url, from_seeds, seen_at, block_time").eq("user_id", me).order("block_time", { ascending: false, nullsFirst: false }).limit(300),
+    supabaseAdmin.from("pocket_deposits").select("id, network, coin, amount, txid, tx_url, from_seeds, from_address, seen_at, block_time").eq("user_id", me).order("block_time", { ascending: false, nullsFirst: false }).limit(300),
     supabaseAdmin.from("hype_chains").select("id, direction, via, coin_id, amount_in, shown_out, amount_out, status, ton_amount, created_at").eq("user_id", me).order("created_at", { ascending: false }).limit(200),
     supabaseAdmin.from("relay_swaps").select("id, direction, amount_in, shown_out, amount_out, status, deposit_txid, created_at").eq("user_id", me).is("parent_id", null).order("created_at", { ascending: false }).limit(200),
     supabaseAdmin.from("ton_swaps").select("id, offer_units, shown_units, received_units, status, txid, created_at").eq("user_id", me).is("parent_id", null).order("created_at", { ascending: false }).limit(200),
@@ -194,7 +194,18 @@ export async function loadActivity(userId: string) {
     rows.push({ id: `l-${l.id}`, kind: "wallet", at: l.created_at, title: `Linked ${what}`, detail: l.mode === "access" ? "Instant access" : l.mode, sent: null, got: null, status: l.status === "active" ? "Active" : "Revoked", tone: l.status === "active" ? "done" : "stopped", href: "/account/security", txUrl: null });
     if (l.revoked_at) rows.push({ id: `lr-${l.id}`, kind: "wallet", at: l.revoked_at, title: `Revoked ${what} access`, detail: null, sent: null, got: null, status: "Revoked", tone: "stopped", href: "/account/security", txUrl: null });
   }
+  const sentTo = [...new Set((withdrawals.data ?? []).map((w) => w.to_address).filter((a): a is string => !!a))];
   for (const d of deposits.data ?? []) {
+    const fake = d.from_seeds ? null : lookalikeOf(d.from_address, sentTo);
+    if (fake) {
+      rows.push({
+        id: `dep-${d.id}`, kind: "deposit", at: d.block_time ?? d.seen_at, title: `⚠ Scam dust: ${d.coin} from a lookalike address`,
+        detail: `${NETWORK_LABEL[d.network] ?? d.network} · sender ${d.from_address} only looks like ${fake}, an address you sent to. Never copy addresses from history.`,
+        sent: null, got: { amount: num(d.amount), coin: d.coin },
+        status: "Lookalike sender", tone: "stopped", href: "/account/balances", txUrl: d.tx_url,
+      });
+      continue;
+    }
     rows.push({
       id: `dep-${d.id}`, kind: "deposit", at: d.block_time ?? d.seen_at, title: `Deposit ${d.coin}`,
       detail: `${NETWORK_LABEL[d.network] ?? d.network}${d.from_seeds ? ` · from ${d.from_seeds}` : ""}`, sent: null, got: { amount: num(d.amount), coin: d.coin },
