@@ -33,6 +33,13 @@ describe("warning and recovery copy", () => {
     expect(w).not.toContain("BTC");
     expect(hmeCantHoldWarning(["TXC", "BTC"])).toBeNull();
   });
+  test("a coin Seeds can't swap is never told to swap — it says use the recovery phrase", () => {
+    const w = hmeCantHoldWarning(["DOGE", "XMR"])!;
+    expect(w).toContain("Swap DOGE back to TSD");
+    expect(w).not.toContain("Swap DOGE, XMR");
+    expect(w).toContain("Seeds can't swap XMR yet");
+    expect(w).toContain("recovery phrase");
+  });
   test("recovery lines give the pocket-1106 receive path", () => {
     const lines = recoveryLines(1106, { DOGE: "Dabc", SOL: "Sxyz", BTC: "bc1q" });
     expect(lines).toHaveLength(2);

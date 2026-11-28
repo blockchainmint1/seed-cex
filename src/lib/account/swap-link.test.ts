@@ -64,7 +64,7 @@ describe("balances Swap link", () => {
   });
 
   test("a token row only gets a pair when Seeds can plan it", () => {
-    // AAVE is on the swap list but has no TSD route, so its row keeps the plain Swap page.
+    // AAVE is on the swap list but has no TSD route, so its row gets no Swap link at all.
     expect(swapPairForToken("ethereum", "0x7fc66500c84a768b601b22902396001d85125869", 0)).toBeNull();
     expect(swapPairForToken("ethereum", "0x0000000000000000000000000000000000000001", 0)).toBeNull();
   });

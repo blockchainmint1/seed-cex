@@ -1,5 +1,10 @@
 # Roadmap
 
+## Balances page: no button that doesn't work (Bobby, Nov 28)
+- [x] Remove the Monero row's Swap link (Seeds has no XMR swap route) and make a row's Swap link appear only when the swap form can plan that pair
+- [x] Stop offering actions a row's own screen would refuse: Zcash loses Deposit (one-way) and Withdraw (no signer); Monero keeps Deposit/Withdraw, loses Swap; the revoke note no longer dangles a swap phrase for a coin that can't swap
+- [ ] Publish the Balances action fix (blocked: independent review)
+
 ## Bobby's personal Monero test (Nov 28)
 - [ ] Explain recovery checks for Bobby's old Monero wallet and verify whether Seeds has an XMR buying route (old wallet check blocked: Bobby identifies wallet; never take recovery words or private keys)
 - [x] Verify both gateways connected after Bobby's confirmed /tmp and /var/tmp RAM checks; signed-in XMR deposit page shows watch wallet pending, no balance read yet

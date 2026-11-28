@@ -8,6 +8,7 @@
  * the pocket path. Every warning about that comes from this file.
  */
 import { POCKET_SPECS, receivePath, type PocketCoin } from "./coins";
+import { swapPairForCoinSymbol } from "@/lib/account/swap-link";
 
 /** Pocket coins HME Wallet can't hold or move back (HME side: delegate-keys.ts). */
 export const HME_WALLET_CANT_HOLD: PocketCoin[] = (Object.values(POCKET_SPECS))
@@ -46,7 +47,16 @@ export function listCoins(coins: string[]): string {
 export function hmeCantHoldWarning(coins: string[]): string | null {
   const extra = coins.filter((c) => (HME_WALLET_CANT_HOLD as string[]).includes(c));
   if (!extra.length) return null;
-  return `HME Wallet can't hold ${listCoins(extra)}. Swap them back to TSD on Seeds before you revoke access — in HME Wallet or here. ` +
+  // Only coins Seeds can actually swap are told to swap (audit: Monero can't).
+  const swappable = extra.filter((c) => swapPairForCoinSymbol(c) !== null);
+  const stuck = extra.filter((c) => swapPairForCoinSymbol(c) === null);
+  const swapNote = swappable.length
+    ? `Swap ${listCoins(swappable)} back to TSD on Seeds before you revoke access — in HME Wallet or here. `
+    : "";
+  const stuckNote = stuck.length
+    ? `Seeds can't swap ${listCoins(stuck)} yet, so move ${stuck.length > 1 ? "them" : "it"} out with your recovery phrase in a wallet that supports ${listCoins(stuck)}. `
+    : "";
+  return `HME Wallet can't hold ${listCoins(extra)}. ${swapNote}${stuckNote}` +
     "After a revoke Seeds deletes its key, so it can't swap them for you any more.";
 }
 

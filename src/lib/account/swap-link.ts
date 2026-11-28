@@ -4,7 +4,7 @@
  * A row's coin is turned into the side the swap form understands, then the pair is the
  * one Seeds can actually plan (src/lib/swap/plan.ts): sell what you hold back to TSD,
  * otherwise buy it with TSD. A link never opens a pair the form can't plan, and a row
- * with no route at all gets no pair (the page keeps its plain Swap link).
+ * with no route at all gets no pair — the page shows no Swap link for it.
  *
  * USD₮ on TON has no direct route yet — it only arrives from TON on STON.fi — so its
  * link opens the form on TSD → USD₮ on TON and the page shows the one tap that starts

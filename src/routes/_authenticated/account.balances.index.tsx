@@ -19,10 +19,9 @@ import { fmtCoin, fmtUsd, usePocketBalances, usePocketLink } from "@/components/
 import { Arriving } from "@/components/account/Arriving";
 import { revokeCheck, listCoins } from "@/lib/pockets/hme-support";
 import { rowKey, useSetAsides } from "@/components/account/use-set-asides";
-import { swapPairForCoinSymbol, swapPairForToken, swapPairForRow, type SwapPair } from "@/lib/account/swap-link";
+import { swapPairForCoinSymbol, swapPairForToken, type SwapPair } from "@/lib/account/swap-link";
+import { rowActions } from "@/lib/account/row-actions";
 
-/** Coins with no THORChain/Maya pool: trade them on their Seeds TSD market instead. */
-const NO_SWAP = new Set(["PLS", "HEX", "pHEX", "XLM", "SUI"]);
 const PAGE = 25;
 const CHAIN_LABEL = { ethereum: "Ethereum", base: "Base" } as const;
 
@@ -108,9 +107,9 @@ function SpotBalances() {
 
   const stranded = revokeCheck(rows.filter((r) => r.net.pocket === r.asset.symbol).map((r) => ({ coin: r.asset.symbol, balance: r.balance }))).stranded;
 
-  /** The pair this row's Swap link opens the form on (null = the plain Swap page). */
-  const swapPair = (r: (typeof rows)[number]) =>
-    swapPairForRow(r.asset.symbol, r.net.id, Math.max(0, (r.balance ?? 0) - (held.byRow[rowKey(r)] ?? 0)));
+  /** What this row can really do: only the actions its own screen would accept. */
+  const actions = (r: (typeof rows)[number]) =>
+    rowActions(r.asset, r.net, Math.max(0, (r.balance ?? 0) - (held.byRow[rowKey(r)] ?? 0)));
   const tokenPair = (x: Extra) => (x.token ? swapPairForToken(x.token.chain, x.token.contract, x.balance ?? 0) : null);
   const strandedPair = stranded.length ? swapPairForCoinSymbol(stranded[0]!.coin) : null;
 
@@ -175,7 +174,9 @@ function SpotBalances() {
       </div>
 
       <ul className="divide-y divide-border rounded-md border border-border md:hidden">
-        {pageMain.map((r) => (
+        {pageMain.map((r) => {
+          const a = actions(r);
+          return (
           <li key={`${r.asset.symbol}-${r.net.id}`} className="px-4 py-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -194,13 +195,14 @@ function SpotBalances() {
               </div>
             </div>
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-primary">
-              <Link to="/account/balances/deposit" search={{ coin: r.asset.symbol, network: r.net.id }}>Deposit</Link>
-              <Link to="/account/balances/withdraw" search={{ coin: r.asset.symbol, network: r.net.id }}>Withdraw</Link>
+              {a.deposit ? <Link to="/account/balances/deposit" search={{ coin: r.asset.symbol, network: r.net.id }}>Deposit</Link> : null}
+              {a.withdraw ? <Link to="/account/balances/withdraw" search={{ coin: r.asset.symbol, network: r.net.id }}>Withdraw</Link> : null}
               {r.asset.market ? <Link to={r.asset.market}>Trade</Link> : null}
-              {NO_SWAP.has(r.asset.symbol) ? null : <SwapLink pair={swapPair(r)} />}
+              <SwapLink pair={a.swap} />
             </div>
           </li>
-        ))}
+          );
+        })}
         {pageExtra.map((x) => (
           <li key={x.key} className="px-4 py-3">
             <div className="flex items-start justify-between gap-3">
@@ -236,6 +238,7 @@ function SpotBalances() {
           </thead>
           <tbody>
             {pageMain.map((r) => {
+              const a = actions(r);
               return (
                 <tr key={`${r.asset.symbol}-${r.net.id}`} className="border-b border-border/60 last:border-0">
                   <td className="px-3 py-2.5">
@@ -252,10 +255,10 @@ function SpotBalances() {
                   <td data-qa-mask className="num px-3 py-2.5 text-right">{r.balance == null ? "—" : fmtCoin(Math.max(0, r.balance - (held.byRow[rowKey(r)] ?? 0)))}</td>
                   <td className="num px-3 py-2.5 text-right text-muted-foreground">{fmtUsd(r.usd)}</td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
-                    <Link to="/account/balances/deposit" search={{ coin: r.asset.symbol, network: r.net.id }} className="px-1 text-xs font-semibold text-primary hover:underline">Deposit</Link>
-                    <Link to="/account/balances/withdraw" search={{ coin: r.asset.symbol, network: r.net.id }} className="px-1 text-xs font-semibold text-primary hover:underline">Withdraw</Link>
+                    {a.deposit ? <Link to="/account/balances/deposit" search={{ coin: r.asset.symbol, network: r.net.id }} className="px-1 text-xs font-semibold text-primary hover:underline">Deposit</Link> : null}
+                    {a.withdraw ? <Link to="/account/balances/withdraw" search={{ coin: r.asset.symbol, network: r.net.id }} className="px-1 text-xs font-semibold text-primary hover:underline">Withdraw</Link> : null}
                     {r.asset.market ? <Link to={r.asset.market} className="px-1 text-xs font-semibold text-primary hover:underline">Trade</Link> : null}
-                    {NO_SWAP.has(r.asset.symbol) ? null : <SwapLink pair={swapPair(r)} className="px-1 text-xs font-semibold text-primary hover:underline" />}
+                    <SwapLink pair={a.swap} className="px-1 text-xs font-semibold text-primary hover:underline" />
                   </td>
                 </tr>
               );
@@ -302,7 +305,12 @@ function SpotBalances() {
       {stranded.length ? (
         <Note tone="warn">
           You hold {listCoins(stranded.map((s) => s.coin))} in this pocket. HME Wallet can't hold {stranded.length > 1 ? "these coins" : "this coin"} —{" "}
-          <SwapLink pair={strandedPair} className="text-primary underline">swap back to TSD</SwapLink> before you revoke Seeds' access.
+          {strandedPair ? (
+            <SwapLink pair={strandedPair} className="text-primary underline">swap back to TSD</SwapLink>
+          ) : (
+            "move it out with your recovery phrase in a wallet that supports it"
+          )}{" "}
+          before you revoke Seeds' access.
         </Note>
       ) : null}
       {balances.isError ? <Note tone="error">Balances could not be synced. Refresh to retry.</Note> : null}
@@ -348,9 +356,10 @@ function TokenActions({ token, hidden, choose }: { token: TokenRow; hidden: bool
 
 /**
  * A row's Swap link: opens the swap form already filled in on the pair this coin can
- * actually do (sell what you hold to TSD, otherwise buy it with TSD), falling back to
- * the plain Swap page when Seeds has no planned pair for it.
+ * actually do (sell what you hold to TSD, otherwise buy it with TSD). A coin Seeds
+ * can't swap at all (Monero, TXC, ISK…) gets no link: the plain Swap page would only
+ * dead-end, so the row must not promise a swap that doesn't exist.
  */
 function SwapLink({ pair, className, children = "Swap" }: { pair: SwapPair | null; className?: string; children?: ReactNode }) {
-  return pair ? <Link to="/swap" search={pair} className={className}>{children}</Link> : <Link to="/swap" className={className}>{children}</Link>;
+  return pair ? <Link to="/swap" search={pair} className={className}>{children}</Link> : null;
 }
