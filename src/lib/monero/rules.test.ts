@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { displayBalance, isMoneroAddress, moneroConfigured, previewFromDescribe, previewProblem, restoreHeight, unitsToXmr, watchWalletName, xmrToUnits, XMR_MAX_FEE } from "./rules";
+import { displayBalance, isMoneroAddress, moneroConfigured, previewFromDescribe, previewProblem, restoreHeight, unitsToXmr, watchStartHeight, watchWalletName, xmrToUnits, XMR_MAX_FEE } from "./rules";
 
 const A = "4A4meFan68GQTKM2GJemCwBkfbVP2UsH2ZLPxWKquxhF93ruBpNL3PjSQzkKWFX5ELS8P4MKc4DVqb5sDFuswXJFCRuGsea";
 
@@ -21,6 +21,12 @@ describe("Monero rules", () => {
     const now = Date.UTC(2026, 10, 24);
     expect(restoreHeight(3_000_000, now - 24 * 3600 * 1000, now)).toBe(3_000_000 - 720 - 1440);
     expect(restoreHeight(100, 0, now)).toBe(0);
+  });
+  test("a new watch wallet never starts at block 0 when the node height is unknown", () => {
+    const now = Date.UTC(2026, 10, 28);
+    expect(watchStartHeight(0, now, now)).toBeNull();
+    expect(watchStartHeight(null, now, now)).toBeNull();
+    expect(watchStartHeight(3_000_000, now - 3 * 24 * 3600 * 1000, now)).toBe(3_000_000 - 3 * 720 - 1440);
   });
   test("a built send is refused if address, amount or fee is off", () => {
     const ok = { amount: 5n, fee: 30_000_000n, destinations: [{ address: A, amount: 5n }] };

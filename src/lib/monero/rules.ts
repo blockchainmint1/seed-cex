@@ -38,6 +38,12 @@ export function restoreHeight(nowHeight: number, linkedAtMs: number, nowMs: numb
   return Math.max(0, nowHeight - blocksSince - XMR_RESTORE_BUFFER);
 }
 
+/** Start height for a new watch wallet, or null when the node's height is unknown (never fall back to block 0). */
+export function watchStartHeight(nowHeight: number | null | undefined, linkedAtMs: number, nowMs: number): number | null {
+  if (!nowHeight || !Number.isFinite(nowHeight) || nowHeight < XMR_RESTORE_BUFFER) return null;
+  return restoreHeight(nowHeight, linkedAtMs, nowMs);
+}
+
 /** Mainnet primary (4…), subaddress (8…) or integrated (4…, 106 chars) address, checksum verified. */
 export function isMoneroAddress(a: string): boolean {
   const t = a.trim();

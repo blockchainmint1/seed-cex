@@ -869,6 +869,13 @@
       "when": 1795753642543,
       "tag": "0123_ai_recovery_explicit_plan_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1795893056576,
+      "tag": "0124_reset_genesis_monero_watch_wallet",
+      "breakpoints": true
     }
   ]
 }

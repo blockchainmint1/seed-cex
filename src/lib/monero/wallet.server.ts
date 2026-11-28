@@ -6,7 +6,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { scReduce } from "@/lib/pockets/monero";
-import { previewFromDescribe, previewProblem, samePreview, restoreHeight, watchWalletName } from "./rules";
+import { previewFromDescribe, previewProblem, samePreview, watchStartHeight, watchWalletName } from "./rules";
 import { MoneroRpcError, moneroRpc, moneroServerReady, moneroSignerReady, throwawayPassword, walletPassword, walletRpc } from "./rpc.server";
 
 const LEASE_SECONDS = 90;
@@ -62,8 +62,17 @@ async function register(row: Row): Promise<void> {
     const view = scReduce(keccak_256(spend));
     try { return bytesToHex(view); } finally { view.fill(0); }
   });
-  const { height } = await walletRpc<{ height: number }>("get_height").catch(() => ({ height: 0 }));
-  const start = row.restore_height ?? restoreHeight(height, new Date(link.created_at).getTime(), Date.now());
+  // Scan from the member's FIRST link (relinks keep the same pocket), never from block 0: a scan from
+  // genesis can't finish inside a job run. If the node's height is unknown, stop and retry later.
+  const { data: first } = await supabaseAdmin.from("hme_links").select("created_at").eq("user_id", row.user_id)
+    .order("created_at", { ascending: true }).limit(1).maybeSingle();
+  const linkedAt = new Date(first?.created_at ?? link.created_at).getTime();
+  let start = row.restore_height;
+  if (start == null) {
+    const { height } = await walletRpc<{ height: number }>("get_height");
+    start = watchStartHeight(height, linkedAt, Date.now());
+    if (start == null) throw new Error("Monero node height unknown; will retry");
+  }
   try {
     await walletRpc("generate_from_keys", {
       filename: row.wallet_name, address: row.address, viewkey: viewHex, password: await walletPassword(row.wallet_name),
