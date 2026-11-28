@@ -261,7 +261,14 @@ export async function autoSettleTrade(tradeId: string): Promise<AutoLegResult[]>
         }
       }
     }
-    const view = legs.map((l) => ({ sent: l.sent, needsApproval: pocketPaid.get(l.leg) === true, status: latest[l.leg]?.status ?? null }));
+    const { approvalViewStatus } = await import("./pocket-send/rules");
+    const { data: held } = await supabaseAdmin.from("send_approvals").select("id")
+      .eq("purpose", "trade_leg").eq("ref_id", tradeId).eq("status", "used").is("txid", null).is("error", null);
+    const heldIds = new Set((held ?? []).map((r) => r.id));
+    const view = legs.map((l) => ({
+      sent: l.sent, needsApproval: pocketPaid.get(l.leg) === true,
+      status: approvalViewStatus(latest[l.leg]?.status ?? null, heldIds.has(latest[l.leg]?.id ?? "")),
+    }));
     const outcome = tradeApprovalOutcome(view);
 
     if (outcome === "cancel") {
@@ -297,6 +304,11 @@ export async function autoSettleTrade(tradeId: string): Promise<AutoLegResult[]>
       for (const l of legs) {
         if (l.sent || pocketPaid.get(l.leg) !== true || !l.payer) continue;
         const st = latest[l.leg]?.status;
+        // Audit ST2: a spent approval is never replaced by a new tap request.
+        if (st === "used") {
+          out.push({ leg: l.leg, ok: false, pending: true, error: "Reservation held — the team will check this trade" });
+          continue;
+        }
         if (st === "pending" || st === "approved") {
           out.push({ leg: l.leg, ok: false, pending: true, error: st === "approved" ? "Approved — waiting for the other side" : "Waiting for approval in Telegram" });
           continue;
@@ -346,13 +358,23 @@ export async function autoSettleTrade(tradeId: string): Promise<AutoLegResult[]>
     .select("id");
   if (!lock?.length) return [];
 
-  const cancelBeforeAnySend = async (leg: LegId, message: string) => {
+  // Audit ST1: another worker may be sending this trade right now (restart raced a slow run).
+  // Never cancel while any leg is claimed or sent; the minute job carries the trade instead.
+  const anotherWorkerSending = async (message: string) => {
+    const { data: esc } = await supabaseAdmin.from("escrows").select("claimed_at, release_txid").eq("trade_id", tradeId);
+    const busy = message.includes("already being sent") || (esc ?? []).some((e) => e.claimed_at != null || e.release_txid != null);
+    if (busy) await supabaseAdmin.from("trade_events").insert({ trade_id: tradeId, actor_id: null, event: "settle_contended", detail: { error: message.slice(0, 300) } });
+    return busy;
+  };
+  const cancelBeforeAnySend = async (leg: LegId, message: string): Promise<boolean> => {
+    if (await anotherWorkerSending(message)) return false;
     await supabaseAdmin.from("trades").update({ status: "timed_out" }).eq("id", tradeId);
     await restoreFills([trade.maker_order_id, trade.taker_order_id], Number(trade.amount));
     const { cancelApprovals, voidReservedApprovals } = await import("./pocket-send/approvals.server");
     await cancelApprovals({ purpose: "trade_leg", refId: tradeId }, `The trade was cancelled: ${message}`);
     await voidReservedApprovals(tradeId, `The trade was cancelled before this side was sent: ${message}`);
     await fail(`${leg}_autosettle_failed`, leg, message);
+    return true;
   };
 
   // 3. Spend every pocket-paid side's approval now: a tap is good for 15 minutes, and the
@@ -365,7 +387,7 @@ export async function autoSettleTrade(tradeId: string): Promise<AutoLegResult[]>
       await reservePocketLeg(l.payer, tradeId, l.leg);
     } catch (e) {
       const message = e instanceof Error ? e.message : "Couldn't use the approval";
-      await cancelBeforeAnySend(l.leg, message);
+      if (!(await cancelBeforeAnySend(l.leg, message))) return [{ leg: l.leg, ok: false, pending: true, error: "Already being sent" }];
       return [{ leg: l.leg, ok: false, error: `Trade cancelled, nothing was sent: ${message}` }];
     }
   }
@@ -392,7 +414,7 @@ export async function autoSettleTrade(tradeId: string): Promise<AutoLegResult[]>
       await alertTradeHeld({ userIds: [trade.maker_id, trade.taker_id], pair: trade.pair ?? tradeId, text: `the network didn't confirm it received the ${getLeg(first.leg).symbol} payment. Don't retry; the team will check it.` });
       return [{ leg: first.leg, ok: false, error: `The network didn't confirm it received the payment (${message}). The trade is on hold; don't retry.` }];
     }
-    await cancelBeforeAnySend(first.leg, message);
+    if (!(await cancelBeforeAnySend(first.leg, message))) return [{ leg: first.leg, ok: false, pending: true, error: "Already being sent" }];
     return [{ leg: first.leg, ok: false, error: message }];
   }
   await supabaseAdmin.from("trade_events").insert({

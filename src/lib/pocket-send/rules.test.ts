@@ -8,6 +8,7 @@ import {
   pocketForLeg,
   pocketSendBlocker,
   tradeApprovalOutcome,
+  approvalViewStatus,
 } from "./rules";
 
 const ready = {
@@ -129,4 +130,16 @@ describe("outside-address swap approval binds the receiving coin and route (audi
   test("an approval with no recorded details is refused when details are required", () =>
     expect(approvalMetaMatches({}, { to: "ETH.ETH" })).toBe(false));
   test("no details asked = nothing extra to match", () => expect(approvalMetaMatches(null, undefined)).toBe(true));
+});
+
+describe("held reservations after a restart (audit ST2)", () => {
+  const leg = (status: string | null) => ({ sent: false, needsApproval: true, status });
+  test("a used, unsent approval counts as ready", () => {
+    expect(tradeApprovalOutcome([leg(approvalViewStatus("used", true))])).toBe("send");
+    expect(tradeApprovalOutcome([leg(approvalViewStatus("used", true)), leg("approved")])).toBe("send");
+  });
+  test("a used approval that was voided or sent is not ready", () => {
+    expect(approvalViewStatus("used", false)).toBe("used");
+    expect(tradeApprovalOutcome([leg(approvalViewStatus("used", false))])).toBe("wait");
+  });
 });

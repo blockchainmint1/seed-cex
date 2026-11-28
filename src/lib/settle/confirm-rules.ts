@@ -161,7 +161,7 @@ export function unstartedTradeDue(
  * STALLED_START_RESTART_AFTER_MS — well inside the 15-minute fill-approval life. A claimed leg
  * or a recorded txid means coins may have gone out, so it is never restarted (30-min hold path).
  */
-export const STALLED_START_RESTART_AFTER_MS = 2 * 60_000;
+export const STALLED_START_RESTART_AFTER_MS = 5 * 60_000; // audit ST1: a slow worker may still be alive at 2 min
 export const STALLED_START_MAX_RESTARTS = 1;
 
 export function stalledStartRestartDue(

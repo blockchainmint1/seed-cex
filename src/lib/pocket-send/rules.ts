@@ -134,6 +134,11 @@ export function approvalTapDecision(i: {
 
 /* ------------------------------- trade outcome ------------------------------- */
 
+/** A used approval with no txid and no error is a held reservation, as good as approved (audit ST2). */
+export function approvalViewStatus(status: string | null, reserved: boolean): string | null {
+  return status === "used" && reserved ? "reserved" : status;
+}
+
 export type LegApproval = { sent: boolean; needsApproval: boolean; status: string | null };
 
 /**
@@ -143,7 +148,8 @@ export type LegApproval = { sent: boolean; needsApproval: boolean; status: strin
 export function tradeApprovalOutcome(legs: LegApproval[]): "send" | "wait" | "cancel" {
   const open = legs.filter((l) => !l.sent && l.needsApproval);
   if (open.some((l) => l.status === "declined" || l.status === "expired" || l.status === "cancelled")) return "cancel";
-  if (open.every((l) => l.status === "approved")) return "send";
+  // "reserved" = spent at step 3 by an earlier run that stopped before sending (audit ST2).
+  if (open.every((l) => l.status === "approved" || l.status === "reserved")) return "send";
   return "wait";
 }
 
