@@ -613,3 +613,7 @@
 - [x] Monero testers-only switch on deposits, withdrawals, P2P and the send itself
 - [x] XMR price by CMC id 328
 - [ ] Open Monero to members after Bobby's funded test (change moneroStage to "open") — waits on the test + audit
+
+## Bugs page cleanup + closed bugs (Bobby, Nov 28)
+- [x] Tidy /admin/bugs, add Closed section
+- [x] QA-0020: auto-restart trades stopped before anything was sent

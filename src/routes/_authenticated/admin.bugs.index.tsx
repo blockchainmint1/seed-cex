@@ -30,6 +30,11 @@ export const SEVERITY_TONE: Record<string, string> = { critical: "text-destructi
 type Sort = "ref" | "updated" | "severity" | "status";
 const SEV_ORDER: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 const STATUS_ORDER = Object.fromEntries(QA_STATUSES.map((s, i) => [s.id, i]));
+const CLOSED = new Set(["verified", "ignored"]);
+const STATUS_TONE: Record<string, string> = {
+  new: "border-primary/40 text-primary", investigating: "border-warning/50 text-warning", fixed: "border-primary/40 text-primary",
+  ready_for_retest: "border-warning/50 text-warning", verified: "border-border text-muted-foreground", ignored: "border-border text-muted-foreground",
+};
 
 function AdminBugs() {
   const qc = useQueryClient();
@@ -41,7 +46,8 @@ function AdminBugs() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["admin-qa"] }); void qc.invalidateQueries({ queryKey: ["qa-state"] }); },
   });
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("open");
+  const [view, setView] = useState<"open" | "closed">("open");
+  const [status, setStatus] = useState("");
   const [severity, setSeverity] = useState("");
   const [category, setCategory] = useState("");
   const [assignee, setAssignee] = useState("");
@@ -55,7 +61,8 @@ function AdminBugs() {
     const s = search.trim().toLowerCase();
     const list = all.filter((r) =>
       (showDups || !r.duplicate_of) &&
-      (status === "" || (status === "open" ? isOpenReport(r) || (showDups && r.status !== "verified" && r.status !== "ignored") : r.status === status)) &&
+      (view === "closed" ? CLOSED.has(r.status) : isOpenReport(r) || (showDups && !CLOSED.has(r.status))) &&
+      (status === "" || r.status === status) &&
       (!severity || (severity === "none" ? !r.severity : r.severity === severity)) &&
       (!category || r.category === category) &&
       (!assignee || (assignee === "none" ? !r.assignee_id : r.assignee_id === assignee)) &&
@@ -64,11 +71,12 @@ function AdminBugs() {
     const val = (r: AdminQaRow): number | string =>
       sort.k === "ref" ? r.ref_no : sort.k === "updated" ? r.updated_at : sort.k === "severity" ? SEV_ORDER[r.severity ?? ""] ?? 9 : STATUS_ORDER[r.status] ?? 9;
     return [...list].sort((a, b) => (val(a) < val(b) ? -1 : val(a) > val(b) ? 1 : 0) * sort.dir);
-  }, [all, search, status, severity, category, assignee, from, to, showDups, sort]);
+  }, [all, view, search, status, severity, category, assignee, from, to, showDups, sort]);
 
   const counts = useMemo(() => {
-    const c = { open: 0, critical: 0, retest: 0, untriaged: 0 };
+    const c = { open: 0, critical: 0, retest: 0, untriaged: 0, closed: 0 };
     for (const r of all) {
+      if (!r.duplicate_of && CLOSED.has(r.status)) c.closed++;
       if (!isOpenReport(r)) continue;
       c.open++;
       if (r.severity === "critical") c.critical++;
@@ -88,7 +96,7 @@ function AdminBugs() {
   const head = (k: Sort, label: string) => (
     <th className="px-3 py-2 text-left"><button type="button" onClick={() => setSort((s) => ({ k, dir: s.k === k ? (s.dir === 1 ? -1 : 1) : k === "ref" || k === "updated" ? -1 : 1 }))} className="uppercase hover:text-foreground">{label}{sort.k === k ? (sort.dir === 1 ? " ↑" : " ↓") : ""}</button></th>
   );
-  const sel = `${inputCls} h-9 w-auto py-1 text-xs`;
+  const sel = "h-9 w-full rounded-md border border-border bg-background px-2 text-xs text-foreground focus:border-primary focus:outline-hidden";
 
   return (
     <div className="space-y-6">
@@ -105,32 +113,28 @@ function AdminBugs() {
             ))}
           </div>
 
-          <Card title="Test mode" desc="Off hides the Feedback button for everyone and refuses new reports. Reports already sent stay here.">
-            <div className="space-y-3">
-              <Toggle checked={q.data.settings.enabled} disabled={setSettings.isPending} label="Feedback button on for beta testers and admins" onChange={(v) => setSettings.mutate({ enabled: v, recordingsEnabled: q.data.settings.recordingsEnabled })} />
-              <Toggle checked={q.data.settings.recordingsEnabled} disabled={setSettings.isPending} label="Allow short screen recordings (30 s)" onChange={(v) => setSettings.mutate({ enabled: q.data.settings.enabled, recordingsEnabled: v })} />
-              {setSettings.error ? <Note tone="error">{(setSettings.error as Error).message}</Note> : null}
-            </div>
-          </Card>
-
-          <TelegramGroupCard current={q.data.settings.telegramChatId} onSaved={() => void qc.invalidateQueries({ queryKey: ["admin-qa"] })} />
-
           <Card>
-            <div className="mb-3 flex flex-wrap items-center gap-2">
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <div role="tablist" aria-label="Open or closed" className="inline-flex rounded-md border border-border p-0.5">
+                {([["open", `Open (${counts.open})`], ["closed", `Closed (${counts.closed})`]] as const).map(([v, l]) => (
+                  <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => { setView(v); setStatus(""); }}
+                    className={`rounded px-3 py-1.5 text-xs font-semibold ${view === v ? "bg-action text-action-foreground" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
+                ))}
+              </div>
               <div className="relative min-w-[14rem] flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search number, title, text, reporter or page" aria-label="Search reports" className={`${inputCls} pl-9`} />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search number, title, text, reporter or page" aria-label="Search reports" className={`${inputCls} h-9 py-1 pl-9 text-sm`} />
               </div>
               <button type="button" onClick={exportCsv} disabled={!rows.length} className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-40"><Download className="h-3.5 w-3.5" />CSV ({rows.length})</button>
             </div>
-            <div className="mb-3 flex flex-wrap items-center gap-2">
+            <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
               <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={sel}>
-                <option value="open">Open (not verified or ignored)</option><option value="">Any status</option>
-                {QA_STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                <option value="">{view === "closed" ? "Any closed status" : "Any open status"}</option>
+                {QA_STATUSES.filter((x) => CLOSED.has(x.id) === (view === "closed")).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
               </select>
               <select aria-label="Severity" value={severity} onChange={(e) => setSeverity(e.target.value)} className={sel}>
                 <option value="">Any severity</option><option value="none">Not set</option>
-                {QA_SEVERITIES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                {QA_SEVERITIES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
               </select>
               <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} className={sel}>
                 <option value="">Any category</option>
@@ -140,11 +144,11 @@ function AdminBugs() {
                 <option value="">Anyone</option><option value="none">Unassigned</option>
                 {q.data.admins.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
-              <label className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground">From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={sel} /></label>
-              <label className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground">To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={sel} /></label>
-              <label className="flex items-center gap-1 text-xs text-muted-foreground"><input type="checkbox" checked={showDups} onChange={(e) => setShowDups(e.target.checked)} className="accent-primary" />Show duplicates</label>
+              <input type="date" aria-label="From date" title="From" value={from} onChange={(e) => setFrom(e.target.value)} className={sel} />
+              <input type="date" aria-label="To date" title="To" value={to} onChange={(e) => setTo(e.target.value)} className={sel} />
             </div>
-            {rows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{all.length ? "Nothing matches these filters." : "No reports yet."}</p> : (
+            <label className="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground"><input type="checkbox" checked={showDups} onChange={(e) => setShowDups(e.target.checked)} className="accent-primary" />Show duplicates</label>
+            {rows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{!all.length ? "No reports yet." : view === "closed" && !counts.closed ? "No closed reports yet. Reports marked Verified or Ignored show here." : "Nothing matches these filters."}</p> : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[860px] text-sm">
                   <thead>
@@ -172,7 +176,7 @@ function AdminBugs() {
                         </td>
                         <td className="px-3 py-2 text-xs">{categoryLabel(r.category)}</td>
                         <td className={`px-3 py-2 text-xs ${SEVERITY_TONE[r.severity ?? ""] ?? "text-muted-foreground"}`}>{severityLabel(r.severity)}</td>
-                        <td className="px-3 py-2 text-xs">{statusLabel(r.status)}</td>
+                        <td className="px-3 py-2 text-xs"><span className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] ${STATUS_TONE[r.status] ?? "border-border"}`}>{statusLabel(r.status)}</span></td>
                         <td className="px-3 py-2 text-xs text-muted-foreground">{r.assignee || "—"}</td>
                         <td className="px-3 py-2 text-xs text-muted-foreground">{r.reporter}</td>
                         <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px] text-muted-foreground">{fmtAgo(r.updated_at)}</td>
@@ -183,6 +187,22 @@ function AdminBugs() {
               </div>
             )}
           </Card>
+
+          <details className="group rounded-sm border border-border bg-surface">
+            <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold">Settings: Feedback button and Telegram group</summary>
+            <div className="space-y-4 border-t border-border p-4">
+          <Card title="Test mode" desc="Off hides the Feedback button for everyone and refuses new reports. Reports already sent stay here.">
+                <div className="space-y-3">
+                  <Toggle checked={q.data.settings.enabled} disabled={setSettings.isPending} label="Feedback button on for beta testers and admins" onChange={(v) => setSettings.mutate({ enabled: v, recordingsEnabled: q.data.settings.recordingsEnabled })} />
+                  <Toggle checked={q.data.settings.recordingsEnabled} disabled={setSettings.isPending} label="Allow short screen recordings (30 s)" onChange={(v) => setSettings.mutate({ enabled: q.data.settings.enabled, recordingsEnabled: v })} />
+                  {setSettings.error ? <Note tone="error">{(setSettings.error as Error).message}</Note> : null}
+                </div>
+              </Card>
+
+              <TelegramGroupCard current={q.data.settings.telegramChatId} onSaved={() => void qc.invalidateQueries({ queryKey: ["admin-qa"] })} />
+
+            </div>
+          </details>
         </>
       )}
     </div>

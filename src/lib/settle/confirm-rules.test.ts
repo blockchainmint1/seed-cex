@@ -140,3 +140,20 @@ describe("matched trades whose payout never started are picked up again (audit O
     expect(unstartedTradeDue({ ...base, createdAtMs: Number.NaN }, now)).toBe(false);
   });
 });
+
+import { STALLED_START_RESTART_AFTER_MS, stalledStartRestartDue } from "./confirm-rules";
+
+describe("stalledStartRestartDue (QA-0020)", () => {
+  const base = { startedAtMs: 0, anyLegClaimed: false, anyTxid: false, restartsBefore: 0 };
+  test("restarts a trade stopped before any send, after the wait", () => {
+    expect(stalledStartRestartDue(base, STALLED_START_RESTART_AFTER_MS)).toBe(true);
+    expect(stalledStartRestartDue(base, STALLED_START_RESTART_AFTER_MS - 1)).toBe(false);
+  });
+  test("never restarts once a send step began or a txid exists", () => {
+    expect(stalledStartRestartDue({ ...base, anyLegClaimed: true }, 1e9)).toBe(false);
+    expect(stalledStartRestartDue({ ...base, anyTxid: true }, 1e9)).toBe(false);
+  });
+  test("restarts at most once", () => {
+    expect(stalledStartRestartDue({ ...base, restartsBefore: 1 }, 1e9)).toBe(false);
+  });
+});

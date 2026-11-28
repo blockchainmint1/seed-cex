@@ -154,3 +154,22 @@ export function unstartedTradeDue(
   if (!Number.isFinite(t.createdAtMs) || nowMs - t.createdAtMs < UNSTARTED_RETRY_AFTER_MS) return false;
   return t.retryClaimedAtMs == null || nowMs - t.retryClaimedAtMs >= UNSTARTED_RETRY_AFTER_MS;
 }
+
+/**
+ * QA-0020: a settlement that claimed the trade but stopped before any send step began
+ * (no leg claimed, no txid recorded anywhere) may be handed back to autosettle once, after
+ * STALLED_START_RESTART_AFTER_MS — well inside the 15-minute fill-approval life. A claimed leg
+ * or a recorded txid means coins may have gone out, so it is never restarted (30-min hold path).
+ */
+export const STALLED_START_RESTART_AFTER_MS = 2 * 60_000;
+export const STALLED_START_MAX_RESTARTS = 1;
+
+export function stalledStartRestartDue(
+  t: { startedAtMs: number; anyLegClaimed: boolean; anyTxid: boolean; restartsBefore: number },
+  nowMs: number,
+): boolean {
+  if (t.anyLegClaimed || t.anyTxid) return false;
+  if (t.restartsBefore >= STALLED_START_MAX_RESTARTS) return false;
+  if (!Number.isFinite(t.startedAtMs)) return false;
+  return nowMs - t.startedAtMs >= STALLED_START_RESTART_AFTER_MS;
+}

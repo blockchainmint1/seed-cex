@@ -117,7 +117,7 @@ async function hold(t: TradeRow, event: string, detail: Record<string, string | 
 async function advanceOne(t: TradeRow): Promise<string> {
   const { data: rows } = await supabaseAdmin
     .from("escrows")
-    .select("id, leg, release_txid, sent_at, sent_network, confirmed_at, updated_at, sent_raw, sent_from, sent_nonce, rebroadcast_at")
+    .select("id, leg, release_txid, sent_at, sent_network, confirmed_at, updated_at, sent_raw, sent_from, sent_nonce, rebroadcast_at, claimed_at")
     .eq("trade_id", t.id);
   const legs = (rows ?? []).map((r) => ({
     ...r,
@@ -129,6 +129,7 @@ async function advanceOne(t: TradeRow): Promise<string> {
   legs.sort((a, b) => Number(b.payer === t.taker_id) - Number(a.payer === t.taker_id));
 
   if (!legs.some((l) => l.sent)) {
+    if (await restartStalledStart(t, legs.some((l) => l.claimed_at != null))) return "restarted";
     if (Date.now() - Date.parse(t.settle_started_at) > NOTHING_SENT_AFTER_MS) {
       await hold(t, "settlement_stuck", { why: "nothing_sent" }, "settlement started but no payment went out. The team will check it.");
       return "stuck";
@@ -197,6 +198,39 @@ async function advanceOne(t: TradeRow): Promise<string> {
     return "settled";
   }
   return "waiting";
+}
+
+/**
+ * QA-0020: the worker stopped after claiming the trade but before any send step began.
+ * Release the claim (CAS on the same settle_started_at) and run autosettle again; reserved
+ * approvals are reused, so nothing is tapped or counted twice.
+ */
+async function restartStalledStart(t: TradeRow, anyLegClaimed: boolean): Promise<boolean> {
+  const { stalledStartRestartDue } = await import("./confirm-rules");
+  const [{ count: txids }, { count: restarts }] = await Promise.all([
+    supabaseAdmin.from("send_approvals").select("id", { count: "exact", head: true })
+      .eq("purpose", "trade_leg").eq("ref_id", t.id).not("txid", "is", null),
+    supabaseAdmin.from("trade_events").select("id", { count: "exact", head: true })
+      .eq("trade_id", t.id).eq("event", "settle_restarted"),
+  ]);
+  const due = stalledStartRestartDue({
+    startedAtMs: Date.parse(t.settle_started_at), anyLegClaimed, anyTxid: (txids ?? 0) > 0, restartsBefore: restarts ?? 0,
+  }, Date.now());
+  if (!due) return false;
+  const { data: released } = await supabaseAdmin.from("trades").update({ settle_started_at: null })
+    .eq("id", t.id).eq("status", "matched").eq("settle_started_at", t.settle_started_at).select("id");
+  if (!released?.length) return false;
+  await supabaseAdmin.from("trade_events").insert({
+    trade_id: t.id, actor_id: null, event: "settle_restarted",
+    detail: { stalledMs: Date.now() - Date.parse(t.settle_started_at) },
+  });
+  try {
+    const { autoSettleTrades } = await import("@/lib/autosettle.server");
+    await autoSettleTrades([t.id]);
+  } catch (e) {
+    console.error("[settle-restart]", t.id, e instanceof Error ? e.message : e);
+  }
+  return true;
 }
 
 /** Resend the exact signed send once. Returns what the leg now counts as. */
