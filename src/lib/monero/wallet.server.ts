@@ -6,7 +6,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { scReduce } from "@/lib/pockets/monero";
-import { previewFromDescribe, previewProblem, samePreview, watchStartHeight, watchWalletName } from "./rules";
+import { estimatedChainHeight, previewFromDescribe, previewProblem, samePreview, watchStartHeight, watchWalletName } from "./rules";
 import { MoneroRpcError, moneroRpc, moneroServerReady, moneroSignerReady, throwawayPassword, walletPassword, walletRpc } from "./rpc.server";
 
 const LEASE_SECONDS = 90;
@@ -63,14 +63,14 @@ async function register(row: Row): Promise<void> {
     try { return bytesToHex(view); } finally { view.fill(0); }
   });
   // Scan from the member's FIRST link (relinks keep the same pocket), never from block 0: a scan from
-  // genesis can't finish inside a job run. If the node's height is unknown, stop and retry later.
+  // genesis can't finish inside a job run. Height comes from the clock (audit MW2). If it's unknown, stop and retry later.
   const { data: first } = await supabaseAdmin.from("hme_links").select("created_at").eq("user_id", row.user_id)
     .order("created_at", { ascending: true }).limit(1).maybeSingle();
   const linkedAt = new Date(first?.created_at ?? link.created_at).getTime();
   let start = row.restore_height;
   if (start == null) {
-    const { height } = await walletRpc<{ height: number }>("get_height");
-    start = watchStartHeight(height, linkedAt, Date.now());
+    const now = Date.now();
+    start = watchStartHeight(estimatedChainHeight(now), linkedAt, now);
     if (start == null) throw new Error("Monero node height unknown; will retry");
   }
   try {

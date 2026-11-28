@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { displayBalance, isMoneroAddress, moneroConfigured, previewFromDescribe, previewProblem, restoreHeight, unitsToXmr, watchStartHeight, watchWalletName, xmrToUnits, XMR_MAX_FEE } from "./rules";
+import { estimatedChainHeight, GATEWAY_WALLET_NAME, displayBalance, isMoneroAddress, moneroConfigured, previewFromDescribe, previewProblem, restoreHeight, unitsToXmr, watchStartHeight, watchWalletName, xmrToUnits, XMR_MAX_FEE } from "./rules";
 
 const A = "4A4meFan68GQTKM2GJemCwBkfbVP2UsH2ZLPxWKquxhF93ruBpNL3PjSQzkKWFX5ELS8P4MKc4DVqb5sDFuswXJFCRuGsea";
 
@@ -76,5 +76,22 @@ d2("audit Y1", () => {
     const b = pfd({ desc: [{ ...base, recipients: [{ address: "evil", amount: 5 }], unlock_time: 0 }] })!;
     e2(samePreview(a, a)).toBe(true);
     e2(samePreview(a, b)).toBe(false);
+  });
+});
+
+describe("audit MW1/MW2", () => {
+  const A = "44AFFq5kSiGBoZ4NMDwYtN18obc8AemS33DBLWs3H7otXft3XjrpDtQGv7SqSsaBYBb98uNbr2VBBEt7f2wfn3RVGQBEP3A";
+  test("rebuilt wallet names fit the gateway rule and differ from the original", () => {
+    expect(watchWalletName(A)).toMatch(GATEWAY_WALLET_NAME);
+    expect(watchWalletName(A, 2)).toMatch(GATEWAY_WALLET_NAME);
+    expect(watchWalletName(A, 2)).not.toBe(watchWalletName(A));
+    expect(`${watchWalletName(A)}-r2`).not.toMatch(GATEWAY_WALLET_NAME);
+  });
+  test("height estimate comes from the clock and errs below the real tip", () => {
+    // Real tip observed 2026-11-28: ~3,816,394 (node fully synced).
+    const est = estimatedChainHeight(Date.UTC(2026, 10, 28, 19, 0))!;
+    expect(est).toBeLessThan(3_830_000);
+    expect(est).toBeGreaterThan(3_700_000);
+    expect(estimatedChainHeight(0)).toBeNull();
   });
 });

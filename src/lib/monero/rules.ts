@@ -28,8 +28,30 @@ export function unitsToXmr(u: bigint | number | string): number {
 }
 
 /** Wallet file name on the Monero server for a pocket address — never the address itself. */
-export function watchWalletName(address: string): string {
-  return `seeds-${bytesToHex(sha256(utf8ToBytes(`xmr-watch:${address}`))).slice(0, 32)}`;
+export function watchWalletName(address: string, generation = 0): string {
+  // A rebuilt wallet (generation > 0) gets a fresh name of the same shape: the gateway only allows
+  // seeds-<32 hex> (audit MW1). Migration SQL computes the same name with sha256().
+  const seed = generation > 0 ? `xmr-watch:${address}:${generation}` : `xmr-watch:${address}`;
+  return `seeds-${bytesToHex(sha256(utf8ToBytes(seed))).slice(0, 32)}`;
+}
+
+/** The gateway's rule for watch-wallet file names (infra/monero/proxy.py). */
+export const GATEWAY_WALLET_NAME = /^seeds-[0-9a-f]{32}$/;
+
+/** Monero's own restore-from-date anchor (v16 fork) and safety margin, as monero-wallet-cli uses. */
+export const XMR_ANCHOR_HEIGHT = 2_689_608;
+export const XMR_ANCHOR_TIME = 1_656_629_118;
+export const XMR_ESTIMATE_MARGIN = 33_600;
+
+/**
+ * Chain height estimated from the clock, never from wallet-rpc get_height (that is the open
+ * wallet's scanned height, audit MW2). Errs low: too low only costs scan time, never coins.
+ */
+export function estimatedChainHeight(nowMs: number): number | null {
+  if (!Number.isFinite(nowMs)) return null;
+  const blocks = Math.floor((nowMs / 1000 - XMR_ANCHOR_TIME) / XMR_BLOCK_SECONDS);
+  if (blocks <= 0) return null;
+  return XMR_ANCHOR_HEIGHT + blocks - XMR_ESTIMATE_MARGIN;
 }
 
 /** Block height to start scanning from: the link date minus a buffer, never below 0. */
