@@ -153,7 +153,9 @@ export async function authenticate(
     };
   }
 
-  void supabaseAdmin.from("api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", key.id);
+  // QA-0021: the query builder only runs when awaited; a failed stamp must not refuse the request.
+  const { error: stampError } = await supabaseAdmin.from("api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", key.id);
+  if (stampError) console.error("api key last_used_at update failed");
 
   return { ok: true, caller: { userId: key.user_id, keyId: key.key_id, scopes, params } };
 }
