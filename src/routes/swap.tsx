@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/site/LocalTime";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -500,7 +501,7 @@ function SwapPage() {
               <h2 className="font-mono text-[11px] tracking-[0.2em] uppercase">Network status</h2>
               <span className="flex items-center gap-1 font-mono text-[10px] text-muted-foreground">
                 <Clock className="h-3 w-3" />
-                {new Date(status.generatedAt).toLocaleTimeString("en-US", { hour12: false })}
+                <LocalTime value={status.generatedAt} options={{ hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }} />
               </span>
             </div>
             <div className="max-h-[40rem] overflow-y-auto">

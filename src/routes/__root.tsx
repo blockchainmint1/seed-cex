@@ -165,6 +165,24 @@ function RootComponent() {
     return () => sub.subscription.unsubscribe();
   }, [router, queryClient]);
 
+  // After a new version is published, an open tab can ask for page files that
+  // no longer exist ("Importing a module script failed"). Reload once to pick up
+  // the new version instead of leaving a broken page; never loop.
+  useEffect(() => {
+    const onPreloadError = (e: Event) => {
+      try {
+        const key = "seeds-chunk-reload";
+        const last = Number(sessionStorage.getItem(key) ?? 0);
+        if (Date.now() - last < 60_000) return;
+        sessionStorage.setItem(key, String(Date.now()));
+        e.preventDefault();
+        window.location.reload();
+      } catch { /* storage blocked: leave the page as is */ }
+    };
+    window.addEventListener("vite:preloadError", onPreloadError);
+    return () => window.removeEventListener("vite:preloadError", onPreloadError);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <div className="flex min-h-screen flex-col bg-background">

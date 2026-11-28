@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/site/LocalTime";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -68,7 +69,7 @@ function PayPage() {
         {data.cls && <Row k="Dates" v={data.cls.dates} />}
         {data.cls?.time && <Row k="Time" v={data.cls.time} />}
         <Row k="Amount" v={<strong className="text-base">${data.amount} USD</strong>} />
-        <Row k="Link works until" v={new Date(data.expiresAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} />
+        <Row k="Link works until" v={<LocalTime value={data.expiresAt} options={{ month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }} />} />
       </dl>
       {paid && (
         <div className="mt-5 rounded-2xl border border-warning/40 bg-warning/5 p-4" role="status">

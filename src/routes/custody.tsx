@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/site/LocalTime";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { getCustodySnapshot } from "@/lib/custody.functions";
 import { getNodeStatus } from "@/lib/rpc.functions";
@@ -49,11 +50,7 @@ type NodeCard = {
 
 
 function fmt(ts: string | null) {
-  if (!ts) return "—";
-  return new Date(ts).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  return <LocalTime value={ts} options={{ dateStyle: "medium", timeStyle: "short" }} />;
 }
 
 function Custody() {
@@ -126,7 +123,7 @@ function Custody() {
             </div>
             <dl className="space-y-1.5 font-mono text-xs">
               {[
-                ["Tip", n.blocks !== null ? `#${n.blocks.toLocaleString()}` : "—"],
+                ["Tip", n.blocks !== null ? `#${n.blocks.toLocaleString("en-US")}` : "—"],
                 ["Peers", n.connections !== null ? String(n.connections) : "—"],
                 [
                   "Mempool",
