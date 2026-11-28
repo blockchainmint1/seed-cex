@@ -92,9 +92,18 @@ describe("fees, reserves and uncertain sends", () => {
     expect(tonExpired(1000, 12, 12, 1030)).toBe(false);
   });
   test("Sui only expires beyond the signed epoch, not during it", () => {
-    expect(suiExpired("42", "42")).toBe(false);
-    expect(suiExpired("42", "43")).toBe(true);
-    expect(suiExpired("42", "unknown")).toBe(false);
+    expect(suiExpired("42", "42", "1000", 601000)).toBe(false);
+    expect(suiExpired("42", "43", "1000", 601000)).toBe(true);
+    expect(suiExpired("42", "unknown", "1000", 601000)).toBe(false);
+  });
+  test("Sui waits the full ten minutes after an epoch boundary", () => {
+    expect(suiExpired("42", "43", "1000", 600999)).toBe(false);
+    expect(suiExpired("42", "43", "1000", 601000)).toBe(true);
+  });
+  test("Sui missing, invalid or future epoch start keeps the send waiting", () => {
+    for (const start of [undefined, "unknown", "0", "9007199254740993", "700000"])
+      expect(suiExpired("42", "43", start, 601000)).toBe(false);
+    expect(suiExpired("42", "43", "1000", NaN)).toBe(false);
   });
   test("interrupted sends adopt recorded ids after ten minutes without re-signing", () => {
     expect(edSigningRecovery("recorded-id", 1000, 601000)).toBeNull();

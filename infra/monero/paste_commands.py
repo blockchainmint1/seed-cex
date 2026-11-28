@@ -90,6 +90,32 @@ bash "$bundle/install.sh" {role} {host} {cert} {key}
     return _block(role, "INSTALL", body)
 
 
+def ram_command_for(role: str) -> str:
+    """Existing hosts: RAM-only proxy requests, no wallet/config/credential changes."""
+    role = _role(role)
+    body = f"""set -euo pipefail
+test "$(grep '^MONERO_ROLE=' /etc/seeds-monero/proxy.env)" = 'MONERO_ROLE={role}'
+test -f /etc/systemd/system/seeds-monero-proxy.service
+uid=$(id -u seeds-monero-proxy)
+gid=$(id -g seeds-monero-proxy)
+install -d -m 755 /etc/systemd/system/seeds-monero-proxy.service.d
+cat > /etc/systemd/system/seeds-monero-proxy.service.d/ram-requests.conf <<SEEDS_RAM_UNIT
+[Service]
+PrivateTmp=true
+TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=64M,mode=0700,uid=$uid,gid=$gid
+SEEDS_RAM_UNIT
+systemctl daemon-reload
+systemctl restart seeds-monero-proxy
+systemctl is-active --quiet seeds-monero-proxy
+pid=$(systemctl show seeds-monero-proxy -p MainPID --value)
+test "$pid" -gt 0
+test "$(nsenter -t "$pid" -m -- findmnt -n -o FSTYPE --target /tmp)" = tmpfs
+nsenter -t "$pid" -m -- runuser -u seeds-monero-proxy -- test -w /tmp
+printf '{role}: active; private request storage verified in RAM.\\n'
+"""
+    return _block(role, "RAM", body)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -104,10 +130,14 @@ if __name__ == "__main__":
     install.add_argument("host")
     install.add_argument("--cert", required=True)
     install.add_argument("--key", required=True)
+    ram = commands.add_parser("ram", help="RAM-only proxy requests on an installed host")
+    ram.add_argument("role", choices=ROLES)
     args = parser.parse_args()
     if args.command == "bootstrap":
         print(command_for(args.role), end="")
     elif args.command == "cert":
         print(cert_command_for(args.role, args.host, args.email), end="")
+    elif args.command == "ram":
+        print(ram_command_for(args.role), end="")
     else:
         print(install_command_for(args.role, args.host, args.cert, args.key), end="")

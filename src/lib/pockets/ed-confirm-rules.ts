@@ -48,8 +48,12 @@ export function tonExpired(expiresAt: number, signedSeqno: number, liveSeqno: nu
   // W5 seqno=0 has 0xffffffff validity, regardless of the requested two-minute timeout.
   return signedSeqno > 0 && Number.isSafeInteger(signedSeqno) && liveSeqno === signedSeqno && stellarExpired(expiresAt, syncedAt);
 }
-export function suiExpired(expiresEpoch: string, currentEpoch: string): boolean {
-  return /^\d+$/.test(expiresEpoch) && /^\d+$/.test(currentEpoch) && BigInt(currentEpoch) > BigInt(expiresEpoch);
+export function suiExpired(expiresEpoch: string, currentEpoch: string, epochStartTimestampMs: string | undefined, nowMs: number): boolean {
+  // EG1: late indexing at an epoch boundary must not release a landed payment for retry.
+  if (!/^\d+$/.test(expiresEpoch) || !/^\d+$/.test(currentEpoch) || !epochStartTimestampMs || !/^\d+$/.test(epochStartTimestampMs)) return false;
+  const start = Number(epochStartTimestampMs);
+  return Number.isSafeInteger(start) && start > 0 && Number.isSafeInteger(nowMs)
+    && nowMs >= start + 600_000 && BigInt(currentEpoch) > BigInt(expiresEpoch);
 }
 export function suiPaid(changes: { address: string; coinType: string; amount: string }[] | undefined, to: string, units: bigint): boolean {
   return changes?.filter((c) => c.address === to && /^(0x0*2)::sui::SUI$/.test(c.coinType)).reduce((n, c) => n + BigInt(c.amount), 0n) === units;

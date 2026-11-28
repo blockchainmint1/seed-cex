@@ -203,7 +203,7 @@ export async function edTxStatus(chain: EdChain, txid: string, to: string, units
     const client = suiClient();
     // Audit EF1: epoch first, then the transaction, so a not-found comes from a node at least that fresh.
     const canExpire = meta?.['chain'] === chain && typeof meta['expiresEpoch'] === "string";
-    const epochBefore = canExpire ? (await client.getCurrentSystemState({ signal: AbortSignal.timeout(12_000) })).systemState.epoch : null;
+    const stateBefore = canExpire ? (await client.getCurrentSystemState({ signal: AbortSignal.timeout(12_000) })).systemState : null;
     try {
       const r = await client.getTransaction({ digest: txid, include: { balanceChanges: true }, signal: AbortSignal.timeout(12_000) });
       const tx = r.Transaction ?? r.FailedTransaction;
@@ -213,8 +213,9 @@ export async function edTxStatus(chain: EdChain, txid: string, to: string, units
       return { success: tx.status.success, confirmations: 1 };
     } catch (e) {
       if (!(e instanceof TransactionError) || e.reason !== "notFound" || e.digest !== txid) throw e;
-      if (!canExpire || epochBefore == null) return null;
-      return suiExpired(meta!['expiresEpoch'] as string, epochBefore) ? { success: false, confirmations: 0, expired: true } : null;
+      const expiresEpoch = meta?.['expiresEpoch'];
+      if (!canExpire || !stateBefore || typeof expiresEpoch !== "string") return null;
+      return suiExpired(expiresEpoch, stateBefore.epoch, stateBefore.epochStartTimestampMs, Date.now()) ? { success: false, confirmations: 0, expired: true } : null;
     }
   }
   // TON's wallet can accept an external message but skip its outgoing action (W5 +2 mode).

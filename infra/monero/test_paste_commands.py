@@ -2,7 +2,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from paste_commands import cert_command_for, command_for, install_command_for
+from paste_commands import cert_command_for, command_for, install_command_for, ram_command_for
 
 WATCH_HOST = "node-xmr.honest.money"
 SIGNER_HOST = "sign-xmr.honest.money"
@@ -98,6 +98,26 @@ class PasteCommandsTests(unittest.TestCase):
                         lambda r: install_command_for(r, WATCH_HOST, WATCH_CERT, WATCH_KEY)):
             with self.assertRaises(ValueError):
                 builder("watch; echo unsafe")
+
+    def test_ram_blocks_parse_and_verify_the_running_mount(self):
+        for role in ("watch", "signer"):
+            block = ram_command_for(role)
+            self.check_block(block, f"SEEDS_MONERO_{role.upper()}_RAM")
+            self.assertIn(f"'MONERO_ROLE={role}'", block)
+            self.assertIn('findmnt -n -o FSTYPE --target /tmp)', block)
+            self.assertIn('runuser -u seeds-monero-proxy -- test -w /tmp', block)
+            self.assertIn('systemctl restart seeds-monero-proxy', block)
+
+    def test_proxy_request_storage_is_private_ram_owned_by_service_user(self):
+        install = Path(__file__).with_name("install.sh").read_text()
+        proxy_unit = install.split('cat > /etc/systemd/system/seeds-monero-proxy.service <<EOF\n', 1)[1].split('\nEOF', 1)[0]
+        self.assertIn('TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=64M,mode=0700,uid=$(id -u seeds-monero-proxy),gid=$(id -g seeds-monero-proxy)', proxy_unit)
+        for role in ("watch", "signer"):
+            self.assertIn('TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=64M,mode=0700,uid=$uid,gid=$gid', ram_command_for(role))
+
+    def test_ram_block_refuses_invalid_role(self):
+        with self.assertRaises(ValueError):
+            ram_command_for("signer; exit 0")
 
 
 if __name__ == "__main__":
