@@ -353,7 +353,7 @@ export const checkMyP2pPockets = createServerFn({ method: "GET" })
       (offers ?? []).map(async (o) => {
         const a = perAsset[o.asset];
         if (!a) return;
-        const verified = Math.max(0, (a.balance ?? 0) - a.locked);
+        const verified = Math.max(0, Number(((a.balance ?? 0) - a.locked).toFixed(8))); // QA-0019: whole coin units, no float tail
         const [price] = await Promise.all([
           effectivePrice(o).catch(() => 0),
           db.from("p2p_offers").update({ verified_balance: verified, verified_at: now }).eq("id", o.id),

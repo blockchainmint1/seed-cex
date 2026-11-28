@@ -97,7 +97,7 @@ export function OfferList({ data: d }: { data: Data }) {
                 {o.side === "sell" && !o.checking ? <div className={`flex items-center gap-1 font-mono text-[11px] ${o.verified > 0 ? "text-primary" : "text-destructive"}`}>
                   <BadgeCheck className="h-3 w-3 shrink-0" />
                   {o.verified > 0
-                    ? `${o.verified} ${o.asset} verified & available in your HME trading pocket`
+                    ? `${Number(o.verified.toFixed(8))} ${o.asset} verified & available in your HME trading pocket`
                     : o.pocketBlocker
                       ? `Not live yet: ${o.pocketBlocker}`
                       : `No ${o.asset} in your HME trading pocket yet — deposit some from Account → Balances`}

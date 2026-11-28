@@ -89,7 +89,7 @@ export async function refreshOffer(offerId: string) {
     pocketStatus(offer.seller_id, offer.asset as P2pAsset, { display: true }),
     setAsideAmount(offer.seller_id, offer.asset).catch(() => Infinity),
   ]);
-  const available = Math.max(0, (bal ?? 0) - locked);
+  const available = Math.max(0, Number(((bal ?? 0) - locked).toFixed(8))); // QA-0019
   await supabaseAdmin
     .from("p2p_offers")
     .update({ verified_balance: available, verified_at: new Date().toISOString() })
