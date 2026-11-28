@@ -13,6 +13,7 @@
 import { isKeyKind, keyThing, relinkStep, type KeyKind, type SignInKind } from "@/lib/account/sign-in-kind";
 import { edSendBlocker } from "@/lib/pockets/ed-send-rules";
 import { tronUsdtBlocker } from "@/lib/pockets/tron-usdt";
+import { moneroBlocker } from "@/lib/monero/rules";
 
 /** An emailed code lasts 10 minutes, allows 5 wrong tries, and at most 5 are sent per hour. */
 export const EMAIL_CODE_TTL_MS = 10 * 60_000;
@@ -77,6 +78,10 @@ export type LinkLike = { mode: string; hasKey: boolean; address: string | null }
 export function sendBlocker(p: { link: LinkLike; tester: boolean; frozen: boolean; symbol: string; networkLabel: string; kind?: SignInKind; pocket?: string }): string | null {
   if (p.symbol === "USDT" && (p.pocket === "TRX" || p.networkLabel === "TRON")) {
     const gate = tronUsdtBlocker(p.tester);
+    if (gate) return gate;
+  }
+  if (p.symbol === "XMR" || p.pocket === "XMR") {
+    const gate = moneroBlocker(p.tester);
     if (gate) return gate;
   }
   // Gate by the pocket too, so a token on a new chain (USD₮ on TON) follows that chain's stage.

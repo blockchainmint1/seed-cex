@@ -143,3 +143,17 @@ export function samePreview(a: TransferPreview, b: TransferPreview): boolean {
     && (a.unlockTime ?? 0n) === (b.unlockTime ?? 0n) && a.destinations.length === b.destinations.length
     && a.destinations.every((d, i) => d.address === b.destinations[i]!.address && d.amount === b.destinations[i]!.amount);
 }
+
+/**
+ * Monero rollout stage (audit XM1). review = closed to everyone; testers = beta testers and
+ * admins only; open = members. Checked at deposits, withdrawals, P2P and inside sendMonero.
+ * Bobby, Nov 28 2026: testers only until his funded test passes.
+ */
+export type MoneroStage = "review" | "testers" | "open";
+export function moneroStage(): MoneroStage { return "testers"; }
+export function moneroBlocker(tester = false, stage: MoneroStage = moneroStage()): string | null {
+  if (stage === "open" || (stage === "testers" && tester)) return null;
+  return stage === "review"
+    ? "Monero deposits, withdrawals and P2P are awaiting security review and a small live test."
+    : "Monero is open to beta testers first while live send tests are completed.";
+}

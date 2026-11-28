@@ -39,6 +39,10 @@ export async function pocketStatus(sellerId: string, asset: P2pAsset, opts: { di
   if (leg === "xmr") {
     const { moneroSignerReady } = await import("@/lib/monero/rpc.server");
     if (!moneroSignerReady()) return { balance: null, blocker: "Seeds' Monero signer isn't connected yet." };
+    const { moneroBlocker } = await import("@/lib/monero/rules");
+    const { isTesterUser } = await import("@/lib/ai/execute.server");
+    const gate = moneroBlocker(await isTesterUser(sellerId));
+    if (gate) return { balance: null, blocker: gate };
     const { requestWatch } = await import("@/lib/monero/wallet.server");
     await requestWatch(sellerId, s.link.id, s.address);
   }

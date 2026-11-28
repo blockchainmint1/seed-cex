@@ -152,6 +152,10 @@ export async function sendMonero(link: { id: string; ciphertext: string | null }
   if (!moneroSignerReady()) throw new Error("Seeds' Monero signer isn't connected yet. Nothing was sent.");
   const { data: w } = await supabaseAdmin.from("monero_wallets").select("link_id, user_id, address, wallet_name, restore_height, status, tries").eq("link_id", link.id).maybeSingle();
   if (!w || w.status !== "ready" || w.restore_height == null) throw new Error("Seeds hasn't finished reading your Monero pocket yet. Nothing was sent.");
+  const { moneroBlocker } = await import("./rules");
+  const { isTesterUser } = await import("@/lib/ai/execute.server");
+  const gate = moneroBlocker(await isTesterUser(w.user_id));
+  if (gate) throw new Error(`${gate} Nothing was sent.`);
   const row = w as Row;
   return withLease(`send:${link.id}`, async () => {
     await scan(row); // opens + refreshes the watch wallet

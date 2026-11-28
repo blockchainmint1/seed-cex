@@ -9,6 +9,9 @@ const CMC_URL = "https://pro-api.coinmarketcap.com/v1/cryptocurrency/quotes/late
 const TTL_MS = 60_000;
 // TON's CMC ticker has changed; ticker lookup can resolve an unrelated "Ton" stock.
 const TON_CMC_ID = 11419;
+// Monero by fixed CMC id (audit XM2) so a same-ticker token can never price XMR.
+const XMR_CMC_ID = 328;
+const BY_ID: Record<string, number> = { TON: TON_CMC_ID, XMR: XMR_CMC_ID };
 
 export type Quote = {
   symbol: string;
@@ -67,23 +70,25 @@ export async function fetchQuotes(symbols: string[]): Promise<QuoteSet> {
         return {};
       }
     };
-    const ordinary = symbols.filter((sym) => sym !== "TON");
+    const ordinary = symbols.filter((sym) => !(sym in BY_ID));
+    const ids = symbols.filter((sym) => sym in BY_ID).map((sym) => BY_ID[sym]);
     const [data, tonData] = await Promise.all([
       ordinary.length ? read(`symbol=${encodeURIComponent(ordinary.join(","))}`) : Promise.resolve<Record<string, any | any[]>>({}),
-      symbols.includes("TON") ? read(`id=${TON_CMC_ID}`) : Promise.resolve<Record<string, any | any[]>>({}),
+      ids.length ? read(`id=${ids.join(",")}`) : Promise.resolve<Record<string, any | any[]>>({}),
     ]);
 
     const quotes: Quote[] = [];
     for (const sym of symbols) {
-      const raw = sym === "TON" ? tonData[String(TON_CMC_ID)] : data[sym];
+      const fixedId = BY_ID[sym];
+      const raw = fixedId ? tonData[String(fixedId)] : data[sym];
       const entry = Array.isArray(raw) ? raw[0] : raw;
-      if (sym === "TON" && entry?.id !== TON_CMC_ID) continue;
+      if (fixedId && entry?.id !== fixedId) continue;
       const usd = entry?.quote?.USD;
       if (!entry || !usd) continue;
       const price = Number(usd.price);
       if (!Number.isFinite(price) || price <= 0) continue;
       quotes.push({
-        symbol: sym === "TON" ? "TON" : (entry.symbol ?? sym),
+        symbol: BY_ID[sym] ? sym : (entry.symbol ?? sym),
         name: entry.name ?? sym,
         price,
         change1h: usd.percent_change_1h ?? null,

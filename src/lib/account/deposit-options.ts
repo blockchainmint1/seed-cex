@@ -12,6 +12,7 @@
 import { POCKET_SPECS, type PocketCoin } from "@/lib/pockets/coins";
 import { edSendBlocker, edSendStage } from "@/lib/pockets/ed-send-rules";
 import { tronUsdtBlocker, tronUsdtStage } from "@/lib/pockets/tron-usdt";
+import { moneroBlocker, moneroStage } from "@/lib/monero/rules";
 import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
 
 export type EvmChain = "ethereum" | "base" | "bsc" | "zcu" | "pulsechain" | "hyperevm" | "avalanche";
@@ -167,6 +168,7 @@ export function depositState(
   // Review stays locked. At testers/open, the member's server-verified send blocker
   // below decides: an eligible tester can receive without opening a one-way deposit.
   if (net.token === "USDT_TRON" && tronUsdtStage() === "review") return { ok: false, reason: tronUsdtBlocker() ?? "USDT on TRON isn't ready for deposits." };
+  if (net.pocket === "XMR" && moneroStage() === "review") return { ok: false, reason: moneroBlocker() ?? "Monero isn't ready for deposits." };
   const newChain = edSendBlocker(net.pocket);
   if (newChain && edSendStage() === "review") return { ok: false, reason: newChain };
   if (!linked) return { ok: false, reason: "Link your HME Wallet trading pocket first — deposits go to that pocket." };

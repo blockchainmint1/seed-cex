@@ -608,3 +608,8 @@
 ## QA-0011 TSD deposit history (Nov 27)
 - [x] Reproduced missing confirmed TSD receipts: Omni history batches lacked the required node-wallet path. Fixed scoped reads and recovery backfills; recovered the reported 1.2 TSD trade delivery and 1.3 TSD plain deposit through the normal history checker. 1,748 tests passed; signed-in desktop/mobile history checked. No balances or sends changed.
 - [ ] Independent review and tester confirmation after release (blocked: auditor, release and tester).
+
+## Monero stage gate (audit XM1/XM2, Bobby Nov 28)
+- [x] Monero testers-only switch on deposits, withdrawals, P2P and the send itself
+- [x] XMR price by CMC id 328
+- [ ] Open Monero to members after Bobby's funded test (change moneroStage to "open") — waits on the test + audit
