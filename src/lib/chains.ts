@@ -26,7 +26,8 @@ export type LegId =
   | "hex"
   | "phex"
   | "hype"
-  | "avax";
+  | "avax"
+  | "xmr";
 
 /** HEX's contract: the same address on Ethereum and PulseChain, but two separate coins with their own prices. */
 export const HEX_CONTRACT = "0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39";
@@ -231,7 +232,7 @@ export const EXPIRY_PRESETS = [
 
 /* ---------------------------------- legs ---------------------------------- */
 
-export type LegKind = "utxo" | "omni" | "evm";
+export type LegKind = "utxo" | "omni" | "evm" | "xmr";
 
 export type LegDef = {
   id: LegId;
@@ -261,6 +262,7 @@ export const LEGS: Record<LegId, LegDef> = {
   phex: { id: "phex", symbol: "pHEX", kind: "evm", evmChains: ["pulsechain"] },
   hype: { id: "hype", symbol: "HYPE", kind: "evm", evmChains: ["hyperevm"], native: true },
   avax: { id: "avax", symbol: "AVAX", kind: "evm", evmChains: ["avalanche"], native: true },
+  xmr: { id: "xmr", symbol: "XMR", kind: "xmr" },
 };
 
 /** Every leg that settles as an Omni property on TEXITcoin. */
@@ -304,6 +306,9 @@ export type PairId =
   | "HYPE_TSD"
   | "AVAX_TSD";
 
+/** Coins with an exchange order-book pair. XMR is P2P-only, not an exchange escrow leg. */
+export type ExchangeLegId = Exclude<LegId, "xmr">;
+
 export type PairDef = {
   id: PairId;
   /** URL segment under /trade */
@@ -314,9 +319,9 @@ export type PairDef = {
   /** The asset the price is quoted in. */
   quote: string;
   /** Escrow leg that delivers the base asset. */
-  baseLeg: LegId;
+  baseLeg: ExchangeLegId;
   /** Escrow leg that delivers the quote asset. */
-  quoteLeg: LegId;
+  quoteLeg: ExchangeLegId;
   blurb: string;
   /** Both legs settle on the TEXITcoin chain. */
   native: boolean;

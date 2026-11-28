@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 
 const title = "P2P Marketplace — Buy crypto from real people | Seeds";
 const description =
-  "Buy TSD, TXC, BTC, USDC and USDT directly from verified sellers with Zelle, Venmo, Cash App, bank transfer or cash. Seller funds are verified on-chain.";
+  "Buy TSD, TXC, BTC, USDC, USDT and XMR directly from verified sellers with Zelle, Venmo, Cash App, bank transfer or cash. Seller funds are verified on-chain.";
 
 export const Route = createFileRoute("/p2p/")({
   staticData: { sitemap: true },

@@ -36,6 +36,12 @@ export async function pocketStatus(sellerId: string, asset: P2pAsset, opts: { di
   const leg = legFor(asset);
   const s = await pocketSender(sellerId, leg);
   if (!s.ok) return { balance: null, blocker: s.reason };
+  if (leg === "xmr") {
+    const { moneroSignerReady } = await import("@/lib/monero/rpc.server");
+    if (!moneroSignerReady()) return { balance: null, blocker: "Seeds' Monero signer isn't connected yet." };
+    const { requestWatch } = await import("@/lib/monero/wallet.server");
+    await requestWatch(sellerId, s.link.id, s.address);
+  }
   // Balance only: P2P reserves the coin itself; the actual send re-checks fees.
   const b = await pocketLegBalance(s.address, leg, 0, { balanceOnly: true, display: opts.display === true });
   return { balance: b.balance, blocker: b.balance === null ? (b.reason ?? "Couldn't read your pocket") : null };

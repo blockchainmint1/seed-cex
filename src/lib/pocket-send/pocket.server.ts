@@ -61,11 +61,12 @@ export async function pocketSender(userId: string, leg: LegId, use: PocketSendUs
   return { ok: true, link, pocket, address };
 }
 
-const LEGACY_COLUMN: Record<PocketId, "txc_address" | "isk_address" | "ltc_address" | "evm_address"> = {
+const LEGACY_COLUMN: Record<PocketId, "txc_address" | "isk_address" | "ltc_address" | "evm_address" | null> = {
   TXC: "txc_address",
   ISK: "isk_address",
   LTC: "ltc_address",
   EVM: "evm_address",
+  XMR: null, // Monero exists only on HME/coin/wallet links, never the legacy wallet row.
 };
 
 /**
@@ -78,6 +79,7 @@ export async function receiveAddress(userId: string, leg: LegId): Promise<string
   const fromLink = link?.addresses[pocket];
   if (fromLink) return fromLink;
   const col = LEGACY_COLUMN[pocket];
+  if (!col) return null;
   const { data } = await supabaseAdmin.from("wallets").select(col).eq("user_id", userId).maybeSingle();
   return ((data as Record<string, string | null> | null)?.[col] ?? null) || null;
 }
@@ -88,6 +90,10 @@ export async function validDestination(leg: LegId, to: string): Promise<boolean>
   if (def.kind === "evm") {
     const { isValidEvmAddress } = await import("@/lib/evm/tx.server");
     return isValidEvmAddress(to);
+  }
+  if (def.kind === "xmr") {
+    const { isMoneroAddress } = await import("@/lib/monero/rules");
+    return isMoneroAddress(to);
   }
   const { isValidUtxoAddress } = await import("@/lib/utxo/io.server");
   return isValidUtxoAddress((def.chain ?? "txc") as UtxoChainId, to);
@@ -133,6 +139,20 @@ export async function pocketLegBalance(address: string, leg: LegId, need = 0, op
       ]);
       if (!omni.online) return { balance: null, feeBalance: null, chain: null, reason: "The TEXITcoin node is not reachable" };
       return { balance: omni.balance, feeBalance: utxos ? Math.round(utxos.reduce((s, u) => s + u.amount, 0) * 1e8) / 1e8 : null, chain: null, reason: null };
+    }
+    if (def.kind === "xmr") {
+      const { data } = await supabaseAdmin.from("monero_wallets").select("link_id, status").eq("address", address).limit(1).maybeSingle();
+      if (data?.status !== "ready") return { balance: null, feeBalance: null, chain: null, reason: "Seeds hasn't finished reading your Monero pocket yet" };
+      if (opts.display) {
+        const { storedReading } = await import("@/lib/monero/wallet.server");
+        const reading = await storedReading(data.link_id);
+        return { balance: reading.balance, feeBalance: reading.balance, chain: null, reason: reading.balance === null ? "Couldn't read your Monero pocket" : null };
+      }
+      const { liveUnlocked } = await import("@/lib/monero/wallet.server");
+      const { unitsToXmr } = await import("@/lib/monero/rules");
+      const units = await liveUnlocked(data.link_id);
+      const balance = units === null ? null : unitsToXmr(units);
+      return { balance, feeBalance: balance, chain: null, reason: balance === null ? "Couldn't read your unlocked Monero balance" : null };
     }
     if (def.kind === "utxo") {
       const { loadUtxosFor, loadDisplayUtxosFor } = await import("@/lib/utxo/io.server");
@@ -244,6 +264,14 @@ export async function sendFromPocket(p: {
     if (p.record) await p.record(built.txid);
     const txid = await broadcastFor(chain, built.hex);
     return { txid: txid || built.txid, chain, from: p.from, raw: built.hex };
+  }
+
+  if (def.kind === "xmr") {
+    if (!p.record) throw new Error("A Monero transaction id must be recorded before broadcast. Nothing was sent.");
+    const { xmrToUnits } = await import("@/lib/monero/rules");
+    const { sendMonero } = await import("@/lib/monero/wallet.server");
+    const txid = await sendMonero(p.link, p.from, p.to, xmrToUnits(p.amount), p.record);
+    return { txid, chain: "xmr", from: p.from };
   }
 
   // EVM: pick the network that holds enough, then sign an EIP-1559 transfer.

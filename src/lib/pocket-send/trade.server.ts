@@ -3,7 +3,7 @@
  * settlement files whenever the payer has no old-style authorization.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getLeg, type LegId } from "@/lib/chains";
+import { getLeg, type ExchangeLegId, type LegId } from "@/lib/chains";
 import { assertDeliverer, claimLeg } from "@/lib/settle-guard.server";
 import { delivererOf, legAmount, legRole, receiverOf, type TradeShape } from "@/lib/leg-roles";
 import { coverProblem, pocketLegBalance, pocketSender, receiveAddress, sendFromPocket, validDestination } from "./pocket.server";
@@ -50,7 +50,7 @@ export async function previewPocketLeg(userId: string, tradeId: string, leg: Leg
   const role = legRole(t.pair, leg);
   const sender = delivererOf(t, role);
   const receiver = receiverOf(t, role);
-  const { data: escrow } = await supabaseAdmin.from("escrows").select("expected_amount").eq("trade_id", t.id).eq("leg", leg).maybeSingle();
+  const { data: escrow } = await supabaseAdmin.from("escrows").select("expected_amount").eq("trade_id", t.id).eq("leg", leg as ExchangeLegId).maybeSingle();
   const amount = legAmount(t, role, escrow?.expected_amount);
   const base: PocketLegPreview = {
     ready: false, reason: null, source: "pocket", fromAddress: null, toAddress: null, balance: null, feeBalance: null,
@@ -62,7 +62,7 @@ export async function previewPocketLeg(userId: string, tradeId: string, leg: Leg
   const [s, to, { data: ap }] = await Promise.all([
     pocketSender(sender, leg, "trade"),
     receiveAddress(receiver, leg),
-    supabaseAdmin.from("send_approvals").select("status").eq("purpose", "trade_leg").eq("ref_id", t.id).eq("leg", leg)
+    supabaseAdmin.from("send_approvals").select("status").eq("purpose", "trade_leg").eq("ref_id", t.id).eq("leg", leg as ExchangeLegId)
       .order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const ctx = { ...base, toAddress: to, approval: ap?.status ?? null };
@@ -100,7 +100,7 @@ async function preparePocketLeg(userId: string, tradeId: string, leg: LegId) {
   assertDeliverer(userId, sender, def.symbol);
 
   const { data: escrow } = await supabaseAdmin
-    .from("escrows").select("id, status, release_txid, expected_amount").eq("trade_id", t.id).eq("leg", leg).maybeSingle();
+    .from("escrows").select("id, status, release_txid, expected_amount").eq("trade_id", t.id).eq("leg", leg as ExchangeLegId).maybeSingle();
   if (!escrow) throw new Error(`${def.symbol} escrow leg not found`);
   if (escrow.release_txid && !escrow.release_txid.startsWith("sim-")) throw new Error(`The ${def.symbol} leg has already been broadcast`);
 

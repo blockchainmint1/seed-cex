@@ -1,12 +1,14 @@
 import type { LegId } from "@/lib/chains";
 
-/** Coins sellers can list. BTC settles as wBTC on TEXITcoin under the hood. */
+/** Coins sellers can list. BTC settles as wBTC on TEXITcoin; XMR is native Monero. */
 export const P2P_ASSETS = {
   TSD: { leg: "tsd" as LegId, family: "txc", name: "Texas Stable Dollar", decimals: 2 },
   TXC: { leg: "txc" as LegId, family: "txc", name: "TEXITcoin", decimals: 4 },
   BTC: { leg: "wbtc" as LegId, family: "txc", name: "Bitcoin", decimals: 8 },
   USDC: { leg: "usdc" as LegId, family: "evm", name: "USD Coin", decimals: 2 },
   USDT: { leg: "usdt" as LegId, family: "evm", name: "Tether", decimals: 2 },
+  // P2P reservation accounting uses 8 decimal places; the Monero signer still uses exact 12-decimal base units.
+  XMR: { leg: "xmr" as LegId, family: "xmr", name: "Monero", decimals: 8 },
 } as const;
 export type P2pAsset = keyof typeof P2P_ASSETS;
 

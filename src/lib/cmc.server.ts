@@ -31,7 +31,7 @@ export type QuoteSet = {
 };
 
 /** One shared symbol set — the quote cache is not keyed by symbols. */
-export const TRACKED = ["TXC", "USDC", "USDT", "ETH", "BNB", "BTC", "LTC", "DOGE", "BCH", "XRP", "TRX", "SOL", "ZEC", "XLM", "TON", "SUI"];
+export const TRACKED = ["TXC", "USDC", "USDT", "ETH", "BNB", "BTC", "LTC", "DOGE", "BCH", "XRP", "TRX", "SOL", "ZEC", "XMR", "XLM", "TON", "SUI"];
 
 let cache: { at: number; key: string; value: QuoteSet } | null = null;
 

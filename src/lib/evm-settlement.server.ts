@@ -8,7 +8,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertDeliverer, claimLeg, spendWithin } from "./settle-guard.server";
-import { getChain, getLeg, type ChainId, type LegId } from "@/lib/chains";
+import { getChain, getLeg, type ChainId, type ExchangeLegId, type LegId } from "@/lib/chains";
 import { decryptDelegatedKey } from "./delegation.server";
 import {
   estimateGas,
@@ -119,7 +119,7 @@ export async function previewEvmSettlement(
     .from("escrows")
     .select("expected_amount")
     .eq("trade_id", t.id)
-    .eq("leg", leg)
+    .eq("leg", leg as ExchangeLegId)
     .maybeSingle();
 
   const amount = legAmount(t, role, escrow?.expected_amount);
@@ -228,7 +228,7 @@ export async function settleEvmLeg(
     .from("escrows")
     .select("id, status, release_txid, expected_amount")
     .eq("trade_id", t.id)
-    .eq("leg", leg)
+    .eq("leg", leg as ExchangeLegId)
     .maybeSingle();
   if (!escrow) throw new Error(`${def.symbol} escrow leg not found`);
   if (escrow.release_txid && !escrow.release_txid.startsWith("sim-")) {
@@ -363,7 +363,7 @@ export async function watchEvmLeg(
     .from("escrows")
     .select("id, release_txid, confirmations")
     .eq("trade_id", t.id)
-    .eq("leg", leg)
+    .eq("leg", leg as ExchangeLegId)
     .maybeSingle();
   if (!escrow) throw new Error(`${def.symbol} escrow leg not found`);
 

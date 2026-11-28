@@ -211,6 +211,7 @@ export function legForCoin(symbol: string, network: string): LegId | null {
     if (def.kind === "evm" && def.evmChains?.some((c) => c === network)) return def.id;
     if (def.kind === "omni" && network === "txc-omni") return def.id;
     if (def.kind === "utxo" && def.chain === network) return def.id;
+    if (def.kind === "xmr" && network === "xmr") return def.id;
   }
   return null;
 }

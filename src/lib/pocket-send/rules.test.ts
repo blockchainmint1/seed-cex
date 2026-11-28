@@ -52,6 +52,7 @@ describe("who can send from a pocket", () => {
     expect(pocketForLeg("ltc")).toBe("LTC");
     expect(pocketForLeg("usdc")).toBe("EVM");
     expect(pocketForLeg("pls")).toBe("EVM");
+    expect(pocketForLeg("xmr")).toBe("XMR");
   });
 });
 

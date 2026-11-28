@@ -73,6 +73,7 @@ describe("which Seeds coin is it", () => {
     expect(legForCoin("TXC", "txc")).toBe("txc");
     expect(legForCoin("USDC", "bsc")).toBe("usdc");
     expect(legForCoin("pHEX", "pulsechain")).toBe("phex");
+    expect(legForCoin("XMR", "xmr")).toBe("xmr");
     expect(legForCoin("ETH", "base")).toBeNull();
   });
   test("USDC set aside shows on the network holding the most", () => {

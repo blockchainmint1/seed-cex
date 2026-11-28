@@ -1,5 +1,11 @@
 # Roadmap
 
+## Monero on P2P (Bobby, Nov 28)
+- [x] Add XMR to marketplace filters and listing forms with native-Monero receive addresses and reference pricing
+- [x] Connect XMR reservations, set-asides, cold-signed payout and the existing seller Telegram approval
+- [x] Run focused tests, typecheck and signed-in UI checks; 1,766 tests pass and XMR appears with its live reference price
+- [ ] Independent review, funded P2P trade test and publishing (blocked: auditor; no ad or payout attempted)
+
 ## Balances page: no button that doesn't work (Bobby, Nov 28)
 - [x] Remove the Monero row's Swap link (Seeds has no XMR swap route) and make a row's Swap link appear only when the swap form can plan that pair
 - [x] Stop offering actions a row's own screen would refuse: Zcash loses Deposit (one-way) and Withdraw (no signer); Monero keeps Deposit/Withdraw, loses Swap; the revoke note no longer dangles a swap phrase for a coin that can't swap
