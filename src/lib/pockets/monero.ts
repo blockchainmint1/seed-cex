@@ -64,6 +64,17 @@ export function moneroAddress(spendPub: Uint8Array, viewPub: Uint8Array): string
   return base58xmr.encode(out);
 }
 
+/** Ownership check for a raw or reduced spend key; wipe only our derived copies. */
+export function moneroAddressFromSeedKey(key32: Uint8Array): string {
+  const keys = moneroKeysFromSeedKey(key32);
+  try {
+    return moneroAddress(keys.spendPub, keys.viewPub);
+  } finally {
+    keys.spendSec.fill(0);
+    keys.viewSec.fill(0);
+  }
+}
+
 /** Primary (standard, mainnet) address → its two public keys; checksum verified. */
 export function parseMoneroAddress(address: string): { spendPub: Uint8Array; viewPub: Uint8Array } {
   const raw = base58xmr.decode(address);

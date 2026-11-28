@@ -1,10 +1,19 @@
 # Roadmap
 
+## Bobby's personal Monero test (Nov 28)
+- [ ] Explain recovery checks for Bobby's old Monero wallet and verify whether Seeds has an XMR buying route (old wallet check blocked: Bobby identifies wallet; never take recovery words or private keys)
+- [x] Verify both gateways connected after Bobby's confirmed /tmp and /var/tmp RAM checks; signed-in XMR deposit page shows watch wallet pending, no balance read yet
+- [x] Reproduce wrong secp256k1 XMR ownership check before wallet creation, fix both shared-key callers with Monero's two-public-key address helper, run 1,753 tests; existing job creates Bobby's view-only wallet and his signed-in deposit address reads back
+- [ ] Finish first historical scan and verify balance (blocked: ready wallet restore height 0, refresh timed out; no balance recorded and no deposit instructed)
+- [x] Verify no Seeds XMR buying route exists in current swap integrations; ask Bobby which old wallet/device held his XMR, never accept secret recovery material
+- [ ] Small owner-funded deposit and ten-block unlock (blocked: Bobby's outside XMR and transfer)
+- [ ] Small withdrawal with normal email, 2FA and Telegram approvals (blocked: auditor review of d21a481 and owner funds/destination)
+
 ## Approved MG1 / EG1 audit safeguards (Bobby, Nov 28)
 - [x] Prepare corrected private RAM-only Monero proxy mounts for /tmp and /var/tmp with PrivateTmp=false; prior PrivateTmp=true masked both hosts' intended RAM mount with ext4 (Bobby's Nov 28 evidence); revised blocks require exact mount and writability checks
 - [x] Require the full ten-minute Sui epoch-start margin before a missing expired send can fail; invalid epoch timing keeps waiting
 - [x] Run focused regression tests and prepare auditor handoff; 1,750 Bun tests and 21 Python tooling tests pass, preview build OK
-- [ ] Apply corrected Monero RAM commands to both hosts and verify explicit success output (blocked: Bobby runs revised commands; first commands did not verify RAM)
+- [x] Bobby applied corrected commands on both hosts; both /tmp and /var/tmp verified private writable RAM, and both gateways answered authenticated get_version after restart (18:34 UTC)
 - [ ] Independent review, small Monero deposit/withdrawal test and publishing (blocked: auditor and owner-approved funds)
 
 ## QA-0018 AI basket start failure (Bobby, Nov 27)
