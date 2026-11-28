@@ -77,8 +77,9 @@ MemorySwapMax=0
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
-PrivateTmp=true
+PrivateTmp=false
 TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=64M,mode=0700,uid=$(id -u seeds-monero-proxy),gid=$(id -g seeds-monero-proxy)
+TemporaryFileSystem=/var/tmp:rw,nosuid,nodev,noexec,size=16M,mode=0700,uid=$(id -u seeds-monero-proxy),gid=$(id -g seeds-monero-proxy)
 IPAddressDeny=any
 IPAddressAllow=localhost
 StandardOutput=null

@@ -104,16 +104,25 @@ class PasteCommandsTests(unittest.TestCase):
             block = ram_command_for(role)
             self.check_block(block, f"SEEDS_MONERO_{role.upper()}_RAM")
             self.assertIn(f"'MONERO_ROLE={role}'", block)
-            self.assertIn('findmnt -n -o FSTYPE --target /tmp)', block)
-            self.assertIn('runuser -u seeds-monero-proxy -- test -w /tmp', block)
+            self.assertIn('findmnt -n -o TARGET,FSTYPE --target "$path")', block)
+            self.assertIn('runuser -u seeds-monero-proxy -- test -w "$path"', block)
+            self.assertIn('for path in /tmp /var/tmp;', block)
+            self.assertIn('STOP: %s is not its own RAM mount', block)
             self.assertIn('systemctl restart seeds-monero-proxy', block)
 
     def test_proxy_request_storage_is_private_ram_owned_by_service_user(self):
         install = Path(__file__).with_name("install.sh").read_text()
         proxy_unit = install.split('cat > /etc/systemd/system/seeds-monero-proxy.service <<EOF\n', 1)[1].split('\nEOF', 1)[0]
         self.assertIn('TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=64M,mode=0700,uid=$(id -u seeds-monero-proxy),gid=$(id -g seeds-monero-proxy)', proxy_unit)
+        self.assertIn('TemporaryFileSystem=/var/tmp:rw,nosuid,nodev,noexec,size=16M,mode=0700,uid=$(id -u seeds-monero-proxy),gid=$(id -g seeds-monero-proxy)', proxy_unit)
+        self.assertIn('PrivateTmp=false', proxy_unit)
+        self.assertNotIn('PrivateTmp=true', proxy_unit)
         for role in ("watch", "signer"):
-            self.assertIn('TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=64M,mode=0700,uid=$uid,gid=$gid', ram_command_for(role))
+            block = ram_command_for(role)
+            self.assertIn('TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=64M,mode=0700,uid=$uid,gid=$gid', block)
+            self.assertIn('TemporaryFileSystem=/var/tmp:rw,nosuid,nodev,noexec,size=16M,mode=0700,uid=$uid,gid=$gid', block)
+            self.assertIn('PrivateTmp=false\nTemporaryFileSystem=\n', block)
+            self.assertNotIn('PrivateTmp=true', block)
 
     def test_ram_block_refuses_invalid_role(self):
         with self.assertRaises(ValueError):

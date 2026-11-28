@@ -1,10 +1,10 @@
 # Roadmap
 
 ## Approved MG1 / EG1 audit safeguards (Bobby, Nov 28)
-- [x] Add private RAM-only Monero proxy request storage for new and installed hosts; both role-checked paste blocks syntax-tested and verify running tmpfs/writability
+- [x] Prepare corrected private RAM-only Monero proxy mounts for /tmp and /var/tmp with PrivateTmp=false; prior PrivateTmp=true masked both hosts' intended RAM mount with ext4 (Bobby's Nov 28 evidence); revised blocks require exact mount and writability checks
 - [x] Require the full ten-minute Sui epoch-start margin before a missing expired send can fail; invalid epoch timing keeps waiting
 - [x] Run focused regression tests and prepare auditor handoff; 1,750 Bun tests and 21 Python tooling tests pass, preview build OK
-- [ ] Apply Monero RAM commands to both hosts and verify output (blocked: Bobby runs the commands)
+- [ ] Apply corrected Monero RAM commands to both hosts and verify explicit success output (blocked: Bobby runs revised commands; first commands did not verify RAM)
 - [ ] Independent review, small Monero deposit/withdrawal test and publishing (blocked: auditor and owner-approved funds)
 
 ## QA-0018 AI basket start failure (Bobby, Nov 27)

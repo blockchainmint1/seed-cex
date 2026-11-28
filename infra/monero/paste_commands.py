@@ -101,16 +101,29 @@ gid=$(id -g seeds-monero-proxy)
 install -d -m 755 /etc/systemd/system/seeds-monero-proxy.service.d
 cat > /etc/systemd/system/seeds-monero-proxy.service.d/ram-requests.conf <<SEEDS_RAM_UNIT
 [Service]
-PrivateTmp=true
+PrivateTmp=false
+TemporaryFileSystem=
 TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=64M,mode=0700,uid=$uid,gid=$gid
+TemporaryFileSystem=/var/tmp:rw,nosuid,nodev,noexec,size=16M,mode=0700,uid=$uid,gid=$gid
 SEEDS_RAM_UNIT
 systemctl daemon-reload
 systemctl restart seeds-monero-proxy
 systemctl is-active --quiet seeds-monero-proxy
 pid=$(systemctl show seeds-monero-proxy -p MainPID --value)
 test "$pid" -gt 0
-test "$(nsenter -t "$pid" -m -- findmnt -n -o FSTYPE --target /tmp)" = tmpfs
-nsenter -t "$pid" -m -- runuser -u seeds-monero-proxy -- test -w /tmp
+for path in /tmp /var/tmp; do
+  actual=$(nsenter -t "$pid" -m -- findmnt -n -o TARGET,FSTYPE --target "$path")
+  read -r target kind <<< "$actual"
+  if [[ "$target" != "$path" || "$kind" != tmpfs ]]; then
+    printf 'STOP: %s is not its own RAM mount (%s). Do not use the signer.\\n' "$path" "$actual" >&2
+    exit 1
+  fi
+  if ! nsenter -t "$pid" -m -- runuser -u seeds-monero-proxy -- test -w "$path"; then
+    printf 'STOP: gateway cannot write %s. Do not use the signer.\\n' "$path" >&2
+    exit 1
+  fi
+  printf '%s: private RAM mount verified and writable.\\n' "$path"
+done
 printf '{role}: active; private request storage verified in RAM.\\n'
 """
     return _block(role, "RAM", body)
