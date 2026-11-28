@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { defaultPlan } from "./plan";
-import { buyNowTsd, canBuyNow, coinsWaiting, planWaitingInTsd } from "./start-now";
+import { buyNowTsd, canBuyNow, coinsWaiting, planWaitingInTsd, realTargets } from "./start-now";
+import type { PlanSettings } from "./plan";
 
 const btcPlan = { ...defaultPlan, mode: "basket" as const, coins: ["bitcoin"], weights: {}, exitMA: 50, reserve: 0 };
 
@@ -29,5 +30,23 @@ describe("when Seeds offers Buy now anyway", () => {
     const mom = { ...btcPlan, mode: "momentum" as const };
     expect(planWaitingInTsd(mom, {})).toBe(true);
     expect(canBuyNow(mom, {})).toBe(false);
+  });
+});
+
+describe("realTargets (QA-0022)", () => {
+  const s = { mode: "basket", coins: ["btc", "eth", "xrp", "sol", "trx"], weights: { btc: 20, eth: 20, xrp: 20, sol: 20, trx: 20 } } as unknown as PlanSettings;
+  const drifted = { btc: 0.199, eth: 0.197, trx: 0.198, xrp: 0.203, sol: 0.204, tsd: 0 };
+  test("nothing bought yet: buys at the set 20% shares, not drifted paper shares", () => {
+    const t = realTargets(s, drifted, true);
+    for (const c of s.coins) expect(t[c]).toBeCloseTo(0.2, 6);
+  });
+  test("after real buys: follows the plan's current shares", () => {
+    expect(realTargets(s, drifted, false)).toEqual(drifted);
+  });
+  test("a coin the plan is waiting on stays in TSD", () => {
+    const t = realTargets(s, { btc: 0.5, tsd: 0.5 }, true);
+    expect(t["eth"]).toBeUndefined();
+    expect(t["btc"]).toBeCloseTo(0.2, 6);
+    expect(t["tsd"]).toBeCloseTo(0.8, 6);
   });
 });

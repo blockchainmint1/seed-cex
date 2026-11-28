@@ -33,3 +33,24 @@ export function buyNowTsd(settings: PlanSettings, commitTsd: number, current: Re
   const share = coinsWaiting(settings, current).reduce((a, id) => a + (base[id] ?? 0) * invest, 0);
   return Math.floor(commitTsd * share * 100) / 100;
 }
+
+/**
+ * Shares the real buys follow (QA-0022). Before anything is bought for real, a basket
+ * plan buys at the shares the owner set (basketTargets), not the paper plan's shares that
+ * drifted with price on coins the owner never held. Coins the plan is waiting on stay in TSD.
+ */
+export function realTargets(settings: PlanSettings, current: Record<string, number> | null | undefined, nothingBoughtYet: boolean): Record<string, number> {
+  const cur = current ?? {};
+  if (settings.mode !== "basket" || !nothingBoughtYet) return cur;
+  const invest = 1 - (settings.reserve ?? 0) / 100;
+  const base = basketTargets(settings);
+  const out: Record<string, number> = {};
+  let used = 0;
+  for (const [id, w] of Object.entries(base)) {
+    if ((cur[id] ?? 0) < 0.001) continue;
+    out[id] = w * invest;
+    used += w * invest;
+  }
+  out["tsd"] = Math.max(0, 1 - used);
+  return out;
+}

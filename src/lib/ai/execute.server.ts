@@ -19,7 +19,7 @@ import {
   parseAiButton, planRealMoves, realBuyingBlocker, type DoneMove, type Ledger, type MoveSide,
 } from "./execute-rules";
 import { decisionKind, decisionMessage, type DecisionButton, type DecisionKind, type DecisionRow } from "./decision-message";
-import { buyNowTsd, canBuyNow, coinsWaiting, planWaitingInTsd } from "./start-now";
+import { buyNowTsd, canBuyNow, coinsWaiting, planWaitingInTsd, realTargets } from "./start-now";
 import type { PlanSettings } from "./plan";
 import { currentAiMessage, interruptedStartDecision, planSwapAmount, runAiStart } from "./start-recovery";
 
@@ -141,10 +141,10 @@ export async function prepareRealMoves(checkId: string, opts: { ask?: boolean; a
   if (blocker) return none(blocker);
 
   const sug = (check.suggestion ?? {}) as { moves?: unknown[]; current?: Record<string, number> };
-  const targets = sug.current ?? {};
   const ledger = await planLedger(plan);
   const { count: doneCount } = await db.from("ai_plan_moves").select("id", { count: "exact", head: true }).eq("plan_id", plan.id).eq("status", "done");
   const settings = plan.settings as unknown as PlanSettings;
+  const targets = realTargets(settings, sug.current, !doneCount);
   const coins = [...new Set([...Object.keys(targets), ...Object.keys(ledger.units), ...settings.coins])].filter((c) => c !== "tsd");
   const prices = await latestPrices(coins);
   const planned = planRealMoves({
