@@ -247,6 +247,8 @@ export async function evmTxLookupEach(
   return { answers, confirmations, success };
 }
 
+const BSC_MIN_FEE = 1_000_000_000n;
+
 export type EvmFees = { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint };
 
 /**
@@ -263,7 +265,15 @@ export async function suggestFees(chain: ChainId): Promise<EvmFees | null> {
 
   if (block?.baseFeePerGas) {
     const base = BigInt(block.baseFeePerGas);
-    return { maxFeePerGas: base * 2n + tip, maxPriorityFeePerGas: tip };
+    const fees = { maxFeePerGas: base * 2n + tip, maxPriorityFeePerGas: tip };
+    // Audit BN1: BSC reports a zero base fee, so a low tip answer would be
+    // underpriced. Floor BSC at max(eth_gasPrice, 1 gwei).
+    if (chain === "bsc" && fees.maxFeePerGas < BSC_MIN_FEE) {
+      const gp = await rpc<string>(chain, "eth_gasPrice", []);
+      const floor = gp && BigInt(gp) > BSC_MIN_FEE ? BigInt(gp) : BSC_MIN_FEE;
+      return { maxFeePerGas: floor, maxPriorityFeePerGas: floor };
+    }
+    return fees;
   }
 
   const gasPrice = await rpc<string>(chain, "eth_gasPrice", []);
