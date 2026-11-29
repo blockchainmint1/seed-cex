@@ -3,20 +3,22 @@
 ## Banner upload error visibility (Bobby, Nov 29)
 - [x] Show upload failures beside the uploader, separate from save errors; include filename and actual dimensions for size mismatches
 - [x] Supplied JPG passes browser normalization (600 × 600 static PNG, 499,780 bytes); wrong-size file reports filename and actual size; 9 existing tests pass, preview build OK
-- [ ] Signed-in uploader visual/read-back check (blocked: owner's fresh authenticator unlock); publish only after independent review
+- [ ] Signed-in uploader visual/read-back check (blocked: owner's fresh authenticator unlock)
+- [x] Independent review of c5a6890: cleared to publish with the banner feature
 
 ## Public-read privacy audit PR1–PR3 (Bobby approved, Nov 29)
 - [x] Restrict public seller profile columns: payment details and saved replies stay server-only
 - [x] Block anonymous order/trade identity reads; signed-in members read only their own rows, preserve deployed public price queries
 - [x] Verify live anonymous denials, own-row isolation (owner reads 14 orders/5 trades, other-member queries return zero), public book and member Activity/P2P/markets; prepare auditor handoff
-- [ ] Independent re-review (blocked: auditor; database restrictions already protect the live site)
+- [x] Independent re-review of 6646e83: PR1–PR3 closed, all readers checked, cleared to publish
 
 ## Ad banner uploads and creator specifications (Bobby, Nov 29)
 - [x] Add admin-only upload, replace/remove artwork and previews for all five existing placements; preserve text-only ads
 - [x] Add shared exact dimensions, ratios, limits and downloadable creator brief in Admin → Marketing → Ads and /about/ads
 - [x] Verify creator download, all five image renderers and image normalization, phone layout, locked-admin upload refusal and unattached-image 404; 19 focused tests pass; prepare auditor handoff
 - [ ] Complete admin upload/save/read-back (blocked: Bobby's fresh authenticator unlock; protection not bypassed)
-- [ ] Publish banner uploads (blocked: independent security review)
+- [x] Independent review of 6e4ee44 and c5a6890: cleared to publish; AD1 unattached-file cleanup, AD2 metadata/CRC limits and AD3 30-second cache recorded as non-blocking Info items
+- [ ] Publish privacy fixes, banner uploads and upload errors (blocked: Bobby's explicit publish request; independent review cleared all three commits)
 
 ## Monero on P2P (Bobby, Nov 28)
 - [x] Add XMR to marketplace filters and listing forms with native-Monero receive addresses and reference pricing
