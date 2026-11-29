@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
   public: {
     Tables: {
       account_email_codes: {
@@ -72,6 +67,195 @@ export type Database = {
             columns: ["ad_id"]
             isOneToOne: false
             referencedRelation: "ad_placements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ad_intake_assets: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          filename: string
+          height: number
+          id: string
+          input_bytes: number
+          output_bytes: number
+          path: string
+          sha256: string
+          spot: string
+          uploaded_by: string
+          width: number
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          filename: string
+          height: number
+          id: string
+          input_bytes: number
+          output_bytes: number
+          path: string
+          sha256: string
+          spot: string
+          uploaded_by: string
+          width: number
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          filename?: string
+          height?: number
+          id?: string
+          input_bytes?: number
+          output_bytes?: number
+          path?: string
+          sha256?: string
+          spot?: string
+          uploaded_by?: string
+          width?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_intake_assets_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "ad_intake_campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ad_intake_campaigns: {
+        Row: {
+          advertiser_kind: string
+          advertiser_name: string
+          campaign_label: string
+          created_at: string
+          created_by: string
+          eligibility_evidence: string
+          id: string
+          listed_coin_slug: string | null
+          payload: Json
+          recipient_id: string
+          review_note: string
+          revision: number
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          advertiser_kind: string
+          advertiser_name: string
+          campaign_label: string
+          created_at?: string
+          created_by: string
+          eligibility_evidence: string
+          id?: string
+          listed_coin_slug?: string | null
+          payload?: Json
+          recipient_id: string
+          review_note?: string
+          revision?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          advertiser_kind?: string
+          advertiser_name?: string
+          campaign_label?: string
+          created_at?: string
+          created_by?: string
+          eligibility_evidence?: string
+          id?: string
+          listed_coin_slug?: string | null
+          payload?: Json
+          recipient_id?: string
+          review_note?: string
+          revision?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ad_intake_events: {
+        Row: {
+          action: string
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          id: string
+          note: string
+          revision: number
+          snapshot: Json
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          campaign_id: string
+          created_at?: string
+          id?: string
+          note?: string
+          revision: number
+          snapshot?: Json
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          note?: string
+          revision?: number
+          snapshot?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_intake_events_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "ad_intake_campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ad_intake_invites: {
+        Row: {
+          accepted_at: string | null
+          campaign_id: string
+          created_at: string
+          created_by: string
+          expires_at: string
+          id: string
+          recipient_id: string
+          revoked_at: string | null
+          token_hash: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          campaign_id: string
+          created_at?: string
+          created_by: string
+          expires_at: string
+          id?: string
+          recipient_id: string
+          revoked_at?: string | null
+          token_hash: string
+        }
+        Update: {
+          accepted_at?: string | null
+          campaign_id?: string
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          id?: string
+          recipient_id?: string
+          revoked_at?: string | null
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_intake_invites_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: true
+            referencedRelation: "ad_intake_campaigns"
             referencedColumns: ["id"]
           },
         ]
@@ -5661,6 +5845,58 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ad_intake_accept: {
+        Args: { _hash: string; _user: string }
+        Returns: string
+      }
+      ad_intake_access: {
+        Args: { _campaign: string; _user: string }
+        Returns: boolean
+      }
+      ad_intake_asset_add: {
+        Args: {
+          _campaign: string
+          _height: number
+          _id: string
+          _input: number
+          _name: string
+          _output: number
+          _path: string
+          _sha: string
+          _spot: string
+          _user: string
+          _width: number
+        }
+        Returns: string
+      }
+      ad_intake_create: {
+        Args: {
+          _coin: string
+          _creator: string
+          _evidence: string
+          _expiry: string
+          _hash: string
+          _id: string
+          _invite: string
+          _kind: string
+          _label: string
+          _name: string
+          _recipient: string
+        }
+        Returns: string
+      }
+      ad_intake_mutate: {
+        Args: {
+          _action: string
+          _actor: string
+          _admin: boolean
+          _id: string
+          _note: string
+          _payload: Json
+          _revision: number
+        }
+        Returns: number
+      }
       ad_stat_bump: { Args: { _ad: string; _kind: string }; Returns: undefined }
       admin_account_stats: {
         Args: { _ids: string[] }
@@ -6300,3 +6536,4 @@ export const Constants = {
     },
   },
 } as const
+

@@ -1,10 +1,12 @@
 import { CREATIVE_MAX_BYTES, CREATIVE_SPECS } from "./creative-rules";
 import type { AdSpot } from "./ad-rules";
+import { inspectSource } from "./source-image";
 
-/** Browser-only decode/re-encode removes source metadata and any animation. */
+/** Browser-only decode/re-encode removes metadata; animation is rejected first. */
 export async function normalizeCreative(file: File, spot: AdSpot): Promise<Blob> {
   if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) throw new Error("Choose a PNG, JPG or WebP image.");
   if (file.size > CREATIVE_MAX_BYTES) throw new Error("Choose a file that is 2 MB or smaller.");
+  inspectSource(new Uint8Array(await file.arrayBuffer()), spot);
   const url = URL.createObjectURL(file);
   try {
     const img = new Image(); img.src = url;

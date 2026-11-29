@@ -1,3 +1,19 @@
+# Advertiser portal — draft review
+
+## Phase 1
+- [x] Private campaign invitations, advertiser drafts, scoped artwork uploads and actual placement previews
+- [x] Marketing review, revisions, permission evidence and immutable audit trail
+- [x] 48 focused Bun tests; expiry/revocation/wrong-account/direct-write checks; all five desktop/mobile images loaded with no phone overflow; auditor handoff
+- [x] Full invite → save → PNG/JPG/WebP upload → submit → change request → resubmit → approve, with genuine TOTP verification on separate example reviewer
+- [ ] Independent audit and Bobby approval; do not publish or accept this draft
+
+## Phase 2 — deferred
+- [ ] Capacity/conflict scheduling into existing live placements, own-campaign aggregate reports
+- [ ] Internal quote/currency/billing/payment confirmation, activation/pause/cancellation; no checkout
+- [ ] Hosting-runtime image decoder verification after independent review (local preview verified; nothing published)
+
+<details><summary>Earlier Seeds work (unchanged)</summary>
+
 # Roadmap
 
 ## Banner upload error visibility (Bobby, Nov 29)
@@ -639,3 +655,5 @@
 ## Bugs page cleanup + closed bugs (Bobby, Nov 28)
 - [x] Tidy /admin/bugs, add Closed section
 - [x] QA-0020: auto-restart trades stopped before anything was sent
+
+</details>

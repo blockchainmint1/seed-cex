@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AdvertiseInvitationRouteImport } from './routes/advertise-invitation'
 import { Route as ApiDocsRouteImport } from './routes/api-docs'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BrandRouteImport } from './routes/brand'
@@ -39,6 +40,7 @@ import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } fr
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedActivityRouteImport } from './routes/_authenticated/activity'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedAdvertiseRouteImport } from './routes/_authenticated/advertise'
 import { Route as AuthenticatedApiKeysRouteImport } from './routes/_authenticated/api-keys'
 import { Route as AuthenticatedFeedbackRouteImport } from './routes/_authenticated/feedback'
 import { Route as AuthenticatedTradesRouteImport } from './routes/_authenticated/trades'
@@ -103,6 +105,7 @@ import { Route as AuthenticatedAdminPlanRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin.settings'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as AuthenticatedAdminVideosRouteImport } from './routes/_authenticated/admin.videos'
+import { Route as AuthenticatedAdvertiseCampaignIdRouteImport } from './routes/_authenticated/advertise_.$campaignId'
 import { Route as AuthenticatedLoansIdRouteImport } from './routes/_authenticated/loans.$id'
 import { Route as AuthenticatedP2pDashboardRouteImport } from './routes/_authenticated/p2p.dashboard'
 import { Route as AuthenticatedP2pJuryRouteImport } from './routes/_authenticated/p2p.jury'
@@ -123,6 +126,7 @@ import { Route as AuthenticatedAdminBugsRefRouteImport } from './routes/_authent
 import { Route as AuthenticatedAdminBugsErrorsRouteImport } from './routes/_authenticated/admin.bugs.errors'
 import { Route as AuthenticatedAdminMarketingIndexRouteImport } from './routes/_authenticated/admin.marketing.index'
 import { Route as AuthenticatedAdminMarketingAdsRouteImport } from './routes/_authenticated/admin.marketing.ads'
+import { Route as AuthenticatedAdminMarketingSubmissionsRouteImport } from './routes/_authenticated/admin.marketing.submissions'
 import { Route as AuthenticatedAdminMarketingVideosRouteImport } from './routes/_authenticated/admin.marketing.videos'
 import { Route as AuthenticatedAdminPlanLbtcRouteImport } from './routes/_authenticated/admin.plan_.lbtc'
 import { Route as AuthenticatedP2pTradeIdRouteImport } from './routes/_authenticated/p2p.trade.$id'
@@ -179,6 +183,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdvertiseInvitationRoute = AdvertiseInvitationRouteImport.update({
+  id: '/advertise-invitation',
+  path: '/advertise-invitation',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiDocsRoute = ApiDocsRouteImport.update({
@@ -320,6 +329,11 @@ const AuthenticatedActivityRoute = AuthenticatedActivityRouteImport.update({
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAdvertiseRoute = AuthenticatedAdvertiseRouteImport.update({
+  id: '/advertise',
+  path: '/advertise',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedApiKeysRoute = AuthenticatedApiKeysRouteImport.update({
@@ -659,6 +673,12 @@ const AuthenticatedAdminVideosRoute =
     path: '/videos',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdvertiseCampaignIdRoute =
+  AuthenticatedAdvertiseCampaignIdRouteImport.update({
+    id: '/advertise_/$campaignId',
+    path: '/advertise/$campaignId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedLoansIdRoute = AuthenticatedLoansIdRouteImport.update({
   id: '/loans/$id',
   path: '/loans/$id',
@@ -769,6 +789,12 @@ const AuthenticatedAdminMarketingAdsRoute =
   AuthenticatedAdminMarketingAdsRouteImport.update({
     id: '/ads',
     path: '/ads',
+    getParentRoute: () => AuthenticatedAdminMarketingRoute,
+  } as any)
+const AuthenticatedAdminMarketingSubmissionsRoute =
+  AuthenticatedAdminMarketingSubmissionsRouteImport.update({
+    id: '/submissions',
+    path: '/submissions',
     getParentRoute: () => AuthenticatedAdminMarketingRoute,
   } as any)
 const AuthenticatedAdminMarketingVideosRoute =
@@ -1032,6 +1058,7 @@ const ApiPublicV1TickerPriceRoute = ApiPublicV1TickerPriceRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/advertise-invitation': typeof AdvertiseInvitationRoute
   '/api-docs': typeof ApiDocsRoute
   '/auth': typeof AuthRoute
   '/brand': typeof BrandRoute
@@ -1060,6 +1087,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AuthenticatedAccountRouteWithChildren
   '/activity': typeof AuthenticatedActivityRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/advertise': typeof AuthenticatedAdvertiseRoute
   '/api-keys': typeof AuthenticatedApiKeysRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/trades': typeof AuthenticatedTradesRoute
@@ -1122,6 +1150,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/videos': typeof AuthenticatedAdminVideosRoute
+  '/advertise/$campaignId': typeof AuthenticatedAdvertiseCampaignIdRoute
   '/loans/$id': typeof AuthenticatedLoansIdRoute
   '/p2p/dashboard': typeof AuthenticatedP2pDashboardRoute
   '/p2p/jury': typeof AuthenticatedP2pJuryRoute
@@ -1140,6 +1169,7 @@ export interface FileRoutesByFullPath {
   '/admin/bugs/$ref': typeof AuthenticatedAdminBugsRefRoute
   '/admin/bugs/errors': typeof AuthenticatedAdminBugsErrorsRoute
   '/admin/marketing/ads': typeof AuthenticatedAdminMarketingAdsRoute
+  '/admin/marketing/submissions': typeof AuthenticatedAdminMarketingSubmissionsRoute
   '/admin/marketing/videos': typeof AuthenticatedAdminMarketingVideosRoute
   '/admin/plan/lbtc': typeof AuthenticatedAdminPlanLbtcRoute
   '/p2p/trade/$id': typeof AuthenticatedP2pTradeIdRoute
@@ -1195,6 +1225,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/advertise-invitation': typeof AdvertiseInvitationRoute
   '/api-docs': typeof ApiDocsRoute
   '/auth': typeof AuthRoute
   '/brand': typeof BrandRoute
@@ -1221,6 +1252,7 @@ export interface FileRoutesByTo {
   '/tsd': typeof TsdRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/activity': typeof AuthenticatedActivityRoute
+  '/advertise': typeof AuthenticatedAdvertiseRoute
   '/api-keys': typeof AuthenticatedApiKeysRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/trades': typeof AuthenticatedTradesRoute
@@ -1280,6 +1312,7 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/videos': typeof AuthenticatedAdminVideosRoute
+  '/advertise/$campaignId': typeof AuthenticatedAdvertiseCampaignIdRoute
   '/loans/$id': typeof AuthenticatedLoansIdRoute
   '/p2p/dashboard': typeof AuthenticatedP2pDashboardRoute
   '/p2p/jury': typeof AuthenticatedP2pJuryRoute
@@ -1298,6 +1331,7 @@ export interface FileRoutesByTo {
   '/admin/bugs/$ref': typeof AuthenticatedAdminBugsRefRoute
   '/admin/bugs/errors': typeof AuthenticatedAdminBugsErrorsRoute
   '/admin/marketing/ads': typeof AuthenticatedAdminMarketingAdsRoute
+  '/admin/marketing/submissions': typeof AuthenticatedAdminMarketingSubmissionsRoute
   '/admin/marketing/videos': typeof AuthenticatedAdminMarketingVideosRoute
   '/admin/plan/lbtc': typeof AuthenticatedAdminPlanLbtcRoute
   '/p2p/trade/$id': typeof AuthenticatedP2pTradeIdRoute
@@ -1355,6 +1389,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/advertise-invitation': typeof AdvertiseInvitationRoute
   '/api-docs': typeof ApiDocsRoute
   '/auth': typeof AuthRoute
   '/brand': typeof BrandRoute
@@ -1383,6 +1418,7 @@ export interface FileRoutesById {
   '/_authenticated/account': typeof AuthenticatedAccountRouteWithChildren
   '/_authenticated/activity': typeof AuthenticatedActivityRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/_authenticated/advertise': typeof AuthenticatedAdvertiseRoute
   '/_authenticated/api-keys': typeof AuthenticatedApiKeysRoute
   '/_authenticated/feedback': typeof AuthenticatedFeedbackRoute
   '/_authenticated/trades': typeof AuthenticatedTradesRoute
@@ -1445,6 +1481,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/admin/videos': typeof AuthenticatedAdminVideosRoute
+  '/_authenticated/advertise_/$campaignId': typeof AuthenticatedAdvertiseCampaignIdRoute
   '/_authenticated/loans/$id': typeof AuthenticatedLoansIdRoute
   '/_authenticated/p2p/dashboard': typeof AuthenticatedP2pDashboardRoute
   '/_authenticated/p2p/jury': typeof AuthenticatedP2pJuryRoute
@@ -1463,6 +1500,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/bugs/$ref': typeof AuthenticatedAdminBugsRefRoute
   '/_authenticated/admin/bugs/errors': typeof AuthenticatedAdminBugsErrorsRoute
   '/_authenticated/admin/marketing/ads': typeof AuthenticatedAdminMarketingAdsRoute
+  '/_authenticated/admin/marketing/submissions': typeof AuthenticatedAdminMarketingSubmissionsRoute
   '/_authenticated/admin/marketing/videos': typeof AuthenticatedAdminMarketingVideosRoute
   '/_authenticated/admin/plan_/lbtc': typeof AuthenticatedAdminPlanLbtcRoute
   '/_authenticated/p2p/trade/$id': typeof AuthenticatedP2pTradeIdRoute
@@ -1520,6 +1558,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/advertise-invitation'
     | '/api-docs'
     | '/auth'
     | '/brand'
@@ -1548,6 +1587,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/activity'
     | '/admin'
+    | '/advertise'
     | '/api-keys'
     | '/feedback'
     | '/trades'
@@ -1610,6 +1650,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/users'
     | '/admin/videos'
+    | '/advertise/$campaignId'
     | '/loans/$id'
     | '/p2p/dashboard'
     | '/p2p/jury'
@@ -1628,6 +1669,7 @@ export interface FileRouteTypes {
     | '/admin/bugs/$ref'
     | '/admin/bugs/errors'
     | '/admin/marketing/ads'
+    | '/admin/marketing/submissions'
     | '/admin/marketing/videos'
     | '/admin/plan/lbtc'
     | '/p2p/trade/$id'
@@ -1683,6 +1725,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/advertise-invitation'
     | '/api-docs'
     | '/auth'
     | '/brand'
@@ -1709,6 +1752,7 @@ export interface FileRouteTypes {
     | '/tsd'
     | '/.well-known/oauth-protected-resource'
     | '/activity'
+    | '/advertise'
     | '/api-keys'
     | '/feedback'
     | '/trades'
@@ -1768,6 +1812,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/users'
     | '/admin/videos'
+    | '/advertise/$campaignId'
     | '/loans/$id'
     | '/p2p/dashboard'
     | '/p2p/jury'
@@ -1786,6 +1831,7 @@ export interface FileRouteTypes {
     | '/admin/bugs/$ref'
     | '/admin/bugs/errors'
     | '/admin/marketing/ads'
+    | '/admin/marketing/submissions'
     | '/admin/marketing/videos'
     | '/admin/plan/lbtc'
     | '/p2p/trade/$id'
@@ -1842,6 +1888,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/advertise-invitation'
     | '/api-docs'
     | '/auth'
     | '/brand'
@@ -1870,6 +1917,7 @@ export interface FileRouteTypes {
     | '/_authenticated/account'
     | '/_authenticated/activity'
     | '/_authenticated/admin'
+    | '/_authenticated/advertise'
     | '/_authenticated/api-keys'
     | '/_authenticated/feedback'
     | '/_authenticated/trades'
@@ -1932,6 +1980,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/settings'
     | '/_authenticated/admin/users'
     | '/_authenticated/admin/videos'
+    | '/_authenticated/advertise_/$campaignId'
     | '/_authenticated/loans/$id'
     | '/_authenticated/p2p/dashboard'
     | '/_authenticated/p2p/jury'
@@ -1950,6 +1999,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/bugs/$ref'
     | '/_authenticated/admin/bugs/errors'
     | '/_authenticated/admin/marketing/ads'
+    | '/_authenticated/admin/marketing/submissions'
     | '/_authenticated/admin/marketing/videos'
     | '/_authenticated/admin/plan_/lbtc'
     | '/_authenticated/p2p/trade/$id'
@@ -2007,6 +2057,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AdvertiseInvitationRoute: typeof AdvertiseInvitationRoute
   ApiDocsRoute: typeof ApiDocsRoute
   AuthRoute: typeof AuthRoute
   BrandRoute: typeof BrandRoute
@@ -2133,6 +2184,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/advertise-invitation': {
+      id: '/advertise-invitation'
+      path: '/advertise-invitation'
+      fullPath: '/advertise-invitation'
+      preLoaderRoute: typeof AdvertiseInvitationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api-docs': {
@@ -2329,6 +2387,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/advertise': {
+      id: '/_authenticated/advertise'
+      path: '/advertise'
+      fullPath: '/advertise'
+      preLoaderRoute: typeof AuthenticatedAdvertiseRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/api-keys': {
@@ -2779,6 +2844,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminVideosRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/advertise_/$campaignId': {
+      id: '/_authenticated/advertise_/$campaignId'
+      path: '/advertise/$campaignId'
+      fullPath: '/advertise/$campaignId'
+      preLoaderRoute: typeof AuthenticatedAdvertiseCampaignIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/loans/$id': {
       id: '/_authenticated/loans/$id'
       path: '/loans/$id'
@@ -2917,6 +2989,13 @@ declare module '@tanstack/react-router' {
       path: '/ads'
       fullPath: '/admin/marketing/ads'
       preLoaderRoute: typeof AuthenticatedAdminMarketingAdsRouteImport
+      parentRoute: typeof AuthenticatedAdminMarketingRoute
+    }
+    '/_authenticated/admin/marketing/submissions': {
+      id: '/_authenticated/admin/marketing/submissions'
+      path: '/submissions'
+      fullPath: '/admin/marketing/submissions'
+      preLoaderRoute: typeof AuthenticatedAdminMarketingSubmissionsRouteImport
       parentRoute: typeof AuthenticatedAdminMarketingRoute
     }
     '/_authenticated/admin/marketing/videos': {
@@ -3327,6 +3406,7 @@ const AuthenticatedAccountRouteWithChildren =
 
 interface AuthenticatedAdminMarketingRouteChildren {
   AuthenticatedAdminMarketingAdsRoute: typeof AuthenticatedAdminMarketingAdsRoute
+  AuthenticatedAdminMarketingSubmissionsRoute: typeof AuthenticatedAdminMarketingSubmissionsRoute
   AuthenticatedAdminMarketingVideosRoute: typeof AuthenticatedAdminMarketingVideosRoute
   AuthenticatedAdminMarketingIndexRoute: typeof AuthenticatedAdminMarketingIndexRoute
 }
@@ -3334,6 +3414,8 @@ interface AuthenticatedAdminMarketingRouteChildren {
 const AuthenticatedAdminMarketingRouteChildren: AuthenticatedAdminMarketingRouteChildren =
   {
     AuthenticatedAdminMarketingAdsRoute: AuthenticatedAdminMarketingAdsRoute,
+    AuthenticatedAdminMarketingSubmissionsRoute:
+      AuthenticatedAdminMarketingSubmissionsRoute,
     AuthenticatedAdminMarketingVideosRoute:
       AuthenticatedAdminMarketingVideosRoute,
     AuthenticatedAdminMarketingIndexRoute:
@@ -3397,11 +3479,13 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRouteWithChildren
   AuthenticatedActivityRoute: typeof AuthenticatedActivityRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
+  AuthenticatedAdvertiseRoute: typeof AuthenticatedAdvertiseRoute
   AuthenticatedApiKeysRoute: typeof AuthenticatedApiKeysRoute
   AuthenticatedFeedbackRoute: typeof AuthenticatedFeedbackRoute
   AuthenticatedTradesRoute: typeof AuthenticatedTradesRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
   AuthenticatedWelcomeRoute: typeof AuthenticatedWelcomeRoute
+  AuthenticatedAdvertiseCampaignIdRoute: typeof AuthenticatedAdvertiseCampaignIdRoute
   AuthenticatedLoansIdRoute: typeof AuthenticatedLoansIdRoute
   AuthenticatedP2pDashboardRoute: typeof AuthenticatedP2pDashboardRoute
   AuthenticatedP2pJuryRoute: typeof AuthenticatedP2pJuryRoute
@@ -3412,11 +3496,13 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRouteWithChildren,
   AuthenticatedActivityRoute: AuthenticatedActivityRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
+  AuthenticatedAdvertiseRoute: AuthenticatedAdvertiseRoute,
   AuthenticatedApiKeysRoute: AuthenticatedApiKeysRoute,
   AuthenticatedFeedbackRoute: AuthenticatedFeedbackRoute,
   AuthenticatedTradesRoute: AuthenticatedTradesRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
   AuthenticatedWelcomeRoute: AuthenticatedWelcomeRoute,
+  AuthenticatedAdvertiseCampaignIdRoute: AuthenticatedAdvertiseCampaignIdRoute,
   AuthenticatedLoansIdRoute: AuthenticatedLoansIdRoute,
   AuthenticatedP2pDashboardRoute: AuthenticatedP2pDashboardRoute,
   AuthenticatedP2pJuryRoute: AuthenticatedP2pJuryRoute,
@@ -3443,6 +3529,7 @@ const ApiPublicHmeLinkTradesRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AdvertiseInvitationRoute: AdvertiseInvitationRoute,
   ApiDocsRoute: ApiDocsRoute,
   AuthRoute: AuthRoute,
   BrandRoute: BrandRoute,

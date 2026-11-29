@@ -106,10 +106,11 @@ function AdsPolicy() {
           are part of the Honest Money Ecosystem, start with{" "}
           <Link to="/list" className={linkCls}>List on Seeds</Link>.
         </p>
+        <p>Already invited? <Link to="/advertise" className={linkCls}>Open your private advertiser workspace</Link>.</p>
       </Section>
       <Section id="artwork" n={8} title="Banner artwork specifications">
         <CreativeSpecs />
-        <p>Send the finished artwork and destination to the Seeds team. Only Seeds administrators upload and schedule ads; sending artwork does not book a placement.</p>
+        <p>Invited advertisers can submit private artwork for review. Only Seeds administrators control live artwork and scheduling; submitting artwork does not book a placement.</p>
       </Section>
     </DocLayout>
   );

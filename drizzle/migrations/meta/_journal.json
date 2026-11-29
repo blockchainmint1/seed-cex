@@ -911,6 +911,34 @@
       "when": 1795916678191,
       "tag": "0129_private_order_trade_identities",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1795924354628,
+      "tag": "0130_advertiser_private_intake",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1795924460618,
+      "tag": "0131_advertiser_intake_atomic_create_and_upload",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1795925066078,
+      "tag": "0132_advertiser_intake_explicit_privilege_boundary",
+      "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1795925158458,
+      "tag": "0133_advertiser_approval_invitation_guard",
+      "breakpoints": true
     }
   ]
 }

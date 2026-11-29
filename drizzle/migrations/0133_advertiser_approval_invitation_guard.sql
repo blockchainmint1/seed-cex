@@ -1,0 +1,3 @@
+CREATE FUNCTION public.ad_intake_approval_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN IF NEW.status='Approved' AND OLD.status<>'Approved' AND NOT public.ad_intake_access(NEW.id,NEW.recipient_id) THEN RAISE EXCEPTION 'Invitation no longer active'; END IF; RETURN NEW; END $$;
+REVOKE ALL ON FUNCTION public.ad_intake_approval_guard() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER intake_approval_invitation_guard BEFORE UPDATE ON public.ad_intake_campaigns FOR EACH ROW EXECUTE FUNCTION public.ad_intake_approval_guard();

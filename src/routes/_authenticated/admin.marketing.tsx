@@ -19,6 +19,7 @@ export const Route = createFileRoute("/_authenticated/admin/marketing")({
 const TABS = [
   { to: "/admin/marketing", label: "Coin recruiting", exact: true },
   { to: "/admin/marketing/ads", label: "Ads" },
+  { to: "/admin/marketing/submissions", label: "Advertiser review" },
   { to: "/admin/marketing/videos", label: "Coin videos" },
 ] as const;
 

@@ -46,10 +46,10 @@ export function creatorBrief(): string {
     ...AD_SPOTS.map((spot) => {
       const s = CREATIVE_SPECS[spot];
       return `${SPOT_INFO[spot].label}: ${s.width} × ${s.height} px (${s.ratio}). ${SPOT_INFO[spot].where}.`;
-    }), "", "Supply static PNG, JPG or WebP at the exact pixel dimensions above, maximum 2 MiB (2,097,152 bytes) per file. Seeds flattens uploads to a static PNG; the flattened file must also fit the limit.",
+    }), "", "Supply static PNG, JPG or WebP at the exact pixel dimensions above, maximum 2 MiB (2,097,152 bytes) per input and normalized PNG. Animation is rejected before normalization. Use 8-bit RGB/sRGB; export without custom embedded color profiles.",
     "RGB / sRGB. No animation, SVG, video, scripts, tracking pixels or external image URLs.",
     "Keep logos and essential artwork at least 5% in from each edge. Artwork scales down without cropping on phones; wide banners need minimal, large text. Supply the headline and button words separately so they remain readable on small screens.",
     "Send advertiser name (80 characters max), headline (90), optional description (200), button words (30), destination (Seeds page or HTTPS), preferred placement, coin-page target if applicable, start/end dates, and written permission to use the artwork.",
-    "Seeds adds Sponsored and the advertiser name outside the artwork. Do not imitate trading controls or promise investment returns. Ecosystem projects and coins listed on Seeds only. Booking is handled by Seeds admins; creators do not get upload access.",
+    "Seeds adds Sponsored and the advertiser name outside the artwork. Do not imitate trading controls or promise investment returns. Ecosystem projects and coins listed on Seeds only. Invited creators submit private artwork for review; only Seeds admins control live advertising.",
   ].join("\n");
 }
