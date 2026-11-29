@@ -1,0 +1,1 @@
+CREATE POLICY "Banner files stay behind Seeds handlers" ON storage.objects AS RESTRICTIVE FOR ALL TO anon, authenticated USING (bucket_id <> 'seeds-creatives') WITH CHECK (bucket_id <> 'seeds-creatives');

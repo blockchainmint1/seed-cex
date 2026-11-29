@@ -883,6 +883,20 @@
       "when": 1795894323800,
       "tag": "0125_fix_monero_rebuild_wallet_name",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1795915964846,
+      "tag": "0126_ad_banner_public_column",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1795916095816,
+      "tag": "0127_private_creative_storage_guard",
+      "breakpoints": true
     }
   ]
 }

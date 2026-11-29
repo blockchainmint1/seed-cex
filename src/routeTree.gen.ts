@@ -130,6 +130,7 @@ import { Route as ApiPublicCmcIndexRouteImport } from './routes/api/public/cmc/i
 import { Route as ApiPublicCmcAssetsRouteImport } from './routes/api/public/cmc/assets'
 import { Route as ApiPublicCmcSummaryRouteImport } from './routes/api/public/cmc/summary'
 import { Route as ApiPublicCmcTickerRouteImport } from './routes/api/public/cmc/ticker'
+import { Route as ApiPublicCreativeFilenameRouteImport } from './routes/api/public/creative.$filename'
 import { Route as ApiPublicEmailUnsubscribeRouteImport } from './routes/api/public/email/unsubscribe'
 import { Route as ApiPublicEmailWeeklyRouteImport } from './routes/api/public/email/weekly'
 import { Route as ApiPublicHmeLinkRevokeRouteImport } from './routes/api/public/hme-link/revoke'
@@ -807,6 +808,12 @@ const ApiPublicCmcTickerRoute = ApiPublicCmcTickerRouteImport.update({
   path: '/api/public/cmc/ticker',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCreativeFilenameRoute =
+  ApiPublicCreativeFilenameRouteImport.update({
+    id: '/api/public/creative/$filename',
+    path: '/api/public/creative/$filename',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicEmailUnsubscribeRoute =
   ApiPublicEmailUnsubscribeRouteImport.update({
     id: '/api/public/email/unsubscribe',
@@ -1139,6 +1146,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cmc/assets': typeof ApiPublicCmcAssetsRoute
   '/api/public/cmc/summary': typeof ApiPublicCmcSummaryRoute
   '/api/public/cmc/ticker': typeof ApiPublicCmcTickerRoute
+  '/api/public/creative/$filename': typeof ApiPublicCreativeFilenameRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/email/weekly': typeof ApiPublicEmailWeeklyRoute
   '/api/public/hme-link/revoke': typeof ApiPublicHmeLinkRevokeRoute
@@ -1296,6 +1304,7 @@ export interface FileRoutesByTo {
   '/api/public/cmc/assets': typeof ApiPublicCmcAssetsRoute
   '/api/public/cmc/summary': typeof ApiPublicCmcSummaryRoute
   '/api/public/cmc/ticker': typeof ApiPublicCmcTickerRoute
+  '/api/public/creative/$filename': typeof ApiPublicCreativeFilenameRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/email/weekly': typeof ApiPublicEmailWeeklyRoute
   '/api/public/hme-link/revoke': typeof ApiPublicHmeLinkRevokeRoute
@@ -1460,6 +1469,7 @@ export interface FileRoutesById {
   '/api/public/cmc/assets': typeof ApiPublicCmcAssetsRoute
   '/api/public/cmc/summary': typeof ApiPublicCmcSummaryRoute
   '/api/public/cmc/ticker': typeof ApiPublicCmcTickerRoute
+  '/api/public/creative/$filename': typeof ApiPublicCreativeFilenameRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/email/weekly': typeof ApiPublicEmailWeeklyRoute
   '/api/public/hme-link/revoke': typeof ApiPublicHmeLinkRevokeRoute
@@ -1624,6 +1634,7 @@ export interface FileRouteTypes {
     | '/api/public/cmc/assets'
     | '/api/public/cmc/summary'
     | '/api/public/cmc/ticker'
+    | '/api/public/creative/$filename'
     | '/api/public/email/unsubscribe'
     | '/api/public/email/weekly'
     | '/api/public/hme-link/revoke'
@@ -1781,6 +1792,7 @@ export interface FileRouteTypes {
     | '/api/public/cmc/assets'
     | '/api/public/cmc/summary'
     | '/api/public/cmc/ticker'
+    | '/api/public/creative/$filename'
     | '/api/public/email/unsubscribe'
     | '/api/public/email/weekly'
     | '/api/public/hme-link/revoke'
@@ -1944,6 +1956,7 @@ export interface FileRouteTypes {
     | '/api/public/cmc/assets'
     | '/api/public/cmc/summary'
     | '/api/public/cmc/ticker'
+    | '/api/public/creative/$filename'
     | '/api/public/email/unsubscribe'
     | '/api/public/email/weekly'
     | '/api/public/hme-link/revoke'
@@ -2063,6 +2076,7 @@ export interface RootRouteChildren {
   ApiPublicCmcAssetsRoute: typeof ApiPublicCmcAssetsRoute
   ApiPublicCmcSummaryRoute: typeof ApiPublicCmcSummaryRoute
   ApiPublicCmcTickerRoute: typeof ApiPublicCmcTickerRoute
+  ApiPublicCreativeFilenameRoute: typeof ApiPublicCreativeFilenameRoute
   ApiPublicEmailUnsubscribeRoute: typeof ApiPublicEmailUnsubscribeRoute
   ApiPublicEmailWeeklyRoute: typeof ApiPublicEmailWeeklyRoute
   ApiPublicHmeLinkRevokeRoute: typeof ApiPublicHmeLinkRevokeRoute
@@ -2954,6 +2968,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCmcTickerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/creative/$filename': {
+      id: '/api/public/creative/$filename'
+      path: '/api/public/creative/$filename'
+      fullPath: '/api/public/creative/$filename'
+      preLoaderRoute: typeof ApiPublicCreativeFilenameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/email/unsubscribe': {
       id: '/api/public/email/unsubscribe'
       path: '/api/public/email/unsubscribe'
@@ -3492,6 +3513,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCmcAssetsRoute: ApiPublicCmcAssetsRoute,
   ApiPublicCmcSummaryRoute: ApiPublicCmcSummaryRoute,
   ApiPublicCmcTickerRoute: ApiPublicCmcTickerRoute,
+  ApiPublicCreativeFilenameRoute: ApiPublicCreativeFilenameRoute,
   ApiPublicEmailUnsubscribeRoute: ApiPublicEmailUnsubscribeRoute,
   ApiPublicEmailWeeklyRoute: ApiPublicEmailWeeklyRoute,
   ApiPublicHmeLinkRevokeRoute: ApiPublicHmeLinkRevokeRoute,

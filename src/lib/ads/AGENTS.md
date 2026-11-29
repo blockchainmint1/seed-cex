@@ -1,0 +1,6 @@
+# Advertising artwork
+
+- Keep dimensions, limits, PNG checks and creator-brief content in creative-rules.ts; renderer aspect classes and admin validation consume those definitions. Why: supplied artwork must match every placement without cropping or inconsistent specifications.
+- Uploads require requireAdmin (role plus fresh authenticator proof), normalize in the browser to static PNG, and validate bytes again server-side before writing immutable random paths in private seeds-creatives. No browser storage policies may allow access to that bucket. Why: uploaded artwork must not become an arbitrary-file or tracking-code surface.
+- Serve public artwork only after a matching running placement is found through the public column-limited read; unused/scheduled artwork is available only through admin-gated, expiring preview URLs. Why: private files must not become publicly enumerable.
+- Preserve image_path when an older client omits it, and validate existing artwork against the new spot when an ad changes placement. Why: publishing must not erase existing banners or silently stretch them.

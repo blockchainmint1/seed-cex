@@ -3,6 +3,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { adInitial, adLabel, isExternalLink, safeAdLink, type AdAccent, type ShownAd } from "@/lib/ads/ad-rules";
 import { cn } from "@/lib/utils";
+import { CREATIVE_SPECS, creativePath } from "@/lib/ads/creative-rules";
 
 /*
  * Sponsored spots. Every placement carries its label ("Sponsored" for paid,
@@ -107,10 +108,25 @@ const AboutAds = ({ className }: { className?: string }) => (
   <Link to="/about/ads" className={cn("underline-offset-4 hover:text-primary hover:underline", className)}>How ads work</Link>
 );
 
+function BannerArtwork({ ad }: { ad: ShownAd }) {
+  if (!ad.image_path || !creativePath(ad.image_path)) return null;
+  const src = ad.image_preview || `/api/public/creative/${ad.image_path.slice(4)}`;
+  return <AdLink ad={ad} className="block min-w-0 overflow-hidden rounded-lg border border-border bg-card transition-colors hover:border-primary/60">
+    <img src={src} alt={ad.title} loading="lazy" width={CREATIVE_SPECS[ad.spot].width} height={CREATIVE_SPECS[ad.spot].height} className={cn("block w-full object-contain", CREATIVE_SPECS[ad.spot].className)} />
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2"><AdChip ad={ad} /><span className="break-words text-xs text-muted-foreground">{ad.advertiser}</span></div>
+      <Cta ad={ad} />
+    </div>
+    <p className="break-words px-3 pb-2 text-sm font-semibold">{ad.title}</p>
+    {ad.body ? <p className="break-words px-3 pb-3 text-xs text-muted-foreground">{ad.body}</p> : null}
+  </AdLink>;
+}
+
 /* ---------- 1. Homepage spotlight: up to three cards under the stats strip ---------- */
 
 export function SpotlightCard({ ad }: { ad: ShownAd }) {
   const ref = useAdView<HTMLDivElement>(ad);
+  if (ad.image_path && creativePath(ad.image_path)) return <div ref={ref} className="min-w-0"><BannerArtwork ad={ad} /></div>;
   return (
     <div ref={ref} className="min-w-0">
       <AdLink ad={ad} className="flex h-full gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/60">
@@ -151,6 +167,7 @@ export function HomeSpotlight({ ads }: { ads: ShownAd[] }) {
 
 export function MarketsSponsoredRow({ ad, colSpan }: { ad: ShownAd; colSpan: number }) {
   const ref = useAdView<HTMLTableRowElement>(ad);
+  if (ad.image_path && creativePath(ad.image_path)) return <tr ref={ref}><td colSpan={colSpan} className="p-2"><BannerArtwork ad={ad} /></td></tr>;
   return (
     <tr ref={ref} className="bg-primary/[0.06]">
       <td colSpan={colSpan} className="p-0">
@@ -175,6 +192,7 @@ export function MarketsSponsoredRow({ ad, colSpan }: { ad: ShownAd; colSpan: num
 
 export function CoinSideCard({ ad }: { ad: ShownAd }) {
   const ref = useAdView<HTMLElement>(ad);
+  if (ad.image_path && creativePath(ad.image_path)) return <section ref={ref} aria-label={adLabel(ad)}><BannerArtwork ad={ad} /></section>;
   return (
     <section ref={ref} aria-label={adLabel(ad)} className="rounded-sm border border-border bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
@@ -200,6 +218,7 @@ export function CoinSideCard({ ad }: { ad: ShownAd }) {
 
 export function CoinStory({ ad }: { ad: ShownAd }) {
   const ref = useAdView<HTMLLIElement>(ad);
+  if (ad.image_path && creativePath(ad.image_path)) return <li ref={ref} className="p-3"><BannerArtwork ad={ad} /><p className="mt-2 text-[10px] text-muted-foreground">Paid for by {ad.advertiser}. Seeds didn't write or check it, and it isn't advice.</p></li>;
   return (
     <li ref={ref} className="border-b border-border/50 bg-primary/[0.05] last:border-b-0">
       <AdLink ad={ad} className="flex gap-3 px-4 py-3 hover:bg-primary/[0.04]">
@@ -222,6 +241,7 @@ export function CoinStory({ ad }: { ad: ShownAd }) {
 
 export function CoinBanner({ ad }: { ad: ShownAd }) {
   const ref = useAdView<HTMLDivElement>(ad);
+  if (ad.image_path && creativePath(ad.image_path)) return <div ref={ref} className="mt-4"><BannerArtwork ad={ad} /></div>;
   return (
     <div ref={ref} className="mt-4">
       <AdLink ad={ad} className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-2.5 transition-colors hover:border-primary/60">

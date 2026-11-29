@@ -54,6 +54,9 @@ export type Ad = {
   link: string;
   coin_slug: string | null;
   accent: AdAccent;
+  image_path?: string | null;
+  /** Admin-only temporary preview URL; never saved to a placement. */
+  image_preview?: string | null;
   starts_at: string;
   ends_at: string | null;
 };
@@ -163,7 +166,7 @@ export const adLabel = (ad: Pick<ShownAd, "house">): string => (ad.house ? "From
 /** First letter or digit of the advertiser, for the tile. */
 export function adInitial(advertiser: string): string {
   const m = advertiser.trim().match(/[A-Za-z0-9]/);
-  return m ? m[0]!.toUpperCase() : "•";
+  return m?.[0]?.toUpperCase() ?? "•";
 }
 
 /** Click-through rate as a percentage, or null with no views. */

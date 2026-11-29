@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { B, Callout, DocLayout, List, Section, linkCls, type TocItem } from "@/components/site/LegalDoc";
+import { CreativeSpecs } from "@/components/ads/CreativeSpecs";
 
 const description =
   "Where ads appear on Seeds, who can buy them, how they are labelled, and the places they never go: trading, swaps, deposits, withdrawals, your account and sign-in.";
@@ -27,6 +28,7 @@ const toc: TocItem[] = [
   { id: "labels", label: "How ads are labelled" },
   { id: "counting", label: "What we count" },
   { id: "advertise", label: "Advertising on Seeds" },
+  { id: "artwork", label: "Banner artwork specifications" },
 ];
 
 function AdsPolicy() {
@@ -104,6 +106,10 @@ function AdsPolicy() {
           are part of the Honest Money Ecosystem, start with{" "}
           <Link to="/list" className={linkCls}>List on Seeds</Link>.
         </p>
+      </Section>
+      <Section id="artwork" n={8} title="Banner artwork specifications">
+        <CreativeSpecs />
+        <p>Send the finished artwork and destination to the Seeds team. Only Seeds administrators upload and schedule ads; sending artwork does not book a placement.</p>
       </Section>
     </DocLayout>
   );

@@ -1,0 +1,2 @@
+GRANT SELECT (image_path) ON public.ad_placements TO anon, authenticated;
+COMMENT ON COLUMN public.ad_placements.image_path IS 'Optional admin-uploaded static PNG in seeds-creatives; path is placement-scoped and validated by ads.functions.ts.';

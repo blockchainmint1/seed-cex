@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Pause, Pencil, Play, Square } from "lucide-react";
+import { Pause, Pencil, Play, Square, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { TabTitle, Note } from "@/components/account/ui";
 import { Loading, Panel } from "@/components/admin/ui";
@@ -10,7 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { CoinBanner, CoinSideCard, CoinStory, MarketsSponsoredRow, SpotlightCard } from "@/components/ads/AdSpots";
-import { listAdsAdmin, saveAd, setAdState, type AdminAd } from "@/lib/ads/ads.functions";
+import { listAdsAdmin, saveAd, setAdState, uploadCreative, type AdminAd } from "@/lib/ads/ads.functions";
+import { CreativeSpecs } from "@/components/ads/CreativeSpecs";
+import { CREATIVE_SPECS } from "@/lib/ads/creative-rules";
+import { normalizeCreative } from "@/lib/ads/normalize-creative";
 import {
   AD_ACCENTS, AD_SPOTS, ADVERTISER_KIND_LABEL, ADVERTISER_KINDS, SPOT_INFO, clickRate, isRunning, safeAdLink,
   type AdAccent, type AdSpot, type AdvertiserKind, type ShownAd,
@@ -49,6 +52,8 @@ type Draft = {
   starts: string;
   ends: string;
   note: string;
+  image_path: string | null;
+  image_preview: string | null;
 };
 
 /** A datetime-local value in this browser's time zone. */
@@ -62,13 +67,13 @@ function localInput(iso: string | null | undefined): string {
 
 const blank = (): Draft => ({
   spot: "home_spotlight", advertiser: "", advertiser_kind: "ecosystem", title: "", body: "", cta_label: "Learn more",
-  link: "", coin_slug: "", accent: "green", starts: localInput(new Date().toISOString()), ends: "", note: "",
+  link: "", coin_slug: "", accent: "green", starts: localInput(new Date().toISOString()), ends: "", note: "", image_path: null, image_preview: null,
 });
 
 const fromAd = (a: AdminAd): Draft => ({
   id: a.id, spot: a.spot, advertiser: a.advertiser, advertiser_kind: a.advertiser_kind, title: a.title, body: a.body,
   cta_label: a.cta_label, link: a.link, coin_slug: a.coin_slug ?? "", accent: a.accent, starts: localInput(a.starts_at),
-  ends: localInput(a.ends_at), note: a.note ?? "",
+  ends: localInput(a.ends_at), note: a.note ?? "", image_path: a.image_path ?? null, image_preview: a.image_preview ?? null,
 });
 
 function status(a: AdminAd, now: number): { label: string; tone: string } {
@@ -87,7 +92,7 @@ function Preview({ d }: { d: Draft }) {
   const ad: ShownAd = {
     id: "preview", spot: d.spot, advertiser: d.advertiser || "Advertiser", advertiser_kind: d.advertiser_kind,
     title: d.title || "Headline", body: d.body, cta_label: d.cta_label || "Learn more", link: safeAdLink(d.link) ?? "/",
-    coin_slug: null, accent: d.accent, starts_at: new Date().toISOString(), ends_at: null, house: false,
+    coin_slug: null, accent: d.accent, starts_at: new Date().toISOString(), ends_at: null, house: false, image_path: d.image_path, image_preview: d.image_preview,
   };
   const box = "rounded-sm border border-dashed border-border p-3";
   if (d.spot === "home_spotlight") return <div className={`${box} max-w-md`}><SpotlightCard ad={ad} /></div>;
@@ -102,16 +107,33 @@ function AdsAdmin() {
   const list = useServerFn(listAdsAdmin);
   const save = useServerFn(saveAd);
   const change = useServerFn(setAdState);
+  const upload = useServerFn(uploadCreative);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
   const q = useQuery({ queryKey: ["admin-ads"], queryFn: () => list() });
   const [d, setD] = useState<Draft>(blank);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
   const info = SPOT_INFO[d.spot];
+  const spec = CREATIVE_SPECS[d.spot];
   const now = Date.now();
 
   async function refresh() {
     await Promise.all([qc.invalidateQueries({ queryKey: ["admin-ads"] }), qc.invalidateQueries({ queryKey: ["live-ads"] })]);
+  }
+
+  async function pickFile(file: File | undefined) {
+    if (!file || uploading || busy) return;
+    setUploading(true); setErr(null);
+    try {
+      const blob = await normalizeCreative(file, d.spot);
+      const form = new FormData(); form.set("spot", d.spot); form.set("file", blob, "banner.png");
+      const result = await upload({ data: form });
+      setD((x) => ({ ...x, image_path: result.path, image_preview: result.preview }));
+      toast.success("Banner uploaded — save the ad to attach it");
+    } catch (x) { setErr(x instanceof Error ? x.message : "Couldn't upload the banner."); }
+    finally { setUploading(false); if (fileInput.current) fileInput.current.value = ""; }
   }
 
   async function submit(e: FormEvent) {
@@ -126,7 +148,7 @@ function AdsAdmin() {
           spot: d.spot, advertiser: d.advertiser, advertiser_kind: d.advertiser_kind, title: d.title, body: d.body,
           cta_label: d.cta_label, link: d.link, coin_slug: info.coinTargeted && d.coin_slug ? (d.coin_slug as never) : null,
           accent: d.accent, starts_at: new Date(d.starts || Date.now()).toISOString(), ends_at: d.ends ? new Date(d.ends).toISOString() : null,
-          note: d.note.trim() || null,
+          note: d.note.trim() || null, image_path: d.image_path,
         },
       });
       toast.success(d.id ? "Ad updated" : "Ad saved");
@@ -155,10 +177,16 @@ function AdsAdmin() {
         desc={<>Sponsored spots for Honest Money Ecosystem projects and coins listed on Seeds only. Every ad is labelled &ldquo;Sponsored&rdquo; with the advertiser&rsquo;s name. Empty spots show Seeds&rsquo; own notes or nothing. Ads are never deleted, so their views and clicks stay on record.</>}
       />
 
-      <Panel title={d.id ? "Edit ad" : "New ad"} right={d.id ? <Button size="sm" variant="ghost" onClick={() => setD(blank())}>Cancel edit</Button> : null}>
+      <div className="border-y border-border py-5"><CreativeSpecs /></div>
+
+      <Panel title={d.id ? "Edit ad" : "New ad"} right={d.id ? <Button size="sm" variant="ghost" disabled={uploading || busy} onClick={() => setD(blank())}>Cancel edit</Button> : null}>
         <form onSubmit={submit} className="grid gap-4 p-4 md:grid-cols-2">
           <Field label="Spot">
-            <select value={d.spot} onChange={(e) => set("spot", e.target.value as AdSpot)} className={selectCls}>
+            <select disabled={uploading || busy} value={d.spot} onChange={(e) => {
+              const spot = e.target.value as AdSpot;
+              const sameSize = CREATIVE_SPECS[spot].width === spec.width && CREATIVE_SPECS[spot].height === spec.height;
+              setD((x) => ({ ...x, spot, image_path: sameSize ? x.image_path : null, image_preview: sameSize ? x.image_preview : null }));
+            }} className={selectCls}>
               {AD_SPOTS.map((s) => <option key={s} value={s}>{SPOT_INFO[s].label}</option>)}
             </select>
             <span className="text-[11px]">{info.where}. Shows {info.max === 1 ? "one ad" : `up to ${info.max} ads`} at a time; more than that take turns by day.</span>
@@ -171,6 +199,15 @@ function AdsAdmin() {
               </select>
             </Field>
           ) : <div className="hidden md:block" />}
+          <div className="space-y-2 md:col-span-2">
+            <p className="text-sm font-semibold">Banner artwork (optional)</p>
+            <p className="text-xs text-muted-foreground">{spec.width} × {spec.height} pixels · {spec.ratio} · PNG, JPG or WebP · 2 MB maximum. Uploaded images are flattened to a static PNG. Without artwork, the ad uses the existing text design.</p>
+            <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Banner file" className="sr-only" disabled={uploading || busy} onChange={(e) => void pickFile(e.target.files?.[0])} />
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" disabled={uploading || busy} onClick={() => fileInput.current?.click()}><Upload />{uploading ? "Uploading…" : d.image_path ? "Replace banner" : "Upload banner"}</Button>
+              {d.image_path ? <Button type="button" variant="ghost" size="sm" disabled={uploading || busy} onClick={() => setD((x) => ({ ...x, image_path: null, image_preview: null }))}><X />Remove artwork</Button> : null}
+            </div>
+          </div>
           <Field label="Advertiser (shown on the ad)">
             <Input value={d.advertiser} onChange={(e) => set("advertiser", e.target.value)} maxLength={80} required placeholder="e.g. ZeroChill" />
           </Field>
@@ -214,7 +251,7 @@ function AdsAdmin() {
           </div>
           {err ? <div className="md:col-span-2"><Note tone="error">{err}</Note></div> : null}
           <div className="md:col-span-2">
-            <Button type="submit" disabled={busy}>{busy ? "Saving…" : d.id ? "Save changes" : "Save ad"}</Button>
+            <Button type="submit" disabled={busy || uploading}>{busy ? "Saving…" : d.id ? "Save changes" : "Save ad"}</Button>
           </div>
         </form>
       </Panel>
@@ -262,7 +299,7 @@ function AdsAdmin() {
                       <td className="px-3 py-2.5 text-right font-mono text-xs text-muted-foreground">{a.stats.views7.toLocaleString()} / {a.stats.clicks7.toLocaleString()}</td>
                       <td className="px-4 py-2.5 text-right">
                         <div className="inline-flex gap-1">
-                          <Button size="sm" variant="ghost" onClick={() => { setD(fromAd(a)); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Edit ad"><Pencil /></Button>
+                          <Button size="sm" variant="ghost" disabled={busy || uploading} onClick={() => { setD(fromAd(a)); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Edit ad"><Pencil /></Button>
                           {st.label === "Ended" ? null : a.paused ? (
                             <Button size="sm" variant="ghost" onClick={() => act(a, "resume")} aria-label="Resume ad"><Play /></Button>
                           ) : (

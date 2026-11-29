@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAdmin } from "@/lib/admin-guard";
 import { THOR_MARKET_SLUGS } from "@/lib/markets/thor-markets";
 import { AD_ACCENTS, AD_SPOTS, ADVERTISER_KINDS, SPOT_INFO, safeAdLink, type Ad } from "./ad-rules";
+import { CREATIVE_BUCKET, CREATIVE_MAX_BYTES, creativePath, pngProblem } from "./creative-rules";
 
 /*
  * Sponsored spots. Visitors read running ads through the public, column-limited
@@ -11,7 +12,7 @@ import { AD_ACCENTS, AD_SPOTS, ADVERTISER_KINDS, SPOT_INFO, safeAdLink, type Ad 
  * ads, and only here: the browser has no write access to ad_placements.
  */
 
-const PUBLIC_COLS = "id, spot, advertiser, advertiser_kind, title, body, cta_label, link, coin_slug, accent, starts_at, ends_at";
+const PUBLIC_COLS = "id, spot, advertiser, advertiser_kind, title, body, cta_label, link, coin_slug, accent, image_path, starts_at, ends_at";
 
 // Finished values only (never a pending promise): see src/lib/AGENTS.md.
 let memo: { at: number; ads: Ad[] } | null = null;
@@ -80,7 +81,34 @@ export const listAdsAdmin = createServerFn({ method: "GET" })
         stats.set(r.ad_id, s);
       }
     }
-    return (data ?? []).map((a) => ({ ...(a as unknown as Omit<AdminAd, "stats">), stats: stats.get(a.id) ?? { views: 0, clicks: 0, views7: 0, clicks7: 0 } }));
+    const paths = (data ?? []).map((a) => a.image_path).filter((p): p is string => !!p && creativePath(p));
+    const previews = new Map<string, string>();
+    if (paths.length) {
+      const { data: signed } = await supabaseAdmin.storage.from(CREATIVE_BUCKET).createSignedUrls(paths, 3600);
+      for (const s of signed ?? []) if (s.path && s.signedUrl) previews.set(s.path, s.signedUrl);
+    }
+    return (data ?? []).map((a) => ({ ...(a as unknown as Omit<AdminAd, "stats">), image_preview: a.image_path ? previews.get(a.image_path) ?? null : null, stats: stats.get(a.id) ?? { views: 0, clicks: 0, views7: 0, clicks7: 0 } }));
+  });
+
+/** Uploads are admin + fresh-code gated; no browser storage-write policy exists. */
+export const uploadCreative = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: FormData) => input)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never);
+    const spot = z.enum(AD_SPOTS).parse(data.get("spot"));
+    const file = data.get("file");
+    if (!(file instanceof File) || file.type !== "image/png" || file.size > CREATIVE_MAX_BYTES) throw new Error("Upload a static PNG, 2 MB or smaller.");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const problem = pngProblem(bytes, spot);
+    if (problem) throw new Error(problem);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const path = `ads/${crypto.randomUUID()}.png`;
+    const { error } = await supabaseAdmin.storage.from(CREATIVE_BUCKET).upload(path, bytes, { contentType: "image/png", upsert: false });
+    if (error) throw new Error("Couldn't upload the banner. Please try again.");
+    const { data: preview, error: signingError } = await supabaseAdmin.storage.from(CREATIVE_BUCKET).createSignedUrl(path, 3600);
+    if (signingError || !preview) throw new Error("The banner uploaded but its preview couldn't load. Please retry.");
+    return { path, preview: preview.signedUrl };
   });
 
 const isoDate = z.string().refine((s) => Number.isFinite(Date.parse(s)), "Pick a valid date.");
@@ -99,6 +127,7 @@ const adInput = z.object({
   starts_at: isoDate,
   ends_at: isoDate.nullable(),
   note: z.string().trim().max(500).nullable(),
+  image_path: z.string().max(80).refine(creativePath).nullable().optional(),
 });
 
 export const saveAd = createServerFn({ method: "POST" })
@@ -111,6 +140,21 @@ export const saveAd = createServerFn({ method: "POST" })
     const starts = new Date(data.starts_at).toISOString();
     const ends = data.ends_at ? new Date(data.ends_at).toISOString() : null;
     if (ends && Date.parse(ends) <= Date.parse(starts)) throw new Error("The end has to be after the start.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Older clients omit the field: preserve their existing banner on edit.
+    let imagePath = data.image_path;
+    if (imagePath === undefined && data.id) {
+      const { data: existing, error } = await supabaseAdmin.from("ad_placements").select("image_path").eq("id", data.id).maybeSingle();
+      if (error) throw new Error("Couldn't check the existing banner.");
+      imagePath = existing?.image_path ?? null;
+    }
+    if (imagePath) {
+      if (!creativePath(imagePath)) throw new Error("Invalid banner reference.");
+      const { data: image, error } = await supabaseAdmin.storage.from(CREATIVE_BUCKET).download(imagePath);
+      if (error || !image || image.size > CREATIVE_MAX_BYTES) throw new Error("The banner is missing. Upload it again.");
+      const problem = pngProblem(new Uint8Array(await image.arrayBuffer()), data.spot);
+      if (problem) throw new Error(problem);
+    }
     const row = {
       spot: data.spot,
       advertiser: data.advertiser,
@@ -124,9 +168,9 @@ export const saveAd = createServerFn({ method: "POST" })
       starts_at: starts,
       ends_at: ends,
       note: data.note || null,
+      image_path: imagePath ?? null,
       updated_at: new Date().toISOString(),
     };
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const res = data.id
       ? await supabaseAdmin.from("ad_placements").update(row).eq("id", data.id).select("id").maybeSingle()
       : await supabaseAdmin.from("ad_placements").insert({ ...row, created_by: context.userId }).select("id").maybeSingle();

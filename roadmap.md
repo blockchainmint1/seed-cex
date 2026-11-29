@@ -1,5 +1,12 @@
 # Roadmap
 
+## Ad banner uploads and creator specifications (Bobby, Nov 29)
+- [x] Add admin-only upload, replace/remove artwork and previews for all five existing placements; preserve text-only ads
+- [x] Add shared exact dimensions, ratios, limits and downloadable creator brief in Admin → Marketing → Ads and /about/ads
+- [x] Verify creator download, all five image renderers and image normalization, phone layout, locked-admin upload refusal and unattached-image 404; 19 focused tests pass; prepare auditor handoff
+- [ ] Complete admin upload/save/read-back (blocked: Bobby's fresh authenticator unlock; protection not bypassed)
+- [ ] Publish banner uploads (blocked: independent security review)
+
 ## Monero on P2P (Bobby, Nov 28)
 - [x] Add XMR to marketplace filters and listing forms with native-Monero receive addresses and reference pricing
 - [x] Connect XMR reservations, set-asides, cold-signed payout and the existing seller Telegram approval
