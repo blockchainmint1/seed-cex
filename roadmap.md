@@ -1,5 +1,11 @@
 # Roadmap
 
+## Public-read privacy audit PR1–PR3 (Bobby approved, Nov 29)
+- [x] Restrict public seller profile columns: payment details and saved replies stay server-only
+- [x] Block anonymous order/trade identity reads; signed-in members read only their own rows, preserve deployed public price queries
+- [x] Verify live anonymous denials, own-row isolation (owner reads 14 orders/5 trades, other-member queries return zero), public book and member Activity/P2P/markets; prepare auditor handoff
+- [ ] Independent re-review (blocked: auditor; database restrictions already protect the live site)
+
 ## Ad banner uploads and creator specifications (Bobby, Nov 29)
 - [x] Add admin-only upload, replace/remove artwork and previews for all five existing placements; preserve text-only ads
 - [x] Add shared exact dimensions, ratios, limits and downloadable creator brief in Admin → Marketing → Ads and /about/ads

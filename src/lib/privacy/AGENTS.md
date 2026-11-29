@@ -1,0 +1,5 @@
+# Public-read privacy
+
+- P2P profile public column grants exclude payment_details and quick_replies; owner/participant server handlers remain the only readers of those saved values. Why: public seller biographies must never expose payment identifiers.
+- Anonymous order/trade reads are column-limited for the deployed market.server.ts price feed; authenticated order reads require user_id = auth.uid(), trade reads require maker_id or taker_id = auth.uid(). Never widen identity-column grants or replace member predicates with true. Why: live prices remain public without exposing accounts or breaking deployed anonymous market queries.
+- public-reads.test.ts makes read-only Data API requests against managed environment configuration and skips without it; never log keys, sessions or returned rows. Why: actual permission failures must be regression-tested without persisting private data.
