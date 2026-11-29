@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 
-/** Registrants | Classes | Interest list inside Admin → To the Moon (one side-menu entry, three tabs). */
-export const MOON_ADMIN_PATHS = ["/admin/ignite", "/admin/ignite-classes", "/admin/ignite-interest"] as const;
+/** Registrants | Classes | Interest list | Agenda inside Admin → To the Moon (one side-menu entry, four tabs). */
+export const MOON_ADMIN_PATHS = ["/admin/ignite", "/admin/ignite-classes", "/admin/ignite-interest", "/admin/ignite-agenda"] as const;
 
 const TABS = [
   { to: "/admin/ignite", label: "Registrants" },
   { to: "/admin/ignite-classes", label: "Classes" },
   { to: "/admin/ignite-interest", label: "Interest list" },
+  { to: "/admin/ignite-agenda", label: "Agenda" },
 ] as const;
 
 export function MoonTabs() {
