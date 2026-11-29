@@ -18,7 +18,7 @@
 - [x] Verify creator download, all five image renderers and image normalization, phone layout, locked-admin upload refusal and unattached-image 404; 19 focused tests pass; prepare auditor handoff
 - [ ] Complete admin upload/save/read-back (blocked: Bobby's fresh authenticator unlock; protection not bypassed)
 - [x] Independent review of 6e4ee44 and c5a6890: cleared to publish; AD1 unattached-file cleanup, AD2 metadata/CRC limits and AD3 30-second cache recorded as non-blocking Info items
-- [ ] Publish privacy fixes, banner uploads and upload errors (blocked: Bobby's explicit publish request; independent review cleared all three commits)
+- [x] Publishing requested for privacy fixes, banner uploads and upload errors after independent clearance and a refreshed security scan; deployment completion is not yet confirmed
 
 ## Monero on P2P (Bobby, Nov 28)
 - [x] Add XMR to marketplace filters and listing forms with native-Monero receive addresses and reference pricing
