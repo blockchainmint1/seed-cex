@@ -10,7 +10,7 @@ export async function normalizeCreative(file: File, spot: AdSpot): Promise<Blob>
     const img = new Image(); img.src = url;
     await img.decode().catch(() => { throw new Error("This image couldn't be read. Try exporting it again."); });
     const spec = CREATIVE_SPECS[spot];
-    if (img.naturalWidth !== spec.width || img.naturalHeight !== spec.height) throw new Error(`This spot needs exactly ${spec.width} × ${spec.height} pixels (${spec.ratio}).`);
+    if (img.naturalWidth !== spec.width || img.naturalHeight !== spec.height) throw new Error(`“${file.name}” is ${img.naturalWidth} × ${img.naturalHeight} pixels. This spot needs exactly ${spec.width} × ${spec.height} pixels (${spec.ratio}). Export the artwork at that size; it won't be cropped or stretched.`);
     const canvas = document.createElement("canvas"); canvas.width = spec.width; canvas.height = spec.height;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Your browser couldn't prepare the image.");

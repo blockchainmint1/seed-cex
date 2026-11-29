@@ -1,5 +1,10 @@
 # Roadmap
 
+## Banner upload error visibility (Bobby, Nov 29)
+- [x] Show upload failures beside the uploader, separate from save errors; include filename and actual dimensions for size mismatches
+- [x] Supplied JPG passes browser normalization (600 × 600 static PNG, 499,780 bytes); wrong-size file reports filename and actual size; 9 existing tests pass, preview build OK
+- [ ] Signed-in uploader visual/read-back check (blocked: owner's fresh authenticator unlock); publish only after independent review
+
 ## Public-read privacy audit PR1–PR3 (Bobby approved, Nov 29)
 - [x] Restrict public seller profile columns: payment details and saved replies stay server-only
 - [x] Block anonymous order/trade identity reads; signed-in members read only their own rows, preserve deployed public price queries

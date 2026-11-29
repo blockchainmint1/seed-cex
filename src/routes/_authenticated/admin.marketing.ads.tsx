@@ -110,6 +110,7 @@ function AdsAdmin() {
   const upload = useServerFn(uploadCreative);
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadErr, setUploadErr] = useState<string | null>(null);
   const q = useQuery({ queryKey: ["admin-ads"], queryFn: () => list() });
   const [d, setD] = useState<Draft>(blank);
   const [busy, setBusy] = useState(false);
@@ -125,14 +126,14 @@ function AdsAdmin() {
 
   async function pickFile(file: File | undefined) {
     if (!file || uploading || busy) return;
-    setUploading(true); setErr(null);
+    setUploading(true); setUploadErr(null);
     try {
       const blob = await normalizeCreative(file, d.spot);
       const form = new FormData(); form.set("spot", d.spot); form.set("file", blob, "banner.png");
       const result = await upload({ data: form });
       setD((x) => ({ ...x, image_path: result.path, image_preview: result.preview }));
       toast.success("Banner uploaded — save the ad to attach it");
-    } catch (x) { setErr(x instanceof Error ? x.message : "Couldn't upload the banner."); }
+    } catch (x) { setUploadErr(x instanceof Error ? x.message : "Couldn't upload the banner."); }
     finally { setUploading(false); if (fileInput.current) fileInput.current.value = ""; }
   }
 
@@ -153,6 +154,7 @@ function AdsAdmin() {
       });
       toast.success(d.id ? "Ad updated" : "Ad saved");
       setD(blank());
+      setUploadErr(null);
       await refresh();
     } catch (x) {
       setErr(x instanceof Error ? x.message : "Couldn't save the ad.");
@@ -179,11 +181,12 @@ function AdsAdmin() {
 
       <div className="border-y border-border py-5"><CreativeSpecs /></div>
 
-      <Panel title={d.id ? "Edit ad" : "New ad"} right={d.id ? <Button size="sm" variant="ghost" disabled={uploading || busy} onClick={() => setD(blank())}>Cancel edit</Button> : null}>
+      <Panel title={d.id ? "Edit ad" : "New ad"} right={d.id ? <Button size="sm" variant="ghost" disabled={uploading || busy} onClick={() => { setD(blank()); setUploadErr(null); }}>Cancel edit</Button> : null}>
         <form onSubmit={submit} className="grid gap-4 p-4 md:grid-cols-2">
           <Field label="Spot">
             <select disabled={uploading || busy} value={d.spot} onChange={(e) => {
               const spot = e.target.value as AdSpot;
+              setUploadErr(null);
               const sameSize = CREATIVE_SPECS[spot].width === spec.width && CREATIVE_SPECS[spot].height === spec.height;
               setD((x) => ({ ...x, spot, image_path: sameSize ? x.image_path : null, image_preview: sameSize ? x.image_preview : null }));
             }} className={selectCls}>
@@ -202,11 +205,12 @@ function AdsAdmin() {
           <div className="space-y-2 md:col-span-2">
             <p className="text-sm font-semibold">Banner artwork (optional)</p>
             <p className="text-xs text-muted-foreground">{spec.width} × {spec.height} pixels · {spec.ratio} · PNG, JPG or WebP · 2 MB maximum. Uploaded images are flattened to a static PNG. Without artwork, the ad uses the existing text design.</p>
-            <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Banner file" className="sr-only" disabled={uploading || busy} onChange={(e) => void pickFile(e.target.files?.[0])} />
+            <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Banner file" aria-invalid={!!uploadErr} aria-describedby={uploadErr ? "banner-upload-error" : undefined} className="sr-only" disabled={uploading || busy} onChange={(e) => void pickFile(e.target.files?.[0])} />
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm" disabled={uploading || busy} onClick={() => fileInput.current?.click()}><Upload />{uploading ? "Uploading…" : d.image_path ? "Replace banner" : "Upload banner"}</Button>
-              {d.image_path ? <Button type="button" variant="ghost" size="sm" disabled={uploading || busy} onClick={() => setD((x) => ({ ...x, image_path: null, image_preview: null }))}><X />Remove artwork</Button> : null}
+              {d.image_path ? <Button type="button" variant="ghost" size="sm" disabled={uploading || busy} onClick={() => { setD((x) => ({ ...x, image_path: null, image_preview: null })); setUploadErr(null); }}><X />Remove artwork</Button> : null}
             </div>
+            {uploadErr ? <div id="banner-upload-error" role="alert"><Note tone="error">{uploadErr}</Note></div> : null}
           </div>
           <Field label="Advertiser (shown on the ad)">
             <Input value={d.advertiser} onChange={(e) => set("advertiser", e.target.value)} maxLength={80} required placeholder="e.g. ZeroChill" />
@@ -299,7 +303,7 @@ function AdsAdmin() {
                       <td className="px-3 py-2.5 text-right font-mono text-xs text-muted-foreground">{a.stats.views7.toLocaleString()} / {a.stats.clicks7.toLocaleString()}</td>
                       <td className="px-4 py-2.5 text-right">
                         <div className="inline-flex gap-1">
-                          <Button size="sm" variant="ghost" disabled={busy || uploading} onClick={() => { setD(fromAd(a)); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Edit ad"><Pencil /></Button>
+                          <Button size="sm" variant="ghost" disabled={busy || uploading} onClick={() => { setD(fromAd(a)); setUploadErr(null); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Edit ad"><Pencil /></Button>
                           {st.label === "Ended" ? null : a.paused ? (
                             <Button size="sm" variant="ghost" onClick={() => act(a, "resume")} aria-label="Resume ad"><Play /></Button>
                           ) : (
