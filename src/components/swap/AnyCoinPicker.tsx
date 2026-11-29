@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { SWAP_COINS, swapCoinGroup, type SwapCoin } from "@/lib/xchain/assets";
 import { searchDexCoins } from "@/lib/dex/dex.functions";
 import { DEX_NETWORKS, DEX_NETWORK_IDS, isNative, type DexNetwork } from "@/lib/dex/venues";
-import { STARTER_COINS, displaySymbol } from "@/lib/dex/starters";
+import { matchingStarters, displaySymbol } from "@/lib/dex/starters";
 import { isTsdDex } from "@/lib/dex/swap-rules";
 import { normalizeSide, type SwapSide } from "@/lib/swap/plan";
 import { fmtCompact, truncateMiddle } from "@/lib/format";
@@ -59,9 +59,11 @@ export function AnyCoinPicker({ open, title, onClose, onPick }: { open: boolean;
   const showHype = !typed || "hype hyperliquid".includes(typed);
   const showTon = !typed || "ton toncoin usdt usd₮ tether".includes(typed);
   const pick = (s: SwapSide) => { onPick(normalizeSide(s)); onClose(); };
-  const tokenRows = searching
-    ? (settled ? (res.data ?? []) : []).map((t) => ({ address: t.address, symbol: t.symbol, name: t.name, liquidityUsd: t.liquidityUsd as number | null, ageDays: t.ageDays as number | null }))
-    : STARTER_COINS[network].map((t) => ({ ...t, liquidityUsd: null as number | null, ageDays: null as number | null }));
+  const localRows = matchingStarters(network, typed).map((t) => ({ ...t, liquidityUsd: null as number | null, ageDays: null as number | null }));
+  const remoteRows = searching && settled
+    ? (res.data ?? []).map((t) => ({ address: t.address, symbol: t.symbol, name: t.name, liquidityUsd: t.liquidityUsd as number | null, ageDays: t.ageDays as number | null }))
+    : [];
+  const tokenRows = [...new Map([...localRows, ...remoteRows].map((c) => [c.address.toLowerCase(), c])).values()];
 
   const coinRow = (c: SwapCoin) => (
     <li key={c.id}>

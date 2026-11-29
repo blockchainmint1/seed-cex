@@ -5,6 +5,12 @@ import { ECOSYSTEM_TOKENS } from "./ecosystem-tokens";
 
 export type StarterCoin = { address: string; symbol: string; name: string };
 
+/** Curated coins stay discoverable even when the external pool search is empty. */
+export function matchingStarters(network: DexNetwork, query: string): StarterCoin[] {
+  const q = query.trim().toLowerCase();
+  return STARTER_COINS[network].filter((c) => `${c.symbol} ${c.name} ${c.address}`.toLowerCase().includes(q));
+}
+
 export const STARTER_COINS: Record<DexNetwork, readonly StarterCoin[]> = {
   ethereum: [
     // TSD goes through TSD Bridge (TSD <-> Ethereum USDC) and then the pool.

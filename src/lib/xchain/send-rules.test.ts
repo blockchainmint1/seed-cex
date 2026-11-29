@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { swapCoin } from "./assets";
+import { getChain } from "@/lib/chains";
 import { approveData, depositWithExpiryData, roundTo1e8Units, selector, tokenContract, toTokenUnits } from "./evm-router";
-import { landsOutsideHmeWallet, receivePocket, requoteOk, sendBlocker, sendSource, swapProgress, SWAP_LIMITS, swapLimitsFor, thorTxId, trackerUrl } from "./send-rules";
+import { landsOutsideHmeWallet, receivePocket, requoteOk, sendBlocker, sendSource, swapEvmNetwork, swapProgress, SWAP_LIMITS, swapLimitsFor, thorTxId, trackerUrl } from "./send-rules";
 
 const c = (id: string) => swapCoin(id)!;
 const link = { mode: "access", hasKey: true, pockets: ["BTC", "LTC", "EVM"] };
@@ -11,7 +12,24 @@ describe("which coins Seeds can send", () => {
     for (const id of ["BTC", "LTC", "ETH", "DOGE", "BCH", "XRP", "TRX", "SOL", "USDC", "USDT"]) expect(sendSource(c(id))).not.toBeNull();
   });
   test("Zcash and unimplemented send networks stay unavailable", () => {
-    for (const id of ["ZEC", "BNB", "AVAX", "ETH.BASE", "USDC.BSC", "DASH"]) expect(sendSource(c(id))).toBeNull();
+    for (const id of ["ZEC", "AVAX", "ETH.BASE", "USDC.BSC", "DASH"]) expect(sendSource(c(id))).toBeNull();
+  });
+  test("BNB sends from the EVM pocket on BNB Chain, never Ethereum or Maya", () => {
+    const bnb = swapCoin("BNB");
+    if (!bnb) throw new Error("BNB missing");
+    expect(sendSource(bnb)).toEqual({ pocket: "EVM", kind: "evm" });
+    expect(swapEvmNetwork(bnb)).toBe("bsc");
+    expect(getChain("bsc").evmChainId).toBe(56);
+    expect(getChain("bsc").nativeSymbol).toBe("BNB");
+    expect(sendSource(bnb, "maya")).toBeNull();
+  });
+  test("only pinned BNB Chain USDT is enabled as a BSC token source", () => {
+    const usdt = swapCoin("USDT.BSC"), usdc = swapCoin("USDC.BSC");
+    if (!usdt || !usdc) throw new Error("BSC coins missing");
+    expect(sendSource(usdt)).toEqual({ pocket: "EVM", kind: "erc20" });
+    expect(swapEvmNetwork(usdt)).toBe("bsc");
+    expect(swapEvmNetwork(usdc)).toBeNull();
+    expect(sendSource(usdt, "maya")).toBeNull();
   });
   test("Cardano sends only into Maya, from the ADA pocket, and comes back to it", () => {
     expect(sendSource(c("ADA"), "maya")).toEqual({ pocket: "ADA", kind: "ada" });

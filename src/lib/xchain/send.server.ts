@@ -28,7 +28,7 @@ import { addressFor, solAddress } from "@/lib/pockets/encode";
 import { PROTOCOL_LABEL, swapCoin, type Protocol, type SwapCoin } from "./assets";
 import { destinationValid, toBaseUnits } from "./safety";
 import { allowanceData, approveData, DECIMALS_CALL, depositWithExpiryData, NATIVE_ASSET, roundTo1e8Units, tokenContract, toTokenUnits } from "./evm-router";
-import { isOwnPocketDestination, outsideSwapProblem, MIN_SEND_QUOTE_SECONDS, requoteOk, SEND_PROTOCOL, SEND_PROTOCOLS, sendBlocker, sendSource, swapLimitsFor, swapProgress, thorTxId, type SendKind, type ThorTxStatus } from "./send-rules";
+import { isOwnPocketDestination, outsideSwapProblem, MIN_SEND_QUOTE_SECONDS, requoteOk, SEND_PROTOCOL, SEND_PROTOCOLS, sendBlocker, sendSource, swapEvmNetwork, swapLimitsFor, swapProgress, thorTxId, type SendKind, type ThorTxStatus } from "./send-rules";
 import type { SendPlan } from "./router.server";
 import { USDT_TRON_ASSET, tronUsdtBlocker } from "@/lib/pockets/tron-usdt";
 
@@ -66,18 +66,17 @@ export async function swapSendContext(userId: string) {
 
 // ---------- helpers ----------
 
-const ETH = "ethereum" as const;
 const hexQty = (n: bigint) => `0x${n.toString(16)}`;
 
-async function ethCall(to: string, data: string): Promise<bigint> {
+async function ethCall(network: "ethereum" | "bsc", to: string, data: string): Promise<bigint> {
   const { evmRpc } = await import("@/lib/evm.server");
-  const r = await evmRpc<string>(ETH, "eth_call", [{ to, data }, "latest"]);
-  if (!r || r === "0x") throw new Error("Ethereum node gave no answer");
+  const r = await evmRpc<string>(network, "eth_call", [{ to, data }, "latest"]);
+  if (!r || r === "0x") throw new Error(`${network} node gave no answer`);
   return BigInt(r);
 }
 
-async function tokenDecimals(token: string): Promise<number> {
-  const d = Number(await ethCall(token, DECIMALS_CALL));
+async function tokenDecimals(network: "ethereum" | "bsc", token: string): Promise<number> {
+  const d = Number(await ethCall(network, token, DECIMALS_CALL));
   if (!Number.isInteger(d) || d < 0 || d > 36) throw new Error("Token decimals unreadable");
   return d;
 }
@@ -193,41 +192,52 @@ async function signAndBroadcast(
     }
     case "evm":
     case "erc20": {
-      if (!plan.router) throw new Error("No confirmed router for Ethereum");
-      const { estimateGas, fetchNonce, sendRawTransaction, suggestFees, evmRpc } = await import("@/lib/evm.server");
+      const network = swapEvmNetwork(from);
+      if (!network || !plan.router) throw new Error("No supported network or confirmed router for this coin");
+      const { getChain } = await import("@/lib/chains");
+      const chain = getChain(network);
+      const chainId = chain.evmChainId;
+      if (chainId === null) throw new Error("No signing chain id");
+      const { estimateGas, fetchNonce, sendRawTransaction, suggestFees, evmRpc, evmCallDetailed } = await import("@/lib/evm.server");
+      if (network === "bsc") {
+        const reportedChain = await evmRpc<string>(network, "eth_chainId", []);
+        if (!reportedChain || BigInt(reportedChain) !== BigInt(chainId)) throw new Error("The swap node answered for a different network. Nothing was sent.");
+      }
       const { signEip1559 } = await import("@/lib/evm/tx.server");
       const keyHex = bytesToHex(priv);
       const { withEvmSignLock } = await import("@/lib/evm/sign-lock.server");
       // Audit LN2: nonce read → broadcast under the pocket's one-send-at-a-time hold.
       const router = plan.router;
-      return withEvmSignLock(ETH, fromAddress, async () => {
+      return withEvmSignLock(network, fromAddress, async () => {
       const [nonce0, fees, ethBalHex] = await Promise.all([
-        fetchNonce(ETH, fromAddress), suggestFees(ETH), evmRpc<string>(ETH, "eth_getBalance", [fromAddress, "latest"]),
+        fetchNonce(network, fromAddress), suggestFees(network), evmRpc<string>(network, "eth_getBalance", [fromAddress, "latest"]),
       ]);
-      if (nonce0 == null || !fees || !ethBalHex) throw new Error("Ethereum node unreachable");
+      if (nonce0 == null || !fees || !ethBalHex) throw new Error(`${chain.name} node unreachable`);
       const ethBal = BigInt(ethBalHex);
       const expiry = BigInt(plan.expiry);
       const sign = (nonce: number, to: string, value: bigint, data: string, gasLimit: bigint) =>
-        signEip1559({ privateKeyHex: keyHex, chainId: 1, nonce, ...fees, gasLimit, to, value, data });
+        signEip1559({ privateKeyHex: keyHex, chainId, nonce, ...fees, gasLimit, to, value, data });
 
       if (kind === "evm") {
         const value = amount * 10n ** 10n;
         const data = depositWithExpiryData(plan.vault, NATIVE_ASSET, value, plan.memo, expiry);
-        const est = await estimateGas(ETH, { from: fromAddress, to: router, data, value: hexQty(value) });
+        const est = await estimateGas(network, { from: fromAddress, to: router, data, value: hexQty(value) });
+        if (network === "bsc" && !est) throw new Error("BNB Chain refused the router deposit test. Nothing was sent.");
         const gas = est ? (est * 12n) / 10n : 120_000n;
-        if (ethBal < value + gas * fees.maxFeePerGas) throw new Error("Not enough ETH for the amount plus the Ethereum network fee.");
+        if (ethBal < value + gas * fees.maxFeePerGas) throw new Error(`Not enough ${chain.nativeSymbol} for the amount plus the ${chain.name} network fee.`);
         const tx = sign(nonce0, router, value, data, gas);
         await record("txid", tx.hash);
-        await sendRawTransaction(ETH, tx.raw);
+        await sendRawTransaction(network, tx.raw);
         return { txid: tx.hash };
       }
 
-      const token = tokenContract(from.asset)!;
-      const decimals = await tokenDecimals(token);
+      const token = tokenContract(from.asset);
+      if (!token) throw new Error("No token contract for this swap");
+      const decimals = await tokenDecimals(network, token);
       const units = toTokenUnits(amount, decimals);
-      const tokenBal = await ethCall(token, `0x70a08231${fromAddress.slice(2).toLowerCase().padStart(64, "0")}`);
+      const tokenBal = await ethCall(network, token, `0x70a08231${fromAddress.slice(2).toLowerCase().padStart(64, "0")}`);
       if (tokenBal < units) throw new Error(`Not enough ${from.symbol} in your pocket.`);
-      const allowance = await ethCall(token, allowanceData(fromAddress, router));
+      const allowance = await ethCall(network, token, allowanceData(fromAddress, router));
       const steps: Array<{ data: string; to: string; gas: bigint; approve: boolean }> = [];
       if (allowance < units) {
         // USDT-style tokens refuse to change a non-zero allowance; reset it first.
@@ -236,16 +246,35 @@ async function signAndBroadcast(
       }
       const deposit = depositWithExpiryData(plan.vault, token, units, plan.memo, expiry);
       // Gas can't be estimated before the approval is mined, so use a fixed, generous limit then.
-      const depGas = steps.length ? 200_000n : ((await estimateGas(ETH, { from: fromAddress, to: router, data: deposit })) ?? 166_667n) * 12n / 10n;
+      const depGas = steps.length ? 200_000n : ((await estimateGas(network, { from: fromAddress, to: router, data: deposit })) ?? 166_667n) * 12n / 10n;
       steps.push({ to: router, data: deposit, gas: depGas, approve: false });
       const totalGas = steps.reduce((s, x) => s + x.gas, 0n);
-      if (ethBal < totalGas * fees.maxFeePerGas) throw new Error("Not enough ETH in your pocket to pay the Ethereum network fee.");
+      if (ethBal < totalGas * fees.maxFeePerGas) throw new Error(`Not enough ${chain.nativeSymbol} in your pocket to pay the ${chain.name} network fee.`);
       let approveTxid: string | undefined;
       let nonce = nonce0;
       for (const st of steps) {
+        if (network === "bsc" && !st.approve) {
+          if (plan.expiry - Date.now() / 1000 < MIN_SEND_QUOTE_SECONDS) throw new Error("The swap quote expired while approving USDT. No swap deposit was sent.");
+          if (await ethCall(network, token, allowanceData(fromAddress, router)) < units) throw new Error("USDT permission is not confirmed. No swap deposit was sent.");
+          const simulated = await evmCallDetailed(network, { from: fromAddress, to: router, data: st.data });
+          if (!simulated?.ok) throw new Error("BNB Chain refused the USDT router deposit test. No swap deposit was sent.");
+        }
         const tx = sign(nonce++, st.to, 0n, st.data, st.gas);
         await record(st.approve ? "approve_txid" : "txid", tx.hash);
-        await sendRawTransaction(ETH, tx.raw);
+        await sendRawTransaction(network, tx.raw);
+        if (network === "bsc" && st.approve) {
+          let confirmed = false;
+          for (let attempt = 0; attempt < 10; attempt++) {
+            const receipt = await evmRpc<{ status: string; blockNumber: string | null }>(network, "eth_getTransactionReceipt", [tx.hash]);
+            if (receipt?.blockNumber) {
+              if (receipt.status !== "0x1") throw new Error("USDT permission failed. No swap deposit was sent.");
+              confirmed = true;
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+          }
+          if (!confirmed) throw new Error("USDT permission is still confirming. No swap deposit was sent; wait before trying again.");
+        }
         if (st.approve) approveTxid = tx.hash;
         else return { txid: tx.hash, approveTxid };
       }
@@ -370,7 +399,11 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
   const early = sendBlocker({ from, to, link, isAdmin: isAdmin || Boolean(leg), amountUsd: 0, protocol });
   if (early) throw new Error(early);
 
-  if (src.kind === "erc20") amount = roundTo1e8Units(amount, await tokenDecimals(tokenContract(from.asset)!));
+  if (src.kind === "erc20") {
+    const network = swapEvmNetwork(from), token = tokenContract(from.asset);
+    if (!network || !token) throw new Error("Unsupported swap token network");
+    amount = roundTo1e8Units(amount, await tokenDecimals(network, token));
+  }
   if (src.kind === "trc20" && amount % 100n !== 0n) throw new Error("USDT on TRON uses at most six decimal places. Nothing was sent.");
   const nd = NATIVE_DECIMALS[src.kind];
   if (nd != null) amount = roundTo1e8Units(amount, nd);
@@ -398,7 +431,7 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
     if (held) {
       const { pocketSpendProblem } = await import("@/lib/set-asides.server");
       // An approved outside swap mustn't be blocked by its own "going out" amount (audit C3).
-      const why = await pocketSpendProblem(userId, held, Number(amount) / 1e8, { address: fromAddress, network: null }, { exceptApprovalId: member?.approvalId });
+      const why = await pocketSpendProblem(userId, held, Number(amount) / 1e8, { address: fromAddress, network: swapEvmNetwork(from) }, { exceptApprovalId: member?.approvalId });
       if (why) throw new Error(why);
     }
   }

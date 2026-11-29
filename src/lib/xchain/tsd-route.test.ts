@@ -17,6 +17,16 @@ const goodRedeem = {
 };
 
 describe("which coins a TSD swap can reach", () => {
+  test("BNB and BNB Chain USDT can be bought and sold through TSD Bridge", () => {
+    for (const id of ["BNB", "USDT.BSC"]) {
+      const coin = swapCoin(id);
+      if (!coin) throw new Error(`${id} missing`);
+      expect(routeCoinProblem("buy", coin)).toBeNull();
+      expect(routeCoinProblem("sell", coin)).toBeNull();
+      expect(routeGasUnits("sell", coin)).toBe(80_000n);
+      expect(routeGasUnits("buy", coin)).toBe(280_000n);
+    }
+  });
   test("buy: any THORChain coin the pocket can hold", () => {
     for (const id of ["BTC", "ETH", "LTC", "DOGE", "SOL", "XRP", "USDC"]) expect(routeCoinProblem("buy", c(id))).toBeNull();
   });

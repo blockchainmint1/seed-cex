@@ -1,3 +1,9 @@
+## BNB and USDT on BNB Chain routes (Bobby, Nov 29)
+- [x] Connect native BNB and pinned BNB Chain USDT to chain-aware THORChain sending; preserve tester, vault, memo, price, own-pocket/outside-approval and reservation checks; retain curated picker results during search
+- [x] Focused tests and signed-in quotes checked: both coins ↔ TSD, both → BTC, BNB → USDT with PancakeSwap comparison; desktop/mobile checked; independent auditor handoff prepared
+- [ ] Independent audit and small funded BNB/USDT sends (blocked: auditor clearance, owner funding/approval); not published
+- [x] Bobby reports XMR test deposit 645760bcc08fd5d238ef7b8ab88b3592d8bb92f9ecb8efb98c5feab13b525df8 appears in his balance; withdrawal/P2P tests still pending
+
 # Advertiser portal — draft review
 
 ## Phase 1

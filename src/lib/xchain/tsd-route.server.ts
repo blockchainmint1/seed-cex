@@ -19,7 +19,7 @@ import { PROTOCOL_LABEL, swapCoin, type Protocol, type SwapCoin } from "./assets
 import { paidOut } from "./paid-out";
 import { gasWalletConfigured } from "./gas.server";
 import { toBaseUnits } from "./safety";
-import { landsOutsideHmeWallet, receivePocket, requoteOk, sendSource, swapLimitsFor } from "./send-rules";
+import { landsOutsideHmeWallet, receivePocket, requoteOk, sendSource, swapEvmNetwork, swapLimitsFor } from "./send-rules";
 import {
   afterBridgeFee, BRIDGE_USDC_CONTRACT, concurrentRouteBlocker, usdcOwedToOthers, BRIDGE_USDC_ID, bridgeProgress, firstSendDone, gasNeedWei, gasPreflight, isTerminal, legPriceOk, mintOrderProblem,
   GAS_SWAP_LEG, GAS_USDC_TRANSFER, legProtocols, pickLeg, redeemOrderProblem, routeBlocker, routeGasUnits, TSD_ROUTE, type RouteDirection, type RouteStage,
@@ -217,7 +217,7 @@ async function startTsdRouteUnlocked(userId: string, isAdmin: boolean, input: St
     const held = legForSwapAsset(coin.asset);
     if (held) {
       const { pocketSpendProblem } = await import("@/lib/set-asides.server");
-      const why = await pocketSpendProblem(userId, held, q.amountIn, { address: coinAddress, network: null });
+      const why = await pocketSpendProblem(userId, held, q.amountIn, { address: coinAddress, network: swapEvmNetwork(coin) });
       if (why) throw new Error(why);
     }
   }

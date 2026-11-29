@@ -51,13 +51,21 @@ const NATIVE: Record<string, { pocket: PocketCoin; kind: SendKind }> = {
   "TRON.TRX": { pocket: "TRX", kind: "trx" },
   "SOL.SOL": { pocket: "SOL", kind: "sol" },
   "ADA.ADA": { pocket: "ADA", kind: "ada" },
+  "BSC.BNB": { pocket: "EVM", kind: "evm" },
 };
+
+/** Only the requested BNB assets are enabled; other EVM networks remain closed. */
+export function swapEvmNetwork(c: SwapCoin): "ethereum" | "bsc" | null {
+  if (c.chain === "ETH") return "ethereum";
+  if (c.asset === "BSC.BNB" || c.asset === "BSC.USDT-0X55D398326F99059FF775485246999027B3197955") return "bsc";
+  return null;
+}
 
 /** Which pocket key pays for this coin into `protocol`, and how — or null when Seeds can't send it there yet. */
 export function sendSource(c: SwapCoin, protocol: Protocol = SEND_PROTOCOL): { pocket: PocketCoin; kind: SendKind } | null {
   if (!c.protocols.includes(protocol)) return null;
   if (c.asset === USDT_TRON_ASSET && protocol === "thorchain") return { pocket: "TRX", kind: "trc20" };
-  const n = NATIVE[c.asset] ?? (c.chain === "ETH" && c.token && /-0X[0-9A-F]{40}$/i.test(c.asset) ? { pocket: "EVM" as PocketCoin, kind: "erc20" as SendKind } : null);
+  const n = NATIVE[c.asset] ?? (swapEvmNetwork(c) && c.token && /-0X[0-9A-F]{40}$/i.test(c.asset) ? { pocket: "EVM" as PocketCoin, kind: "erc20" as SendKind } : null);
   if (!n) return null;
   if (protocol === "maya" && !MAYA_SEND_ASSETS.has(c.asset)) return null;
   return n;

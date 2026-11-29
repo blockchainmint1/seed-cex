@@ -23,6 +23,16 @@ describe("pool twins", () => {
 });
 
 describe("planSwap", () => {
+  test("BNB and BNB Chain USDT each reach TSD in both directions", () => {
+    for (const id of ["BNB", "USDT.BSC"]) {
+      expect(planSwap({ kind: "tsd" }, coin(id)).options).toContainEqual({ kind: "tsd", direction: "buy", coin: id });
+      expect(planSwap(coin(id), { kind: "tsd" }).options).toContainEqual({ kind: "tsd", direction: "sell", coin: id });
+      expect(planSwap(coin(id), coin("BTC")).options).toContainEqual({ kind: "xchain", from: id, to: "BTC" });
+    }
+  });
+  test("BNB to USDT on BNB Chain retains the PancakeSwap alternative", () => {
+    expect(planSwap(coin("BNB"), coin("USDT.BSC")).options).toContainEqual({ kind: "dex", network: "bsc", tokenIn: NATIVE, tokenOut: "0x55d398326f99059ff775485246999027b3197955" });
+  });
   test("BTC → ETH goes through THORChain/Maya", () => {
     expect(planSwap(coin("BTC"), coin("ETH")).options).toEqual([{ kind: "xchain", from: "BTC", to: "ETH" }]);
   });

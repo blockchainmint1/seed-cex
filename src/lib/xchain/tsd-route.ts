@@ -252,7 +252,7 @@ export function gasNeedWei(units: bigint, maxFeePerGasWei: bigint): bigint {
 export function routeGasUnits(direction: RouteDirection, coin: SwapCoin): bigint {
   if (direction === "buy") return coin.id === BRIDGE_USDC_ID ? 0n : GAS_SWAP_LEG;
   // Sell: USDC always has to be transferred to TSD Bridge; an ERC-20 source also pays for the THORChain leg.
-  const leg = coin.id === BRIDGE_USDC_ID || sendSource(coin)?.kind !== "erc20" ? 0n : GAS_SWAP_LEG;
+  const leg = coin.id === BRIDGE_USDC_ID || coin.chain !== "ETH" || sendSource(coin)?.kind !== "erc20" ? 0n : GAS_SWAP_LEG;
   return GAS_USDC_TRANSFER + leg;
 }
 
