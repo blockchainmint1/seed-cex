@@ -51,7 +51,7 @@ export const AGENDA: Day[] = [
         { q: "Coins marked 'In trades' are…", options: ["Moved to another exchange", "Still yours, set aside for an open order", "Sent to Seeds", "Lost"], answer: 1 },
         { q: "Seeds combines…", options: ["Stocks with bonds", "Only peer-to-peer", "Banking with loans", "Order books with self-custody"], answer: 3 },
       ]},
-      { title: "TXC market principles — the road to the top 100", minutes: 10, points: [
+      { title: "TXC market principles — the path to a billion+", minutes: 10, points: [
         "Rankings follow market value and real trading volume.",
         "A healthy market needs both buyers and sellers at many prices.",
         "How new participants help: place real orders, trade regularly, bring friends.",
