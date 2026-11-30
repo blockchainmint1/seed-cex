@@ -8,6 +8,9 @@ import type { ClassPrice, IgniteClassPublic, MinerStatus } from "./ignite-classe
 const COLS = "id, class_id, payment_method, status, full_name, email, country_code, phone, amount_usd, fee_usd, miner_discount_usd, deposit_usd, checkout_url, invoice_expires_at, confirmed_at, paid_chain, paid_asset";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Live classroom links, handed out only to confirmed HME SSO registrants of that class. */
+const SEAT_LINKS: Record<string, string> = { ignite: "https://cryptou.ai/seeds/ignite" };
+
 /** Short class summary attached to a member's registration. */
 export type MyClass = { id: string; slug: string; name: string; dates: string; time: string | null; sessions: string; timezone: string };
 
@@ -69,10 +72,13 @@ export const getMyIgnite = createServerFn({ method: "GET" })
         quote = { miner, price: classPrice({ feeUsd: fee, depositUsd: Number(cls.deposit_usd), minersFree: cls.miners_free }, miner) };
       }
     }
+    const regClass = await classSummary(reg?.class_id ?? null);
+    const seatUrl = reg?.status === "confirmed" && !!prof?.hm_member_id && regClass ? SEAT_LINKS[regClass.slug] ?? null : null;
     return {
       peer,
       registration: reg,
-      regClass: await classSummary(reg?.class_id ?? null),
+      regClass,
+      seatUrl,
       quote,
       prefill: { fullName: prof?.display_name ?? "", email: (context.claims as { email?: string }).email ?? "" },
       hmeLinked: !!prof?.hm_member_id,

@@ -67,7 +67,8 @@ export function RegistrationFlow({ cls }: { cls: PublicClass }) {
           {paidWith ? ` (${paidWith})` : ""}{mine.data?.peer?.state === "paid" && mine.data.peer.payerName ? `, paid by ${mine.data.peer.payerName} through Peer Pay` : ""}. We'll send reminders to {reg.email}.
         </p>
         {!sameClass && <p className="mt-2 text-sm text-muted-foreground">Want to switch to {cls.name} instead? Email <a className="font-semibold text-primary underline-offset-4 hover:underline" href="mailto:support@honest.money">support@honest.money</a> and we'll move your seat.</p>}
-        <Link to="/to-the-moon/confirmed" className="seed-btn mt-6 inline-flex justify-center">See your confirmation & referral link</Link>
+        {sameClass && mine.data?.seatUrl && <a href={mine.data.seatUrl} target="_blank" rel="noopener noreferrer" className="seed-btn mt-6 inline-flex justify-center">Take your seat</a>}
+        <Link to="/to-the-moon/confirmed" className={`${sameClass && mine.data?.seatUrl ? "mt-3 inline-flex justify-center rounded-full border border-border px-5 py-3 text-sm font-semibold" : "seed-btn mt-6 inline-flex justify-center"}`}>See your confirmation & referral link</Link>
       </div>
     );
   }
