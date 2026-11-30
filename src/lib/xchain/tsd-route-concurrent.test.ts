@@ -14,11 +14,14 @@ describe("several TSD swaps at once", () => {
   test("a sell that hasn't sent its coin blocks", () => {
     expect(concurrentRouteBlocker([row({ direction: "sell", stage: "swapping", tsd_txid: null })])).not.toBeNull();
   });
-  test("at most 5 open at once", () => {
-    const five = Array.from({ length: MAX_OPEN_TSD_ROUTES }, (_, i) => row({ id: String(i) }));
-    expect(MAX_OPEN_TSD_ROUTES).toBe(5);
-    expect(concurrentRouteBlocker(five)).not.toBeNull();
-    expect(concurrentRouteBlocker(five.slice(1))).toBeNull();
+  test("allows a tenth swap but refuses an eleventh", () => {
+    const ten = Array.from({ length: 10 }, (_, i) => row({ id: String(i) }));
+    expect(MAX_OPEN_TSD_ROUTES).toBe(10);
+    expect(concurrentRouteBlocker(ten)).not.toBeNull();
+    expect(concurrentRouteBlocker(ten.slice(1))).toBeNull();
+    expect(concurrentRouteBlocker(ten.slice(0, 5))).toBeNull();
+    expect(concurrentRouteBlocker([...ten, row({ id: "finished", stage: "done" })])).not.toBeNull();
+    expect(concurrentRouteBlocker([...ten.slice(1), row({ id: "finished", stage: "done" })])).toBeNull();
   });
   test("finished swaps don't count", () => {
     expect(concurrentRouteBlocker([row({ stage: "done", tsd_txid: null })])).toBeNull();

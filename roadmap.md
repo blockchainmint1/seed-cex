@@ -1,3 +1,8 @@
+## Concurrent swap limits (Bobby, Nov 30)
+- [x] Raise the global top-level swap cap and existing TSD/two-step/chained database caps from five to ten; preserve first-send and shared-pocket safety checks
+- [x] Verify tenth/eleventh boundaries and unchanged protections: 58 tests pass, preview build OK, all three database ceilings are ten with server-only access; prepare auditor handoff
+- [ ] Independent audit and publication (blocked: auditor clearance); no funded ten-swap flow exercised and no coins moved
+
 ## Gaige's interrupted TSD → AAVE swap (Bobby, Nov 30)
 - [x] Trace the stalled $225 swap and next-swap blocker; independently verify no THORChain USDC deposit was broadcast
 - [x] Close only the unbroadcast child and parent records, then verify Gaige has no remaining open-swap blocker across all seven swap types; no coins moved

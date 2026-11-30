@@ -11,7 +11,7 @@ export type SwapKind = "tsd" | "send" | "dex" | "two_step" | "relay" | "ston" | 
 export type OpenSwap = { kind: SwapKind; lanes: string[]; passes?: string[] };
 
 /** Most top-level swaps one member may have open at the same time. */
-export const MAX_OPEN_SWAPS = 5;
+export const MAX_OPEN_SWAPS = 10;
 const NATIVE = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
 const WATCHING: ReadonlySet<SwapKind> = new Set(["two_step", "relay", "ston", "hype_chain"]);
 const NET: Record<string, string> = { ethereum: "ETH", base: "BASE", bsc: "BSC" };

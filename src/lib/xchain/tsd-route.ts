@@ -275,7 +275,7 @@ export function gasPreflight(p: { needWei: bigint; haveWei: bigint | null; cover
 /* ------------------------- several TSD swaps at once (QA-0009) ------------------------- */
 
 /** Most TSD swaps one member may have open at the same time. */
-export const MAX_OPEN_TSD_ROUTES = 5;
+export const MAX_OPEN_TSD_ROUTES = 10;
 
 export type OpenRouteLike = {
   id: string; direction: string; stage: string; resume_stage?: string | null;

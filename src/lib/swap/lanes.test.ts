@@ -39,11 +39,12 @@ describe("several swaps at once — lanes", () => {
     expect(laneBlocker(b, [a])).toBeNull();
     expect(laneBlocker({ kind: "relay", lanes: relayLanes("to_hype") }, [b])).not.toBeNull();
   });
-  test("at most 5 swaps open", () => {
-    expect(MAX_OPEN_SWAPS).toBe(5);
-    const open = Array.from({ length: 5 }, () => ({ kind: "tsd" as const, lanes: ["BTC:BTC"] }));
+  test("ten top-level swaps allowed; an eleventh is refused", () => {
+    expect(MAX_OPEN_SWAPS).toBe(10);
+    const open = Array.from({ length: 10 }, (_, i) => ({ kind: (i % 2 === 0 ? "tsd" : "send") as "tsd" | "send", lanes: ["BTC:BTC"] }));
     expect(laneBlocker({ kind: "tsd", lanes: ["DOGE:DOGE"] }, open)).not.toBeNull();
     expect(laneBlocker({ kind: "tsd", lanes: ["DOGE:DOGE"] }, open.slice(1))).toBeNull();
+    expect(laneBlocker({ kind: "tsd", lanes: ["DOGE:DOGE"] }, open.slice(0, 5))).toBeNull();
   });
 });
 
