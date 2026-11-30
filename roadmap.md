@@ -1,3 +1,7 @@
+## Gaige's interrupted TSD → AAVE swap (Bobby, Nov 30)
+- [x] Trace the stalled $225 swap and next-swap blocker; independently verify no THORChain USDC deposit was broadcast
+- [x] Close only the unbroadcast child and parent records, then verify Gaige has no remaining open-swap blocker across all seven swap types; no coins moved
+
 ## BNB and USDT on BNB Chain routes (Bobby, Nov 29)
 - [x] Connect native BNB and pinned BNB Chain USDT to chain-aware THORChain sending; preserve tester, vault, memo, price, own-pocket/outside-approval and reservation checks; retain curated picker results during search
 - [x] Focused tests and signed-in quotes checked: both coins ↔ TSD, both → BTC, BNB → USDT with PancakeSwap comparison; desktop/mobile checked; independent auditor handoff prepared
