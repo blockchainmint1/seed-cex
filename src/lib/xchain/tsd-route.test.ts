@@ -215,3 +215,14 @@ describe("the Swap button answers once the member's coins are sent", () => {
     }
   });
 });
+
+test("DASH (Maya only) can be bought and sold with TSD through Maya", () => {
+  const { SWAP_COINS } = require("./assets");
+  const { routeCoinProblem, legProtocols } = require("./tsd-route");
+  const dash = SWAP_COINS.find((x: { id: string }) => x.id === "DASH");
+  const usdc = SWAP_COINS.find((x: { id: string }) => x.id === "USDC");
+  expect(routeCoinProblem("buy", dash)).toBeNull();
+  expect(routeCoinProblem("sell", dash)).toBeNull();
+  expect(legProtocols("buy", dash, usdc)).toEqual(["maya"]);
+  expect(legProtocols("sell", dash, usdc)).toEqual(["maya"]);
+});

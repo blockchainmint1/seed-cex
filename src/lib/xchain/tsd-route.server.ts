@@ -24,6 +24,7 @@ import { landsOutsideHmeWallet, receivePocket, requoteOk, sendSource, swapEvmNet
 import {
   afterBridgeFee, BRIDGE_USDC_CONTRACT, concurrentRouteBlocker, usdcOwedToOthers, BRIDGE_USDC_ID, bridgeProgress, firstSendDone, gasNeedWei, gasPreflight, isTerminal, legPriceOk, mintOrderProblem,
   GAS_SWAP_LEG, GAS_USDC_TRANSFER, legProtocols, pickLeg, redeemOrderProblem, routeBlocker, routeGasUnits, TSD_ROUTE, type RouteDirection, type RouteStage,
+  anySendSource,
 } from "./tsd-route";
 
 type Row = Database["public"]["Tables"]["tsd_routes"]["Row"];
@@ -195,7 +196,7 @@ async function startTsdRouteUnlocked(userId: string, isAdmin: boolean, input: St
 
   const txc = link!.addresses.TXC!;
   const evm = link!.addresses.EVM!;
-  const coinPocket = input.direction === "buy" ? receivePocket(coin) : sendSource(coin)?.pocket;
+  const coinPocket = input.direction === "buy" ? receivePocket(coin) : anySendSource(coin)?.pocket;
   const coinAddress = coin.id === BRIDGE_USDC_ID ? evm : link!.addresses[coinPocket!]!;
 
   // The Ethereum fee is paid from the member's own pocket unless Seeds' gas wallet covers it:
@@ -603,7 +604,7 @@ async function step(r: Row): Promise<boolean> {
       return go(move(direct ? "minting" : "swapping", direct ? { usdc_amount: r.amount_in } : {}));
     }
     case "swapping": {
-      if (sendSource(coin)?.kind === "erc20") {
+      if (anySendSource(coin)?.kind === "erc20") {
         const wait = await gas(GAS_SWAP_LEG);
         if (wait) return go(wait.stage ? wait : minutesSince(r.step_at) > 30 ? move("failed", { error: `${wait.error} Nothing was sent.` }) : wait);
       }

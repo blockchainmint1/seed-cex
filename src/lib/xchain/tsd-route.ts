@@ -8,7 +8,7 @@
  *   sell (coin -> TSD): coin pocket -> THORChain -> USDC in EVM pocket -> TSD Bridge mint -> TSD in TXC pocket
  */
 import type { PocketCoin } from "@/lib/pockets/coins";
-import type { Protocol, SwapCoin } from "./assets";
+import { SWAP_COINS, type Protocol, type SwapCoin } from "./assets";
 import { receivePocket, sendSource, SEND_PILOT_ADMIN_ONLY, SWAP_LIMITS, swapLimitsFor, type LinkLike } from "./send-rules";
 import { USDT_TRON_ASSET, tronUsdtBlocker } from "@/lib/pockets/tron-usdt";
 
@@ -114,18 +114,26 @@ export function afterBridgeFee(amount: number, feeBps: number): number {
 /** The coin on the far side of the route, if Seeds can do this route at all. */
 export function routeCoinProblem(direction: RouteDirection, coin: SwapCoin): string | null {
   if (coin.id === BRIDGE_USDC_ID) return null;
-  if (!coin.protocols.includes("thorchain")) return `${coin.symbol} on ${coin.network} isn't on THORChain.`;
+  if (!coin.protocols.includes("thorchain") && !coin.protocols.includes("maya")) return `${coin.symbol} on ${coin.network} isn't on THORChain or Maya.`;
   if (direction === "buy" && !receivePocket(coin)) return `Your trading pocket can't hold ${coin.symbol} on ${coin.network} yet.`;
   // Never sell a one-way trip: whatever a member buys, Seeds must be able to swap back to TSD.
-  if (direction === "buy" && !sendSource(coin)) return `Seeds can't swap ${coin.symbol} on ${coin.network} back to TSD yet, so it isn't offered.`;
-  if (direction === "sell" && !sendSource(coin)) return `Seeds can't send ${coin.symbol} on ${coin.network} yet.`;
+  if (direction === "buy" && !anySendSource(coin)) return `Seeds can't swap ${coin.symbol} on ${coin.network} back to TSD yet, so it isn't offered.`;
+  if (direction === "sell" && !anySendSource(coin)) return `Seeds can't send ${coin.symbol} on ${coin.network} yet.`;
+  // The coin leg may run on THORChain or Maya (e.g. DASH is Maya-only); one network must carry it.
+  const usdc = SWAP_COINS.find((c) => c.id === BRIDGE_USDC_ID);
+  if (!usdc || legProtocols(direction, coin, usdc).length === 0) return `${coin.symbol} on ${coin.network} can't be swapped with TSD on THORChain or Maya yet.`;
   return null;
+}
+
+/** How Seeds sends this coin on whichever network carries it (DASH: Maya only). */
+export function anySendSource(coin: SwapCoin) {
+  return sendSource(coin, "thorchain") ?? sendSource(coin, "maya");
 }
 
 /** Pockets a route needs: TXC (holds TSD), EVM (USDC in between), and the coin's own pocket. */
 export function routePockets(direction: RouteDirection, coin: SwapCoin): PocketCoin[] {
   const need = new Set<PocketCoin>(["TXC", "EVM"]);
-  const own = direction === "buy" ? receivePocket(coin) : sendSource(coin)?.pocket;
+  const own = direction === "buy" ? receivePocket(coin) : anySendSource(coin)?.pocket;
   if (own) need.add(own);
   return [...need];
 }
@@ -252,7 +260,7 @@ export function gasNeedWei(units: bigint, maxFeePerGasWei: bigint): bigint {
 export function routeGasUnits(direction: RouteDirection, coin: SwapCoin): bigint {
   if (direction === "buy") return coin.id === BRIDGE_USDC_ID ? 0n : GAS_SWAP_LEG;
   // Sell: USDC always has to be transferred to TSD Bridge; an ERC-20 source also pays for the THORChain leg.
-  const leg = coin.id === BRIDGE_USDC_ID || coin.chain !== "ETH" || sendSource(coin)?.kind !== "erc20" ? 0n : GAS_SWAP_LEG;
+  const leg = coin.id === BRIDGE_USDC_ID || coin.chain !== "ETH" || anySendSource(coin)?.kind !== "erc20" ? 0n : GAS_SWAP_LEG;
   return GAS_USDC_TRANSFER + leg;
 }
 
