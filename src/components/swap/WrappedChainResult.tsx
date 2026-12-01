@@ -7,7 +7,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/hooks/use-session";
 import { startWrappedBuySwap, type quoteWrappedBuySwap } from "@/lib/wrapped-route/chain.functions";
-import { WRAPPED_STEPS } from "@/lib/wrapped-route/chain-rules";
 import { agreedMinimum } from "@/lib/swap/plan";
 
 export type WrappedBuyQuote = Awaited<ReturnType<typeof quoteWrappedBuySwap>>;
@@ -30,12 +29,9 @@ export function WrappedChainResult({ q, amount, onSent }: { q: WrappedBuyQuote; 
   return (
     <div className="space-y-4 rounded-sm border border-border bg-surface p-5">
       <h2 className="font-display text-lg font-bold">TSD → TXC in one tap</h2>
-      <ol className="space-y-1 font-mono text-xs">
-        <li>Step 1: {WRAPPED_STEPS[0]} (≈ {fmtNum(q.wrapped)} wTXC on {q.venueName})</li>
-        <li>Step 2: {WRAPPED_STEPS[1]}</li>
-      </ol>
+      <p className="font-mono text-xs">Path: TSD → USDC → wTXC ({q.venueName}) → TXC, into your TXC pocket</p>
       <p className="text-xs text-muted-foreground">
-        This trade happens on Uniswap, so it counts toward TXC's public price and volume. One Telegram tap covers both steps. Step 2 unwraps exactly the wTXC step 1 delivered. If step 1 comes in under your minimum, Seeds stops and the coins stay in your pocket.
+        This trade happens on Uniswap, so it counts toward TXC's public price and volume. One Telegram tap covers the whole path. If the price moves past your protection, Seeds stops and the coins stay in your pocket.
       </p>
       {!user ? (
         <p className="text-sm text-muted-foreground"><Link to="/auth" search={{ redirect: "/swap" }} className="text-primary underline">Sign in</Link> to swap from your trading pocket.</p>
@@ -51,7 +47,7 @@ export function WrappedChainResult({ q, amount, onSent }: { q: WrappedBuyQuote; 
                 </button>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">Step 1 must deliver at least <span className="font-semibold text-foreground tabular-nums">{fmtNum(minOut)} wTXC</span>, which becomes the same amount of TXC.</p>
+            <p className="text-xs text-muted-foreground">You get at least <span className="font-semibold text-foreground tabular-nums">{fmtNum(minOut)} TXC</span>.</p>
           </div>
           {go.data ? (
             <p role="status" className="flex items-start gap-2 rounded-sm border border-primary/40 bg-primary/10 p-3 text-sm">
@@ -69,15 +65,15 @@ export function WrappedChainResult({ q, amount, onSent }: { q: WrappedBuyQuote; 
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Swap TSD → TXC?</DialogTitle>
-            <DialogDescription>One Approve tap in Telegram covers both steps. Nothing moves until you tap it.</DialogDescription>
+            <DialogDescription>One Approve tap in Telegram covers the whole path. Nothing moves until you tap it.</DialogDescription>
           </DialogHeader>
           <dl className="space-y-2 text-sm">
             <Line k="You send" v={`${fmtNum(Number(amount))} TSD`} />
             <Line k="You get about" v={`${fmtNum(q.out)} TXC`} />
-            <Line k="Step 1 runs only if at least" v={`${fmtNum(minOut)} wTXC`} />
+            <Line k="You get at least" v={`${fmtNum(minOut)} TXC`} />
             <Line k="Bridge fee" v="0% to unwrap" />
             <Line k="Lands in" v="Your own TXC pocket" />
-            <Line k="Network fees" v="ETH from your pocket for the Ethereum steps" />
+            <Line k="Network fees" v="ETH from your pocket for the Ethereum part" />
           </dl>
           {go.error ? <p role="alert" className="text-sm text-destructive">{(go.error as Error).message}</p> : null}
           <DialogFooter className="gap-2">
