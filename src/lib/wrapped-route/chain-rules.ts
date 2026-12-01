@@ -4,8 +4,18 @@
  * Step 2: the wTXC bridge's private Seeds route unwraps exactly the wTXC step 1 delivered, at 0%,
  * paying real TXC to the member's own TXC pocket.
  */
+import { GAS, swapGasUnits } from "@/lib/dex/swap-rules";
+
 export const WRAPPED_CHAIN_TESTERS_ONLY = true;
 export const WRAPPED_DECIMALS = 8;
+/** Budget a 65,000-unit ERC-20 transfer with the sender's 20% gas-limit margin. */
+export const WRAPPED_UNWRAP_GAS_UNITS = 78_000n;
+
+/** Before the USDC arrives, assume both an allowance reset and approval are needed. */
+export function wrappedBuyGasUnits(kind: "v2" | "v3", hops: number): bigint {
+  return swapGasUnits(kind, hops, true) + GAS.reset + WRAPPED_UNWRAP_GAS_UNITS;
+}
+
 /** The bridge refuses an unwrap that pays less than this much TXC (dust). */
 export const MIN_UNWRAP_UNITS = 546n;
 

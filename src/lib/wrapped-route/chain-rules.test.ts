@@ -1,7 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { amountToUnits, bridgeOrderProblem, isWrappedTerminal, unitsToAmount, unwrapUnits } from "./chain-rules";
+import { amountToUnits, bridgeOrderProblem, isWrappedTerminal, unitsToAmount, unwrapUnits, wrappedBuyGasUnits, WRAPPED_UNWRAP_GAS_UNITS } from "./chain-rules";
+import { feeNeedWei, feeProblem } from "@/lib/dex/swap-rules";
 
 describe("wrapped chain rules", () => {
+  test("budgets the final 65,000-unit send with 20% sender margin and both approval steps", () => {
+    expect(WRAPPED_UNWRAP_GAS_UNITS).toBe(78_000n);
+    expect(wrappedBuyGasUnits("v3", 1)).toBe(498_000n);
+    expect(wrappedBuyGasUnits("v2", 2)).toBe(548_000n);
+  });
+  test("refuses ETH enough for the pool alone but short of the complete route", () => {
+    const needWei = feeNeedWei("ethereum", wrappedBuyGasUnits("v3", 1), 1_000_000_000n);
+    expect(needWei).toBe(647_400_000_000_000n);
+    expect(feeProblem("ethereum", { needWei, haveWei: 546_000_000_000_000n, valueWei: 0n })).not.toBeNull();
+    expect(feeProblem("ethereum", { needWei, haveWei: needWei - 1n, valueWei: 0n })).not.toBeNull();
+    expect(feeProblem("ethereum", { needWei, haveWei: needWei, valueWei: 0n })).toBeNull();
+  });
   test("hands on exactly what step 1 delivered, only when the pocket holds it", () => {
     expect(unwrapUnits(10_000_000_000n, 12_000_000_000n)).toBe(10_000_000_000n);
     expect(unwrapUnits(10_000_000_000n, 9_000_000_000n)).toBeNull();

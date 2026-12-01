@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX dex_swaps_wrapped_chain_unique ON public.dex_swaps (wrapped_chain_id) WHERE wrapped_chain_id IS NOT NULL;
+COMMENT ON INDEX public.dex_swaps_wrapped_chain_unique IS 'WR2: one linked pool step per wrapped-chain parent, including terminal steps; retries adopt the recorded child.';

@@ -16,10 +16,10 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
-import { BRIDGE_USDC_ETH, TSD_DEX, afterBridgeFeeUnits } from "@/lib/dex/swap-rules";
+import { BRIDGE_USDC_ETH, TSD_DEX, afterBridgeFeeUnits, feeNeedWei, feeProblem } from "@/lib/dex/swap-rules";
 import { agreedMinimum } from "@/lib/swap/plan";
 import { bridgeRef } from "./bridge-sign";
-import { WRAPPED_CHAIN_TESTERS_ONLY, WRAPPED_DECIMALS, amountToUnits, bridgeOrderProblem, isWrappedTerminal, unitsToAmount, unwrapUnits, wrappedChainLabel, type WrappedChainStatus } from "./chain-rules";
+import { WRAPPED_CHAIN_TESTERS_ONLY, WRAPPED_DECIMALS, amountToUnits, bridgeOrderProblem, isWrappedTerminal, unitsToAmount, unwrapUnits, wrappedBuyGasUnits, wrappedChainLabel, type WrappedChainStatus } from "./chain-rules";
 
 type Row = Database["public"]["Tables"]["wrapped_chains"]["Row"];
 const WTXC = ECOSYSTEM_TOKENS.find((t) => t.symbol === "wTXC")!;
@@ -45,7 +45,8 @@ export async function quoteWrappedBuy(amount: string) {
   const best = (await quoteRoutes("ethereum", BRIDGE_USDC_ETH, WTXC.address, usdcUnits))[0];
   if (!best || best.amountOut <= 0n) throw new Error("No Uniswap pool trades USDC → wTXC right now.");
   const out = fromUnits(best.amountOut, WRAPPED_DECIMALS);
-  return { amountIn: n, usdc: fromUnits(usdcUnits, 6), wrapped: out, out, venueName: best.venueName, bridgeFeeBps: st.redeemFeeBps };
+  return { amountIn: n, usdc: fromUnits(usdcUnits, 6), wrapped: out, out, venueName: best.venueName, bridgeFeeBps: st.redeemFeeBps,
+    gasUnits: wrappedBuyGasUnits(best.kind, best.path.length - 1) };
 }
 
 /* ---------------------------------- request ---------------------------------- */
@@ -73,6 +74,16 @@ async function requestUnlocked(userId: string, tester: boolean, input: WrappedBu
   const free = await freeTsdFor(userId, link.addresses.TXC);
   if (free == null) throw new Error("Couldn't read your TSD balance. Try again in a minute.");
   if (free < q.amountIn) throw new Error(`Your trading pocket has ${fmt(free)} TSD free to swap.`);
+  // Live reads only: budget the pool's approval/reset/swap AND the final bridge transfer.
+  // This is a preflight, not an ETH reservation or a guarantee against later gas rises.
+  const { dexBalanceOf, dexNetworkFees } = await import("@/lib/dex/swap.server");
+  const [fees, eth] = await Promise.all([
+    dexNetworkFees("ethereum"),
+    dexBalanceOf("ethereum", "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", link.addresses.EVM),
+  ]);
+  if (!fees || eth == null) throw new Error("Couldn't check your ETH balance and Ethereum fees. Nothing was started; try again in a minute.");
+  const gasWhy = feeProblem("ethereum", { needWei: feeNeedWei("ethereum", q.gasUnits, fees.maxFeePerGas), haveWei: eth, valueWei: 0n });
+  if (gasWhy) throw new Error(`${gasWhy} This includes the pool swap and the final wTXC transfer to the bridge.`);
   const { assertSwapLaneFree } = await import("@/lib/swap/lanes.server");
   const { wrappedChainLanes, TSD_PASSES } = await import("@/lib/swap/lanes");
   await assertSwapLaneFree(userId, { kind: "wrapped_chain", lanes: wrappedChainLanes(), passes: TSD_PASSES });

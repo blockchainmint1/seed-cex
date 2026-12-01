@@ -243,7 +243,10 @@ async function requestDexSwapUnlocked(userId: string, tester: boolean, input: De
   const fees = await networkFees(net);
   if (!fees) throw new Error(`${DEX_NETWORKS[net].name} didn't answer. Try again in a minute.`);
   const allowance = isNative(legIn) ? legInUnits : ((await allowanceOf(net, legIn, evm, venue.router)) ?? 0n);
-  const units = swapGasUnits(venue.kind, best.path.length - 1, allowance < legInUnits) + (allowance > 0n && allowance < legInUnits ? GAS.reset : 0n) + (tsdSide === "sell" ? GAS_USDC_TRANSFER : 0n);
+  // Wrapped-chain parents already approved the full route; include its final transfer
+  // again here, before TSD leaves, using fresh fees and the current allowance.
+  const unwrapGas = opts.wrappedChainId ? (await import("@/lib/wrapped-route/chain-rules")).WRAPPED_UNWRAP_GAS_UNITS : 0n;
+  const units = swapGasUnits(venue.kind, best.path.length - 1, allowance < legInUnits) + (allowance > 0n && allowance < legInUnits ? GAS.reset : 0n) + (tsdSide === "sell" ? GAS_USDC_TRANSFER : 0n) + unwrapGas;
   const nat = await balanceOf(net, "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", evm);
   if (nat == null) throw new Error(`Couldn't read your ${DEX_NETWORKS[net].nativeSymbol} balance. Try again in a minute.`);
   const feeWhy = feeProblem(net, { needWei: feeNeedWei(net, units, fees.maxFeePerGas), haveWei: nat, valueWei: isNative(legIn) ? legInUnits : 0n });

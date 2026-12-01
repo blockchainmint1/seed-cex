@@ -1,3 +1,9 @@
+## Approved WR2 / WR3 audit follow-ups (Bobby, Dec 1)
+- [x] Prevent duplicate first-step swaps with a partial unique database index (0136 applied and verified; rollback-only duplicate/different-parent/null-parent assertions passed)
+- [x] Check ETH for the pool steps plus the final wTXC transfer before requesting approval; recheck before the first step starts
+- [x] Full suite: 1,900 passed, 5 unrelated existing skips, zero failures; full mocked request shortfall/unreadable-balance refusals create no swap or approval; preview build OK; auditor note prepared
+- [ ] Independent review of WR2/WR3 changes and publication (blocked: auditor); funded TSD → TXC test still needs owner approval; WR1 bridge response signing remains bridge-team coordination
+
 ## Wrapped coin routing for CMC volume (Bobby, Dec 1)
 - [x] Prepare wTXC caller for both required signatures at its fixed live host; preserve wZCU signing and disable redirect following
 - [ ] wTXC connection verification (blocked: matching WTXC_SECRET confirmation and audited bridge publication); no orders or transfers created
