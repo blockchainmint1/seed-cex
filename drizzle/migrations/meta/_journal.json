@@ -988,6 +988,13 @@
       "when": 1796164385973,
       "tag": "0140_wrapped_chain_isk_zcu",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1796165299676,
+      "tag": "0141_revoke_browser_writes_sw1_sw3",
+      "breakpoints": true
     }
   ]
 }

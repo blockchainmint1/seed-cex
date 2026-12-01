@@ -56,3 +56,12 @@ describe.skipIf(!enabled)("public database privacy (live read-only)", () => {
     expect((await read("custody_attestations", "select=taken_at,keys_held,keys_wiped&limit=1")).status).toBe(200);
   });
 });
+describe.skipIf(!process.env['PGHOST'])("browser roles cannot write server-owned tables (SW1–SW3)", () => {
+  test("no insert/update/delete for anon or authenticated on wallets, api_keys, trade_events", async () => {
+    const query = "select count(*) from unnest(array['wallets','api_keys','trade_events']) t, unnest(array['anon','authenticated']) r, unnest(array['INSERT','UPDATE','DELETE']) p where has_table_privilege(r, 'public.'||t, p)";
+    const proc = Bun.spawn(["psql", "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", query], { stdout: "pipe", stderr: "pipe" });
+    const text = await new Response(proc.stdout).text();
+    expect(await proc.exited).toBe(0);
+    expect(text.trim()).toBe("0");
+  });
+});

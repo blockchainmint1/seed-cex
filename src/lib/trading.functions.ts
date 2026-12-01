@@ -61,7 +61,8 @@ export const saveMyWallet = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("wallets").upsert(
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("wallets").upsert(
       {
         user_id: context.userId,
         vault_ciphertext: data.vaultCiphertext,
@@ -107,7 +108,8 @@ export const updateMyWalletAddresses = createServerFn({ method: "POST" })
     if (data.iskAddress) patch.isk_address = data.iskAddress;
     if (data.btcAddress) patch.btc_address = data.btcAddress;
     if (Object.keys(patch).length === 0) return { ok: true, updated: false };
-    const { error } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
       .from("wallets")
       .update(patch)
       .eq("user_id", context.userId);
@@ -119,7 +121,8 @@ export const markWalletBackedUp = createServerFn({ method: "POST" })
 
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { error } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
       .from("wallets")
       .update({ backed_up: true })
       .eq("user_id", context.userId);
