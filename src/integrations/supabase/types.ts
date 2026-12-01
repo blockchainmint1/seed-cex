@@ -833,6 +833,8 @@ export type Database = {
         Row: {
           changed_at: string
           created_at: string
+          failed_count: number
+          locked_until: string | null
           pin_hash: string
           revision: number
           salt: string
@@ -843,6 +845,8 @@ export type Database = {
         Insert: {
           changed_at?: string
           created_at?: string
+          failed_count?: number
+          locked_until?: string | null
           pin_hash: string
           revision: number
           salt: string
@@ -852,6 +856,8 @@ export type Database = {
         Update: {
           changed_at?: string
           created_at?: string
+          failed_count?: number
+          locked_until?: string | null
           pin_hash?: string
           revision?: number
           salt?: string
@@ -4117,6 +4123,7 @@ export type Database = {
           telegram_verified: boolean
           telegram_verified_at: string | null
           timezone: string
+          trade_approval_method: string
           trades_completed: number
           trading_frozen_at: string | null
           trading_frozen_reason: string | null
@@ -4160,6 +4167,7 @@ export type Database = {
           telegram_verified?: boolean
           telegram_verified_at?: string | null
           timezone?: string
+          trade_approval_method?: string
           trades_completed?: number
           trading_frozen_at?: string | null
           trading_frozen_reason?: string | null
@@ -4202,6 +4210,7 @@ export type Database = {
           telegram_verified?: boolean
           telegram_verified_at?: string | null
           timezone?: string
+          trade_approval_method?: string
           trades_completed?: number
           trading_frozen_at?: string | null
           trading_frozen_reason?: string | null
@@ -4902,9 +4911,13 @@ export type Database = {
           leg: string
           link_id: string
           meta: NonNullable<Json>
+          needs_pin: boolean
+          needs_tap: boolean
+          pin_verified_at: string | null
           purpose: string
           ref_id: string
           status: string
+          tap_verified_at: string | null
           telegram_chat_id: string | null
           telegram_message_id: number | null
           to_address: string
@@ -4925,9 +4938,13 @@ export type Database = {
           leg: string
           link_id: string
           meta?: NonNullable<Json>
+          needs_pin?: boolean
+          needs_tap?: boolean
+          pin_verified_at?: string | null
           purpose: string
           ref_id: string
           status?: string
+          tap_verified_at?: string | null
           telegram_chat_id?: string | null
           telegram_message_id?: number | null
           to_address: string
@@ -4947,9 +4964,13 @@ export type Database = {
           leg?: string
           link_id?: string
           meta?: NonNullable<Json>
+          needs_pin?: boolean
+          needs_tap?: boolean
+          pin_verified_at?: string | null
           purpose?: string
           ref_id?: string
           status?: string
+          tap_verified_at?: string | null
           telegram_chat_id?: string | null
           telegram_message_id?: number | null
           to_address?: string
@@ -6245,6 +6266,15 @@ export type Database = {
         Args: { _approval_id: string; _id: string }
         Returns: boolean
       }
+      begin_pin_attempt: {
+        Args: { _user_id: string }
+        Returns: {
+          locked_until: string
+          pin_hash: string
+          revision: number
+          salt: string
+        }[]
+      }
       bump_referral_click: { Args: { _code: string }; Returns: undefined }
       cancel_pocket_withdrawal: {
         Args: { _id: string; _user_id: string }
@@ -6279,6 +6309,10 @@ export type Database = {
           last_wiped: number
           next_expiry: string
         }[]
+      }
+      finish_pin_attempt: {
+        Args: { _ok: boolean; _revision: number; _user_id: string }
+        Returns: boolean
       }
       has_role: {
         Args: {

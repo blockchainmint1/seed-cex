@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ApprovalPinCard } from "@/components/account/ApprovalPinCard";
+import { TradeApprovalCard } from "@/components/account/TradeApprovalCard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Circle, LogOut, XCircle } from "lucide-react";
@@ -99,7 +101,10 @@ function SecurityTab() {
       <FactorTrustCard />
       <TwoFactorCard />
 
-      <div className="rounded-md border border-border bg-surface px-5">
+      <TradeApprovalCard />
+      <ApprovalPinCard returnTo="/account/security" />
+
+      <div id="wallet-link" className="rounded-md border border-border bg-surface px-5">
         <HmeWalletLinkCard showBalances={false} className="py-6" />
       </div>
 

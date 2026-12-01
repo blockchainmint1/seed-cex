@@ -488,8 +488,8 @@ function StepAlerts() {
     <>
       <Heading title={choice === "pin" && offerPin ? "Set up your Seeds PIN" : "Get alerts on Telegram"}>
         {choice === "pin" && offerPin
-          ? "Your Seeds PIN is separate from your phone or computer's unlock PIN. You can save it now; PIN trade approvals are awaiting security review."
-          : "Hear right away when an order fills, a deposit lands or someone signs in to your account. If you don't use Telegram, you can set up a separate Seeds PIN instead."}
+          ? "Your Seeds PIN is separate from your phone or computer's unlock PIN. Set it right after linking your wallet, then choose in Account → Security whether trades use your PIN, a Telegram tap, or both."
+          : "Hear right away when an order fills, a deposit lands or someone signs in to your account. You can also set a separate Seeds PIN to approve trades."}
       </Heading>
       {choice === "pin" && offerPin ? (
         <>
@@ -499,7 +499,7 @@ function StepAlerts() {
       ) : (
         <>
           <TelegramCard desc="Optional, and you can change what you hear about in Account → Alerts." />
-          {offerPin ? <Button variant="outline" className="mt-4" onClick={() => setChoice("pin")}><KeyRound /> Skip Telegram — set up a PIN</Button> : null}
+          {offerPin ? <Button variant="outline" className="mt-4" onClick={() => setChoice("pin")}><KeyRound /> Set up a Seeds PIN</Button> : null}
         </>
       )}
       <p className="mt-3 text-xs text-muted-foreground">Receipts and security notices also go to {shownEmail(user?.email) ?? "your email once you add one in Account → Profile"}.</p>

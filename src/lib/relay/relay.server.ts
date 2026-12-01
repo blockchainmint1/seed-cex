@@ -114,7 +114,7 @@ export function relayBlocker(i: { tester: boolean; link: { mode: string; hasKey:
 export async function relaySwapContext(userId: string, tester: boolean, direction: RelayDirection) {
   const { loadLink } = await import("@/lib/xchain/send.server");
   const [link, prof] = await Promise.all([loadLink(userId), supabaseAdmin.from("profiles").select("telegram_verified").eq("id", userId).maybeSingle()]);
-  const blocker = relayBlocker({ tester, telegramVerified: prof.data?.telegram_verified === true, needsTon: paysOtherPocket(direction), link: link ? { mode: link.mode, hasKey: link.hasKey, pockets: link.pockets as string[] } : null });
+  const blocker = relayBlocker({ tester, telegramVerified: prof.data?.telegram_verified === true || await (await import("@/lib/approval-pin/method.server")).canApproveSends(userId), needsTon: paysOtherPocket(direction), link: link ? { mode: link.mode, hasKey: link.hasKey, pockets: link.pockets as string[] } : null });
   const evm = link?.addresses.EVM ?? null;
   const bal = evm ? await nativeBalance(legs(direction).from as EvmChain, evm).catch(() => null) : null;
   return { blocker, pocket: evm, balanceIn: bal == null ? null : fromWei(bal), symbolIn: SYMBOL[legs(direction).from] };
@@ -134,7 +134,7 @@ async function requestUnlocked(userId: string, tester: boolean, input: RelaySwap
   const { loadLink } = await import("@/lib/xchain/send.server");
   const link = await loadLink(userId);
   const { data: prof } = await supabaseAdmin.from("profiles").select("telegram_verified").eq("id", userId).maybeSingle();
-  const blocker = relayBlocker({ tester, telegramVerified: prof?.telegram_verified === true, needsTon: paysOtherPocket(input.direction), link: link ? { mode: link.mode, hasKey: link.hasKey, pockets: link.pockets as string[] } : null });
+  const blocker = relayBlocker({ tester, telegramVerified: prof?.telegram_verified === true || await (await import("@/lib/approval-pin/method.server")).canApproveSends(userId), needsTon: paysOtherPocket(input.direction), link: link ? { mode: link.mode, hasKey: link.hasKey, pockets: link.pockets as string[] } : null });
   if (blocker) throw new Error(blocker);
   const evm = link!.addresses.EVM!.toLowerCase();
   const recipient = paysOtherPocket(input.direction) ? (link!.addresses.TON ?? null) : null;

@@ -168,7 +168,7 @@ async function requestTwoStepUnlocked(userId: string, tester: boolean, input: Tw
   const { data: prof } = await supabaseAdmin.from("profiles").select("telegram_verified").eq("id", userId).maybeSingle();
   const linkLike = link ? { mode: link.mode, hasKey: link.hasKey, pockets: link.pockets as string[] } : null;
   if (TWO_STEP_TESTERS_ONLY && !tester) throw new Error("Two-step swaps are open to beta testers first. They open to members after that.");
-  const gate = dexSwapBlocker({ tester, tsdSide: null, telegramVerified: prof?.telegram_verified === true, link: linkLike });
+  const gate = dexSwapBlocker({ tester, tsdSide: null, telegramVerified: prof?.telegram_verified === true || await (await import("@/lib/approval-pin/method.server")).canApproveSends(userId), link: linkLike });
   if (gate) throw new Error(gate);
 
   const q = await quoteTwoStep(input);

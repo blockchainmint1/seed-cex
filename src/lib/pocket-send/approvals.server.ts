@@ -35,10 +35,14 @@ export type ApprovalRow = {
   expires_at: string;
   telegram_chat_id: string | null;
   telegram_message_id: number | null;
+  needs_pin: boolean;
+  needs_tap: boolean;
+  pin_verified_at: string | null;
+  tap_verified_at: string | null;
 };
 
 const COLS =
-  "id, user_id, link_id, purpose, ref_id, leg, asset, amount, from_address, to_address, status, meta, expires_at, telegram_chat_id, telegram_message_id";
+  "id, user_id, link_id, purpose, ref_id, leg, asset, amount, from_address, to_address, status, meta, expires_at, telegram_chat_id, telegram_message_id, needs_pin, needs_tap, pin_verified_at, tap_verified_at";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const fmt = (n: number) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 8 });
@@ -114,23 +118,35 @@ export async function requestSendApproval(p: {
       .eq("id", row.id).in("status", ["pending", "approved"]);
   }
 
-  const { data: prof } = await supabaseAdmin.from("profiles").select("telegram_chat_id, telegram_verified").eq("id", p.userId).maybeSingle();
-  const chatId = prof?.telegram_verified ? String(prof.telegram_chat_id ?? "") : "";
-  if (!chatId) throw new Error("Connect Telegram (Account → Alerts). Every send from your pocket waits for your tap in Telegram.");
-  // H1b: only a confirmed chat may approve sends (a chat added from a stolen session must not).
-  const { chatTrusted } = await import("@/lib/step-up/step-up.server");
-  if (!(await chatTrusted(p.userId, chatId))) {
-    const { TELEGRAM_UNCONFIRMED } = await import("./rules");
-    throw new Error(TELEGRAM_UNCONFIRMED);
+  // The member's chosen approval (Bobby, Dec 1): Seeds PIN, Telegram tap, or both. Testers only for PIN.
+  const { approvalSetup } = await import("@/lib/approval-pin/method.server");
+  const { approvalFactors } = await import("@/lib/approval-pin/rules");
+  const setup = await approvalSetup(p.userId);
+  const factors = approvalFactors(setup.method, p.purpose);
+  let chatId = "";
+  if (factors.tap) {
+    const { data: prof } = await supabaseAdmin.from("profiles").select("telegram_chat_id, telegram_verified").eq("id", p.userId).maybeSingle();
+    chatId = prof?.telegram_verified ? String(prof.telegram_chat_id ?? "") : "";
+    if (!chatId) throw new Error("Connect Telegram (Account → Alerts). Every send from your pocket waits for your tap in Telegram.");
+    // H1b: only a confirmed chat may approve sends (a chat added from a stolen session must not).
+    const { chatTrusted } = await import("@/lib/step-up/step-up.server");
+    if (!(await chatTrusted(p.userId, chatId))) {
+      const { TELEGRAM_UNCONFIRMED } = await import("./rules");
+      throw new Error(TELEGRAM_UNCONFIRMED);
+    }
   }
+  if (factors.pin && setup.lockedUntil) throw new Error("Your Seeds PIN is locked for up to an hour after 5 wrong tries. Nothing was sent.");
 
   const symbol = p.asset ?? getLeg(p.leg as LegId).symbol;
   const { data: ins, error } = await supabaseAdmin
     .from("send_approvals")
     .insert({
       user_id: p.userId, link_id: p.linkId, purpose: p.purpose, ref_id: p.refId, leg: p.leg, asset: symbol,
-      amount: p.amount, from_address: p.from, to_address: p.to, meta: (p.meta ?? {}) as never,
-      expires_at: new Date(Date.now() + (p.ttlMs ?? APPROVAL_TTL_MS)).toISOString(), telegram_chat_id: chatId,
+      amount: p.amount, from_address: p.from, to_address: p.to,
+      // prompt: what the Seeds PIN box shows (extra meta keys never affect matching, which checks a subset).
+      meta: { ...(p.meta ?? {}), ...(factors.pin ? { prompt: p.what, ...(p.warning ? { prompt_warning: p.warning } : {}) } : {}) } as never,
+      expires_at: new Date(Date.now() + (p.ttlMs ?? APPROVAL_TTL_MS)).toISOString(), telegram_chat_id: chatId || null,
+      needs_pin: factors.pin, needs_tap: factors.tap,
     })
     .select(COLS)
     .single();
@@ -144,6 +160,8 @@ export async function requestSendApproval(p: {
     throw new Error(error.message);
   }
   const row = norm(ins);
+  // PIN only: no Telegram message; the member enters their PIN in the box Seeds shows.
+  if (!factors.tap) return row;
 
   const { approvalButtonData } = await import("./rules");
   const { telegramActionKey, telegramCall } = await import("@/lib/telegram.server");
@@ -157,9 +175,10 @@ export async function requestSendApproval(p: {
     (p.warning ? `⚠️ <b>${esc(p.warning)}</b>\n\n` : "") +
     `Nothing moves until you tap Approve. This request ends in ${mins} minutes.\n` +
     `If you didn't start this, tap Decline and check your account.`;
+  const fullText = factors.pin ? `${text}\n\n🔢 After you tap Approve, enter your Seeds PIN on Seeds too.` : text;
   try {
     const sent = (await telegramCall("sendMessage", {
-      chat_id: chatId, text, parse_mode: "HTML",
+      chat_id: chatId, text: fullText, parse_mode: "HTML",
       reply_markup: { inline_keyboard: [[
         { text: "✅ Approve", callback_data: await approvalButtonData(key, "yes", row.id, p.userId) },
         { text: "Decline", callback_data: await approvalButtonData(key, "no", row.id, p.userId) },
@@ -416,6 +435,21 @@ export async function handleApprovalTap(cq: CallbackQuery): Promise<string | nul
     return "declined";
   }
 
+  // Both chosen: the tap is recorded and the request waits for the PIN on Seeds.
+  if (row.needs_pin && !row.pin_verified_at) {
+    const { data: tapped } = await supabaseAdmin.from("send_approvals").update({ tap_verified_at: new Date().toISOString() })
+      .eq("id", row.id).eq("status", "pending").is("tap_verified_at", null).gt("expires_at", new Date().toISOString()).select("id");
+    if (!tapped?.length) { await answer("This request was already decided or ended."); return "already_decided"; }
+    await editApprovalMessage(row, `👍 <b>Tap received</b>\n${what}\nNow enter your Seeds PIN on Seeds to finish. Nothing moves until you do.`);
+    await answer("Tap received. Now enter your Seeds PIN on Seeds.");
+    return "tapped";
+  }
+  return finishApproval({ ...row, tap_verified_at: row.tap_verified_at ?? new Date().toISOString() }, answer);
+}
+
+/** Every check the request needs has passed: re-check the sender, approve, and move the send along. */
+async function finishApproval(row: ApprovalRow, answer: (text: string, alert?: boolean) => Promise<unknown>): Promise<string> {
+  const what = describeRow(row);
   // Approve: re-check the sender is still allowed (same link, two-factor first, Telegram on).
   const why = await approveBlocker(row);
   if (why) {
@@ -434,7 +468,8 @@ export async function handleApprovalTap(cq: CallbackQuery): Promise<string | nul
     const ms = row.meta["order_type"] === "market" ? ORDER_MARKET_RUN_MS : ORDER_APPROVAL_LIFETIME_MS;
     orderLife = { expires_at: new Date(Date.now() + ms).toISOString(), meta: { ...row.meta, approved: true } as never };
   }
-  const { data: ok } = await supabaseAdmin.from("send_approvals").update({ status: "approved", decided_at: new Date().toISOString(), ...orderLife })
+  const stamps = row.needs_tap && row.tap_verified_at ? { tap_verified_at: row.tap_verified_at } : {};
+  const { data: ok } = await supabaseAdmin.from("send_approvals").update({ status: "approved", decided_at: new Date().toISOString(), ...orderLife, ...stamps })
     .eq("id", row.id).eq("status", "pending").gt("expires_at", new Date().toISOString()).select("id");
   if (!ok?.length) { await answer("This request was already decided or ended."); return "already_decided"; }
   await editApprovalMessage(row, row.purpose === "order"
@@ -491,4 +526,53 @@ export async function expireDueApprovals() {
     await continueAfter(r);
   }
   return { expired: rows.length };
+}
+
+/* ------------------------------ Seeds PIN approvals ------------------------------ */
+
+/** The member's own requests waiting for their PIN (shown in the Seeds PIN box). */
+export async function myPinRequests(userId: string) {
+  const { data } = await supabaseAdmin.from("send_approvals").select(COLS)
+    .eq("user_id", userId).eq("status", "pending").eq("needs_pin", true).is("pin_verified_at", null)
+    .gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(5);
+  return (data ?? []).map(norm).map((r) => ({
+    id: r.id, purpose: r.purpose, amount: r.amount, asset: r.asset, to: r.to_address,
+    what: typeof r.meta["prompt"] === "string" ? (r.meta["prompt"] as string) : typeof r.meta["line"] === "string" ? (r.meta["line"] as string) : "Send from your pocket",
+    warning: typeof r.meta["prompt_warning"] === "string" ? (r.meta["prompt_warning"] as string) : null,
+    needsTap: r.needs_tap, tapped: r.tap_verified_at != null, expiresAt: r.expires_at,
+  }));
+}
+
+/** Approve or decline one request with the Seeds PIN. Only the owner's signed-in session reaches this. */
+export async function decideWithPin(p: { userId: string; approvalId: string; choice: "yes" | "no"; pin: string; pepper: string }) {
+  const { data } = await supabaseAdmin.from("send_approvals").select(COLS).eq("id", p.approvalId).maybeSingle();
+  const row = data ? norm(data) : null;
+  if (!row || row.user_id !== p.userId || !row.needs_pin) throw new Error("This request isn't waiting for your PIN.");
+  if (row.status !== "pending" || Date.parse(row.expires_at) <= Date.now()) return { outcome: "ended" as const };
+  const noop = async () => undefined;
+  if (p.choice === "no") {
+    // Declining never needs the PIN: saying no is always safe.
+    const { data: done } = await supabaseAdmin.from("send_approvals").update({ status: "declined", decided_at: new Date().toISOString() })
+      .eq("id", row.id).eq("status", "pending").select("id");
+    if (done?.length) {
+      await editApprovalMessage(row, `🛑 <b>Declined on Seeds</b>\n${describeRow(row)}\nNothing was sent.`);
+      await continueAfter(row);
+    }
+    return { outcome: "declined" as const };
+  }
+  const { checkPin } = await import("@/lib/approval-pin/method.server");
+  const check = await checkPin(p.userId, p.pin, p.pepper);
+  if (check.result === "locked") return { outcome: "locked" as const, lockedUntil: check.lockedUntil ?? null };
+  if (check.result !== "ok") return { outcome: "wrong_pin" as const };
+  const at = new Date().toISOString();
+  const { data: marked } = await supabaseAdmin.from("send_approvals").update({ pin_verified_at: at })
+    .eq("id", row.id).eq("status", "pending").is("pin_verified_at", null).gt("expires_at", at).select(COLS);
+  if (!marked?.length) return { outcome: "ended" as const };
+  const fresh = norm(marked[0]);
+  if (fresh.needs_tap && !fresh.tap_verified_at) {
+    await editApprovalMessage(fresh, `🔢 <b>PIN entered on Seeds</b>\n${describeRow(fresh)}\nTap Approve above to finish, or Decline.`);
+    return { outcome: "waiting_tap" as const };
+  }
+  const r = await finishApproval(fresh, noop);
+  return { outcome: r === "approved" ? ("approved" as const) : ("ended" as const) };
 }

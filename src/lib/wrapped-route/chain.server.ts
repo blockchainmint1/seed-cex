@@ -67,7 +67,7 @@ async function requestUnlocked(userId: string, tester: boolean, input: WrappedBu
   const link = await loadLink(userId);
   if (!link || link.mode !== "access" || !link.hasKey || !link.addresses.EVM || !link.addresses.TXC) throw new Error("Link a trading pocket that Seeds can send from first.");
   const { data: prof } = await supabaseAdmin.from("profiles").select("telegram_verified").eq("id", userId).maybeSingle();
-  if (prof?.telegram_verified !== true) throw new Error("Connect Telegram first: every swap waits for your Approve tap there.");
+  if (prof?.telegram_verified !== true && !(await (await import("@/lib/approval-pin/method.server")).canApproveSends(userId))) throw new Error("Connect Telegram first: every swap waits for your Approve tap there.");
 
   const q = await quoteWrappedBuy(input.amount);
   requireEthereumMinimum(true, q.amountIn);

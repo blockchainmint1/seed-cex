@@ -98,7 +98,7 @@ export async function dexSwapContext(userId: string, tester: boolean, network: D
     loadLink(userId),
     supabaseAdmin.from("profiles").select("telegram_verified").eq("id", userId).maybeSingle(),
   ]);
-  const telegramVerified = prof.data?.telegram_verified === true;
+  const telegramVerified = prof.data?.telegram_verified === true || await (await import("@/lib/approval-pin/method.server")).canApproveSends(userId);
   const tsdSide = isTsdDex(tokenIn) ? "buy" : null;
   const blocker = dexSwapBlocker({
     tester, tsdSide, telegramVerified,
@@ -161,7 +161,7 @@ async function requestDexSwapUnlocked(userId: string, tester: boolean, input: De
   const link = await loadLink(userId);
   const { data: prof } = await supabaseAdmin.from("profiles").select("telegram_verified").eq("id", userId).maybeSingle();
   const blocker = dexSwapBlocker({
-    tester, tsdSide, telegramVerified: prof?.telegram_verified === true,
+    tester, tsdSide, telegramVerified: prof?.telegram_verified === true || await (await import("@/lib/approval-pin/method.server")).canApproveSends(userId),
     link: link ? { mode: link.mode, hasKey: link.hasKey, pockets: link.pockets as string[] } : null,
   });
   if (blocker) throw new Error(blocker);

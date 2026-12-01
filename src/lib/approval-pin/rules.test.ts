@@ -4,12 +4,10 @@ import { hashPin, PIN_HASH_ITERATIONS } from "./hash.server";
 import { makeIntent, readIntent, proofUsable } from "../step-up/rules";
 
 describe("Seeds PIN setup (Bobby, Dec 1)", () => {
-  test("skipping Telegram offers PIN enrollment; connecting Telegram does not", () => {
+  test("every member can set a PIN, with or without Telegram", () => {
     expect(canChoosePin(false)).toBe(true);
-    expect(canChoosePin(true)).toBe(false);
-  });
-  test("a saved PIN cannot approve any trade, send or withdrawal in this enrollment phase", () => {
-    expect(PIN_EXECUTION_ENABLED).toBe(false);
+    expect(canChoosePin(true)).toBe(true);
+    expect(PIN_EXECUTION_ENABLED).toBe(true);
   });
   test("six digits as text, including a leading zero", () => {
     expect(PIN_DIGITS).toBe(6);

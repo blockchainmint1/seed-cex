@@ -20,3 +20,44 @@ export const saveMyApprovalPin = createServerFn({ method: "POST" })
     return savePin({ userId: context.userId, claims: context.claims, pin: data.pin, revision: data.revision,
       intent: data.intent ?? null, proof: data.proof, pepper: process.env["SEEDS_APPROVAL_PIN_SECRET"] ?? "" });
   });
+export const getMyApprovalSetup = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { approvalSetup } = await import("./method.server");
+    const s = await approvalSetup(context.userId);
+    return { chosen: s.chosen, method: s.method, tester: s.tester, pinSet: s.pinSet, lockedUntil: s.lockedUntil, telegramReady: s.telegramReady };
+  });
+
+/** Changing how trades are approved needs "confirm it's you" (email code or 2FA) — the same check as setting a PIN. */
+export const saveMyApprovalMethod = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    method: z.enum(["telegram", "pin", "both"]), intent: stepUpIntentSchema, proof: stepUpProofSchema,
+  }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { stepUpSince, requireStepUp } = await import("@/lib/step-up/step-up.server");
+    const since = await stepUpSince(context.userId, "approval_pin", { kind: "intent", token: data.intent ?? null });
+    if (since == null) throw new Error("Open this screen again before saving.");
+    await requireStepUp(context.userId, context.claims, "approval_pin", data.proof, since);
+    const { saveMethod } = await import("./method.server");
+    const s = await saveMethod(context.userId, data.method);
+    return { chosen: s.chosen, method: s.method, tester: s.tester, pinSet: s.pinSet, lockedUntil: s.lockedUntil, telegramReady: s.telegramReady };
+  });
+
+export const getMyPinRequests = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { myPinRequests } = await import("@/lib/pocket-send/approvals.server");
+    return myPinRequests(context.userId);
+  });
+
+export const decideMyPinRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    approvalId: z.string().uuid(), choice: z.enum(["yes", "no"]), pin: z.string().max(6),
+  }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { decideWithPin } = await import("@/lib/pocket-send/approvals.server");
+    return decideWithPin({ userId: context.userId, approvalId: data.approvalId, choice: data.choice, pin: data.pin,
+      pepper: process.env["SEEDS_APPROVAL_PIN_SECRET"] ?? "" });
+  });

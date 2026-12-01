@@ -44,9 +44,12 @@ export async function pocketSender(userId: string, leg: LegId, use: PocketSendUs
     .select("telegram_verified, telegram_chat_id")
     .eq("id", userId)
     .maybeSingle();
-  const telegramVerified = prof?.telegram_verified === true && Boolean(prof?.telegram_chat_id);
+  // A member who chose Seeds PIN approvals (testers) needs no Telegram for trades/swaps; withdrawals keep their own Telegram gate.
+  const { approvalSetup } = await import("@/lib/approval-pin/method.server");
+  const pinOnly = (await approvalSetup(userId).catch(() => null))?.method === "pin";
+  const telegramVerified = pinOnly || (prof?.telegram_verified === true && Boolean(prof?.telegram_chat_id));
   const { chatTrusted } = await import("@/lib/step-up/step-up.server");
-  const telegramConfirmed = telegramVerified ? await chatTrusted(userId, prof?.telegram_chat_id) : true;
+  const telegramConfirmed = pinOnly ? true : telegramVerified ? await chatTrusted(userId, prof?.telegram_chat_id) : true;
   const reason = pocketSendBlocker(
     {
       link: link ? { mode: link.mode, hasKey: link.hasKey, pocketAddress: address } : null,

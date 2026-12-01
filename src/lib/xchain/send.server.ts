@@ -458,7 +458,7 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
       const problem = outsideSwapProblem({
         twoFactorOn: await hasTwoFactor(userId),
         fresh: freshTwoFactor(member.claims as never, Math.floor(Date.now() / 1000)),
-        telegramVerified: prof?.telegram_verified === true,
+        telegramVerified: prof?.telegram_verified === true || await (await import("@/lib/approval-pin/method.server")).canApproveSends(userId),
       });
       if (problem) throw new Error(problem);
       const ap = await requestSendApproval({

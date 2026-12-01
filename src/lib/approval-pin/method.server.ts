@@ -1,0 +1,84 @@
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { effectiveMethod, canApprove, type TradeApprovalMethod } from "./rules";
+
+/** The member's approval setup, read live (never cached). */
+export async function approvalSetup(userId: string) {
+  const [{ data: prof }, { data: pin }, { isTesterUser }] = await Promise.all([
+    supabaseAdmin.from("profiles").select("trade_approval_method, telegram_verified, telegram_chat_id").eq("id", userId).maybeSingle(),
+    supabaseAdmin.from("approval_pins").select("revision, locked_until").eq("user_id", userId).maybeSingle(),
+    import("@/lib/ai/execute.server"),
+  ]);
+  const tester = await isTesterUser(userId);
+  const chat = prof?.telegram_verified === true && prof.telegram_chat_id ? String(prof.telegram_chat_id) : null;
+  const { chatTrusted } = await import("@/lib/step-up/step-up.server");
+  const telegramReady = chat != null && (await chatTrusted(userId, chat));
+  const pinSet = pin != null;
+  const chosen = (prof?.trade_approval_method ?? "telegram") as TradeApprovalMethod;
+  const method = effectiveMethod({ chosen, tester, pinSet });
+  const lockedUntil = pin?.locked_until && Date.parse(pin.locked_until) > Date.now() ? pin.locked_until : null;
+  return { chosen, method, tester, pinSet, lockedUntil, telegramReady, chatId: chat, canApprove: canApprove(method, telegramReady) };
+}
+
+/** Drop-in for the old "telegram_verified" send gates: true when the member can approve a send their chosen way. */
+export async function canApproveSends(userId: string): Promise<boolean> {
+  return (await approvalSetup(userId).catch(() => null))?.canApprove === true;
+}
+
+export type PinCheck = "ok" | "wrong" | "locked" | "no_pin";
+
+/** One PIN try. The try is counted before the hash is compared (5 wrong → 1 hour lock). */
+export async function checkPin(userId: string, pin: string, pepper: string): Promise<{ result: PinCheck; lockedUntil?: string | null }> {
+  if (!/^\d{6}$/.test(pin) || pepper.length < 64) return { result: "wrong" };
+  const { data, error } = await supabaseAdmin.rpc("begin_pin_attempt", { _user_id: userId });
+  if (error) return { result: "no_pin" };
+  const r = (data as Array<{ salt: string | null; pin_hash: string | null; revision: number; locked_until: string | null }>)[0];
+  if (!r) return { result: "no_pin" };
+  if (r.locked_until || !r.salt || !r.pin_hash) return { result: "locked", lockedUntil: r.locked_until };
+  const { hashPin } = await import("./hash.server");
+  let ok = false;
+  try {
+    const h = await hashPin(pin, userId, pepper, r.salt);
+    ok = timingSafeEqual(h.hash, r.pin_hash);
+  } catch { ok = false; }
+  await supabaseAdmin.rpc("finish_pin_attempt", { _user_id: userId, _revision: r.revision, _ok: ok });
+  if (ok) return { result: "ok" };
+  const { data: after } = await supabaseAdmin.from("approval_pins").select("locked_until").eq("user_id", userId).maybeSingle();
+  const lockedUntil = after?.locked_until && Date.parse(after.locked_until) > Date.now() ? after.locked_until : null;
+  if (lockedUntil) await warnOwner(userId, "Seeds PIN locked", "Your Seeds PIN was entered wrong 5 times, so PIN approvals are locked for 1 hour.");
+  return { result: lockedUntil ? "locked" : "wrong", lockedUntil };
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+/** Email + Telegram note about a PIN or approval change, so the owner notices someone else doing it. */
+export async function warnOwner(userId: string, subject: string, line: string) {
+  const { emailAccountChange } = await import("@/lib/email/send.server");
+  await emailAccountChange(userId, subject, [line], "sign out of Honest.Money everywhere and contact support@honest.money.").catch(() => undefined);
+  // Security notes go out whatever the member's alert preferences are.
+  const { data } = await supabaseAdmin.from("profiles").select("telegram_chat_id, telegram_verified").eq("id", userId).maybeSingle();
+  if (data?.telegram_verified && data.telegram_chat_id) {
+    const { sendTelegram } = await import("@/lib/telegram.server");
+    await sendTelegram(String(data.telegram_chat_id), `🔐 ${line}\nIf this wasn't you, sign out of Honest.Money everywhere and contact support@honest.money.`).catch(() => undefined);
+  }
+}
+
+/** Change the trade approval choice. Needs "confirm it's you" (email or 2FA) — enforced by the caller. */
+export async function saveMethod(userId: string, method: TradeApprovalMethod) {
+  const s = await approvalSetup(userId);
+  const { methodChangeProblem } = await import("./rules");
+  const problem = methodChangeProblem({ method, tester: s.tester, pinSet: s.pinSet, telegramReady: s.telegramReady });
+  if (problem) throw new Error(problem);
+  if (s.chosen === method) return approvalSetup(userId);
+  const { error } = await supabaseAdmin.from("profiles").update({ trade_approval_method: method }).eq("id", userId);
+  if (error) throw new Error("Couldn't save your choice. Try again.");
+  const { data: pin } = await supabaseAdmin.from("approval_pins").select("revision").eq("user_id", userId).maybeSingle();
+  await supabaseAdmin.from("approval_pin_events").insert({ user_id: userId, action: "method_changed", revision: pin?.revision ?? 1 });
+  const label = method === "pin" ? "Seeds PIN" : method === "both" ? "Seeds PIN and Telegram tap" : "Telegram tap";
+  await warnOwner(userId, "Trade approval changed", `Your Seeds trades are now approved with: ${label}.`);
+  return approvalSetup(userId);
+}

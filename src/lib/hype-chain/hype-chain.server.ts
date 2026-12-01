@@ -122,7 +122,7 @@ async function requestUnlocked(userId: string, tester: boolean, input: HypeChain
   const { relayBlocker, nativeBalance } = await import("@/lib/relay/relay.server");
   const link = await loadLink(userId);
   const { data: prof } = await supabaseAdmin.from("profiles").select("telegram_verified").eq("id", userId).maybeSingle();
-  const blocker = relayBlocker({ tester, telegramVerified: prof?.telegram_verified === true, needsTon: relayLegDirection(input.direction) === "to_ton", link: link ? { mode: link.mode, hasKey: link.hasKey, pockets: link.pockets as string[] } : null });
+  const blocker = relayBlocker({ tester, telegramVerified: prof?.telegram_verified === true || await (await import("@/lib/approval-pin/method.server")).canApproveSends(userId), needsTon: relayLegDirection(input.direction) === "to_ton", link: link ? { mode: link.mode, hasKey: link.hasKey, pockets: link.pockets as string[] } : null });
   if (blocker) throw new Error(blocker);
   if (hasTonStep(input.direction)) {
     const { stonBlocker } = await import("@/lib/ston/ston.server");

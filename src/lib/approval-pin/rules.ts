@@ -1,6 +1,49 @@
-/** Enrollment only. This credential cannot approve orders, sends or withdrawals. */
 export const PIN_DIGITS = 6;
-export const PIN_EXECUTION_ENABLED = false;
+/** PIN trade approvals run for beta testers only until the independent audit clears them. */
+export const PIN_EXECUTION_ENABLED = true;
+export const PIN_MAX_TRIES = 5;
+export const PIN_LOCK_MINUTES = 60;
+/** A PIN may be set or changed only this long after the member's wallet link was made. */
+export const PIN_LINK_WINDOW_MS = 15 * 60_000;
+
+export type TradeApprovalMethod = "telegram" | "pin" | "both";
+export const TRADE_APPROVAL_METHODS: TradeApprovalMethod[] = ["pin", "telegram", "both"];
+
+/** Which checks one send request needs. Withdrawals always keep their Telegram tap. */
+export function approvalFactors(method: TradeApprovalMethod, purpose: string): { pin: boolean; tap: boolean } {
+  if (purpose === "withdrawal") return { pin: method === "both", tap: true };
+  return { pin: method !== "telegram", tap: method !== "pin" };
+}
+
+/** The member's choice only takes effect when everything it needs is in place; otherwise Telegram (today's rule). */
+export function effectiveMethod(i: { chosen: string | null | undefined; tester: boolean; pinSet: boolean }): TradeApprovalMethod {
+  const m = i.chosen === "pin" || i.chosen === "both" ? i.chosen : "telegram";
+  if (m === "telegram" || !PIN_EXECUTION_ENABLED || !i.tester || !i.pinSet) return "telegram";
+  return m;
+}
+
+/** Can this member approve sends at all? */
+export function canApprove(method: TradeApprovalMethod, telegramReady: boolean): boolean {
+  return method === "pin" ? true : telegramReady;
+}
+
+/** Why a member can't switch to this method, or null. */
+export function methodChangeProblem(i: { method: TradeApprovalMethod; tester: boolean; pinSet: boolean; telegramReady: boolean }): string | null {
+  if (i.method !== "telegram" && !i.tester) return "PIN approvals are open to beta testers only for now.";
+  if (i.method !== "telegram" && !i.pinSet) return "Set your Seeds PIN first.";
+  if (i.method !== "pin" && !i.telegramReady) return "Connect and confirm Telegram first.";
+  return null;
+}
+
+/** Set or change a PIN only right after linking the wallet (on or after the screen opened). */
+export function pinLinkFresh(linkCreatedMs: number | null, openedMs: number, nowMs: number): boolean {
+  return linkCreatedMs != null && linkCreatedMs >= openedMs - PIN_LINK_WINDOW_MS && nowMs - linkCreatedMs <= PIN_LINK_WINDOW_MS;
+}
+
+/** True once every check the request needs has been given. */
+export function approvalComplete(r: { needsPin: boolean; needsTap: boolean; pinAt: string | null; tapAt: string | null }): boolean {
+  return (!r.needsPin || r.pinAt != null) && (!r.needsTap || r.tapAt != null);
+}
 
 /** No coerced numbers: leading zeroes are part of the member's PIN. */
 export function pinProblem(pin: unknown): string | null {
@@ -14,7 +57,7 @@ export function pinProblem(pin: unknown): string | null {
   return null;
 }
 
-/** The setup alternative is offered only when Telegram isn't connected. */
-export function canChoosePin(telegramConnected: boolean): boolean {
-  return !telegramConnected;
+/** Every member may set a PIN (Bobby, Dec 1: set during the wallet link, Telegram or not). */
+export function canChoosePin(_telegramConnected: boolean): boolean {
+  return true;
 }

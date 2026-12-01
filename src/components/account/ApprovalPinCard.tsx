@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
 import { CheckCircle2, KeyRound } from "lucide-react";
 import { useSession } from "@/hooks/use-session";
 import { getMyApprovalPin, saveMyApprovalPin } from "@/lib/approval-pin/pin.functions";
@@ -15,7 +16,7 @@ export function useMyApprovalPin() {
   return useQuery({ queryKey: ["my-approval-pin", user?.id], queryFn: () => load(), enabled: Boolean(user), staleTime: 0 });
 }
 
-export function ApprovalPinCard() {
+export function ApprovalPinCard({ returnTo = "/welcome?step=alerts" }: { returnTo?: string } = {}) {
   const { user } = useSession();
   const q = useMyApprovalPin();
   const qc = useQueryClient();
@@ -58,15 +59,23 @@ export function ApprovalPinCard() {
         <Note tone="error">Couldn't check your PIN. <Button variant="ghost" size="sm" onClick={() => q.refetch()}>Try again</Button></Note>
       ) : q.data ? (
         <div className="space-y-4">
-          <Note tone="warn">PIN approvals are awaiting security review. Saving a PIN does not enable trading without Telegram or change withdrawal checks.</Note>
+          <p className="text-sm text-muted-foreground">A separate 6-digit PIN only for approving trades on Seeds. You can set or change it only within 15 minutes of linking your wallet. If you forget it, link your wallet again and pick a new one; your pocket and coins stay the same. Five wrong tries lock it for an hour.</p>
           {q.data.configured && !editing ? (
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-2 text-sm text-primary"><CheckCircle2 className="h-4 w-4" /> PIN saved</span>
               <Button variant="outline" size="sm" onClick={() => { setEditing(true); setErr(null); }}>Change PIN</Button>
             </div>
+          ) : !q.data.linkFresh ? (
+            <div className="space-y-3">
+              <Note tone="warn">To {q.data.configured ? "change" : "set"} your PIN, link your wallet again first. Then come back here within 15 minutes.</Note>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline" size="sm"><Link to="/account/security" hash="wallet-link">Link my wallet again</Link></Button>
+                {editing ? <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>Cancel</Button> : null}
+              </div>
+            </div>
           ) : (
             <form onSubmit={submit} className="space-y-4" autoComplete="off">
-              <StepUp key={formEpoch} purpose="approval_pin" returnTo="/welcome?step=alerts" onChange={(ready, proof, intent) => setCheck({ ready, proof, intent })} />
+              <StepUp key={formEpoch} purpose="approval_pin" returnTo={returnTo} onChange={(ready, proof, intent) => setCheck({ ready, proof, intent })} />
               <div className="grid max-w-lg gap-4 sm:grid-cols-2" data-qa-mask>
                 <label className="block">
                   <span className={fieldLabel}>New PIN</span>

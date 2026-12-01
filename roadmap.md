@@ -1,3 +1,10 @@
+## Trade approval choice: PIN, Telegram tap or both (Bobby, Dec 1)
+- [x] Members pick PIN / Telegram tap / both in Account → Security (email + 2FA stay required; withdrawals keep Telegram); "confirm it's you" to change
+- [x] PIN set/changed only within 15 minutes of a wallet link; forgotten PIN = link again; 5 wrong tries → 1-hour lock; change/lock alerts by email + Telegram
+- [x] PIN approval box on every page; database refuses approval until required PIN/tap given; testers only
+- [ ] First real PIN-approved trade by a tester (needs Bobby or a tester to set a PIN after relinking)
+- [ ] Independent audit and publication (blocked: auditor)
+
 ## Ethereum swap minimum (Bobby, Dec 1)
 - [x] Enforce $10 input value for every newly requested Ethereum route, including wrapped tokens and multi-step routes; no tester exemption; existing approved child steps retain their safeguards without reapplying the whole-swap minimum
 - [x] Show minimum refusals on the Swap page; real signed-in ten-wTXC quote refused, 200-wTXC quote eligible; desktop/phone checked, no coins moved; 1,917 tests passed, six existing skips, zero failed; auditor handoff prepared

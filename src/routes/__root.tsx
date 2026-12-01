@@ -18,6 +18,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { DemoBanner } from "@/components/site/DemoBanner";
+import { PinApprovalPrompt } from "@/components/site/PinApprovalPrompt";
 import { VisitCounter } from "@/components/site/VisitCounter";
 import { FeedbackButton } from "@/components/qa/FeedbackButton";
 import { ErrorReporter, sendClientError } from "@/components/qa/ErrorReporter";
@@ -194,6 +195,8 @@ function RootComponent() {
         </main>
         <SiteFooter />
         <VisitCounter />
+        {/* Seeds PIN approvals (members who chose PIN or both). */}
+        <PinApprovalPrompt />
         {/* Invite codes for Admin → Affiliates. Rollback = delete this line. */}
         <ReferralCapture />
         <HonestMoneyScripts />
