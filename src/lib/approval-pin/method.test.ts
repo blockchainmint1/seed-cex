@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { approvalComplete, approvalFactors, canApprove, effectiveMethod, methodChangeProblem, pinLinkFresh, PIN_MAX_TRIES, PIN_LOCK_MINUTES } from "./rules";
+import { methodAfterFirstPin, methodChangeNeedsPin, PIN_RESET_HOLD_HOURS, approvalComplete, approvalFactors, canApprove, effectiveMethod, methodChangeProblem, pinLinkFresh, PIN_MAX_TRIES, PIN_LOCK_MINUTES } from "./rules";
 
 describe("Trade approval choice (Bobby, Dec 1: PIN, Telegram tap, or both)", () => {
   test("each choice asks for exactly its checks on trades and swaps", () => {
@@ -42,5 +42,20 @@ describe("Trade approval choice (Bobby, Dec 1: PIN, Telegram tap, or both)", () 
   test("5 wrong tries lock the PIN for an hour", () => {
     expect(PIN_MAX_TRIES).toBe(5);
     expect(PIN_LOCK_MINUTES).toBe(60);
+  });
+  test("audit PA1: once a PIN exists, leaving it needs the PIN; moving to both doesn't", () => {
+    expect(methodChangeNeedsPin({ pinSet: true, from: "pin", to: "telegram" })).toBe(true);
+    expect(methodChangeNeedsPin({ pinSet: true, from: "both", to: "telegram" })).toBe(true);
+    expect(methodChangeNeedsPin({ pinSet: true, from: "both", to: "pin" })).toBe(true);
+    expect(methodChangeNeedsPin({ pinSet: true, from: "telegram", to: "both" })).toBe(false);
+    expect(methodChangeNeedsPin({ pinSet: false, from: "telegram", to: "both" })).toBe(false);
+  });
+  test("audit PA2: a forgotten-PIN reset waits 24 hours", () => {
+    expect(PIN_RESET_HOLD_HOURS).toBe(24);
+  });
+  test("audit PA3: a first PIN defaults to both when Telegram is ready", () => {
+    expect(methodAfterFirstPin("telegram", true)).toBe("both");
+    expect(methodAfterFirstPin("telegram", false)).toBe("pin");
+    expect(methodAfterFirstPin("pin", true)).toBe("pin");
   });
 });

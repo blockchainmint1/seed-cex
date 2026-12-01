@@ -3,6 +3,7 @@ import { effectiveMethod, canApprove, type TradeApprovalMethod } from "./rules";
 
 /** The member's approval setup, read live (never cached). */
 export async function approvalSetup(userId: string) {
+  await applyDueHold(userId);
   const [{ data: prof }, { data: pin }, { isTesterUser }] = await Promise.all([
     supabaseAdmin.from("profiles").select("trade_approval_method, telegram_verified, telegram_chat_id").eq("id", userId).maybeSingle(),
     supabaseAdmin.from("approval_pins").select("revision, locked_until").eq("user_id", userId).maybeSingle(),
@@ -24,11 +25,18 @@ export async function canApproveSends(userId: string): Promise<boolean> {
   return (await approvalSetup(userId).catch(() => null))?.canApprove === true;
 }
 
+/** Apply a "forgot PIN" reset whose 24-hour wait is over (stale if the PIN changed since). */
+export async function applyDueHold(userId: string) {
+  const { data } = await supabaseAdmin.rpc("apply_due_pin_hold", { _user_id: userId });
+  if (data === "applied") await warnOwner(userId, "Seeds PIN", "Your new Seeds PIN from the 24-hour reset is now active.");
+}
+
 export type PinCheck = "ok" | "wrong" | "locked" | "no_pin";
 
 /** One PIN try. The try is counted before the hash is compared (5 wrong → 1 hour lock). */
 export async function checkPin(userId: string, pin: string, pepper: string): Promise<{ result: PinCheck; lockedUntil?: string | null }> {
   if (!/^\d{6}$/.test(pin) || pepper.length < 64) return { result: "wrong" };
+  await applyDueHold(userId);
   const { data, error } = await supabaseAdmin.rpc("begin_pin_attempt", { _user_id: userId });
   if (error) return { result: "no_pin" };
   const r = (data as Array<{ salt: string | null; pin_hash: string | null; revision: number; locked_until: string | null }>)[0];
@@ -68,16 +76,23 @@ export async function warnOwner(userId: string, subject: string, line: string) {
 }
 
 /** Change the trade approval choice. Needs "confirm it's you" (email or 2FA) — enforced by the caller. */
-export async function saveMethod(userId: string, method: TradeApprovalMethod) {
+export async function saveMethod(userId: string, method: TradeApprovalMethod, currentPin: string | null, pepper: string) {
   const s = await approvalSetup(userId);
-  const { methodChangeProblem } = await import("./rules");
+  const { methodChangeProblem, methodChangeNeedsPin } = await import("./rules");
   const problem = methodChangeProblem({ method, tester: s.tester, pinSet: s.pinSet, telegramReady: s.telegramReady });
   if (problem) throw new Error(problem);
   if (s.chosen === method) return approvalSetup(userId);
+  // Audit PA1: email/Telegram alone (an unlocked phone) can't switch the PIN off.
+  if (methodChangeNeedsPin({ pinSet: s.pinSet, from: s.chosen, to: method })) {
+    if (!currentPin) throw new Error("Enter your current Seeds PIN to make this change.");
+    const c = await checkPin(userId, currentPin, pepper);
+    if (c.result === "locked") throw new Error("Your Seeds PIN is locked for an hour after 5 wrong tries.");
+    if (c.result !== "ok") throw new Error("That PIN isn't right.");
+  }
   const { error } = await supabaseAdmin.from("profiles").update({ trade_approval_method: method }).eq("id", userId);
   if (error) throw new Error("Couldn't save your choice. Try again.");
   const { data: pin } = await supabaseAdmin.from("approval_pins").select("revision").eq("user_id", userId).maybeSingle();
-  await supabaseAdmin.from("approval_pin_events").insert({ user_id: userId, action: "method_changed", revision: pin?.revision ?? 1 });
+  await supabaseAdmin.from("approval_pin_events").insert({ user_id: userId, action: "method_changed", revision: pin?.revision ?? 1, detail: `${s.chosen}->${method}` });
   const label = method === "pin" ? "Seeds PIN" : method === "both" ? "Seeds PIN and Telegram tap" : "Telegram tap";
   await warnOwner(userId, "Trade approval changed", `Your Seeds trades are now approved with: ${label}.`);
   return approvalSetup(userId);

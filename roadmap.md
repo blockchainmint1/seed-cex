@@ -3,6 +3,9 @@
 - [x] PIN set/changed only within 15 minutes of a wallet link; forgotten PIN = link again; 5 wrong tries → 1-hour lock; change/lock alerts by email + Telegram
 - [x] PIN approval box on every page; database refuses approval until required PIN/tap given; testers only
 - [ ] First real PIN-approved trade by a tester (needs Bobby or a tester to set a PIN after relinking)
+- [x] Audit PA1–PA3 fixes: PIN needed to leave the PIN, 24-hour held "forgot PIN" reset with cancel link, "both" default after a first PIN
+- [ ] Re-audit of PA1–PA3 fixes
+- [ ] Ask HME Wallet whether re-linking needs the wallet's own unlock or recovery phrase
 - [ ] Independent audit and publication (blocked: auditor)
 
 ## Ethereum swap minimum (Bobby, Dec 1)

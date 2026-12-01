@@ -61,3 +61,16 @@ export function pinProblem(pin: unknown): string | null {
 export function canChoosePin(_telegramConnected: boolean): boolean {
   return true;
 }
+/** "Forgot my PIN": the new PIN waits this long, announced with a one-tap cancel (audit PA2). */
+export const PIN_RESET_HOLD_HOURS = 24;
+
+/** Any change except one to "both" needs the current PIN once a PIN exists (audit PA1). */
+export function methodChangeNeedsPin(i: { pinSet: boolean; from: TradeApprovalMethod; to: TradeApprovalMethod }): boolean {
+  return i.pinSet && i.to !== i.from && i.to !== "both";
+}
+
+/** First PIN: "both" becomes the choice when Telegram is ready, otherwise PIN (audit PA3). An explicit choice is kept. */
+export function methodAfterFirstPin(chosen: TradeApprovalMethod, telegramReady: boolean): TradeApprovalMethod {
+  if (chosen !== "telegram") return chosen;
+  return telegramReady ? "both" : "pin";
+}

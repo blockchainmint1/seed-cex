@@ -4,15 +4,16 @@ import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
 import { useSession } from "@/hooks/use-session";
 import { getMyApprovalSetup, saveMyApprovalMethod } from "@/lib/approval-pin/pin.functions";
-import type { TradeApprovalMethod } from "@/lib/approval-pin/rules";
+import { PIN_DIGITS, methodChangeNeedsPin, type TradeApprovalMethod } from "@/lib/approval-pin/rules";
+import { fieldLabel, inputCls } from "./ui";
 import { StepUp, type StepUpProof } from "./StepUp";
 import { Card, Note } from "./ui";
 import { Button } from "@/components/ui/button";
 
 const CHOICES: Array<{ id: TradeApprovalMethod; label: string; desc: string }> = [
-  { id: "pin", label: "Seeds PIN", desc: "Type your 6-digit Seeds PIN on Seeds for each trade or swap. No Telegram needed." },
+  { id: "pin", label: "Seeds PIN", desc: "Type your 6-digit Seeds PIN on Seeds for each trade or swap. No Telegram needed, but if someone takes over your browser, nothing on a second device stops them." },
   { id: "telegram", label: "Telegram tap", desc: "Tap Approve in Telegram for each trade or swap." },
-  { id: "both", label: "Both", desc: "Tap Approve in Telegram and type your Seeds PIN. The safest choice." },
+  { id: "both", label: "Both (recommended)", desc: "Tap Approve in Telegram and type your Seeds PIN. The PIN stops someone holding your phone; the tap stops someone inside your browser." },
 ];
 
 export function useMyApprovalSetup() {
@@ -30,15 +31,17 @@ export function TradeApprovalCard({ returnTo = "/account/security" }: { returnTo
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [epoch, setEpoch] = useState(0);
+  const [curPin, setCurPin] = useState("");
   const d = q.data;
   const current = d?.chosen ?? "telegram";
   const changing = pick != null && pick !== current;
+  const needsPin = changing && d != null && methodChangeNeedsPin({ pinSet: d.pinSet, from: current, to: pick });
 
   async function submit() {
     if (!pick || !check.ready || !check.intent) return;
     setBusy(true); setErr(null);
     try {
-      const r = await save({ data: { method: pick, proof: check.proof, intent: check.intent } });
+      const r = await save({ data: { method: pick, proof: check.proof, intent: check.intent, currentPin: needsPin ? curPin : null } });
       qc.setQueryData(["my-approval-setup"], r);
       await qc.invalidateQueries({ queryKey: ["my-approval-setup"] });
       setPick(null);
@@ -49,6 +52,7 @@ export function TradeApprovalCard({ returnTo = "/account/security" }: { returnTo
       try { window.sessionStorage.removeItem("seeds-stepup-intent:approval_pin"); } catch { /* private mode */ }
       qc.removeQueries({ queryKey: ["step-up", "approval_pin"] });
       setEpoch((v) => v + 1);
+      setCurPin("");
       setBusy(false);
     }
   }
@@ -79,9 +83,16 @@ export function TradeApprovalCard({ returnTo = "/account/security" }: { returnTo
           {changing ? (
             <div className="space-y-3">
               <StepUp key={epoch} purpose="approval_pin" returnTo={returnTo} onChange={(ready, proof, intent) => setCheck({ ready, proof, intent })} />
+              {needsPin ? (
+                <label className="block max-w-xs" data-qa-mask>
+                  <span className={fieldLabel}>Current Seeds PIN</span>
+                  <input type="password" inputMode="numeric" autoComplete="off" className={`${inputCls} mt-1`} aria-label="Current Seeds PIN" value={curPin} maxLength={PIN_DIGITS} disabled={busy} onChange={(e) => setCurPin(e.target.value.replace(/\D/g, ""))} />
+                  <span className="mt-1 block text-xs text-muted-foreground">Needed to switch away from your PIN. Forgot it? Reset it in the Seeds PIN card first.</span>
+                </label>
+              ) : null}
               {err ? <Note tone="error">{err}</Note> : null}
               <div className="flex flex-wrap gap-2">
-                <Button onClick={submit} disabled={busy || !check.ready || !check.intent}>{busy ? "Saving…" : "Save choice"}</Button>
+                <Button onClick={submit} disabled={busy || !check.ready || !check.intent || (needsPin && curPin.length !== PIN_DIGITS)}>{busy ? "Saving…" : "Save choice"}</Button>
                 <Button variant="ghost" disabled={busy} onClick={() => { setPick(null); setErr(null); }}>Cancel</Button>
               </div>
             </div>

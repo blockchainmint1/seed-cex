@@ -808,6 +808,7 @@ export type Database = {
         Row: {
           action: string
           created_at: string
+          detail: string | null
           id: string
           revision: number
           user_id: string
@@ -816,6 +817,7 @@ export type Database = {
         Insert: {
           action: string
           created_at?: string
+          detail?: string | null
           id?: string
           revision: number
           user_id: string
@@ -823,8 +825,52 @@ export type Database = {
         Update: {
           action?: string
           created_at?: string
+          detail?: string | null
           id?: string
           revision?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      approval_pin_holds: {
+        Row: {
+          apply_after: string
+          cancel_token_hash: string
+          closed_at: string | null
+          created_at: string
+          from_revision: number
+          id: string
+          pin_hash: string
+          salt: string
+          scheme: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          apply_after: string
+          cancel_token_hash: string
+          closed_at?: string | null
+          created_at?: string
+          from_revision: number
+          id?: string
+          pin_hash: string
+          salt: string
+          scheme: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          apply_after?: string
+          cancel_token_hash?: string
+          closed_at?: string | null
+          created_at?: string
+          from_revision?: number
+          id?: string
+          pin_hash?: string
+          salt?: string
+          scheme?: string
+          status?: string
           user_id?: string
         }
         Relationships: []
@@ -6262,6 +6308,7 @@ export type Database = {
         Args: { _key: string; _weight: number; _window: string }
         Returns: number
       }
+      apply_due_pin_hold: { Args: { _user_id: string }; Returns: string }
       approve_pocket_withdrawal: {
         Args: { _approval_id: string; _id: string }
         Returns: boolean
@@ -6276,6 +6323,8 @@ export type Database = {
         }[]
       }
       bump_referral_click: { Args: { _code: string }; Returns: undefined }
+      cancel_my_pin_hold: { Args: { _user_id: string }; Returns: boolean }
+      cancel_pin_hold: { Args: { _token_hash: string }; Returns: boolean }
       cancel_pocket_withdrawal: {
         Args: { _id: string; _user_id: string }
         Returns: boolean
@@ -6320,6 +6369,18 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      hold_pin_reset: {
+        Args: {
+          _from_revision: number
+          _hash: string
+          _hours: number
+          _salt: string
+          _scheme: string
+          _token_hash: string
+          _user_id: string
+        }
+        Returns: string
       }
       hype_chain_relay_dir_ok: {
         Args: { _chain: string; _relay: string }
