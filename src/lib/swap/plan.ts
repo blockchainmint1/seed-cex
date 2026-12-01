@@ -1,3 +1,4 @@
+import { wrappedCoinClosed } from "@/lib/wrapped-route/chain-rules";
 /**
  * One swap form for every coin (pure, client-safe, tested).
  *
@@ -24,7 +25,7 @@ export type SwapSide =
   /** Tether's USD₮ on TON, swapped from TON on STON.fi inside the member's own TON pocket. */
   | { kind: "ton_usdt" }
   /** Real TEXITcoin in the member's own TXC pocket, bought through wTXC on Uniswap + the wTXC bridge (src/lib/wrapped-route). */
-  | { kind: "txc" };
+  | { kind: "txc"; coin?: "TXC" | "ISK" | "ZCU" };
 
 export type TwoStepDirection = "dex_then_x" | "x_then_dex";
 
@@ -37,7 +38,7 @@ export type RouteOption =
   /** Any coin or TSD <-> HYPE in one tap: THORChain/Maya or the TSD route to ETH, then Relay (src/lib/hype-chain). */
   | { kind: "hype_chain"; direction: "to_hype" | "from_hype" | "to_ton" | "to_ton_usdt"; via: "tsd" | "xchain"; coin: string }
   /** TSD -> wTXC on Uniswap -> TXC through the wTXC bridge at 0%, one tap (src/lib/wrapped-route/chain.server.ts). */
-  | { kind: "wrapped_chain"; direction: "buy"; coin: "TXC" }
+  | { kind: "wrapped_chain"; direction: "buy"; coin: "TXC" | "ISK" | "ZCU" }
   /** TON -> USD₮ on TON through STON.fi, own TON pocket only (src/lib/ston). */
   | { kind: "ston" };
 
@@ -78,7 +79,8 @@ export function normalizeSide(s: SwapSide): SwapSide {
 export function sameSide(a: SwapSide, b: SwapSide): boolean {
   const x = normalizeSide(a), y = normalizeSide(b);
   if (x.kind !== y.kind) return false;
-  if (x.kind === "tsd" || x.kind === "hype" || x.kind === "ton" || x.kind === "ton_usdt" || x.kind === "txc") return true;
+  if (x.kind === "txc" && y.kind === "txc") return (x.coin ?? "TXC") === (y.coin ?? "TXC");
+  if (x.kind === "tsd" || x.kind === "hype" || x.kind === "ton" || x.kind === "ton_usdt") return true;
   if (x.kind === "coin" && y.kind === "coin") return x.id === y.id;
   if (x.kind === "token" && y.kind === "token") return x.network === y.network && sameAddr(x.address, y.address);
   return false;
@@ -123,11 +125,16 @@ export function planSwap(fromIn: SwapSide, toIn: SwapSide): SwapPlan {
   if (sameSide(from, to)) return none("Pick two different coins.");
 
   // Real TXC: bought with TSD through wTXC on Uniswap and the wTXC bridge.
+  // Real TXC / ISK / ZCU: bought with TSD through the wrapped coin on Uniswap and its bridge at 0%.
   if (to.kind === "txc") {
-    if (from.kind === "tsd") return { options: [{ kind: "wrapped_chain", direction: "buy", coin: "TXC" }], problem: null };
-    return none("TXC can be bought with TSD here for now. Swap your coin to TSD first, or use the TXC order book on Trade.");
+    const c = to.coin ?? "TXC";
+    if (from.kind === "tsd") {
+      const closed = wrappedCoinClosed(c);
+      return closed ? none(closed) : { options: [{ kind: "wrapped_chain", direction: "buy", coin: c }], problem: null };
+    }
+    return none(`${c} can be bought with TSD here for now. Swap your coin to TSD first, or use the ${c} order book on Trade.`);
   }
-  if (from.kind === "txc") return none("Selling TXC through Uniswap is coming soon. For now, sell TXC on the TXC order book on Trade.");
+  if (from.kind === "txc") return none(`Selling ${from.coin ?? "TXC"} through Uniswap is coming soon. For now, sell it on its order book on Trade.`);
 
   // USD₮ on TON: only from TON, on STON.fi, in the member's own TON pocket.
   if (from.kind === "ton" && to.kind === "ton_usdt") return { options: [{ kind: "ston" }], problem: null };

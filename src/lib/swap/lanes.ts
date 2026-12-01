@@ -59,7 +59,13 @@ export function hypeChainLanes(direction: string, status: string, coinLane: stri
 }
 /** One-tap TSD -> TXC: watches wTXC in the EVM pocket (the unwrap hands on exactly what arrived) and uses the Ethereum pools. */
 export const WTXC_LANE = "ETH:0x9fc65df3997073b8551ffd617154b5102facbb88";
-export const wrappedChainLanes = () => [WTXC_LANE, "POOL:ethereum"];
+const WRAPPED_LANES: Record<string, string> = {
+  TXC: WTXC_LANE,
+  ISK: "ETH:0xfb38867d064df981f159b886007f1273a346b0bb",
+  ZCU: "ETH:0x61b1f4d5db2436c089593828c26f21e25c4a9c9d",
+};
+/** One-tap TSD -> TXC/ISK/ZCU: watches that coin's wrapped token in the EVM pocket and uses the Ethereum pools. */
+export const wrappedChainLanes = (coin: string = "TXC") => [WRAPPED_LANES[coin] ?? WTXC_LANE, "POOL:ethereum"];
 export const relayLanes = (direction: string) => [ETH_LANE, direction === "to_ton" ? TON_LANE : HYPE_LANE];
 export const stonLanes = () => [TON_LANE, USDT_TON_LANE];
 export function twoStepLanes(network: string, token: string, coinLane: string | null, midLane: string | null): string[] {

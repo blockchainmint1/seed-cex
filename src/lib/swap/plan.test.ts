@@ -128,3 +128,11 @@ test("TSD -> TXC runs through wTXC and the wTXC bridge; other coins and TXC sell
   expect(planSwapTxc({ kind: "coin", id: "BTC" as never }, { kind: "txc" }).options).toEqual([]);
   expect(planSwapTxc({ kind: "txc" }, { kind: "tsd" }).options).toEqual([]);
 });
+test("TSD -> ISK / ZCU stay closed until their bridges are switched on", () => {
+  for (const coin of ["ISK", "ZCU"] as const) {
+    const p = planSwapTxc({ kind: "tsd" }, { kind: "txc", coin });
+    expect(p.options).toEqual([]);
+    expect(p.problem).toContain(`w${coin}`);
+  }
+  expect(planSwapTxc({ kind: "txc", coin: "ISK" }, { kind: "txc", coin: "ZCU" }).problem).not.toBe("Pick two different coins.");
+});

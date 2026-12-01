@@ -42,3 +42,29 @@ describe("wrapped chain rules", () => {
     expect(isWrappedTerminal("unwrapping")).toBe(false);
   });
 });
+
+import { WRAPPED_NATIVES, bridgeUnitsFor, tokenUnitsFor, unwrapBridgeUnits, wrappedCoinClosed } from "./chain-rules";
+describe("one-tap ISK and ZCU", () => {
+  test("ISK and ZCU stay closed until their bridges are fixed and audited; TXC is open", () => {
+    expect(wrappedCoinClosed("TXC")).toBeNull();
+    expect(wrappedCoinClosed("ISK")).not.toBeNull();
+    expect(wrappedCoinClosed("ZCU")).not.toBeNull();
+  });
+  test("wZCU's 18 decimals settle at 8: the leftover dust stays in the pocket, never more than step 1 delivered", () => {
+    const got = 12_345_678_901_234_567_890n; // 12.34567890123456789 wZCU
+    const b = bridgeUnitsFor("ZCU", got)!;
+    expect(b).toBe(1_234_567_890n);
+    expect(tokenUnitsFor("ZCU", b)).toBe(12_345_678_900_000_000_000n);
+    expect(tokenUnitsFor("ZCU", b) <= got).toBe(true);
+  });
+  test("ISK needs at least 10 ISK (the bridge minimum)", () => {
+    expect(bridgeUnitsFor("ISK", 999_999_999n)).toBeNull();
+    expect(bridgeUnitsFor("ISK", 1_000_000_000n)).toBe(1_000_000_000n);
+    expect(WRAPPED_NATIVES.ISK.pocket).toBe("ISK");
+    expect(WRAPPED_NATIVES.ZCU.pocket).toBe("EVM");
+  });
+  test("step 2 refuses when the pocket no longer holds what step 1 delivered", () => {
+    expect(unwrapBridgeUnits("ISK", 2_000_000_000n, 1_999_999_999n)).toBeNull();
+    expect(unwrapBridgeUnits("ISK", 2_000_000_000n, 5_000_000_000n)).toBe(2_000_000_000n);
+  });
+});

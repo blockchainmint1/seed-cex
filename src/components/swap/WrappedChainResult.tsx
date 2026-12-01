@@ -8,30 +8,32 @@ import { Button } from "@/components/ui/button";
 import { useSession } from "@/hooks/use-session";
 import { startWrappedBuySwap, type quoteWrappedBuySwap } from "@/lib/wrapped-route/chain.functions";
 import { agreedMinimum } from "@/lib/swap/plan";
+import { WRAPPED_NATIVES, type WrappedNative } from "@/lib/wrapped-route/chain-rules";
 
 export type WrappedBuyQuote = Awaited<ReturnType<typeof quoteWrappedBuySwap>>;
 const CHOICES = [50, 100, 200, 300];
 const fmtNum = (n: number) => (n === 0 ? "0" : n >= 1 ? n.toLocaleString("en-US", { maximumFractionDigits: 4 }) : n.toPrecision(6).replace(/0+$/, ""));
 
 /** TSD -> TXC in one Telegram tap: TSD Bridge + Uniswap into wTXC, then the wTXC bridge unwraps at 0%. */
-export function WrappedChainResult({ q, amount, onSent }: { q: WrappedBuyQuote; amount: string; onSent?: () => void }) {
+export function WrappedChainResult({ q, amount, onSent, coin = "TXC" }: { q: WrappedBuyQuote; amount: string; onSent?: () => void; coin?: WrappedNative }) {
+  const W = WRAPPED_NATIVES[coin].wrapped;
   const { user } = useSession();
   const qc = useQueryClient();
   const [slippage, setSlippage] = useState(100);
   const [confirming, setConfirming] = useState(false);
   const start = useServerFn(startWrappedBuySwap);
   const go = useMutation({
-    mutationFn: () => start({ data: { amount, shownOut: q.out, slippageBps: slippage } }),
+    mutationFn: () => start({ data: { amount, shownOut: q.out, slippageBps: slippage, coin } }),
     onSuccess: () => { setConfirming(false); onSent?.(); void qc.invalidateQueries({ queryKey: ["wrapped-chains"] }); if (typeof window !== "undefined") document.getElementById("my-swaps")?.scrollIntoView({ behavior: "smooth", block: "start" }); },
   });
   if (!q.ok) return <p className="rounded-sm border border-border bg-surface p-5 text-sm text-destructive">{q.error}</p>;
   const minOut = agreedMinimum(q.out, slippage);
   return (
     <div className="space-y-4 rounded-sm border border-border bg-surface p-5">
-      <h2 className="font-display text-lg font-bold">TSD → TXC in one tap</h2>
-      <p className="font-mono text-xs">Path: TSD → USDC → wTXC ({q.venueName}) → TXC, into your TXC pocket</p>
+      <h2 className="font-display text-lg font-bold">TSD → {coin} in one tap</h2>
+      <p className="font-mono text-xs">Path: TSD → USDC → {W} ({q.venueName}) → {coin}, into your {coin} pocket</p>
       <p className="text-xs text-muted-foreground">
-        This trade happens on Uniswap, so it counts toward TXC's public price and volume. One Telegram tap covers the whole path. If the price moves past your protection, Seeds stops and the coins stay in your pocket.
+        This trade happens on Uniswap, so it counts toward {coin}'s public price and volume. One Telegram tap covers the whole path. If the price moves past your protection, Seeds stops and the coins stay in your pocket.
       </p>
       {!user ? (
         <p className="text-sm text-muted-foreground"><Link to="/auth" search={{ redirect: "/swap" }} className="text-primary underline">Sign in</Link> to swap from your trading pocket.</p>
@@ -47,7 +49,7 @@ export function WrappedChainResult({ q, amount, onSent }: { q: WrappedBuyQuote; 
                 </button>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">You get at least <span className="font-semibold text-foreground tabular-nums">{fmtNum(minOut)} TXC</span>.</p>
+            <p className="text-xs text-muted-foreground">You get at least <span className="font-semibold text-foreground tabular-nums">{fmtNum(minOut)} {coin}</span>.</p>
           </div>
           {go.data ? (
             <p role="status" className="flex items-start gap-2 rounded-sm border border-primary/40 bg-primary/10 p-3 text-sm">
@@ -57,22 +59,22 @@ export function WrappedChainResult({ q, amount, onSent }: { q: WrappedBuyQuote; 
           ) : null}
           {go.error ? <p role="alert" className="text-sm text-destructive">{(go.error as Error).message}</p> : null}
           <Button type="button" className="w-full bg-action text-action-foreground hover:bg-action/90 disabled:opacity-40" disabled={go.isPending} onClick={() => { go.reset(); setConfirming(true); }}>
-            Swap TSD → TXC
+            Swap TSD → {coin}
           </Button>
         </>
       )}
       <Dialog open={confirming} onOpenChange={(o) => { if (!go.isPending) setConfirming(o); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Swap TSD → TXC?</DialogTitle>
+            <DialogTitle>Swap TSD → {coin}?</DialogTitle>
             <DialogDescription>One Approve tap in Telegram covers the whole path. Nothing moves until you tap it.</DialogDescription>
           </DialogHeader>
           <dl className="space-y-2 text-sm">
             <Line k="You send" v={`${fmtNum(Number(amount))} TSD`} />
-            <Line k="You get about" v={`${fmtNum(q.out)} TXC`} />
-            <Line k="You get at least" v={`${fmtNum(minOut)} TXC`} />
+            <Line k="You get about" v={`${fmtNum(q.out)} ${coin}`} />
+            <Line k="You get at least" v={`${fmtNum(minOut)} ${coin}`} />
             <Line k="Bridge fee" v="0% to unwrap" />
-            <Line k="Lands in" v="Your own TXC pocket" />
+            <Line k="Lands in" v={`Your own ${coin} pocket`} />
             <Line k="Network fees" v="ETH from your pocket for the Ethereum part" />
           </dl>
           {go.error ? <p role="alert" className="text-sm text-destructive">{(go.error as Error).message}</p> : null}

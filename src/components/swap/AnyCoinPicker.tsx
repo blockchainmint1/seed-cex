@@ -57,6 +57,8 @@ export function AnyCoinPicker({ open, title, onClose, onPick }: { open: boolean;
   );
   const showTsd = !typed || "tsd texas stable dollar".includes(typed);
   const showTxc = !typed || "txc texitcoin".includes(typed);
+  const showIsk = !typed || "isk iskander coin".includes(typed);
+  const showZcu = !typed || "zcu zerochill".includes(typed);
   const showHype = !typed || "hype hyperliquid".includes(typed);
   const showTon = !typed || "ton toncoin usdt usd₮ tether".includes(typed);
   const pick = (s: SwapSide) => { onPick(normalizeSide(s)); onClose(); };
@@ -113,6 +115,21 @@ export function AnyCoinPicker({ open, title, onClose, onPick }: { open: boolean;
                   </span>
                 </button>
               </li>
+            </>
+          ) : null}
+          {showIsk || showZcu ? (
+            <>
+              <li className={groupHead}>Honest Money coins</li>
+              {([["ISK", "Iskander Coin", "wISK", showIsk], ["ZCU", "ZeroChill", "wZCU", showZcu]] as const).filter((x) => x[3]).map(([c, name, w]) => (
+                <li key={c}>
+                  <button type="button" className={rowBtn} onClick={() => pick({ kind: "txc", coin: c })}>
+                    <span>
+                      <span className="block font-semibold">{c} <span className="font-normal text-muted-foreground">· {name}</span></span>
+                      <span className="block text-xs text-muted-foreground">Bought with TSD through {w} on Uniswap, unwrapped at 0%</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
             </>
           ) : null}
           {showHype ? (

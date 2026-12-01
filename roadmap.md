@@ -1,3 +1,6 @@
+- [x] One-tap TSD → ISK and TSD → ZCU built, switched off (turn on per coin after its bridge is fixed + audit)
+- [ ] Switch on ISK and ZCU once Bobby confirms the wISK fixes and wZCU unlimited mode are published
+
 ## Trade approval choice: PIN, Telegram tap or both (Bobby, Dec 1)
 - [x] Members pick PIN / Telegram tap / both in Account → Security (email + 2FA stay required; withdrawals keep Telegram); "confirm it's you" to change
 - [x] PIN set/changed only within 15 minutes of a wallet link; forgotten PIN = link again; 5 wrong tries → 1-hour lock; change/lock alerts by email + Telegram

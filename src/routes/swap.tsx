@@ -36,10 +36,11 @@ import { usePocketBalances, usePocketLink, fmtCoin, type BalanceRow } from "@/co
 import { TonUsdtResult, type TonUsdtQuote } from "@/components/swap/TonUsdtResult";
 import { WrappedChainResult, type WrappedBuyQuote } from "@/components/swap/WrappedChainResult";
 import { quoteWrappedBuySwap } from "@/lib/wrapped-route/chain.functions";
+import { WRAPPED_NATIVES } from "@/lib/wrapped-route/chain-rules";
 
 type SwapSearch = { from?: string; to?: string; amount?: string; sw?: string };
-const sideOk = (v: unknown): v is string => v === "TSD" || v === "TXC" || v === "HYPE" || v === "TON" || v === "USDT_TON" || (typeof v === "string" && (Boolean(swapCoin(v as SwapCoinId)) || ECOSYSTEM_TOKENS.some((t) => t.symbol === v)));
-const toSide = (v: string): SwapSide => (v === "TSD" ? { kind: "tsd" } : v === "TXC" ? { kind: "txc" } : v === "HYPE" ? { kind: "hype" } : v === "TON" ? { kind: "ton" } : v === "USDT_TON" ? { kind: "ton_usdt" } : sideFor(v, "ethereum")?.side ?? { kind: "coin", id: v as SwapCoinId });
+const sideOk = (v: unknown): v is string => v === "TSD" || v === "TXC" || v === "ISK" || v === "ZCU" || v === "HYPE" || v === "TON" || v === "USDT_TON" || (typeof v === "string" && (Boolean(swapCoin(v as SwapCoinId)) || ECOSYSTEM_TOKENS.some((t) => t.symbol === v)));
+const toSide = (v: string): SwapSide => (v === "TSD" ? { kind: "tsd" } : v === "TXC" ? { kind: "txc" } : v === "ISK" || v === "ZCU" ? { kind: "txc", coin: v } : v === "HYPE" ? { kind: "hype" } : v === "TON" ? { kind: "ton" } : v === "USDT_TON" ? { kind: "ton_usdt" } : sideFor(v, "ethereum")?.side ?? { kind: "coin", id: v as SwapCoinId });
 
 export const Route = createFileRoute("/swap")({
   staticData: { sitemap: true },
@@ -89,7 +90,7 @@ const fmtNum = (n: number | null | undefined) =>
 function balanceRowFor(s: SwapSide, rows: BalanceRow[]): BalanceRow | null {
   const pick = (sym: string, ok: (r: BalanceRow) => boolean) => rows.find((r) => r.asset.symbol === sym && ok(r)) ?? null;
   if (s.kind === "tsd") return pick("TSD", (r) => r.net.id === "txc-omni");
-  if (s.kind === "txc") return pick("TXC", (r) => r.net.id === "txc");
+  if (s.kind === "txc") { const c = s.coin ?? "TXC"; return pick(c, (r) => r.net.id === c.toLowerCase()); }
   if (s.kind === "ton") return pick("TON", (r) => r.net.id === "ton");
   if (s.kind === "ton_usdt") return pick("USDT", (r) => r.net.id === "ton");
   if (s.kind === "hype") return pick("HYPE", (r) => r.net.id === "hyperevm");
@@ -103,7 +104,7 @@ function balanceRowFor(s: SwapSide, rows: BalanceRow[]): BalanceRow | null {
 function sideLabel(s: SwapSide): { symbol: string; network: string } {
   if (s.kind === "tsd") return { symbol: "TSD", network: "TEXITcoin" };
   if (s.kind === "hype") return { symbol: "HYPE", network: "Hyperliquid" };
-  if (s.kind === "txc") return { symbol: "TXC", network: "TEXITcoin" };
+  if (s.kind === "txc") return { symbol: s.coin ?? "TXC", network: WRAPPED_NATIVES[s.coin ?? "TXC"].name };
   if (s.kind === "ton") return { symbol: "TON", network: "TON" };
   if (s.kind === "ton_usdt") return { symbol: "USD₮", network: "TON" };
   if (s.kind === "coin") {
@@ -118,7 +119,7 @@ function asDexCoin(s: SwapSide, address: string): DexCoin {
   if (s.kind === "tsd") return { address: TSD_DEX, symbol: "TSD", name: "Texas Stable Dollar" };
   if (s.kind === "token") return { address: s.address, symbol: s.symbol, name: s.name ?? s.symbol };
   if (s.kind === "hype") return { address, symbol: "HYPE", name: "Hyperliquid" };
-  if (s.kind === "txc") return { address, symbol: "TXC", name: "TEXITcoin" };
+  if (s.kind === "txc") return { address, symbol: s.coin ?? "TXC", name: WRAPPED_NATIVES[s.coin ?? "TXC"].name };
   if (s.kind === "ton") return { address, symbol: "TON", name: "Toncoin" };
   if (s.kind === "ton_usdt") return { address, symbol: "USD₮", name: "Tether USD on TON" };
   const c = swapCoin(s.id)!;
@@ -142,7 +143,7 @@ function optionLabel(o: RouteOption): string {
   if (o.kind === "dex") return `Pools on ${DEX_NETWORKS[o.network].name}`;
   if (o.kind === "relay") return "Relay";
   if (o.kind === "ston") return "STON.fi on TON";
-  if (o.kind === "wrapped_chain") return "TSD Bridge + Uniswap (wTXC) + wTXC bridge at 0%";
+  if (o.kind === "wrapped_chain") { const w = WRAPPED_NATIVES[o.coin].wrapped; return `TSD Bridge + Uniswap (${w}) + ${w} bridge at 0%`; }
   if (o.kind === "hype_chain") return `${o.via === "tsd" ? "TSD Bridge" : "THORChain / Maya"} + Relay via ETH${o.direction === "to_ton_usdt" ? " + STON.fi" : ""}`;
   return `Two steps on ${DEX_NETWORKS[o.network].name}`;
 }
@@ -235,7 +236,7 @@ function SwapPage() {
             return { kind: "ston", opt: o, out: d.out, label, data: d };
           }
           if (o.kind === "wrapped_chain") {
-            const d = await fetchWrapped({ data: { amount } });
+            const d = await fetchWrapped({ data: { amount, coin: o.coin } });
             if (!d.ok) return { kind: "error", opt: o, out: null, label, error: d.error ?? "No price right now." };
             return { kind: "wrapped_chain", opt: o, out: d.out, label, data: d };
           }
@@ -689,7 +690,7 @@ function Selected({ r, from, to, amount, destination, signedIn, sendCtx, linkCtx
   }
   if (r.kind === "relay") return <RelayResult q={r.data} amount={amount} onSent={onSent} />;
   if (r.kind === "ston") return <TonUsdtResult q={r.data} amount={amount} onSent={onSent} />;
-  if (r.kind === "wrapped_chain") return <WrappedChainResult q={r.data} amount={amount} onSent={onSent} />;
+  if (r.kind === "wrapped_chain") return <WrappedChainResult q={r.data} coin={r.opt.coin} amount={amount} onSent={onSent} />;
   if (r.kind === "hype_chain") return <HypeChainResult q={r.data} amount={amount} symbol={sideLabel(r.opt.direction === "from_hype" ? to : from).symbol} onSent={onSent} />;
   if (r.kind === "two") {
     return <TwoStepResult q={r.data} amount={amount} symbolIn={sideLabel(from).symbol} symbolOut={sideLabel(to).symbol} />;

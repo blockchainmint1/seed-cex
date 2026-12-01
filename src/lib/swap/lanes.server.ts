@@ -29,7 +29,7 @@ export async function loadOpenSwaps(userId: string): Promise<OpenSwap[]> {
   for (const r of relay.data ?? []) out.push({ kind: "relay", lanes: relayLanes(r.direction) });
   for (const _ of ston.data ?? []) out.push({ kind: "ston", lanes: stonLanes() });
   for (const r of chains.data ?? []) out.push({ kind: "hype_chain", lanes: hypeChainLanes(r.direction, r.status, coinLane(r.coin_id)), passes: hypeChainPasses(r.status) });
-  for (const _ of wrapped.data ?? []) out.push({ kind: "wrapped_chain", lanes: wrappedChainLanes(), passes: TSD_PASSES });
+  for (const r of wrapped.data ?? []) out.push({ kind: "wrapped_chain", lanes: wrappedChainLanes(r.coin), passes: TSD_PASSES });
   return out;
 }
 

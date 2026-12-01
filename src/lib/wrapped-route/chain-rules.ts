@@ -7,6 +7,38 @@
 import { GAS, swapGasUnits } from "@/lib/dex/swap-rules";
 
 export const WRAPPED_CHAIN_TESTERS_ONLY = true;
+
+export type WrappedNative = "TXC" | "ISK" | "ZCU";
+/**
+ * Per coin: the wrapped token, its decimals, the bridge's smallest unwrap, and whether one-tap is switched on.
+ * ISK and ZCU stay off until their bridges' own fixes are audited (wISK handoff e71c1e9; wZCU unlimited mode).
+ */
+export const WRAPPED_NATIVES: Record<WrappedNative, { wrapped: "wTXC" | "wISK" | "wZCU"; name: string; tokenDecimals: number; minBridge: bigint; live: boolean; pocket: "TXC" | "ISK" | "EVM" }> = {
+  TXC: { wrapped: "wTXC", name: "TEXITcoin", tokenDecimals: 8, minBridge: 546n, live: true, pocket: "TXC" },
+  ISK: { wrapped: "wISK", name: "Iskander Coin", tokenDecimals: 8, minBridge: 10n * 10n ** 8n, live: false, pocket: "ISK" },
+  ZCU: { wrapped: "wZCU", name: "ZeroChill", tokenDecimals: 18, minBridge: 1n, live: false, pocket: "EVM" },
+};
+export const WRAPPED_NATIVE_IDS = Object.keys(WRAPPED_NATIVES) as WrappedNative[];
+export const isWrappedNative = (c: string): c is WrappedNative => c in WRAPPED_NATIVES;
+
+/**
+ * Token base units -> the amount the bridge pays, in 8-decimal bridge units (both bridges settle at 8 decimals;
+ * wZCU has 18 on-chain, so the leftover below 1e-8 stays in the member's pocket). Null below the bridge minimum.
+ */
+export function bridgeUnitsFor(coin: WrappedNative, tokenUnits: bigint): bigint | null {
+  const shift = 10n ** BigInt(WRAPPED_NATIVES[coin].tokenDecimals - WRAPPED_DECIMALS);
+  const b = tokenUnits / shift;
+  return b >= WRAPPED_NATIVES[coin].minBridge && b > 0n ? b : null;
+}
+/** 8-decimal bridge units -> token base units actually sent to the bridge. */
+export function tokenUnitsFor(coin: WrappedNative, bridgeUnits: bigint): bigint {
+  return bridgeUnits * 10n ** BigInt(WRAPPED_NATIVES[coin].tokenDecimals - WRAPPED_DECIMALS);
+}
+/** Why one-tap TSD -> coin isn't open for this coin, or null. */
+export function wrappedCoinClosed(coin: WrappedNative): string | null {
+  const c = WRAPPED_NATIVES[coin];
+  return c.live ? null : `TSD → ${coin} in one tap opens once the ${c.wrapped} bridge finishes its safety fixes and the security review.`;
+}
 export const WRAPPED_DECIMALS = 8;
 /** Budget a 65,000-unit ERC-20 transfer with the sender's 20% gas-limit margin. */
 export const WRAPPED_UNWRAP_GAS_UNITS = 78_000n;
@@ -27,6 +59,12 @@ export const isWrappedTerminal = (s: string) => (WRAPPED_TERMINAL as readonly st
 export function unwrapUnits(received: bigint | null, balance: bigint | null): bigint | null {
   if (received == null || balance == null || received < MIN_UNWRAP_UNITS) return null;
   return balance >= received ? received : null;
+}
+
+/** Same rule for any coin, in 8-decimal bridge units (never more than step 1 delivered). */
+export function unwrapBridgeUnits(coin: WrappedNative, received: bigint | null, balance: bigint | null): bigint | null {
+  if (received == null || balance == null || balance < received) return null;
+  return bridgeUnitsFor(coin, received);
 }
 
 /** Base units -> exact 8-decimal string for the bridge ("100.00000000"). */
@@ -54,11 +92,12 @@ export function bridgeOrderProblem(o: { depositAddress?: string; depositChain?: 
   return null;
 }
 
-export function wrappedChainLabel(s: string): string {
+export function wrappedChainLabel(s: string, coin: WrappedNative = "TXC"): string {
+  const w = WRAPPED_NATIVES[coin]?.wrapped ?? "wTXC";
   switch (s) {
-    case "awaiting_approval": return "Waiting for your Telegram tap";
-    case "approved": case "leg1": return "Step 1 of 2: TSD → wTXC on Uniswap";
-    case "wrapped": case "unwrapping": return "Step 2 of 2: wTXC → TXC through the wTXC bridge";
+    case "awaiting_approval": return "Waiting for your approval";
+    case "approved": case "leg1": return `TSD → ${w} on Uniswap`;
+    case "wrapped": case "unwrapping": return `${w} → ${coin} through the ${w} bridge`;
     case "done": return "Done";
     case "kept_mid": return "Stopped — your coins are in your pocket";
     case "failed": return "Stopped";
