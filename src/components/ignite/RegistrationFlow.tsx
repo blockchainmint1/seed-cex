@@ -13,6 +13,24 @@ const COUNTRY_CODES = ["+1", "+44", "+61", "+64", "+353", "+49", "+33", "+34", "
 
 type Step = "details" | "review";
 
+/** Class recordings: the server returns them only to confirmed registrants of this class and admins. */
+export function IgniteRecordings({ cls }: { cls: PublicClass }) {
+  const { user } = useSession();
+  const fetchMine = useServerFn(getMyIgnite);
+  const mine = useQuery({ queryKey: ["ignite", user?.id, cls.id], queryFn: () => fetchMine({ data: { classId: cls.id } }), enabled: !!user });
+  const list = user ? mine.data?.recordings ?? [] : [];
+  if (!list.length) return null;
+  return (
+    <div className="mt-4 rounded-3xl border border-border bg-card p-6 shadow-glow">
+      <p className="text-xs font-semibold uppercase tracking-widest text-primary">Class recordings</p>
+      <ul className="mt-3 space-y-2">
+        {list.map((r) => <li key={r.url}><a href={r.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline-offset-4 hover:underline">Watch {r.label}</a></li>)}
+      </ul>
+      <p className="mt-3 text-xs text-muted-foreground">For registered students only. Please don't share the link.</p>
+    </div>
+  );
+}
+
 export function RegistrationFlow({ cls }: { cls: PublicClass }) {
   const here = useLocation({ select: (l) => l.href });
   const [step, setStep] = useState<Step>("details");

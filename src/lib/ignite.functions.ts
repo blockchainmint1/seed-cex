@@ -11,6 +11,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** Live classroom links, handed out only to confirmed HME SSO registrants of that class. */
 const SEAT_LINKS: Record<string, string> = { ignite: "https://cryptou.ai/seeds/ignite" };
 
+/** Class recordings, handed out only to confirmed registrants of that class and to Seeds admins. */
+const CLASS_RECORDINGS: Record<string, Array<{ label: string; url: string }>> = {
+  ignite: [{ label: "Class 1 of 5", url: "https://streamtxc.com/v/bafybeihvteafgpo7g4ly6kspfjzzxupi5eqjvgbx5gvcbqoeqvkp2ckiga" }],
+};
+
 /** Short class summary attached to a member's registration. */
 export type MyClass = { id: string; slug: string; name: string; dates: string; time: string | null; sessions: string; timezone: string };
 
@@ -61,10 +66,12 @@ export const getMyIgnite = createServerFn({ method: "GET" })
       }
     }
     let quote: null | { price: ClassPrice; miner: MinerStatus } = null;
+    let viewedSlug: string | null = null;
     if (data.classId) {
       const { loadClass } = await import("./ignite-classes.server");
       const cls = await loadClass({ id: data.classId });
       if (cls) {
+        viewedSlug = cls.slug;
         const { classPrice } = await import("./ignite-classes");
         const { cachedMinerStatus } = await import("./ignite.server");
         const fee = Number(cls.fee_usd);
@@ -74,8 +81,15 @@ export const getMyIgnite = createServerFn({ method: "GET" })
     }
     const regClass = await classSummary(reg?.class_id ?? null);
     const seatUrl = reg?.status === "confirmed" && !!prof?.hm_member_id && regClass ? SEAT_LINKS[regClass.slug] ?? null : null;
+    let recordings: Array<{ label: string; url: string }> = [];
+    if (viewedSlug && CLASS_RECORDINGS[viewedSlug]) {
+      const registered = reg?.status === "confirmed" && reg.class_id === data.classId;
+      const { hasAdminRole } = await import("./admin-guard");
+      if (registered || (await hasAdminRole({ supabase: context.supabase, userId: context.userId }))) recordings = CLASS_RECORDINGS[viewedSlug];
+    }
     return {
       peer,
+      recordings,
       registration: reg,
       regClass,
       seatUrl,

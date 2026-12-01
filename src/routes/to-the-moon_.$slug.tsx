@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getIgniteClass } from "@/lib/ignite.functions";
 import { canRegister, classAgenda, classBenefits, dateRangeLabel, photoSrc, priceLine, sessionLines, sessionsLabel, sharedTimeLabel } from "@/lib/ignite-classes";
 import { RECORDING_NOTE } from "@/lib/ignite-registration";
-import { RegistrationFlow } from "@/components/ignite/RegistrationFlow";
+import { IgniteRecordings, RegistrationFlow } from "@/components/ignite/RegistrationFlow";
 import { InterestForm, ParticipationGuide } from "@/components/ignite/ClassBits";
 import { BobbyLetter } from "@/components/ignite/BobbyLetter";
 
@@ -128,7 +128,7 @@ function ClassPage() {
           <svg aria-hidden className="pointer-events-none absolute -top-24 -right-20 hidden h-80 w-80 lg:block" viewBox="0 0 320 320" fill="none">
             <path d="M 68 68 A 130 130 0 0 1 290 200" stroke="var(--action)" strokeWidth="2" strokeLinecap="round" />
           </svg>
-          <div className="relative"><RegistrationFlow cls={c} /></div>
+          <div className="relative"><RegistrationFlow cls={c} /><IgniteRecordings cls={c} /></div>
         </aside>
       </div>
 
