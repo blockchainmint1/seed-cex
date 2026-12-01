@@ -27,4 +27,27 @@ describe("bridge signing", () => {
   test("ZCU bridge host is fixed https", () => {
     expect(BRIDGES.ZCU.host).toBe("https://wzcu.zerochill.com");
   });
+  test("TXC uses the supplied fixed bridge host and existing Seeds secret name", () => {
+    expect(BRIDGES.TXC).toEqual({ host: "https://wtxc.texitcoin.org", secretEnv: "WTXC_SECRET" });
+  });
+  test.each(["GET", "POST"] as const)("TXC %s sends both exact dot-delimited signatures", (method) => {
+    const path = "/api/public/partner/seeds/order/00000000-0000-4000-8000-000000000000";
+    const raw = method === "GET" ? "" : '{"amount":"333","seedsRef":"seeds-route1234-0"}';
+    const nonce = "0123456789abcdef0123456789abcdef";
+    const headers = bridgeHeaders("test-secret", method, path, raw, 1700000000999, nonce, "TXC");
+    expect(headers["x-seeds-timestamp"]).toBe("1700000000");
+    expect(headers["x-seeds-signature"]).toBe(createHmac("sha256", "test-secret").update(`1700000000.${raw}`).digest("hex"));
+    expect(headers["x-seeds-request-signature"]).toBe(createHmac("sha256", "test-secret").update(["1700000000", nonce, method, path, raw].join(".")).digest("hex"));
+    expect(headers["x-seeds-signature"]).not.toBe(signBridge("test-secret", method, path, "1700000000", nonce, raw));
+  });
+  test.each(["method", "path", "timestamp", "nonce", "body"])("TXC request signature binds %s", (field) => {
+    const base = bridgeHeaders("s", "GET", "/api/public/partner/seeds/order/a", "", 1700000000000, "0123456789abcdef", "TXC");
+    const changed = bridgeHeaders("s", field === "method" ? "POST" : "GET", field === "path" ? "/api/public/partner/seeds/order/b" : "/api/public/partner/seeds/order/a", field === "body" ? "a" : "", field === "timestamp" ? 1700000001000 : 1700000000000, field === "nonce" ? "fedcba9876543210" : "0123456789abcdef", "TXC");
+    expect(changed["x-seeds-request-signature"]).not.toBe(base["x-seeds-request-signature"]);
+  });
+  test("ZCU keeps its five-line protocol without the TXC-only signature", () => {
+    const headers = bridgeHeaders("s", "GET", "/order/a", "", 1700000000000, "0123456789abcdef", "ZCU");
+    expect(headers["x-seeds-signature"]).toBe(signBridge("s", "GET", "/order/a", "1700000000", "0123456789abcdef", ""));
+    expect(headers["x-seeds-request-signature"]).toBeUndefined();
+  });
 });

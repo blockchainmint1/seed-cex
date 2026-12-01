@@ -13,20 +13,22 @@ async function call(coin: WrappedCoin, method: "GET" | "POST", path: string, bod
   const requestPath = `/api/public/partner/seeds${path}`;
   const res = await fetch(`${BRIDGES[coin].host}${requestPath}`, {
     method,
-    headers: bridgeHeaders(secretFor(coin), method, requestPath, raw, Date.now(), randomUUID().replace(/-/g, "")),
+    headers: bridgeHeaders(secretFor(coin), method, requestPath, raw, Date.now(), randomUUID().replace(/-/g, ""), coin),
     body: method === "POST" ? raw : undefined,
+    redirect: "manual",
     signal: AbortSignal.timeout(15_000),
   });
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   return { status: res.status, json };
 }
 
-/** Handshake: a signed status read of a made-up order. 404 = password matches; 401 = it doesn't. */
-export async function checkBridgeConnection(coin: WrappedCoin): Promise<"connected" | "wrong_password" | "unreachable"> {
+/** Read-only handshake; authentication rejection can mean a secret OR protocol/deployment mismatch. */
+export async function checkBridgeConnection(coin: WrappedCoin): Promise<"connected" | "authentication_rejected" | "unreachable"> {
   try {
-    const { status } = await call(coin, "GET", "/order/seeds-handshake-check");
-    if (status === 401) return "wrong_password";
-    if (status === 404 || status === 200) return "connected";
+    // wTXC requires a UUID even for missing-order reads.
+    const { status, json } = await call(coin, "GET", "/order/00000000-0000-4000-8000-000000000000");
+    if (status === 401) return "authentication_rejected";
+    if (status === 404 && json["error"] === "not_found") return "connected";
     return "unreachable";
   } catch {
     return "unreachable";

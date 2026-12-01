@@ -1,4 +1,6 @@
 ## Wrapped coin routing for CMC volume (Bobby, Dec 1)
+- [x] Prepare wTXC caller for both required signatures at its fixed live host; preserve wZCU signing and disable redirect following
+- [ ] wTXC connection verification (blocked: matching WTXC_SECRET confirmation and audited bridge publication); no orders or transfers created
 - [x] Update Seeds signing for the wZCU five-line HMAC protocol and preserve hold/refund response fields; no transfers enabled
 - [ ] wZCU no-amount-limit configuration (Bobby's decision; blocked: bridge project must support explicit unlimited settings, zero currently means closed)
 - [x] Seeds vs Uniswap price card on TXC/ISK/ZCU trade pages (display only, tested rules)
