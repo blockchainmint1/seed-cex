@@ -12,8 +12,15 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const SEAT_LINKS: Record<string, string> = { ignite: "https://cryptou.ai/seeds/ignite" };
 
 /** Class recordings, handed out only to confirmed registrants of that class and to Seeds admins. */
-const CLASS_RECORDINGS: Record<string, Array<{ label: string; url: string }>> = {
-  ignite: [{ label: "Class 1 of 5", url: "https://streamtxc.com/v/bafybeihvteafgpo7g4ly6kspfjzzxupi5eqjvgbx5gvcbqoeqvkp2ckiga" }],
+type Recording = { label: string; url: string; embed?: string; handout?: { label: string; url: string } };
+const STUDENT_DECK_URL = "/__l5e/assets-v1/97019f35-385a-481e-a0c1-13a70ea3779d/Seeds-To-the-Moon-Training-Deck.pdf";
+const CLASS_RECORDINGS: Record<string, Recording[]> = {
+  ignite: [{
+    label: "Class 1 of 5",
+    url: "https://streamtxc.com/v/bafybeihvteafgpo7g4ly6kspfjzzxupi5eqjvgbx5gvcbqoeqvkp2ckiga",
+    embed: "https://streamtxc.com/embed/bafybeihvteafgpo7g4ly6kspfjzzxupi5eqjvgbx5gvcbqoeqvkp2ckiga",
+    handout: { label: "Student training deck (PDF)", url: STUDENT_DECK_URL },
+  }],
 };
 
 /** Short class summary attached to a member's registration. */
@@ -81,7 +88,7 @@ export const getMyIgnite = createServerFn({ method: "GET" })
     }
     const regClass = await classSummary(reg?.class_id ?? null);
     const seatUrl = reg?.status === "confirmed" && !!prof?.hm_member_id && regClass ? SEAT_LINKS[regClass.slug] ?? null : null;
-    let recordings: Array<{ label: string; url: string }> = [];
+    let recordings: Recording[] = [];
     if (viewedSlug && CLASS_RECORDINGS[viewedSlug]) {
       const registered = reg?.status === "confirmed" && reg.class_id === data.classId;
       const { hasAdminRole } = await import("./admin-guard");

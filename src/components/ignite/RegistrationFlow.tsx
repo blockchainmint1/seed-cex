@@ -23,8 +23,18 @@ export function IgniteRecordings({ cls }: { cls: PublicClass }) {
   return (
     <div className="mt-4 rounded-3xl border border-border bg-card p-6 shadow-glow">
       <p className="text-xs font-semibold uppercase tracking-widest text-primary">Class recordings</p>
-      <ul className="mt-3 space-y-2">
-        {list.map((r) => <li key={r.url}><a href={r.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline-offset-4 hover:underline">Watch {r.label}</a></li>)}
+      <ul className="mt-3 space-y-5">
+        {list.map((r) => (
+          <li key={r.url} className="space-y-2">
+            <p className="font-semibold">{r.label}</p>
+            {r.embed ? (
+              <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
+                <iframe src={r.embed} title={`Class recording: ${r.label}`} className="h-full w-full" allow="autoplay; fullscreen" allowFullScreen loading="lazy" />
+              </div>
+            ) : <a href={r.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline-offset-4 hover:underline">Watch {r.label}</a>}
+            {r.handout ? <a href={r.handout.url} target="_blank" rel="noopener noreferrer" download className="inline-block font-semibold text-primary underline-offset-4 hover:underline">Download the {r.handout.label}</a> : null}
+          </li>
+        ))}
       </ul>
       <p className="mt-3 text-xs text-muted-foreground">For registered students only. Please don't share the link.</p>
     </div>
