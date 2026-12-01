@@ -56,6 +56,7 @@ export function AnyCoinPicker({ open, title, onClose, onPick }: { open: boolean;
     [typed],
   );
   const showTsd = !typed || "tsd texas stable dollar".includes(typed);
+  const showTxc = !typed || "txc texitcoin".includes(typed);
   const showHype = !typed || "hype hyperliquid".includes(typed);
   const showTon = !typed || "ton toncoin usdt usd₮ tether".includes(typed);
   const pick = (s: SwapSide) => { onPick(normalizeSide(s)); onClose(); };
@@ -96,6 +97,19 @@ export function AnyCoinPicker({ open, title, onClose, onPick }: { open: boolean;
                   <span>
                     <span className="block font-semibold">TSD <span className="font-normal text-muted-foreground">· TEXITcoin</span></span>
                     <span className="block text-xs text-muted-foreground">Converted through TSD Bridge</span>
+                  </span>
+                </button>
+              </li>
+            </>
+          ) : null}
+          {showTxc ? (
+            <>
+              <li className={groupHead}>TEXITcoin</li>
+              <li>
+                <button type="button" className={rowBtn} onClick={() => pick({ kind: "txc" })}>
+                  <span>
+                    <span className="block font-semibold">TXC <span className="font-normal text-muted-foreground">· TEXITcoin</span></span>
+                    <span className="block text-xs text-muted-foreground">Bought with TSD through wTXC on Uniswap, unwrapped at 0%</span>
                   </span>
                 </button>
               </li>

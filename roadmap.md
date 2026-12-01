@@ -5,8 +5,11 @@
 - [ ] wZCU no-amount-limit configuration (Bobby's decision; blocked: bridge project must support explicit unlimited settings, zero currently means closed)
 - [x] Seeds vs Uniswap price card on TXC/ISK/ZCU trade pages (display only, tested rules)
 - [ ] Partner route built in wTXC/wISK/wZCU bridge projects (blocked: Bobby pastes instructions in each bridge chat; shared secret added)
-- [ ] One-tap route in Swap/Trade that buys/sells via pool + bridge when it wins by ≥1% (waits on partner routes)
-- [ ] Staff test on live wTXC bridge (switch on, Dec 1): one small wrap, then one unwrap watched through the burn
+- [x] One-tap TSD → TXC on the Swap page (TSD Bridge → Uniswap wTXC → wTXC bridge unwrap at 0%), testers only, tested rules + live quote
+- [ ] TXC → TSD (sell) one-tap route and Trade-page routing when the pool wins by ≥1%
+- [ ] First funded TSD → TXC run by Bobby (covers the unwrap test)
+- [x] Staff test wrap: 100 TXC → wTXC paid (order 31acb029, payout 0xc60ba724…)
+- [ ] Staff test unwrap watched through the burn (via the first TSD → TXC swap)
 - [ ] Independent audit and publication
 
 ## Concurrent swap limits (Bobby, Nov 30)

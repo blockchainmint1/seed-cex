@@ -14,6 +14,7 @@ import { DEX_NETWORKS, type DexNetwork } from "@/lib/dex/venues";
 import { cancelMyTwoStepSwap, getTwoStepSwaps } from "@/lib/two-step/two-step.functions";
 import { cancelMyRelaySwap, getRelaySwaps } from "@/lib/relay/relay.functions";
 import { cancelMyHypeChain, getHypeChainSwaps } from "@/lib/hype-chain/hype-chain.functions";
+import { cancelMyWrappedChain, getWrappedChainSwaps } from "@/lib/wrapped-route/chain.functions";
 import { getTonSwaps } from "@/lib/ston/ston.functions";
 import { RELAY_STATUS_LABEL, type RelayStatus } from "@/lib/relay/rules";
 import { getChain } from "@/lib/chains";
@@ -23,6 +24,7 @@ type SendRow = Awaited<ReturnType<typeof getSwapSendContext>>["sends"][number];
 type RouteRow = Awaited<ReturnType<typeof getTsdRoutes>>["routes"][number];
 type DexRow = Awaited<ReturnType<typeof getDexSwaps>>["swaps"][number];
 type TwoRow = Awaited<ReturnType<typeof getTwoStepSwaps>>["swaps"][number];
+type WrappedRow = Awaited<ReturnType<typeof getWrappedChainSwaps>>["swaps"][number];
 type ChainRow = Awaited<ReturnType<typeof getHypeChainSwaps>>["swaps"][number];
 type TonRow = Awaited<ReturnType<typeof getTonSwaps>>["swaps"][number];
 type RelayRow = Awaited<ReturnType<typeof getRelaySwaps>>["swaps"][number];
@@ -107,6 +109,10 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
   const { data: chainData } = useQuery({ queryKey: ["hype-chains"], queryFn: () => fetchChains(), enabled: signedIn, refetchInterval: 15_000 });
   const cancelChain = useServerFn(cancelMyHypeChain);
   const stopChain = useMutation({ mutationFn: (id: string) => cancelChain({ data: { id } }), onSettled: () => qc.invalidateQueries({ queryKey: ["hype-chains"] }) });
+  const fetchWrapped = useServerFn(getWrappedChainSwaps);
+  const { data: wrappedData } = useQuery({ queryKey: ["wrapped-chains"], queryFn: () => fetchWrapped(), enabled: signedIn, refetchInterval: (q) => (q.state.data?.swaps.some((x) => !x.terminal) ? 15_000 : 60_000) });
+  const cancelWrapped = useServerFn(cancelMyWrappedChain);
+  const stopWrapped = useMutation({ mutationFn: (id: string) => cancelWrapped({ data: { id } }), onSettled: () => qc.invalidateQueries({ queryKey: ["wrapped-chains"] }) });
   const fetchTon = useServerFn(getTonSwaps);
   const { data: tonData } = useQuery({ queryKey: ["ton-swaps", "mine"], queryFn: () => fetchTon(), enabled: signedIn, refetchInterval: (q) => (q.state.data?.swaps.some((t) => ["signing", "sent", "unknown"].includes(t.status)) ? 5_000 : 30_000) });
   const cancelRelay = useServerFn(cancelMyRelaySwap);
@@ -126,6 +132,7 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
     ...(relayData?.swaps ?? []).map((x) => ({ kind: "relay" as const, at: x.created_at, x })),
     ...(chainData?.swaps ?? []).map((x) => ({ kind: "chain" as const, at: x.created_at, x })),
     ...(tonData?.swaps ?? []).map((n) => ({ kind: "ton" as const, at: n.createdAt, n })),
+    ...(wrappedData?.swaps ?? []).map((x) => ({ kind: "wrapped" as const, at: x.created_at, x })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   const scrolled = useRef<string | null>(null);
   useEffect(() => {
@@ -143,6 +150,7 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
       <h2 className="border-b border-border px-4 py-3 font-mono text-[11px] tracking-[0.2em] uppercase">My swaps</h2>
       <ul className="divide-y divide-border">
         {rows.map((row) => {
+          if (row.kind === "wrapped") return <WrappedItem key={`x-${row.x.id}`} x={row.x} onCancel={() => stopWrapped.mutate(row.x.id)} cancelling={stopWrapped.isPending} />;
           if (row.kind === "chain") return <ChainItem key={`h-${row.x.id}`} x={row.x} onCancel={() => stopChain.mutate(row.x.id)} cancelling={stopChain.isPending} focus={focusKey === `chain-${row.x.id}`} />;
           if (row.kind === "ton") return <TonItem key={`n-${row.n.id}`} n={row.n} focus={focusKey === `ton-${row.n.id}`} />;
           if (row.kind === "relay") return <RelayItem key={`r-${row.x.id}`} x={row.x} onCancel={() => stopRelay.mutate(row.x.id)} cancelling={stopRelay.isPending} focus={focusKey === `relay-${row.x.id}`} />;
@@ -229,6 +237,38 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
 }
 
 /** A one-tap coin <-> HYPE swap through ETH: one row with its steps. */
+function WrappedItem({ x, onCancel, cancelling }: { x: WrappedRow; onCancel: () => void; cancelling: boolean }) {
+  const stopped = ["failed", "kept_mid", "declined", "expired", "cancelled"].includes(x.status);
+  const link = (label: string, href: string) => <a className="text-primary underline-offset-2 hover:underline" href={href} target="_blank" rel="noopener noreferrer">{label}</a>;
+  return (
+    <li data-swap={`wrapped-${x.id}`} className="space-y-2 px-4 py-3 text-xs">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-semibold">
+          {num(x.amount_in)} TSD → TXC
+          <span className="ml-2 font-mono text-[10px] font-normal text-muted-foreground">via wTXC on Uniswap + wTXC bridge</span>
+        </span>
+        <span className={`font-mono text-[11px] ${x.status === "done" ? "text-primary" : stopped ? "text-destructive" : ""}`}>{x.label}</span>
+      </div>
+      <p className="font-mono text-[11px] text-muted-foreground">
+        {x.status === "done" && x.amount_out != null ? `Got ${num(x.amount_out)} TXC` : `Expecting ≈ ${num(x.shown_out)} TXC`} · {when(x.created_at)}
+      </p>
+      <p className="flex flex-wrap gap-3 font-mono text-[11px]">
+        {x.poolTx ? link("Uniswap swap", `https://etherscan.io/tx/${x.poolTx}`) : null}
+        {x.sendTx ? link("wTXC sent to bridge", `https://etherscan.io/tx/${x.sendTx}`) : null}
+        {x.payoutTx ? link("TXC payout", `https://mempool.texitcoin.org/tx/${x.payoutTx}`) : null}
+        {x.bridgeOrder ? <span className="text-muted-foreground">Bridge order {x.bridgeOrder.slice(0, 8)}</span> : null}
+      </p>
+      {x.error ? <p className="text-[11px] text-muted-foreground">{x.error}</p> : null}
+      {x.status === "awaiting_approval" ? (
+        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
+          <span className="flex-1 text-[11px]">Tap Approve in Telegram to start. Nothing moves until you do.</span>
+          <button type="button" disabled={cancelling} onClick={onCancel} className="h-8 rounded-md border border-border px-3 disabled:opacity-50">Cancel</button>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
 function ChainItem({ x, onCancel, cancelling, focus }: { x: ChainRow; onCancel: () => void; cancelling: boolean; focus?: boolean }) {
   const stopped = ["failed", "kept_mid", "declined", "expired", "cancelled"].includes(x.status);
   return (

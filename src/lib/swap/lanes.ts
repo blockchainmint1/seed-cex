@@ -6,14 +6,14 @@
  * track their own exact amounts (TSD swaps, THORChain/Maya sends, pool swaps) may share
  * lanes with each other. Pure; tested in lanes.test.ts.
  */
-export type SwapKind = "tsd" | "send" | "dex" | "two_step" | "relay" | "ston" | "hype_chain";
+export type SwapKind = "tsd" | "send" | "dex" | "two_step" | "relay" | "ston" | "hype_chain" | "wrapped_chain";
 /** lanes = coins the swap holds or watches; passes = coins it only hands through by exact amount (block watching swaps only). */
 export type OpenSwap = { kind: SwapKind; lanes: string[]; passes?: string[] };
 
 /** Most top-level swaps one member may have open at the same time. */
 export const MAX_OPEN_SWAPS = 10;
 const NATIVE = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
-const WATCHING: ReadonlySet<SwapKind> = new Set(["two_step", "relay", "ston", "hype_chain"]);
+const WATCHING: ReadonlySet<SwapKind> = new Set(["two_step", "relay", "ston", "hype_chain", "wrapped_chain"]);
 const NET: Record<string, string> = { ethereum: "ETH", base: "BASE", bsc: "BSC" };
 
 /** THORChain-style asset ("ETH.ETH", "ETH.USDC-0xA0b8…", "BTC.BTC") → lane; TSD has its own accounting → null. */
@@ -57,6 +57,9 @@ export function hypeChainLanes(direction: string, status: string, coinLane: stri
   if (ton && (status === "mid2" || status === "leg3")) return endTon;
   return uniq([ETH_LANE, ...(ton ? endTon : [HYPE_LANE]), coinLane]);
 }
+/** One-tap TSD -> TXC: watches wTXC in the EVM pocket (the unwrap hands on exactly what arrived) and uses the Ethereum pools. */
+export const WTXC_LANE = "ETH:0x9fc65df3997073b8551ffd617154b5102facbb88";
+export const wrappedChainLanes = () => [WTXC_LANE, "POOL:ethereum"];
 export const relayLanes = (direction: string) => [ETH_LANE, direction === "to_ton" ? TON_LANE : HYPE_LANE];
 export const stonLanes = () => [TON_LANE, USDT_TON_LANE];
 export function twoStepLanes(network: string, token: string, coinLane: string | null, midLane: string | null): string[] {

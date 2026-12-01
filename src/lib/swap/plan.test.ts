@@ -121,3 +121,10 @@ describe("HYPE through Relay", () => {
     expect(planSwap({ kind: "hype" }, { kind: "tsd" }).options).toEqual([{ kind: "hype_chain", direction: "from_hype", via: "tsd", coin: "TSD" }]);
   });
 });
+
+import { planSwap as planSwapTxc } from "./plan";
+test("TSD -> TXC runs through wTXC and the wTXC bridge; other coins and TXC sells don't yet", () => {
+  expect(planSwapTxc({ kind: "tsd" }, { kind: "txc" }).options).toEqual([{ kind: "wrapped_chain", direction: "buy", coin: "TXC" }]);
+  expect(planSwapTxc({ kind: "coin", id: "BTC" as never }, { kind: "txc" }).options).toEqual([]);
+  expect(planSwapTxc({ kind: "txc" }, { kind: "tsd" }).options).toEqual([]);
+});

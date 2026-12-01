@@ -23,6 +23,9 @@ export const Route = createFileRoute("/api/public/jobs/tsd-routes")({
         // Relay swaps (ETH on Ethereum <-> HYPE on HyperEVM).
         const { advanceOpenHypeChains } = await import("@/lib/hype-chain/hype-chain.server");
         await advanceOpenHypeChains().catch((e) => { console.error("[hype-chain] job failed", e); return null; });
+        // One-tap TSD -> TXC through wTXC (pool swap step is moved above; this sends to the bridge and watches the payout).
+        const { advanceOpenWrappedChains } = await import("@/lib/wrapped-route/chain.server");
+        await advanceOpenWrappedChains().catch((e) => { console.error("[wrapped-chain] job failed", e); return null; });
         const { advanceOpenRelaySwaps } = await import("@/lib/relay/relay.server");
         const relay = await advanceOpenRelaySwaps().catch((e) => { console.error("[relay-swap] job failed", e); return null; });
         return Response.json({ ok: true, ...result, ai, dex, twoStep, relay });

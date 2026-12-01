@@ -45,7 +45,7 @@ async function rpc<T>(net: DexNetwork, method: string, params: unknown[]): Promi
 }
 
 /** Native coin or token balance in base units; null when no server answered. */
-async function balanceOf(net: DexNetwork, token: string, owner: string): Promise<bigint | null> {
+export async function balanceOf(net: DexNetwork, token: string, owner: string): Promise<bigint | null> {
   if (isNative(token)) {
     const h = await rpc<string>(net, "eth_getBalance", [owner, "latest"]);
     return h ? BigInt(h) : null;
@@ -143,12 +143,12 @@ export type DexSwapRequest = {
 };
 
 /** Audit C2: the free-coins check and the hold it leads to run one at a time per member. */
-export async function requestDexSwap(userId: string, tester: boolean, input: DexSwapRequest) {
+export async function requestDexSwap(userId: string, tester: boolean, input: DexSwapRequest, opts: { wrappedChainId?: string } = {}) {
   const { withPocketSpendLock } = await import("@/lib/set-asides.server");
-  return withPocketSpendLock(userId, () => requestDexSwapUnlocked(userId, tester, input));
+  return withPocketSpendLock(userId, () => requestDexSwapUnlocked(userId, tester, input, opts));
 }
 
-async function requestDexSwapUnlocked(userId: string, tester: boolean, input: DexSwapRequest) {
+async function requestDexSwapUnlocked(userId: string, tester: boolean, input: DexSwapRequest, opts: { wrappedChainId?: string } = {}) {
   const net = input.network;
   if (sameAddr(input.tokenIn, input.tokenOut)) throw new Error("Pick two different coins.");
   const tsdProblem = tsdPairProblem(net, input.tokenIn, input.tokenOut);
@@ -266,10 +266,22 @@ async function requestDexSwapUnlocked(userId: string, tester: boolean, input: De
     venue_name: venue.name,
     slippage_bps: input.slippageBps, amount_usd: Math.round((amountUsd ?? 0) * 100) / 100,
   };
-  { const { assertSwapLaneFree, coinLane } = await import("@/lib/swap/lanes.server"); const lanes = await import("@/lib/swap/lanes"); void coinLane; await assertSwapLaneFree(userId, { kind: "dex", lanes: lanes.dexLanes(net, input.tokenIn, input.tokenOut) }); }
+  // A step of a wrapped swap is covered by its parent's lane check and Telegram tap.
+  if (!opts.wrappedChainId) { const { assertSwapLaneFree, coinLane } = await import("@/lib/swap/lanes.server"); const lanes = await import("@/lib/swap/lanes"); void coinLane; await assertSwapLaneFree(userId, { kind: "dex", lanes: lanes.dexLanes(net, input.tokenIn, input.tokenOut) }); }
   const { data: id, error } = await supabaseAdmin.rpc("reserve_dex_swap", { _row: row as never, _per_swap_max_usd: limits.perSwapUsd, _daily_max_usd: limits.dailyUsd });
   if (error || !id) throw new Error(clean(error?.message ?? "Could not start this swap."));
   const swapId = id as string;
+  if (opts.wrappedChainId) {
+    // The database lets this row past its Telegram step only for an approved wrapped swap with the same pocket and amount.
+    const { data: ok, error: e2 } = await supabaseAdmin.from("dex_swaps")
+      .update({ status: "approved", wrapped_chain_id: opts.wrappedChainId, step_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .eq("id", swapId).eq("status", "awaiting_approval").select("id");
+    if (e2 || !ok?.length) {
+      await supabaseAdmin.from("dex_swaps").update({ status: "cancelled", error: "Wrapped swap step could not start", updated_at: new Date().toISOString() }).eq("id", swapId).eq("status", "awaiting_approval");
+      throw new Error(clean(e2?.message ?? "This step could not start. Nothing was sent."));
+    }
+    return { id: swapId, approvalExpiresAt: null as string | null };
+  }
 
   const minShown = tsdSide === "sell" ? finalOut * (1 - input.slippageBps / 10_000) : fromUnits(minOutUnits(quotedOut, input.slippageBps), ib.decimals);
   try {
@@ -468,7 +480,7 @@ async function step(r: Row): Promise<boolean> {
 
     case "approved": {
       // Approved by its own tap, or as a hop of an approved two-step swap (the database checks the same).
-      if (!r.approval_id && !r.two_step_id) return go(move("failed", { error: "This swap was never approved. Nothing was sent." }));
+      if (!r.approval_id && !r.two_step_id && !r.wrapped_chain_id) return go(move("failed", { error: "This swap was never approved. Nothing was sent." }));
       if (r.tsd_side !== "buy") return go(move("ready"));
       const { startTsdRoute } = await import("@/lib/xchain/tsd-route.server");
       const { isTesterUser } = await import("@/lib/ai/execute.server");
@@ -696,7 +708,7 @@ export async function listDexSwaps(userId: string) {
     .select("id, network, tsd_side, token_in, token_out, symbol_in, symbol_out, decimals_out, amount_in, shown_out, min_out_units, venue_name, slippage_bps, approve_txid, swap_txid, amount_out, status, error, created_at, updated_at, tsd_route_id")
     .eq("user_id", userId)
     // A two-step swap's pool hop is shown inside that swap, never as a second row.
-    .is("two_step_id", null)
+    .is("two_step_id", null).is("wrapped_chain_id", null)
     .order("created_at", { ascending: false })
     .limit(20);
   if (error) throw new Error(error.message);
