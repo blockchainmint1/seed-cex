@@ -6,6 +6,7 @@
 - [x] Seeds vs Uniswap price card on TXC/ISK/ZCU trade pages (display only, tested rules)
 - [ ] Partner route built in wTXC/wISK/wZCU bridge projects (blocked: Bobby pastes instructions in each bridge chat; shared secret added)
 - [ ] One-tap route in Swap/Trade that buys/sells via pool + bridge when it wins by ≥1% (waits on partner routes)
+- [ ] Staff test on live wTXC bridge (switch on, Dec 1): one small wrap, then one unwrap watched through the burn
 - [ ] Independent audit and publication
 
 ## Concurrent swap limits (Bobby, Nov 30)

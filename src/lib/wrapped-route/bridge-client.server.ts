@@ -39,7 +39,7 @@ export type BridgeOrder = { id: string; depositAddress: string; depositChain: st
 
 export async function createBridgeOrder(coin: WrappedCoin, input: { direction: "wrap" | "unwrap"; amount: string; payoutAddress: string; refundAddress: string; seedsRef: string }) {
   const r = await call(coin, "POST", "/order", input);
-  if (r.status !== 200) return { ok: false as const, status: r.status, error: String(r.json["error"] ?? "bridge error") };
+  if (r.status !== 200 && r.status !== 201) return { ok: false as const, status: r.status, error: String(r.json["error"] ?? "bridge error") };
   return { ok: true as const, order: r.json as unknown as BridgeOrder };
 }
 
