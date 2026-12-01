@@ -1,4 +1,6 @@
 ## Wrapped coin routing for CMC volume (Bobby, Dec 1)
+- [x] Update Seeds signing for the wZCU five-line HMAC protocol and preserve hold/refund response fields; no transfers enabled
+- [ ] wZCU no-amount-limit configuration (Bobby's decision; blocked: bridge project must support explicit unlimited settings, zero currently means closed)
 - [x] Seeds vs Uniswap price card on TXC/ISK/ZCU trade pages (display only, tested rules)
 - [ ] Partner route built in wTXC/wISK/wZCU bridge projects (blocked: Bobby pastes instructions in each bridge chat; shared secret added)
 - [ ] One-tap route in Swap/Trade that buys/sells via pool + bridge when it wins by ≥1% (waits on partner routes)

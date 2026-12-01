@@ -1,6 +1,6 @@
 // Pure signing for the Honest Money bridges' Seeds partner route (no I/O — unit tested).
-// Matches the bridge side: hex HMAC-SHA256 of `${timestamp}.${rawBody}`; GET signs "".
-import { createHmac } from "node:crypto";
+// Signs the exact method, path, timestamp, nonce and SHA-256 hash of the sent body.
+import { createHash, createHmac } from "node:crypto";
 
 export type WrappedCoin = "ZCU";
 
@@ -9,17 +9,18 @@ export const BRIDGES: Record<WrappedCoin, { host: string; secretEnv: string }> =
   ZCU: { host: "https://wzcu.zerochill.com", secretEnv: "WZCU_SECRET" },
 };
 
-export function signBridge(secret: string, timestamp: string, rawBody: string): string {
-  return createHmac("sha256", secret).update(`${timestamp}.${rawBody}`).digest("hex");
+export function signBridge(secret: string, method: "GET" | "POST", path: string, timestamp: string, nonce: string, rawBody: string): string {
+  const bodyHash = createHash("sha256").update(rawBody, "utf8").digest("hex");
+  return createHmac("sha256", secret).update(`${method}\n${path}\n${timestamp}\n${nonce}\n${bodyHash}`, "utf8").digest("hex");
 }
 
-export function bridgeHeaders(secret: string, rawBody: string, nowMs: number, nonce: string) {
+export function bridgeHeaders(secret: string, method: "GET" | "POST", path: string, rawBody: string, nowMs: number, nonce: string) {
   const ts = String(Math.floor(nowMs / 1000));
   return {
     "content-type": "application/json",
     "x-seeds-timestamp": ts,
     "x-seeds-nonce": nonce,
-    "x-seeds-signature": signBridge(secret, ts, rawBody),
+    "x-seeds-signature": signBridge(secret, method, path, ts, nonce, rawBody),
   };
 }
 

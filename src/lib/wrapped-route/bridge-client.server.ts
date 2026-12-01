@@ -10,9 +10,10 @@ function secretFor(coin: WrappedCoin): string {
 
 async function call(coin: WrappedCoin, method: "GET" | "POST", path: string, body?: unknown) {
   const raw = body === undefined ? "" : JSON.stringify(body);
-  const res = await fetch(`${BRIDGES[coin].host}/api/public/partner/seeds${path}`, {
+  const requestPath = `/api/public/partner/seeds${path}`;
+  const res = await fetch(`${BRIDGES[coin].host}${requestPath}`, {
     method,
-    headers: bridgeHeaders(secretFor(coin), raw, Date.now(), randomUUID().replace(/-/g, "")),
+    headers: bridgeHeaders(secretFor(coin), method, requestPath, raw, Date.now(), randomUUID().replace(/-/g, "")),
     body: method === "POST" ? raw : undefined,
     signal: AbortSignal.timeout(15_000),
   });
@@ -32,7 +33,7 @@ export async function checkBridgeConnection(coin: WrappedCoin): Promise<"connect
   }
 }
 
-export type BridgeOrder = { id: string; depositAddress: string; depositChain: string; expiresAt: string; expectedOut: string; status: string; payoutTxid?: string };
+export type BridgeOrder = { id: string; depositAddress: string; depositChain: string; expiresAt: string; expectedOut: string; status: string; payoutTxid?: string; holdReason?: string; refundTxid?: string; refundAmount?: string };
 
 export async function createBridgeOrder(coin: WrappedCoin, input: { direction: "wrap" | "unwrap"; amount: string; payoutAddress: string; refundAddress: string; seedsRef: string }) {
   const r = await call(coin, "POST", "/order", input);
