@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const purpose = z.enum(["key_link", "confirm_factor", "telegram_unlink"]);
+const purpose = z.enum(["key_link", "confirm_factor", "telegram_unlink", "approval_pin"]);
 const proofSchema = z.object({ id: z.string().uuid(), secret: z.string().regex(/^[0-9a-f]{64}$/) });
 export const stepUpProofSchema = proofSchema.nullable().optional();
 /** Unlink / replace Telegram: the server-signed "screen opened at" stamp (S1). */

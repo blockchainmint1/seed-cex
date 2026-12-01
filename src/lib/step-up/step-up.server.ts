@@ -90,7 +90,7 @@ export async function stepUpSince(userId: string, purpose: StepUpPurpose, subjec
     const tg = await telegramTrust(userId);
     return tg.row ? tg.row.addedMs : null;
   }
-  if (purpose === "telegram_unlink" && subject.kind === "intent") {
+  if ((purpose === "telegram_unlink" || purpose === "approval_pin") && subject.kind === "intent") {
     return readIntent(intentKey(), subject.token, userId, purpose, Date.now());
   }
   return null;
@@ -113,7 +113,7 @@ export async function stepUpState(userId: string, claims: unknown, purpose: Step
   // Unlink / replace: keep a still-valid "screen opened at" stamp (it survives the sign-in round trip), else issue one.
   let intent: string | null = null;
   let s: StepUpSubject | null = subject;
-  if (purpose === "telegram_unlink") {
+  if (purpose === "telegram_unlink" || purpose === "approval_pin") {
     const token = subject?.kind === "intent" ? subject.token : null;
     intent = token && (await readIntent(intentKey(), token, userId, purpose, Date.now())) != null ? token : await newIntent(userId, purpose);
     s = { kind: "intent", token: intent };

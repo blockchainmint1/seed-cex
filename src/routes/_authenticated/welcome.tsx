@@ -21,6 +21,8 @@ import { useJoinHonestMoney, useMyIdentity } from "@/components/account/use-iden
 import { keyThing } from "@/lib/account/sign-in-kind";
 import { usePocketLink } from "@/components/account/use-pocket";
 import { TelegramCard } from "@/components/account/TelegramCard";
+import { ApprovalPinCard, useMyApprovalPin } from "@/components/account/ApprovalPinCard";
+import { canChoosePin } from "@/lib/approval-pin/rules";
 import { TwoFactorCard, useMyTwoFactor } from "@/components/account/TwoFactorCard";
 import { shownEmail } from "@/lib/key-signin/rules";
 
@@ -35,7 +37,7 @@ export const Route = createFileRoute("/_authenticated/welcome")({
   head: () => ({
     meta: [
       { title: "Welcome to Seeds — set up your account" },
-      { name: "description", content: "A short setup guide for new Seeds members: your name, trading pocket, an easy login, alerts, two-factor and the To the Moon class." },
+      { name: "description", content: "Set up your Seeds account: your name, trading pocket, easy login, Telegram or a separate Seeds PIN, two-factor and To the Moon." },
       { property: "og:title", content: "Welcome to Seeds — set up your account" },
       { property: "og:description", content: "Set up your Seeds account in a few minutes. Skip any step and come back later." },
       { property: "og:type", content: "website" },
@@ -478,12 +480,28 @@ function FeeCard(p: { network: string; suggest: string; why: string; have: numbe
 
 function StepAlerts() {
   const { user } = useSession();
+  const load = useServerFn(getMyProfile);
+  const profile = useQuery({ queryKey: ["my-profile"], queryFn: () => load() });
+  const [choice, setChoice] = useState<"telegram" | "pin">("telegram");
+  const offerPin = profile.isSuccess && canChoosePin(Boolean(profile.data?.telegram_verified));
   return (
     <>
-      <Heading title="Get alerts on Telegram">
-        Hear right away when an order fills, a deposit lands or someone signs in to your account. One tap links it; there are no codes to type.
+      <Heading title={choice === "pin" && offerPin ? "Set up your Seeds PIN" : "Get alerts on Telegram"}>
+        {choice === "pin" && offerPin
+          ? "Your Seeds PIN is separate from your phone or computer's unlock PIN. You can save it now; PIN trade approvals are awaiting security review."
+          : "Hear right away when an order fills, a deposit lands or someone signs in to your account. If you don't use Telegram, you can set up a separate Seeds PIN instead."}
       </Heading>
-      <TelegramCard desc="Optional, and you can change what you hear about in Account → Alerts." />
+      {choice === "pin" && offerPin ? (
+        <>
+          <ApprovalPinCard />
+          <Button variant="ghost" className="mt-3" onClick={() => setChoice("telegram")}><ArrowLeft /> Back to Telegram</Button>
+        </>
+      ) : (
+        <>
+          <TelegramCard desc="Optional, and you can change what you hear about in Account → Alerts." />
+          {offerPin ? <Button variant="outline" className="mt-4" onClick={() => setChoice("pin")}><KeyRound /> Skip Telegram — set up a PIN</Button> : null}
+        </>
+      )}
       <p className="mt-3 text-xs text-muted-foreground">Receipts and security notices also go to {shownEmail(user?.email) ?? "your email once you add one in Account → Profile"}.</p>
     </>
   );
@@ -558,6 +576,7 @@ function StepDone({ onFinish }: { onFinish: () => void }) {
   const open = !!seats.data?.next || mine.data?.registration?.status === "confirmed";
   const p = profile.data;
   const fees = useFeePrep();
+  const pin = useMyApprovalPin();
   const rows: { done: boolean; label: string; to: "/account/profile" | "/account/security" | "/account/alerts" | "/account/balances/deposit" | "/to-the-moon" }[] = [
     { done: Boolean(p?.display_name), label: "Display name", to: "/account/profile" },
     { done: Boolean(link.data), label: keyKind ? "Trading pocket set up" : "HME Wallet trading pocket linked", to: "/account/security" },
@@ -588,6 +607,9 @@ function StepDone({ onFinish }: { onFinish: () => void }) {
           ))}
         </ul>
       </Card>
+      {!p?.telegram_verified && pin.data?.configured ? (
+        <div className="mt-4"><Note tone="warn">Seeds PIN saved. PIN approvals are awaiting security review; trading without Telegram is not enabled yet.</Note></div>
+      ) : null}
       <div className="mt-8 flex flex-wrap gap-2 border-t border-border pt-5">
         <Button size="lg" onClick={onFinish}>Go to my account <ArrowRight /></Button>
         <Button asChild size="lg" variant="outline"><Link to="/ai">Try Seeds AI</Link></Button>

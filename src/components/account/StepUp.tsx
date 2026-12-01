@@ -61,9 +61,9 @@ export function StepUp({ purpose, subject, onChange, returnTo }: {
   const q = useQuery({
     queryKey: ["step-up", purpose, subjectKey],
     queryFn: async () => {
-      const s = purpose === "telegram_unlink" ? { kind: "intent" as const, token: readStoredIntent(purpose) } : subject ?? null;
+      const s = purpose === "telegram_unlink" || purpose === "approval_pin" ? { kind: "intent" as const, token: readStoredIntent(purpose) } : subject ?? null;
       const r = await load({ data: { purpose, subject: s } });
-      if (purpose === "telegram_unlink") storeIntent(purpose, r.intent);
+      if (purpose === "telegram_unlink" || purpose === "approval_pin") storeIntent(purpose, r.intent);
       return r;
     },
     staleTime: 0,
@@ -105,7 +105,8 @@ export function StepUp({ purpose, subject, onChange, returnTo }: {
 
   if (q.isLoading) return <p className="text-xs text-muted-foreground">Checking…</p>;
   if (q.error) return <p className="text-xs text-destructive">Couldn't load the security check. Refresh and try again.</p>;
-  const o = q.data!;
+  const o = q.data;
+  if (!o) return null;
   if (ready) {
     return (
       <p className="inline-flex items-center gap-2 text-xs text-primary"><Check className="h-3.5 w-3.5" />

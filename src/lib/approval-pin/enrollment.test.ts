@@ -1,0 +1,54 @@
+import { expect, test } from "bun:test";
+
+test("the full enrollment path refuses absent intent, failed identity confirmation and stale revision without any writes", () => {
+  const script = `
+    import { mock } from "bun:test";
+    let writes = 0;
+    let confirmed = false;
+    let since = 1800000000000;
+    let revision = 0;
+    let purpose = "";
+    mock.module("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
+      from: (table) => {
+        if (table !== "approval_pins") throw new Error("Unexpected table");
+        return { select: (columns) => {
+          if (columns !== "revision") throw new Error("Sensitive material selected");
+          return { eq: (key, user) => {
+            if (key !== "user_id" || user !== "test-user") throw new Error("Wrong owner");
+            return { maybeSingle: async () => ({ data: revision ? { revision } : null, error: null }) };
+          }};
+        }};
+      },
+      rpc: async (name, args) => {
+        if (name !== "set_approval_pin" || args._user_id !== "test-user" || args._hash.length !== 64 || args._hash === "482719") throw new Error("Invalid write");
+        writes++; revision++;
+        return { data: revision, error: null };
+      },
+    }}));
+    mock.module("@/lib/step-up/step-up.server", () => ({
+      stepUpSince: async (_, p) => { purpose = p; return since; },
+      requireStepUp: async (_, __, p) => { purpose = p; if (!confirmed) throw new Error("Confirm it's you first"); },
+    }));
+    mock.module("@/lib/email/send.server", () => ({ emailAccountChange: async () => undefined }));
+    const { savePin, myPinStatus } = await import("./src/lib/approval-pin/pin.server.ts");
+    const p = { userId: "test-user", claims: {}, pin: "482719", revision: 0, intent: "test-intent", proof: null, pepper: "test-pepper-".repeat(6) };
+    for (const reason of ["intent", "confirmation", "revision"]) {
+      since = reason === "intent" ? null : 1800000000000;
+      revision = reason === "revision" ? 1 : 0;
+      let refused = false;
+      try { await savePin(p); } catch { refused = true; }
+      if (!refused || writes !== 0) throw new Error("Unsafe enrollment allowed: " + reason);
+    }
+    since = 1800000000000; revision = 0; confirmed = true;
+    const r = await savePin(p);
+    if (writes !== 1 || purpose !== "approval_pin" || r.revision !== 1 || !r.configured || r.executionEnabled !== false) throw new Error("Wrong protected save");
+    const status = await myPinStatus("test-user");
+    if (Object.keys(status).sort().join(",") !== "configured,executionEnabled,revision") throw new Error("Sensitive status response");
+    let staleRefused = false;
+    try { await savePin(p); } catch { staleRefused = true; }
+    if (!staleRefused || writes !== 1) throw new Error("Stale save overwrote credential");
+  `;
+  const r = Bun.spawnSync(["bun", "-e", script], { stdout: "pipe", stderr: "pipe" });
+  expect(r.stderr.toString()).toBe("");
+  expect(r.exitCode).toBe(0);
+});

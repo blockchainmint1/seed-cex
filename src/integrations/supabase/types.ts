@@ -804,6 +804,62 @@ export type Database = {
         }
         Relationships: []
       }
+      approval_pin_events: {
+        Row: {
+          action: string
+          created_at: string
+          id: string
+          revision: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          id?: string
+          revision: number
+          user_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          id?: string
+          revision?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      approval_pins: {
+        Row: {
+          changed_at: string
+          created_at: string
+          pin_hash: string
+          revision: number
+          salt: string
+          scheme: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          created_at?: string
+          pin_hash: string
+          revision: number
+          salt: string
+          scheme: string
+          user_id: string
+        }
+        Update: {
+          changed_at?: string
+          created_at?: string
+          pin_hash?: string
+          revision?: number
+          salt?: string
+          scheme?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       chain_snapshots: {
         Row: {
           address: string | null
@@ -6488,6 +6544,16 @@ export type Database = {
       set_admin_role: {
         Args: { _actor: string; _grant: boolean; _target: string }
         Returns: string
+      }
+      set_approval_pin: {
+        Args: {
+          _expected_revision: number
+          _hash: string
+          _salt: string
+          _scheme: string
+          _user_id: string
+        }
+        Returns: number
       }
       set_beta_role: {
         Args: { _actor: string; _grant: boolean; _target: string }

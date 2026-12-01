@@ -28,14 +28,15 @@ export const STEP_UP_TRIES = 5;
 /** New Telegram / email checks per member per hour. */
 export const STEP_UP_PER_HOUR = 6;
 
-export type StepUpPurpose = "key_link" | "confirm_factor" | "telegram_unlink";
-export const STEP_UP_PURPOSES: readonly StepUpPurpose[] = ["key_link", "confirm_factor", "telegram_unlink"];
+export type StepUpPurpose = "key_link" | "confirm_factor" | "telegram_unlink" | "approval_pin";
+export const STEP_UP_PURPOSES: readonly StepUpPurpose[] = ["key_link", "confirm_factor", "telegram_unlink", "approval_pin"];
 
 export const PURPOSE_TEXT: Record<StepUpPurpose, string> = {
   key_link: "link a new coin or wallet as your trading pocket",
   confirm_factor: "confirm a new 2FA app or Telegram chat",
   // Also used when a member replaces a connected chat with a different one (auditor S3).
   telegram_unlink: "unlink or replace the Telegram chat on your Seeds account",
+  approval_pin: "create or change the PIN on your Seeds account",
 };
 
 export const STEP_UP_NEEDED = "Confirm it's you first: sign in again, or use one of the other options shown.";

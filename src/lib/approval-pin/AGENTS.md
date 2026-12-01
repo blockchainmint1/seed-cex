@@ -1,0 +1,6 @@
+# Seeds PIN enrollment
+
+- This module enrolls/replaces credentials only; PIN_EXECUTION_ENABLED stays false and no send_approvals row, Telegram trust, wallet link, order, swap or withdrawal may be authorized by PIN enrollment. Why: the independent reviewer must approve the transaction-approval model before any execution wiring.
+- Both first enrollment and replacement require approval_pin step-up after a signed setup intent; no first-factor shortcut. Salted PBKDF2-SHA256 + dedicated server HMAC pepper binds the hash to the owner; only revision/configured reach the browser. Why: a stolen open tab or leaked database must not suffice to establish/use an alternative approval credential.
+- set_approval_pin is service-only and serializes per owner, CAS-checks revision and atomically records append-only events; no plaintext PIN, salt, hash or pepper goes to logs, email, events or browser storage. Why: parallel enrollment/replacement cannot silently overwrite a credential or lose its audit trail.
+- No PIN verification endpoint exists yet. Before adding one, review account-wide atomic attempt limits/lockout, transaction-bound single-use decisions, ownership/link freshness, reset/revocation and every execution path with the independent auditor. Why: a six-digit PIN is a knowledge check, not an independent third factor or equivalent to out-of-band Telegram possession.

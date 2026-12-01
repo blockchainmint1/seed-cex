@@ -1,3 +1,9 @@
+## Seeds PIN setup alternative (Bobby, Dec 1)
+- [x] Explain PIN protection against an unlocked phone versus independent factor categories; do not dismiss the value of a separate Seeds PIN
+- [ ] Add optional PIN enrollment when Telegram is skipped during setup; identity-confirmed creation/replacement and private hashed storage only
+- [ ] Verify setup/save/read-back, permissions, and unchanged Telegram money gates; provide auditor handoff
+- [ ] PIN-based final trade execution and publication (blocked: independent review of the alternative approval security model; no existing send gate is relaxed by enrollment)
+
 ## Approved WR2 / WR3 audit follow-ups (Bobby, Dec 1)
 - [x] Prevent duplicate first-step swaps with a partial unique database index (0136 applied and verified; rollback-only duplicate/different-parent/null-parent assertions passed)
 - [x] Check ETH for the pool steps plus the final wTXC transfer before requesting approval; recheck before the first step starts
