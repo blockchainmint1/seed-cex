@@ -24,6 +24,8 @@ export const MAYA_SEND_ASSETS = new Set<string>([
   "BTC.BTC", "ETH.ETH", "ETH.USDC-0XA0B86991C6218B36C1D19D4A2E9EB0CE3606EB48", "ETH.USDT-0XDAC17F958D2EE523A2206206994597C13D831EC7",
   // Cardano: plain ADA send to Maya's vault, memo as CIP-20 metadata (label 674), matching live Maya inbounds Nov 24 2026.
   "ADA.ADA",
+  // Dash: plain send to Maya's vault, outputs [vault, change, OP_RETURN memo] as Maya's live quote notes say (Dec 1 2026).
+  "DASH.DASH",
 ]);
 /** Pilot switch: until each coin has had a small real-money test, only admins can send. */
 export const SEND_PILOT_ADMIN_ONLY = true;
@@ -39,7 +41,7 @@ export const MIN_SEND_QUOTE_SECONDS = 120;
 /** The fresh quote we sign may be at most this much worse than the one the member saw. */
 export const REQUOTE_TOLERANCE = 0.01;
 
-export type SendKind = "btc" | "ltc" | "evm" | "erc20" | "doge" | "bch" | "xrp" | "trx" | "sol" | "ada" | "trc20";
+export type SendKind = "btc" | "ltc" | "evm" | "erc20" | "doge" | "bch" | "xrp" | "trx" | "sol" | "ada" | "trc20" | "dash";
 
 const NATIVE: Record<string, { pocket: PocketCoin; kind: SendKind }> = {
   "BTC.BTC": { pocket: "BTC", kind: "btc" },
@@ -47,6 +49,7 @@ const NATIVE: Record<string, { pocket: PocketCoin; kind: SendKind }> = {
   "ETH.ETH": { pocket: "EVM", kind: "evm" },
   "DOGE.DOGE": { pocket: "DOGE", kind: "doge" },
   "BCH.BCH": { pocket: "BCH", kind: "bch" },
+  "DASH.DASH": { pocket: "DASH", kind: "dash" },
   "XRP.XRP": { pocket: "XRP", kind: "xrp" },
   "TRON.TRX": { pocket: "TRX", kind: "trx" },
   "SOL.SOL": { pocket: "SOL", kind: "sol" },
@@ -72,7 +75,7 @@ export function sendSource(c: SwapCoin, protocol: Protocol = SEND_PROTOCOL): { p
 }
 
 const RECEIVE_BY_CHAIN: Record<string, PocketCoin> = {
-  BTC: "BTC", LTC: "LTC", DOGE: "DOGE", BCH: "BCH", XRP: "XRP", TRON: "TRX", SOL: "SOL", ZEC: "ZEC", ADA: "ADA",
+  BTC: "BTC", LTC: "LTC", DOGE: "DOGE", BCH: "BCH", XRP: "XRP", TRON: "TRX", SOL: "SOL", ZEC: "ZEC", ADA: "ADA", DASH: "DASH",
   ETH: "EVM", BSC: "EVM", AVAX: "EVM", BASE: "EVM", ARB: "EVM",
 };
 /** The pocket whose own address can receive this coin ("send it back to my pocket"). */

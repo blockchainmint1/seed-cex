@@ -52,7 +52,7 @@ export const POCKET_SPECS: Record<PocketCoin, PocketSpec> = {
   XRP: { id: "XRP", name: "XRP Ledger", curve: "secp256k1", purpose: 44, coinType: 144, covers: ["XRP"], hmeToday: false, signing: "ready", balanceReadable: true },
   TRX: { id: "TRX", name: "TRON", curve: "secp256k1", purpose: 44, coinType: 195, covers: ["TRX"], hmeToday: false, signing: "ready", balanceReadable: true },
   SOL: { id: "SOL", name: "Solana", curve: "ed25519", purpose: 44, coinType: 501, covers: ["SOL"], hmeToday: false, signing: "ready", balanceReadable: true },
-  DASH: { id: "DASH", name: "Dash", curve: "secp256k1", purpose: 44, coinType: 5, covers: ["DASH"], hmeToday: false, signing: "planned", balanceReadable: true },
+  DASH: { id: "DASH", name: "Dash", curve: "secp256k1", purpose: 44, coinType: 5, covers: ["DASH"], hmeToday: false, signing: "ready", balanceReadable: true },
   ATOM: { id: "ATOM", name: "Cosmos Hub", curve: "secp256k1", purpose: 44, coinType: 118, covers: ["ATOM"], hmeToday: false, signing: "planned", balanceReadable: true },
   RUNE: { id: "RUNE", name: "THORChain", curve: "secp256k1", purpose: 44, coinType: 931, covers: ["RUNE"], hmeToday: false, signing: "planned", balanceReadable: true },
   ADA: {

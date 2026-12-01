@@ -128,9 +128,10 @@ export async function readBalance(c: WithdrawCoin, address: string): Promise<Bal
         return { units: u, feeUnits: u };
       }
       case "doge":
-      case "bch": {
+      case "bch":
+      case "dash": {
         const { bookUtxos } = await import("@/lib/xchain/send-io.server");
-        const u = (await bookUtxos(c.kind === "doge" ? "DOGE" : "BCH", address)).reduce((s, x) => s + x.value, 0n);
+        const u = (await bookUtxos(c.kind === "doge" ? "DOGE" : c.kind === "dash" ? "DASH" : "BCH", address)).reduce((s, x) => s + x.value, 0n);
         return { units: u, feeUnits: u };
       }
       case "xrp": {
@@ -265,8 +266,9 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
       return tx.txid;
     }
     case "doge":
-    case "bch": {
-      const fam = c.kind === "doge" ? "DOGE" : "BCH";
+    case "bch":
+    case "dash": {
+      const fam = c.kind === "doge" ? "DOGE" : c.kind === "dash" ? "DASH" : "BCH";
       const { bookUtxos, bookFeeRate, bookBroadcast } = await import("@/lib/xchain/send-io.server");
       const { buildAndSignUtxoSend } = await import("@/lib/pockets/utxo-sign.server");
       const [utxos, feeRate] = await Promise.all([bookUtxos(fam, from), bookFeeRate(fam)]);
@@ -360,9 +362,9 @@ export async function txStatus(c: WithdrawCoin, txid: string, to?: string, units
     return { confirmations: tx.confirmations, success };
   }
   const rules = await import("./confirm-rules");
-  if (c.kind === "btc" || c.kind === "doge" || c.kind === "bch") {
+  if (c.kind === "btc" || c.kind === "doge" || c.kind === "bch" || c.kind === "dash") {
     const { bookTx } = await import("@/lib/xchain/send-io.server");
-    return rules.readBlockbookTx(await bookTx(c.kind === "btc" ? "BTC" : c.kind === "doge" ? "DOGE" : "BCH", txid));
+    return rules.readBlockbookTx(await bookTx(c.kind === "btc" ? "BTC" : c.kind === "doge" ? "DOGE" : c.kind === "dash" ? "DASH" : "BCH", txid));
   }
   if (c.kind === "xrp") { const { xrpTx } = await import("@/lib/xchain/send-io.server"); return rules.readXrpTx(await xrpTx(txid)); }
   if (c.kind === "trx") { const { tronSolidTx } = await import("@/lib/xchain/send-io.server"); return rules.readTronTx(await tronSolidTx(txid)); }

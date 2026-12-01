@@ -77,9 +77,10 @@ const cardano: DepositNetwork = { id: "ada", label: "Cardano", pocket: "ADA", se
 ] };
 
 const HME_CANT = "HME Wallet can't hold this coin. To take it out, withdraw it through Seeds or swap it back to TSD.";
-const EXTRA_NOTES: Record<"DOGE" | "BCH" | "XRP" | "TRX" | "SOL" | "ZEC", string[]> = {
+const EXTRA_NOTES: Record<"DOGE" | "BCH" | "XRP" | "TRX" | "SOL" | "ZEC" | "DASH", string[]> = {
   DOGE: [HME_CANT, "Send DOGE on the Dogecoin network only."],
   BCH: [HME_CANT, "Send Bitcoin Cash only — not Bitcoin or Bitcoin SV."],
+  DASH: [HME_CANT, "Send DASH on the Dash network only (addresses start X). Swaps for DASH run through Maya."],
   XRP: [HME_CANT, "No destination tag needed: this address is yours alone.", "The XRP Ledger only activates a new address once it receives its minimum reserve, and that reserve can't be moved out."],
   TRX: [HME_CANT, "Send TRX on the TRON network only."],
   SOL: [HME_CANT, "Send SOL on the Solana network only. A tiny amount always stays behind to keep the address open."],
@@ -116,7 +117,7 @@ export const DEPOSIT_ASSETS: DepositAsset[] = [
   { symbol: "XLM", name: "Stellar", networks: [{ id: "xlm", label: "Stellar", pocket: "XLM", seedsSends: true, notes: ["Native XLM on Stellar only. No memo is needed for your own pocket.", "Stellar keeps an account reserve; only the balance above its reserve and network fee can leave."] }] },
   { symbol: "TON", name: "Toncoin", networks: [{ id: "ton", label: "TON", pocket: "TON", seedsSends: true, notes: ["Native TON on mainnet only, not jettons or wrapped TON.", "Your pocket is a W5 (v5R1) wallet. Keep a little TON for fees and storage; no comment is needed for your own pocket."] }] },
   { symbol: "SUI", name: "Sui", networks: [{ id: "sui", label: "Sui", pocket: "SUI", seedsSends: true, notes: ["Native SUI on Sui mainnet only, not wrapped SUI or other Sui tokens.", "Keep a little SUI for gas when coins move."] }] },
-  ...(["DOGE", "BCH", "XRP", "TRX", "SOL", "ZEC"] as const).map((c): DepositAsset => ({
+  ...(["DOGE", "BCH", "XRP", "TRX", "SOL", "ZEC", "DASH"] as const).map((c): DepositAsset => ({
     symbol: c, name: POCKET_SPECS[c].name.replace(" (transparent)", ""),
     networks: [{ id: c.toLowerCase(), label: POCKET_SPECS[c].name, pocket: c, notes: EXTRA_NOTES[c] }],
   })),

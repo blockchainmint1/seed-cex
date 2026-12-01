@@ -33,6 +33,7 @@ const CHAIN_NET: Record<string, string> = {
   LTC: "ltc",
   DOGE: "doge",
   BCH: "bch",
+  DASH: "dash",
   XRP: "xrp",
   SOL: "sol",
   ZEC: "zec",

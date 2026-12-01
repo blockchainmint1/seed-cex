@@ -136,8 +136,9 @@ async function signAndBroadcast(
       return { txid: tx.txid };
     }
     case "doge":
-    case "bch": {
-      const fam = kind === "doge" ? "DOGE" : "BCH";
+    case "bch":
+    case "dash": {
+      const fam = kind === "doge" ? "DOGE" : kind === "dash" ? "DASH" : "BCH";
       const { bookUtxos, bookFeeRate, bookBroadcast } = await import("./send-io.server");
       const { buildAndSignUtxoSend } = await import("@/lib/pockets/utxo-sign.server");
       const [utxos, feeRate] = await Promise.all([bookUtxos(fam, fromAddress), bookFeeRate(fam)]);

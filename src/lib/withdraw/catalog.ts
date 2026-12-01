@@ -9,7 +9,7 @@ import type { ChainId } from "@/lib/chains";
 import type { PocketCoin } from "@/lib/pockets/coins";
 import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
 
-export type WithdrawKind = "evm" | "utxo" | "omni" | "btc" | "doge" | "bch" | "xrp" | "trx" | "sol" | "xmr" | "ada" | "xlm" | "ton" | "sui" | "ton_usdt" | "tron_usdt";
+export type WithdrawKind = "evm" | "utxo" | "omni" | "btc" | "doge" | "bch" | "dash" | "xrp" | "trx" | "sol" | "xmr" | "ada" | "xlm" | "ton" | "sui" | "ton_usdt" | "tron_usdt";
 
 export type WithdrawCoin = {
   /** "<symbol>:<network id>", e.g. "USDC:base". */
@@ -78,6 +78,8 @@ export const WITHDRAW_COINS: WithdrawCoin[] = [
   evm("AVAX", "avalanche", "Avalanche C-Chain", "avalanche", 18, undefined, "https://snowtrace.io/tx/"),
   { key: "DOGE:doge", symbol: "DOGE", network: "doge", networkLabel: "Dogecoin", pocket: "DOGE", kind: "doge", decimals: 8, addressAsset: "DOGE.DOGE",
     keepNote: "A little DOGE stays behind for the network fee.", explorerTx: "https://blockchair.com/dogecoin/transaction/", addressHint: "D…" },
+  { key: "DASH:dash", symbol: "DASH", network: "dash", networkLabel: "Dash", pocket: "DASH", kind: "dash", decimals: 8, addressAsset: "DASH.DASH",
+    keepNote: "A little DASH stays behind for the network fee.", explorerTx: "https://blockchair.com/dash/transaction/", addressHint: "X…" },
   { key: "BCH:bch", symbol: "BCH", network: "bch", networkLabel: "Bitcoin Cash", pocket: "BCH", kind: "bch", decimals: 8, addressAsset: "BCH.BCH",
     keepNote: "A little BCH stays behind for the network fee.", explorerTx: "https://blockchair.com/bitcoin-cash/transaction/", addressHint: "bitcoincash:q… or q…" },
   { key: "XRP:xrp", symbol: "XRP", network: "xrp", networkLabel: "XRP Ledger", pocket: "XRP", kind: "xrp", decimals: 6, addressAsset: "XRP.XRP",

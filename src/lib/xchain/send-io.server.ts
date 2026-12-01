@@ -1,5 +1,5 @@
 /**
- * Send-time network I/O for the newer pocket coins (DOGE, BCH, XRP, TRON, SOL).
+ * Send-time network I/O for the newer pocket coins (DOGE, BCH, DASH, XRP, TRON, SOL).
  * Reads (UTXOs, sequence, block refs, blockhash, fees) and broadcast only — the
  * transactions themselves are built and signed locally in src/lib/pockets/*.
  * Every function throws a plain-English error; nothing here touches keys.
@@ -11,8 +11,10 @@ import type { SpendableUtxo } from "@/lib/pockets/utxo-sign.server";
 import { nodeEndpoints, shouldFailOver, type NodeEndpoint } from "@/lib/nodes.server";
 
 const UA = { "User-Agent": "seeds-exchange/1.0", accept: "application/json" };
-const BOOK: Record<"DOGE" | "BCH", string> = {
+export type BookCoin = "DOGE" | "BCH" | "DASH";
+const BOOK: Record<BookCoin, string> = {
   DOGE: "https://dogebook.nownodes.io/api/v2",
+  DASH: "https://dashbook.nownodes.io/api/v2",
   BCH: "https://bchbook.nownodes.io/api/v2",
 };
 
@@ -56,26 +58,26 @@ async function tryEach<T>(eps: NodeEndpoint[], label: string, final: boolean, ca
 // ---------- Dogecoin / Bitcoin Cash (Blockbook) ----------
 
 /** Confirmed coins plus the pocket's own change still waiting for a block (book-self-change.ts). */
-export async function bookUtxos(coin: "DOGE" | "BCH", address: string): Promise<SpendableUtxo[]> {
+export async function bookUtxos(coin: BookCoin, address: string): Promise<SpendableUtxo[]> {
   const { bookSpendableRows } = await import("@/lib/utxo/book-self-change.server");
   const rows = await bookSpendableRows(coin.toLowerCase(), BOOK[coin], bookHeaders(), address);
   if (!rows) throw new Error(`${coin} coin list unreachable`);
   return rows.map((r) => ({ txid: r.txid, vout: r.vout, value: BigInt(r.value) }));
 }
 
-/** sat/byte. DOGE relays need ≥ 0.01 DOGE/kB (1,000 sat/B); BCH ≥ 1 sat/B. */
-export async function bookFeeRate(coin: "DOGE" | "BCH"): Promise<number> {
+/** sat/byte. DOGE relays need ≥ 0.01 DOGE/kB (1,000 sat/B); BCH and DASH ≥ 1 sat/B (DASH capped at 50, under its fee ceiling). */
+export async function bookFeeRate(coin: BookCoin): Promise<number> {
   const floor = coin === "DOGE" ? 1000 : 1;
   try {
     const est = await fetchJson<{ result?: string }>(`${BOOK[coin]}/estimatefee/3`, { headers: bookHeaders() });
     const perByte = Math.ceil((Number(est?.result ?? 0) * 1e8) / 1000);
-    return Math.min(coin === "DOGE" ? 5000 : 20, Math.max(floor, perByte || floor));
+    return Math.min(coin === "DOGE" ? 5000 : coin === "DASH" ? 50 : 20, Math.max(floor, perByte || floor));
   } catch {
-    return coin === "DOGE" ? 1000 : 2;
+    return coin === "DOGE" ? 1000 : coin === "DASH" ? 10 : 2;
   }
 }
 
-export async function bookBroadcast(coin: "DOGE" | "BCH", hex: string): Promise<string> {
+export async function bookBroadcast(coin: BookCoin, hex: string): Promise<string> {
   const res = await fetch(`${BOOK[coin]}/sendtx/`, {
     method: "POST", headers: { ...bookHeaders(), "content-type": "text/plain" }, body: hex, signal: AbortSignal.timeout(15_000),
   });
@@ -196,7 +198,7 @@ export async function tronSun(address: string): Promise<bigint> {
 // ---------- Withdrawal confirmation reads (raw answers; confirm-rules.ts decides) ----------
 
 /** Blockbook /tx for DOGE/BCH/BTC; null when not found or unreachable (keep waiting). */
-export async function bookTx(coin: "DOGE" | "BCH" | "BTC", txid: string): Promise<unknown> {
+export async function bookTx(coin: BookCoin | "BTC", txid: string): Promise<unknown> {
   const base = coin === "BTC" ? "https://btcbook.nownodes.io/api/v2" : BOOK[coin];
   try {
     const res = await fetch(`${base}/tx/${encodeURIComponent(txid)}`, { headers: bookHeaders(), signal: AbortSignal.timeout(10_000) });

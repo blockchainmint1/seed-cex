@@ -122,7 +122,7 @@ describe("sending into Maya", () => {
     expect(sendSource(c("USDT"), "maya")).toEqual({ pocket: "EVM", kind: "erc20" });
   });
   test("other coins are not sent into Maya, even ones Seeds sends into THORChain", () => {
-    for (const id of ["LTC", "DOGE", "XRP", "SOL", "ZEC", "DASH", "WSTETH", "MOCA", "ETH.ARB", "USDC.ARB"]) expect(sendSource(c(id), "maya")).toBeNull();
+    for (const id of ["LTC", "DOGE", "XRP", "SOL", "ZEC", "WSTETH", "MOCA", "ETH.ARB", "USDC.ARB"]) expect(sendSource(c(id), "maya")).toBeNull();
     expect(sendSource(c("LTC"))).not.toBeNull();
   });
   test("a coin THORChain can send but Maya can't says so", () => {

@@ -1,7 +1,7 @@
 /**
- * Dogecoin and Bitcoin Cash P2PKH send builder/signer (pure bytes, no network).
+ * Dogecoin, Dash and Bitcoin Cash P2PKH send builder/signer (pure bytes, no network).
  *
- * DOGE: classic pre-segwit SIGHASH_ALL. BCH: BIP-143-style digest with
+ * DOGE and DASH: classic pre-segwit SIGHASH_ALL. BCH: BIP-143-style digest with
  * SIGHASH_ALL|FORKID (0x41), which also commits to every input amount.
  * Output order for THORChain inbound: [vault, change?, OP_RETURN memo].
  * Zcash (v5 / ZIP-244) is intentionally not here yet — see coins.ts "planned".
@@ -12,7 +12,7 @@ import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { createBase58check } from "@scure/base";
 import { cashAddrToHash, concat, hash160 } from "./encode";
 
-export type UtxoFamily = "DOGE" | "BCH";
+export type UtxoFamily = "DOGE" | "BCH" | "DASH";
 export type SpendableUtxo = { txid: string; vout: number; value: bigint };
 export type SignedUtxoTx = { hex: string; txid: string; fee: bigint; change: bigint };
 
@@ -21,7 +21,15 @@ export const UTXO_RULES: Record<UtxoFamily, { p2pkh: number; p2sh: number; dust:
   // Dogecoin Core 1.14.x treats < 0.01 DOGE as dust.
   DOGE: { p2pkh: 30, p2sh: 22, dust: 1_000_000n },
   BCH: { p2pkh: 0, p2sh: 5, dust: 546n },
+  // Dash Core: X… (76) / 7… (16); 546-duff dust like Bitcoin. Maya's own inbound dust floor is higher (10,000).
+  DASH: { p2pkh: 76, p2sh: 16, dust: 546n },
 };
+/**
+ * Hard ceiling on a DASH send's network fee (agent-chosen Dec 1 2026, to confirm with Bobby).
+ * Dash uses the classic digest, which doesn't commit to input amounts, so a wrong coin
+ * value must never turn into a miner fee.
+ */
+export const DASH_MAX_FEE_DUFFS = 100_000n; // 0.001 DASH
 const MEMO_MAX = 80;
 
 const dsha = (b: Uint8Array) => sha256(sha256(b));
@@ -95,6 +103,9 @@ export function buildAndSignUtxoSend(p: UtxoSendParams): SignedUtxoTx {
   if (total < p.amount + fee) throw new Error("Not enough funds in the pocket for amount + network fee");
   let change = total - p.amount - fee;
   if (change < rules.dust) { fee += change; change = 0n; }
+  if (p.family === "DASH" && fee > DASH_MAX_FEE_DUFFS) {
+    throw new Error(`This DASH send would cost ${(Number(fee) / 1e8).toFixed(8)} DASH in network fees, above Seeds' limit of 0.001 DASH. Nothing was sent.`);
+  }
 
   const outputs: { script: Uint8Array; value: bigint }[] = [{ script: toScript, value: p.amount }];
   if (change > 0n) outputs.push({ script: changeScript, value: change });
