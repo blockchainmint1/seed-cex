@@ -28,7 +28,7 @@ export async function checkBridgeConnection(coin: WrappedCoin): Promise<"connect
     // wTXC requires a UUID even for missing-order reads.
     const { status, json } = await call(coin, "GET", "/order/00000000-0000-4000-8000-000000000000");
     if (status === 401) return "authentication_rejected";
-    if (status === 404 && json["error"] === "not_found") return "connected";
+    if (status === 404 && (json["error"] === "not_found" || json["error"] === "not found")) return "connected";
     return "unreachable";
   } catch {
     return "unreachable";
