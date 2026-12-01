@@ -7,7 +7,7 @@ import { Download, Eye, EyeOff, Mail, Search, Send, X } from "lucide-react";
 import { cancelIgniteSeat, moveIgniteSeat, setIgniteSeatHidden, type AdminIgniteRow } from "@/lib/admin.functions";
 import { checkIgniteMiner, setIgniteMinerMark } from "@/lib/ignite-classes.functions";
 import { sendIgniteMessage, sendIgniteReminders } from "@/lib/ignite-admin.functions";
-import { BODY_MAX, MAX_RECIPIENTS, REMINDABLE, filterIgniteRows, reminderBlock, sortIgniteRows, validateMessage, type SortKey } from "@/lib/ignite-admin";
+import { BODY_MAX, MAX_RECIPIENTS, REMINDABLE, PAYOUT_HEAD, filterIgniteRows, payoutRows, reminderBlock, sortIgniteRows, validateMessage, type SortKey } from "@/lib/ignite-admin";
 import { Note, TabTitle, fieldLabel, inputCls } from "@/components/account/ui";
 import { Loading, SortHeader, Stat, short, useAdminIgnite } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
@@ -147,9 +147,21 @@ function IgniteAdminPage() {
     }
   }
 
+  const [tsdAmt, setTsdAmt] = useState("390");
+  const [ethAmt, setEthAmt] = useState("0.006");
+  function downloadPayout() {
+    const lines = payoutRows(rows, tsdAmt.trim(), ethAmt.trim()).map((l) => l.map(csvCell).join(","));
+    const blob = new Blob([[PAYOUT_HEAD.map(csvCell).join(","), ...lines].join("\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `class-payout-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
+  }
+
   function downloadCsv() {
-    const head = ["Name", "Email", "Phone", "Class", "Status", "Paid", "Paid by", "Referred by", "Registered", "Last emailed", "Marketing opt-in"];
-    const lines = rows.map((r) => [r.fullName, r.email, r.phone, r.classId ? className.get(r.classId) ?? "" : "", r.status, paidLabel(r), r.payerName ?? "", r.refCode ?? "", r.createdAt, r.lastEmailedAt ?? "", r.marketingOptIn ? "yes" : "no"].map(csvCell).join(","));
+    const head = ["Name", "Email", "Phone", "TSD address", "EVM address", "Class", "Status", "Paid", "Paid by", "Referred by", "Registered", "Last emailed", "Marketing opt-in"];
+    const lines = rows.map((r) => [r.fullName, r.email, r.phone, r.tsdAddress ?? "", r.evmAddress ?? "", r.classId ? className.get(r.classId) ?? "" : "", r.status, paidLabel(r), r.payerName ?? "", r.refCode ?? "", r.createdAt, r.lastEmailedAt ?? "", r.marketingOptIn ? "yes" : "no"].map(csvCell).join(","));
     const blob = new Blob([[head.map(csvCell).join(","), ...lines].join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -222,6 +234,11 @@ function IgniteAdminPage() {
                 </button>
               ) : null}
               <div className="ml-auto flex flex-wrap gap-2">
+                <label className="flex items-center gap-1 text-xs text-muted-foreground">TSD each
+                  <input aria-label="TSD each" className={`${inputCls} h-8 w-20 py-1`} inputMode="decimal" value={tsdAmt} onChange={(e) => setTsdAmt(e.target.value)} /></label>
+                <label className="flex items-center gap-1 text-xs text-muted-foreground">ETH each
+                  <input aria-label="ETH each" className={`${inputCls} h-8 w-20 py-1`} inputMode="decimal" value={ethAmt} onChange={(e) => setEthAmt(e.target.value)} /></label>
+                <Button size="sm" variant="outline" onClick={downloadPayout} disabled={!rows.length} title="Paid students shown in the list, with their TSD and EVM addresses"><Download /> Payout sheet</Button>
                 <Button size="sm" variant="outline" onClick={downloadCsv} disabled={!rows.length}><Download /> CSV</Button>
               </div>
             </header>
@@ -247,6 +264,8 @@ function IgniteAdminPage() {
                     <SortHeader label="Name" k="fullName" sort={sort} onSort={onSort} />
                     <SortHeader label="Email" k="email" sort={sort} onSort={onSort} />
                     <th scope="col" className="px-3 py-2 text-left font-normal">Phone</th>
+                    <th scope="col" className="px-3 py-2 text-left font-normal">TSD address</th>
+                    <th scope="col" className="px-3 py-2 text-left font-normal">EVM address</th>
                     <th scope="col" className="px-3 py-2 text-left font-normal">Class</th>
                     <SortHeader label="Status" k="status" sort={sort} onSort={onSort} />
                     <SortHeader label="Paid" k="paidUsd" sort={sort} onSort={onSort} />
@@ -270,6 +289,8 @@ function IgniteAdminPage() {
                         </td>
                         <td className="px-3 py-2 text-muted-foreground">{r.email}</td>
                         <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{r.phone}</td>
+                        <td className="px-3 py-2 font-mono text-xs" title={r.tsdAddress ?? "No wallet linked yet"}>{r.tsdAddress ? short(r.tsdAddress) : <span className="text-muted-foreground">not linked</span>}</td>
+                        <td className="px-3 py-2 font-mono text-xs" title={r.evmAddress ?? "No wallet linked yet"}>{r.evmAddress ? short(r.evmAddress) : <span className="text-muted-foreground">not linked</span>}</td>
                         <td className="px-3 py-2 text-xs">{r.classId ? className.get(r.classId) ?? "—" : "—"}{r.minerDiscountUsd > 0 ? <span className="block text-primary">miner: fee waived</span> : null}</td>
                         <td className="px-3 py-2"><span className={`rounded-sm px-1.5 py-0.5 font-mono text-[10px] uppercase ${chip.cls}`}>{chip.label}</span>{r.hidden ? <span className="ml-1 text-[10px] text-muted-foreground">hidden</span> : null}</td>
                         <td className="px-3 py-2 text-xs">{paidLabel(r)}{r.payerName ? <span className="block text-muted-foreground">by {r.payerName}</span> : null}</td>

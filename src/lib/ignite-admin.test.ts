@@ -99,3 +99,18 @@ describe("expired checkouts move to the interest list", () => {
     for (const status of ["confirmed", "underpaid", "canceled"]) expect(checkoutLapsed({ ...base, status, invoiceExpiresAt: ago(60) }, NOW)).toBe(false);
   });
 });
+
+import { payoutRows } from "./ignite-admin";
+describe("payoutRows", () => {
+  test("paid students only, fixed amounts, no amount without an address", () => {
+    const out = payoutRows([
+      { fullName: "A", email: "a@x", status: "confirmed", tsdAddress: "T1", evmAddress: "0x1" },
+      { fullName: "B", email: "b@x", status: "pending", tsdAddress: "T2", evmAddress: "0x2" },
+      { fullName: "C", email: "c@x", status: "confirmed", tsdAddress: null, evmAddress: null },
+    ], "390", "0.006");
+    expect(out).toEqual([
+      ["A", "a@x", "T1", "390", "0x1", "0.006", "yes"],
+      ["C", "c@x", "", "", "", "", "no"],
+    ]);
+  });
+});

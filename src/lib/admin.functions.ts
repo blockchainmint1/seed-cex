@@ -292,6 +292,9 @@ export type AdminIgniteRow = {
   minerDiscountUsd: number;
   minerMark: boolean | null;
   hidden: boolean;
+  /** TSD lives on TXC (Omni), so this is the member's pocket TXC address. */
+  tsdAddress: string | null;
+  evmAddress: string | null;
 };
 
 export type AdminIgniteClass = { id: string; slug: string; name: string; status: string; capacity: number; held: number; confirmed: number; dates: string; time: string | null; feeUsd: number; depositUsd: number };
@@ -313,6 +316,26 @@ export const getAdminIgnite = createServerFn({ method: "GET" })
       seatsHeldByClass(),
       supabaseAdmin.from("ignite_miner_marks").select("user_id, is_miner"),
     ]);
+    // Pocket addresses from each student's current active link (saved at link time).
+    const userIds = [...new Set((regs ?? []).map((r) => r.user_id))];
+    const addrBy = new Map<string, { tsd: string | null; evm: string | null }>();
+    if (userIds.length) {
+      const { data: active } = await supabaseAdmin.from("hme_links").select("id, user_id, created_at")
+        .in("user_id", userIds).eq("status", "active").order("created_at", { ascending: false });
+      const linkFor = new Map<string, string>();
+      for (const l of active ?? []) if (!linkFor.has(l.user_id)) linkFor.set(l.user_id, l.id);
+      const linkIds = [...linkFor.values()];
+      if (linkIds.length) {
+        const { data: saved } = await supabaseAdmin.from("pocket_addresses").select("user_id, link_id, coin, address")
+          .in("link_id", linkIds).in("coin", ["TXC", "EVM"]);
+        for (const a of saved ?? []) {
+          if (linkFor.get(a.user_id) !== a.link_id) continue;
+          const cur = addrBy.get(a.user_id) ?? { tsd: null, evm: null };
+          if (a.coin === "TXC") cur.tsd = a.address; else cur.evm = a.address;
+          addrBy.set(a.user_id, cur);
+        }
+      }
+    }
     const markBy = new Map((marks ?? []).map((m) => [m.user_id, m.is_miner]));
     const payer = new Map((links ?? []).map((l) => [l.registration_id, l.payer_name]));
     const mailsBy = new Map<string, { kind: string; subject: string; status: string; sentAt: string }[]>();
@@ -332,6 +355,7 @@ export const getAdminIgnite = createServerFn({ method: "GET" })
       emails: (mailsBy.get(r.id) ?? []).slice(0, 10),
       classId: r.class_id, userId: r.user_id, amountUsd: Number(r.amount_usd), minerDiscountUsd: Number(r.miner_discount_usd ?? 0),
       minerMark: markBy.get(r.user_id) ?? null, hidden: !!r.hidden_at,
+      tsdAddress: addrBy.get(r.user_id)?.tsd ?? null, evmAddress: addrBy.get(r.user_id)?.evm ?? null,
     }));
     const confirmed = rows.filter((r) => r.status === "confirmed").length;
     const classes: AdminIgniteClass[] = (classRows ?? []).map((row) => {

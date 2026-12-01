@@ -113,3 +113,20 @@ export function sortIgniteRows<T extends IgniteRowLike>(rows: T[], key: SortKey,
     return a.i - b.i;
   }).map((x) => x.r);
 }
+
+/** Payout sheet: confirmed (paid) seats only, one line per student, fixed amounts. Missing addresses stay blank with "no" in Linked. */
+export function payoutRows(
+  rows: { fullName: string; email: string; status: string; tsdAddress: string | null; evmAddress: string | null }[],
+  tsdAmount: string,
+  ethAmount: string,
+): string[][] {
+  return rows
+    .filter((r) => r.status === "confirmed")
+    .map((r) => [
+      r.fullName, r.email,
+      r.tsdAddress ?? "", r.tsdAddress ? tsdAmount : "",
+      r.evmAddress ?? "", r.evmAddress ? ethAmount : "",
+      r.tsdAddress && r.evmAddress ? "yes" : "no",
+    ]);
+}
+export const PAYOUT_HEAD = ["Name", "Email", "TSD address", "TSD amount", "EVM address", "ETH amount", "Linked"];
