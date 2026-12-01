@@ -1,6 +1,26 @@
 import { expect, test } from "bun:test";
 
-test.skipIf(!process.env["PGHOST"])("private PIN storage, serialized revision changes, append-only events and change cap (rollback only)", () => {
+test.skipIf(!process.env["PGHOST"])("PIN table and writer permissions are server-only", () => {
+  const sql = `SELECT NOT (
+    has_table_privilege('anon','public.approval_pins','SELECT')
+    OR has_table_privilege('authenticated','public.approval_pins','SELECT,INSERT,UPDATE,DELETE')
+    OR has_table_privilege('authenticated','public.approval_pin_events','SELECT,INSERT,UPDATE,DELETE')
+    OR has_function_privilege('authenticated','public.set_approval_pin(uuid,integer,text,text,text)','EXECUTE')
+    OR has_function_privilege('anon','public.set_approval_pin(uuid,integer,text,text,text)','EXECUTE')
+  ) AND has_function_privilege('service_role','public.set_approval_pin(uuid,integer,text,text,text)','EXECUTE')
+  AND (SELECT bool_and(relrowsecurity) FROM pg_class WHERE oid IN ('public.approval_pins'::regclass,'public.approval_pin_events'::regclass));`;
+  const r = Bun.spawnSync(["psql", "-X", "-v", "ON_ERROR_STOP=1", "-Atq", "-c", sql], { stdout: "pipe", stderr: "pipe" });
+  expect(r.stderr.toString()).toBe("");
+  expect(r.exitCode).toBe(0);
+  expect(r.stdout.toString().trim()).toBe("t");
+});
+
+// Do not grant the sandbox role access to a credential writer merely to run tests.
+const writerAvailable = process.env["PGHOST"] ? Bun.spawnSync(["psql", "-X", "-Atq", "-c",
+  "SELECT has_function_privilege(current_user,'public.set_approval_pin(uuid,integer,text,text,text)','EXECUTE')"],
+  { stdout: "pipe", stderr: "pipe" }).stdout.toString().trim() === "t" : false;
+
+test.skipIf(!writerAvailable)("serialized revision changes, append-only events and change cap (rollback only; requires privileged test connection)", () => {
   const sql = `
     BEGIN;
     SET LOCAL statement_timeout = '10s';

@@ -1,7 +1,9 @@
 ## Seeds PIN setup alternative (Bobby, Dec 1)
 - [x] Explain PIN protection against an unlocked phone versus independent factor categories; do not dismiss the value of a separate Seeds PIN
-- [ ] Add optional PIN enrollment when Telegram is skipped during setup; identity-confirmed creation/replacement and private hashed storage only
-- [ ] Verify setup/save/read-back, permissions, and unchanged Telegram money gates; provide auditor handoff
+- [x] Add optional PIN enrollment when Telegram is skipped during setup; identity-confirmed creation/replacement and private hashed storage only
+- [x] Verify signed-in desktop/phone form, disabled-save/no-storage checks, real database permissions, mocked save/read-back and unchanged money gates; 92 focused tests passed, one privileged writer test skipped; auditor handoff prepared
+- [x] Full regression suite: 1,909 passed, 6 skipped, zero failed
+- [ ] Genuine post-intent identity-confirmed save/read-back (blocked: real member confirmation; temporary session cannot supply it; no protection bypass)
 - [ ] PIN-based final trade execution and publication (blocked: independent review of the alternative approval security model; no existing send gate is relaxed by enrollment)
 
 ## Approved WR2 / WR3 audit follow-ups (Bobby, Dec 1)
