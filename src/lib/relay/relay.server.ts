@@ -14,6 +14,7 @@
  *     the destination network. Nothing else is ever sent for the swap.
  */
 import { bytesToHex } from "@noble/hashes/utils.js";
+import { requireEthereumMinimum } from "@/lib/swap/minimum";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import {
@@ -144,6 +145,7 @@ async function requestUnlocked(userId: string, tester: boolean, input: RelaySwap
   const shownWei = toUnits(to, input.shownOut.toFixed(8));
   if (!shownWei) throw new Error("Get a fresh price first.");
   const q = await relayQuote(input.direction, evm, amountWei, input.slippageBps, recipient ?? undefined);
+  requireEthereumMinimum(true, q.inUsd);
   if (!requoteOk(shownWei, q.outWei)) throw new Error(`The price moved more than 1% since you looked (now about ${fmt(fromUnits(to, q.outWei))} ${SYMBOL[to]}). Check the new quote and try again.`);
   if (q.inUsd == null && !tester) throw new Error("No live price for this swap, so the limit can't be checked.");
   if (q.inUsd != null && q.inUsd < RELAY_MIN_USD) throw new Error(`Relay swaps start at about $${RELAY_MIN_USD} so the fees don't eat them.`);

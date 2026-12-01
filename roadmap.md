@@ -1,3 +1,8 @@
+## Ethereum swap minimum (Bobby, Dec 1)
+- [x] Enforce $10 input value for every newly requested Ethereum route, including wrapped tokens and multi-step routes; no tester exemption; existing approved child steps retain their safeguards without reapplying the whole-swap minimum
+- [x] Show minimum refusals on the Swap page; real signed-in ten-wTXC quote refused, 200-wTXC quote eligible; desktop/phone checked, no coins moved; 1,917 tests passed, six existing skips, zero failed; auditor handoff prepared
+- [ ] Independent review and publication (blocked: auditor)
+
 ## Seeds PIN setup alternative (Bobby, Dec 1)
 - [x] Explain PIN protection against an unlocked phone versus independent factor categories; do not dismiss the value of a separate Seeds PIN
 - [x] Add optional PIN enrollment when Telegram is skipped during setup; identity-confirmed creation/replacement and private hashed storage only

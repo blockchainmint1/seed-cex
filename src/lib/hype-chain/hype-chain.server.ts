@@ -13,6 +13,7 @@
  * The every-minute job (/api/public/jobs/tsd-routes), the Telegram tap and My swaps call advanceHypeChain.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { requireEthereumMinimum } from "@/lib/swap/minimum";
 import type { Database } from "@/integrations/supabase/types";
 import { swapCoin, type Protocol, type SwapCoin } from "@/lib/xchain/assets";
 import { toBaseUnits } from "@/lib/xchain/safety";
@@ -137,6 +138,7 @@ async function requestUnlocked(userId: string, tester: boolean, input: HypeChain
   if (coin && relayIsSecond(input.direction) && !(sp && link!.addresses[sp])) throw new Error(`Seeds can't send ${coin.symbol} from your pocket yet.`);
 
   const q = await quoteHypeChain(input);
+  requireEthereumMinimum(true, q.amountUsd);
   if (!(q.out >= input.shownOut * 0.99)) throw new Error(`The price moved more than 1% since you looked (now about ${fmt(q.out)}). Check the new quote and try again.`);
 
   // Coins set aside for open orders stay put.

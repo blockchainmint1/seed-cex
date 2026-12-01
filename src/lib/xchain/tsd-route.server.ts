@@ -13,6 +13,7 @@
  * The cron job (/api/public/jobs/tsd-routes) and the Swap page both call advanceRoute.
  */
 import { maybeBroadcast } from "@/lib/broadcast-rules";
+import { requireEthereumMinimum } from "@/lib/swap/minimum";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { PROTOCOL_LABEL, swapCoin, type Protocol, type SwapCoin } from "./assets";
@@ -155,12 +156,12 @@ export async function quoteTsdRoute(direction: RouteDirection, coin: SwapCoin, a
 export type StartRouteInput = { direction: RouteDirection; coin: string; amount: string; shownOut: number };
 
 /** Audit C2: the free-coins check and the hold it leads to run one at a time per member. */
-export async function startTsdRoute(userId: string, isAdmin: boolean, input: StartRouteInput, opts: { waitForFirstSend?: boolean; parentId?: string; aiMoveId?: string } = {}) {
+export async function startTsdRoute(userId: string, isAdmin: boolean, input: StartRouteInput, opts: { waitForFirstSend?: boolean; parentId?: string; aiMoveId?: string; dexSwapId?: string } = {}) {
   const { withPocketSpendLock } = await import("@/lib/set-asides.server");
   return withPocketSpendLock(userId, () => startTsdRouteUnlocked(userId, isAdmin, input, opts));
 }
 
-async function startTsdRouteUnlocked(userId: string, isAdmin: boolean, input: StartRouteInput, opts: { waitForFirstSend?: boolean; parentId?: string; aiMoveId?: string } = {}) {
+async function startTsdRouteUnlocked(userId: string, isAdmin: boolean, input: StartRouteInput, opts: { waitForFirstSend?: boolean; parentId?: string; aiMoveId?: string; dexSwapId?: string } = {}) {
   const coin = swapCoin(input.coin);
   if (!coin) throw new Error("Pick a coin.");
   const { loadLink } = await import("./send.server");
@@ -171,6 +172,16 @@ async function startTsdRouteUnlocked(userId: string, isAdmin: boolean, input: St
 
   const q = await quoteTsdRoute(input.direction, coin, input.amount);
   if (!q.ok) throw new Error(q.error ?? "No route right now.");
+  if (opts.dexSwapId) {
+    // Internal bridge step of an already-approved pool swap, never a browser flag.
+    const { data: parent, error } = await supabaseAdmin.from("dex_swaps").select("id, link_id, tsd_side, status, approval_id, wrapped_chain_id")
+      .eq("id", opts.dexSwapId).eq("user_id", userId).maybeSingle();
+    if (error || !parent || parent.link_id !== link?.id || parent.tsd_side !== input.direction || input.coin !== "USDC"
+      || !(parent.approval_id || parent.wrapped_chain_id)
+      || parent.status !== (input.direction === "buy" ? "approved" : "swapping")) {
+      throw new Error("This bridge step has no matching approved pool swap. Nothing was sent.");
+    }
+  } else if (!opts.parentId) requireEthereumMinimum(true, q.amountUsd);
   const blocker = routeBlocker({
     direction: input.direction, coin, link: linkLike, isAdmin, amountUsd: q.amountUsd,
     tsdAmount: input.direction === "buy" ? q.amountIn : q.out,

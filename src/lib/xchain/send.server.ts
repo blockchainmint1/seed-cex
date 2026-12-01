@@ -12,6 +12,7 @@
  *     sign locally, store the txid, then broadcast. The key is wiped after.
  */
 import { maybeBroadcast } from "@/lib/broadcast-rules";
+import { requireEthereumMinimum } from "@/lib/swap/minimum";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { edAddress } from "@/lib/pockets/ed25519-chains";
@@ -411,6 +412,7 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
 
   const { quoteForSend } = await import("./router.server");
   const { route, plan, inputUsd } = await quoteForSend(protocol, from, to, amount, input.destination);
+  if (!leg) requireEthereumMinimum(from.chain === "ETH" || to.chain === "ETH", inputUsd);
   const blocker = sendBlocker({ from, to, link, isAdmin: isAdmin || Boolean(leg), amountUsd: inputUsd, protocol });
   if (blocker) throw new Error(blocker);
   if (!route.ok) throw new RouteUnavailableError(route.error ?? `${label} has no route right now.`);

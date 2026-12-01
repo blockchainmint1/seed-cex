@@ -14,6 +14,7 @@
  * The every-minute job (/api/public/jobs/tsd-routes), the Telegram tap and the Swap page call advanceTwoStep.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { requireEthereumMinimum } from "@/lib/swap/minimum";
 import type { Database } from "@/integrations/supabase/types";
 import { PROTOCOL_LABEL, swapCoin, type Protocol, type SwapCoin } from "@/lib/xchain/assets";
 import { toBaseUnits } from "@/lib/xchain/safety";
@@ -78,7 +79,7 @@ export async function quoteTwoStep(i: TwoStepQuoteInput): Promise<TwoStepQuote> 
   const { fromUnits, quoteExactRoute, quoteRoutes, reverseRoute, toUnits, tokenInfo } = await import("@/lib/dex/quote.server");
   const { tokenMarket } = await import("@/lib/dex/market.server");
   const coin = swapCoin(i.coin);
-  const [t, market] = await Promise.all([tokenInfo(i.network, i.token), tokenMarket(i.network, i.token).catch(() => null)]);
+  const [t, market] = await Promise.all([tokenInfo(i.network, i.token), tokenMarket(i.network, i.token, { fresh: i.network === "ethereum" || coin?.chain === "ETH" }).catch(() => null)]);
   const base: TwoStepQuote = {
     ok: false, error: null, direction: i.direction, network: i.network,
     token: { address: i.token, symbol: t?.symbol ?? "?", decimals: t?.decimals ?? 18 }, coin: i.coin,
@@ -172,6 +173,7 @@ async function requestTwoStepUnlocked(userId: string, tester: boolean, input: Tw
 
   const q = await quoteTwoStep(input);
   if (!q.ok || !q.mid || !q.protocol) throw new Error(q.error ?? "No route right now.");
+  requireEthereumMinimum(input.network === "ethereum" || coin.chain === "ETH", q.amountUsd);
   if (!(input.shownOut > 0) || q.out < input.shownOut * 0.99) {
     throw new Error(`The price moved more than 1% since you looked (now about ${fmtNum(q.out)}). Check the new quote and try again.`);
   }

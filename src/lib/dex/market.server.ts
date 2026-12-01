@@ -133,12 +133,13 @@ export async function searchDexTokens(q: string, network?: DexNetwork): Promise<
 }
 
 /** Market facts for one coin (native coins use their wrapped version's pools). */
-export async function tokenMarket(network: DexNetwork, address: string): Promise<DexToken | null> {
+export async function tokenMarket(network: DexNetwork, address: string, options: { fresh?: boolean } = {}): Promise<DexToken | null> {
   const a = isNative(address) ? DEX_NETWORKS[network].wrapped : address;
-  return cached(`m:${network}:${a.toLowerCase()}`, 60_000, async () => {
+  const read = async () => {
     const pairs = (await ds<DsPair[]>(`/token-pairs/v1/${network}/${a}`)) ?? [];
     const row = fold(pairs, { network, address: a })[0] ?? null;
     if (row && isNative(address)) return { ...row, address: NATIVE, symbol: DEX_NETWORKS[network].nativeSymbol, name: DEX_NETWORKS[network].nativeSymbol };
     return row;
-  });
+  };
+  return options.fresh ? read() : cached(`m:${network}:${a.toLowerCase()}`, 60_000, read);
 }

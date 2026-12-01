@@ -17,6 +17,7 @@ import { TSD_DEX } from "@/lib/dex/swap-rules";
 import { quoteTwoStepSwap } from "@/lib/two-step/two-step.functions";
 import { bestIndex, coinForToken, normalizeSide, planSwap, sameSide, type RouteOption, type SwapSide } from "@/lib/swap/plan";
 import { fmtCompact } from "@/lib/format";
+import { ethereumMinimumProblem, routeUsesEthereum } from "@/lib/swap/minimum";
 import { useSession } from "@/hooks/use-session";
 import { TsdRouteResult } from "@/components/swap/TsdRoute";
 import { MySwaps } from "@/components/swap/MySwaps";
@@ -146,6 +147,18 @@ function optionLabel(o: RouteOption): string {
   return `Two steps on ${DEX_NETWORKS[o.network].name}`;
 }
 
+/** Failed minimums cannot be chosen or reach a money-action panel. Server repeats the check. */
+function withMinimum(r: Result): Result {
+  if (r.kind === "error" || r.out == null) return r;
+  const value = r.kind === "xchain" ? r.inputUsd
+    : r.kind === "dex" ? r.data.valueInUsd
+    : r.kind === "relay" ? r.data.inUsd
+    : r.kind === "wrapped_chain" ? r.data.amountIn
+    : r.kind === "ston" ? null : r.data.amountUsd;
+  const why = ethereumMinimumProblem(routeUsesEthereum(r.opt), value);
+  return why ? { kind: "error", opt: r.opt, out: null, label: r.label, error: why } : r;
+}
+
 function SwapPage() {
   const loader = Route.useLoaderData();
   const fetchStatus = useServerFn(getSwapStatus);
@@ -261,7 +274,7 @@ function SwapPage() {
     else setPair(sameSide(s, from) ? to : from, s);
   }
 
-  const results = quote.data ?? [];
+  const results = (quote.data ?? []).map(withMinimum);
   const best = bestIndex(results.map((r) => r.out));
   const pickIdx = chosen ?? best;
   const sel = pickIdx != null ? results[pickIdx] : null;
@@ -336,6 +349,7 @@ function SwapPage() {
                   </>
                 )}
               </p>
+              {plan.options.some(routeUsesEthereum) ? <p className="text-xs text-muted-foreground">Ethereum routes: minimum $10 worth of the coin you send.</p> : null}
             </div>
 
             <div className="flex justify-center">
@@ -469,7 +483,7 @@ function SwapPage() {
                       <span className="min-w-0">
                         <span className="block font-semibold">{r.label}</span>
                         {r.out == null ? (
-                          <span className="block truncate text-xs text-muted-foreground">{r.kind === "error" ? r.error : r.kind === "two" ? r.data.error : r.kind === "tsd" ? r.data.error : "No price right now."}</span>
+                          <span className="block text-xs text-muted-foreground">{r.kind === "error" ? r.error : r.kind === "two" ? r.data.error : r.kind === "tsd" ? r.data.error : "No price right now."}</span>
                         ) : null}
                       </span>
                       <span className="shrink-0 text-right font-mono text-xs tabular-nums">

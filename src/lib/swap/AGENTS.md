@@ -1,0 +1,5 @@
+# Shared swap rules
+
+- minimum.ts owns Ethereum route classification and the dollar input-value guard; every top-level request checks fresh server-computed value before reservations/approval/key access, with no tester exemption. Why: UI warnings cannot enforce money rules and coin counts are not dollar values.
+- Apply the minimum to a new whole swap, not again to internal approved child steps or already-running swaps; leave bridge/provider minimums intact. Why: fees or movement between steps must not strand a previously accepted route midway.
+- Ethereum token request valuations bypass the display market cache; missing/non-finite/non-positive prices fail closed. Never use browser amounts-in-dollars or output value to pass the input threshold. Why: the server must value the requested coin and amount itself.

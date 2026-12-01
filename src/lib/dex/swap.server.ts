@@ -14,6 +14,7 @@
  * The every-minute job (/api/public/jobs/tsd-routes) and the Swap page both call advanceDexSwap.
  */
 import { bytesToHex } from "@noble/hashes/utils.js";
+import { requireEthereumMinimum } from "@/lib/swap/minimum";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import type { ChainId } from "@/lib/chains";
@@ -213,12 +214,14 @@ async function requestDexSwapUnlocked(userId: string, tester: boolean, input: De
   // Dollar size for limits.
   let amountUsd: number | null = null;
   if (tsdSide === "buy") amountUsd = amountIn;
-  else if (tsdSide === "sell") amountUsd = fromUnits(best.amountOut, USDC_DECIMALS);
   else {
     const { tokenMarket } = await import("./market.server");
-    const m = await tokenMarket(net, input.tokenIn).catch(() => null);
+    const m = await tokenMarket(net, input.tokenIn, { fresh: net === "ethereum" }).catch(() => null);
     amountUsd = m?.priceUsd != null ? amountIn * m.priceUsd : null;
+    // Preserve non-Ethereum legacy limits; Ethereum always checks the INPUT value.
+    if (net !== "ethereum" && tsdSide === "sell") amountUsd = fromUnits(best.amountOut, USDC_DECIMALS);
   }
+  if (!opts.wrappedChainId) requireEthereumMinimum(net === "ethereum", amountUsd);
   if (amountUsd == null && !tester) throw new Error("No live price for this coin, so the limit can't be checked.");
 
   // Coins and the network fee must already be in the pocket.
@@ -489,7 +492,7 @@ async function step(r: Row): Promise<boolean> {
       const { isTesterUser } = await import("@/lib/ai/execute.server");
       const shownUsdc = fromUnits(BigInt(r.shown_leg_in_units!), USDC_DECIMALS);
       try {
-        const route = await startTsdRoute(r.user_id, await isTesterUser(r.user_id), { direction: "buy", coin: "USDC", amount: String(r.amount_in), shownOut: shownUsdc }, { waitForFirstSend: false });
+        const route = await startTsdRoute(r.user_id, await isTesterUser(r.user_id), { direction: "buy", coin: "USDC", amount: String(r.amount_in), shownOut: shownUsdc }, { waitForFirstSend: false, dexSwapId: r.id });
         if (!route?.id) throw new Error("TSD Bridge step didn't start.");
         return go(move("bridging", { tsd_route_id: route.id }));
       } catch (e) {
@@ -639,7 +642,7 @@ async function step(r: Row): Promise<boolean> {
         const { isTesterUser } = await import("@/lib/ai/execute.server");
         try {
           const shown = fromUnits(afterBridgeFeeUnits(got, r.bridge_fee_bps ?? 100), USDC_DECIMALS);
-          const route = await startTsdRoute(r.user_id, await isTesterUser(r.user_id), { direction: "sell", coin: "USDC", amount: usdc.toFixed(USDC_DECIMALS), shownOut: shown }, { waitForFirstSend: false });
+          const route = await startTsdRoute(r.user_id, await isTesterUser(r.user_id), { direction: "sell", coin: "USDC", amount: usdc.toFixed(USDC_DECIMALS), shownOut: shown }, { waitForFirstSend: false, dexSwapId: r.id });
           if (!route?.id) throw new Error("TSD Bridge step didn't start.");
           return go(move("minting", { received_units: got.toString(), tsd_route_id: route.id }));
         } catch (e) {

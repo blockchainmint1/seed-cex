@@ -14,6 +14,7 @@
  * The every-minute job (/api/public/jobs/tsd-routes), the Telegram tap and My swaps call advanceWrappedChain.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { requireEthereumMinimum } from "@/lib/swap/minimum";
 import type { Database } from "@/integrations/supabase/types";
 import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
 import { BRIDGE_USDC_ETH, TSD_DEX, afterBridgeFeeUnits, feeNeedWei, feeProblem } from "@/lib/dex/swap-rules";
@@ -69,6 +70,7 @@ async function requestUnlocked(userId: string, tester: boolean, input: WrappedBu
   if (prof?.telegram_verified !== true) throw new Error("Connect Telegram first: every swap waits for your Approve tap there.");
 
   const q = await quoteWrappedBuy(input.amount);
+  requireEthereumMinimum(true, q.amountIn);
   if (!(q.out >= input.shownOut * 0.99)) throw new Error(`The price moved more than 1% since you looked (now about ${fmt(q.out)} TXC). Check the new quote and try again.`);
   const { freeTsdFor } = await import("@/lib/xchain/tsd-route.server");
   const free = await freeTsdFor(userId, link.addresses.TXC);
