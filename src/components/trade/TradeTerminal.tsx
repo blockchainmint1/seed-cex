@@ -22,6 +22,7 @@ import { getPair, PAIRS, type PairId } from "@/lib/chains";
 import { fmtAgo, fmtAmount, fmtPrice, fmtTime } from "@/lib/format";
 import { MarketOrderConfirm } from "@/components/trade/MarketOrderConfirm";
 import { ThorChartPanel } from "@/components/markets/ThorChartPanel";
+import { WrappedPriceCard } from "@/components/trade/WrappedPriceCard";
 import { thorMarketForBookBase } from "@/lib/markets/thor-markets";
 import {
   DEFAULT_MARKET_SLIPPAGE_PCT,
@@ -429,6 +430,7 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px_300px]">
         {/* chart + my activity */}
         <div className="min-w-0 space-y-4">
+          {pair.quote === "TSD" && (pair.base === "TXC" || pair.base === "ISK" || pair.base === "ZCU") ? <WrappedPriceCard coin={pair.base} /> : null}
           {thor ? (
             <Panel
               title={`${pair.base} price · THORChain`}

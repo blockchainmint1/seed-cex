@@ -45,3 +45,4 @@
 - Prelaunch Feedback & QA Center (/feedback, /admin/bugs, Feedback button): src/lib/qa/AGENTS.md.
 - /admin/accounts pages in the database (admin_accounts_page; rules in admin-accounts.ts, tested): receive addresses saved once at link time in pocket_addresses (append-only; link-addresses.server.ts, 5-minute backfill, undecodable links retried daily via link_address_tries), TSD read only for rows on screen, opens on join date, trade counts/value skip called-off matches (countsAsTraded). Why: 50,000 members must not mean deriving every pocket on each load, and admin figures must match the tape.
 - Training agenda: src/lib/ignite-agenda.ts (tested) → /admin/ignite-agenda. Why: one source for class, quizzes, handouts.
+- Wrapped-coin routing: src/lib/wrapped-route/AGENTS.md.

@@ -1,3 +1,9 @@
+## Wrapped coin routing for CMC volume (Bobby, Dec 1)
+- [x] Seeds vs Uniswap price card on TXC/ISK/ZCU trade pages (display only, tested rules)
+- [ ] Partner route built in wTXC/wISK/wZCU bridge projects (blocked: Bobby pastes instructions in each bridge chat; shared secret added)
+- [ ] One-tap route in Swap/Trade that buys/sells via pool + bridge when it wins by ≥1% (waits on partner routes)
+- [ ] Independent audit and publication
+
 ## Concurrent swap limits (Bobby, Nov 30)
 - [x] Raise the global top-level swap cap and existing TSD/two-step/chained database caps from five to ten; preserve first-send and shared-pocket safety checks
 - [x] Verify tenth/eleventh boundaries and unchanged protections: 58 tests pass, preview build OK, all three database ceilings are ten with server-only access; prepare auditor handoff
