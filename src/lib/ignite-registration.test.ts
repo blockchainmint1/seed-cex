@@ -1,7 +1,21 @@
 import { describe, expect, test as it } from "bun:test";
-import { validateDetails, normalizeEmail, SEAT_CAPACITY, DEPOSIT_USD, canCancelSeat, canConfirmSeat } from "./ignite-registration";
+import { validateDetails, normalizeEmail, SEAT_CAPACITY, DEPOSIT_USD, canCancelSeat, canConfirmSeat, confirmedClassSeat } from "./ignite-registration";
 
 const ok = { fullName: "Ada Lovelace", email: "Ada@Example.com ", countryCode: "+1", phone: "555 123 4567", marketingOptIn: false };
+
+describe("private class meeting access", () => {
+  it("allows a confirmed registrant of the viewed class", () => {
+    expect(confirmedClassSeat({ status: "confirmed", class_id: "ignite-id" }, "ignite-id")).toBe(true);
+  });
+  it("refuses absent, unpaid, cancelled and other-class seats", () => {
+    expect(confirmedClassSeat(null, "ignite-id")).toBe(false);
+    for (const status of ["pending", "underpaid", "expired", "canceled"]) {
+      expect(confirmedClassSeat({ status, class_id: "ignite-id" }, "ignite-id")).toBe(false);
+    }
+    expect(confirmedClassSeat({ status: "confirmed", class_id: "spark-id" }, "ignite-id")).toBe(false);
+    expect(confirmedClassSeat({ status: "confirmed", class_id: null }, null)).toBe(false);
+  });
+});
 
 describe("registration rules", () => {
   it("caps the class at 100 seats", () => expect(SEAT_CAPACITY).toBe(100));

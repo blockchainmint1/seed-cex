@@ -8,6 +8,11 @@ export type Errors = Partial<Record<"fullName" | "email" | "phone" | "countryCod
 
 export const normalizeEmail = (e: string) => e.trim().toLowerCase();
 
+/** Private meeting links require a confirmed seat in the class being viewed. */
+export function confirmedClassSeat(reg: { status: string; class_id: string | null } | null | undefined, classId: string | null): boolean {
+  return !!classId && reg?.status === "confirmed" && reg.class_id === classId;
+}
+
 export function validateDetails(d: Details): Errors {
   const errors: Errors = {};
   const name = d.fullName.trim();

@@ -1,3 +1,7 @@
+## Ignite Friday Zoom (Bobby, Dec 2)
+- [x] Add Friday Zoom Link as a video-style join panel with passcode beneath; meeting credentials returned only to signed-in confirmed Ignite registrants, not unregistered admins.
+- [x] 25 class/access tests pass; build OK. Browser verifies signed-out exclusion and that an admin without a confirmed seat sees no meeting. Registered-seat display and Zoom joining need a confirmed registrant's check; no seat or account was altered.
+
 ## Class registrants wallet export (Bobby, Dec 2)
 - [x] Replace payout sheet with separate TSD/ETH text downloads: wallet,amount only, no header or personal details; keep confirmed-seat and current-list filtering.
 - [x] Verify focused export tests: 22 pass; preview build OK. Signed-in browser reached the admin authenticator unlock, so actual downloads require Bobby's unlock; no gate bypassed.

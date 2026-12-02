@@ -8,6 +8,8 @@ import { PeerPayPanel } from "./PeerPayPanel";
 import { RECORDING_NOTE, paidInLabel, validateDetails, type Details, type Errors } from "@/lib/ignite-registration";
 import { canRegister, classPrice, dateRangeLabel, sessionLines, sessionsLabel, sharedTimeLabel, usd0 } from "@/lib/ignite-classes";
 import type { PublicClass } from "@/lib/ignite.functions";
+import { Video } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const COUNTRY_CODES = ["+1", "+44", "+61", "+64", "+353", "+49", "+33", "+34", "+39", "+31", "+41", "+46", "+47", "+45", "+52", "+55", "+57", "+27", "+234", "+254", "+971", "+65", "+60", "+63", "+91", "+81", "+82"];
 
@@ -27,7 +29,17 @@ export function IgniteRecordings({ cls }: { cls: PublicClass }) {
         {list.map((r) => (
           <li key={r.url} className="space-y-2">
             <p className="font-semibold">{r.label}</p>
-            {r.embed ? (
+            {r.meeting ? (
+              <>
+                <Button asChild variant="secondary" className="aspect-video h-auto w-full flex-col gap-4 rounded-xl border border-border bg-muted text-foreground">
+                  <a href={r.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" aria-label={`Join ${r.label}`}>
+                    <Video aria-hidden className="size-12" />
+                    <span className="text-lg font-semibold">Join Friday Zoom</span>
+                  </a>
+                </Button>
+                <p className="text-sm text-muted-foreground">Passcode: <span className="font-mono font-semibold text-foreground">{r.meeting.passcode}</span></p>
+              </>
+            ) : r.embed ? (
               <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
                 <iframe src={r.embed} title={`Class recording: ${r.label}`} className="h-full w-full" allow="autoplay; fullscreen" allowFullScreen loading="lazy" />
               </div>
