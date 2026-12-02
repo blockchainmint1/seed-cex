@@ -474,6 +474,28 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
       amount: amountCoins, from: fromAddress, to: input.destination,
       meta: { from: from.id, to: to.id, protocol },
     });
+  } else if (!leg) {
+    // Bobby, Dec 2 2026: every swap needs the owner's one approval (Telegram tap / PIN, per their
+    // choice), own-pocket THORChain/Maya swaps included. No fresh 2FA code: the coins stay theirs.
+    if (!member) throw new Error("This swap needs your approval. Nothing was sent.");
+    const amountCoins = Number(amount) / 1e8;
+    const { spendApproval, requestSendApproval } = await import("@/lib/pocket-send/approvals.server");
+    if (!member.approvalId) {
+      const { canApproveSends } = await import("@/lib/approval-pin/method.server");
+      if (!(await canApproveSends(userId))) throw new Error("Connect Telegram or set a Seeds PIN in Account → Security to approve swaps. Nothing was sent.");
+      const ap = await requestSendApproval({
+        userId, linkId: link!.id, purpose: "swap_out", refId: crypto.randomUUID(), leg: from.id, asset: from.symbol,
+        amount: amountCoins, from: fromAddress, to: input.destination,
+        what: `Swap to about ${route.expectedOut} ${to.symbol} (${to.network}) via ${label}, paid to your own pocket`,
+        meta: { from: from.id, to: to.id, protocol, shownOut: input.shownOut },
+      });
+      return { needsApproval: true, approvalId: ap.id, expiresAt: ap.expires_at } satisfies SwapNeedsApproval;
+    }
+    await spendApproval({
+      purpose: "swap_out", id: member.approvalId, leg: from.id, userId, linkId: link!.id,
+      amount: amountCoins, from: fromAddress, to: input.destination,
+      meta: { from: from.id, to: to.id, protocol },
+    });
   }
   if (!leg) { const { assertSwapLaneFree, coinLane } = await import("@/lib/swap/lanes.server"); const lanes = await import("@/lib/swap/lanes"); void coinLane; await assertSwapLaneFree(userId, { kind: "send", lanes: [lanes.assetLane(from.asset), lanes.assetLane(to.asset)].filter((x): x is string => !!x) }); }
   const { data: id, error } = await supabaseAdmin.rpc("reserve_swap_send", {
