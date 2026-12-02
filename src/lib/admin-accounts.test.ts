@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CALLED_OFF_FILTER, DEFAULT_SORT, LINK_ADDRESS_RETRY_MS, addressSearchTerm, countsAsTraded, defaultDir, isSortKey, MAX_TSD_READS, pageInfo, pageOf, pageSize, tsdReadIds } from "./admin-accounts";
+import { CALLED_OFF_FILTER, DEFAULT_SORT, LINK_ADDRESS_RETRY_MS, addressSearchTerm, countsAsTraded, defaultDir, isSortKey, MAX_TSD_READS, pageInfo, pageOf, pageSize, tsdReadIds, sortPageByTsd } from "./admin-accounts";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -23,6 +23,14 @@ describe("address search", () => {
 });
 
 describe("sorting and pages", () => {
+  test("TSD sorts loaded balances numerically in both directions, unknowns last", () => {
+    const rows = ["small", "large", "zero", "unknown", "unlinked"].map((userId) => ({ userId, linked: userId !== "unlinked" }));
+    const balances = { small: 9, large: 390, zero: 0, unknown: null, unlinked: 999 };
+    expect(sortPageByTsd(rows, balances, "desc").map((r) => r.userId)).toEqual(["large", "small", "zero", "unknown", "unlinked"]);
+    expect(sortPageByTsd(rows, balances, "asc").map((r) => r.userId)).toEqual(["zero", "small", "large", "unknown", "unlinked"]);
+    expect(rows[0]?.userId).toBe("small");
+    expect(sortPageByTsd(rows, undefined, "desc")).toEqual(rows);
+  });
   test("TSD is not a whole-list sort (balances are read per page)", () => expect(isSortKey("tsd")).toBe(false));
   test("value sorts are allowed", () => expect(isSortKey("tradedQuoteValue")).toBe(true));
   test("names start A to Z, numbers biggest first", () => {

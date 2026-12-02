@@ -10,6 +10,9 @@ import { TabTitle, inputCls } from "@/components/account/ui";
 import { Loading, Pager, SortHeader, short } from "@/components/admin/ui";
 import { DEFAULT_SORT, PAGE_SIZES, defaultDir, pageInfo, type AccountSortKey } from "@/lib/admin-accounts";
 import { fmtAgo, fmtAmount } from "@/lib/format";
+import { sortPageByTsd } from "@/lib/admin-accounts";
+import { Button } from "@/components/ui/button";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/accounts")({
   staticData: { sitemap: false },
@@ -31,6 +34,7 @@ function AccountsPage() {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ key: AccountSortKey; dir: "asc" | "desc" }>(DEFAULT_SORT);
   const [page, setPage] = useState(0);
+  const [tsdSort, setTsdSort] = useState<"asc" | "desc" | null>(null);
   const [size, setSize] = useState<number>(PAGE_SIZES[0]);
   const [open, setOpen] = useState<{ userId: string; name: string } | null>(null);
   // Wait for a pause in typing before asking the server.
@@ -56,13 +60,16 @@ function AccountsPage() {
     enabled: linkedIds.length > 0, refetchInterval: 60_000, retry: false,
   });
   const tsd = tsdQ.data;
+  const shownRows = tsdSort ? sortPageByTsd(rows, tsd, tsdSort) : rows;
+  const TsdIcon = tsdSort === "asc" ? ArrowUp : tsdSort === "desc" ? ArrowDown : ArrowUpDown;
 
   const onSort = (k: AccountSortKey) => {
+    setTsdSort(null);
     setSort((s) => (s.key === k ? { key: k, dir: s.dir === "asc" ? "desc" : "asc" } : { key: k, dir: defaultDir(k) }));
     setPage(0);
   };
   const H = (label: string, k: AccountSortKey, align: "left" | "right" = "right") => (
-    <SortHeader label={label} k={k} sort={sort} onSort={onSort} align={align} />
+    <SortHeader<AccountSortKey | "tsd"> label={label} k={k} sort={tsdSort ? { key: "tsd", dir: tsdSort } : sort} onSort={(key) => { if (key !== "tsd") onSort(key); }} align={align} />
   );
 
   return (
@@ -89,10 +96,14 @@ function AccountsPage() {
                 <tr className="border-b border-border">
                   {H("User", "displayName", "left")}
                   {H("Joined", "createdAt", "left")}
-                  {H("Vault", "hasVault", "left")}
+                  {H("Old wallet", "hasVault", "left")}
                   <th scope="col" className="px-3 py-2 text-left font-normal">TXC</th>
                   <th scope="col" className="px-3 py-2 text-left font-normal">EVM</th>
-                  <th scope="col" className="px-3 py-2 text-right font-normal" title="Read live for the members on this page">TSD</th>
+                  <th scope="col" aria-sort={tsdSort === "asc" ? "ascending" : tsdSort === "desc" ? "descending" : "none"} className="px-3 py-2 text-right font-normal">
+                    <Button variant="ghost" size="sm" className="h-auto gap-1 p-0 font-mono text-[11px]" title="Sort TSD balances within this page" onClick={() => setTsdSort((s) => s === "desc" ? "asc" : "desc")}>
+                      TSD (page) <TsdIcon className="h-3 w-3" />
+                    </Button>
+                  </th>
                   {H("Auths", "activeAuthorizations")}
                   {H("Cap", "authorizedCap")}
                   {H("Open", "openOrders")}
@@ -102,7 +113,7 @@ function AccountsPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((a) => {
+                {shownRows.map((a) => {
                   const bal = tsd?.[a.userId];
                   return (
                   <tr key={a.userId} className="border-b border-border/50">
@@ -115,7 +126,7 @@ function AccountsPage() {
                       {a.orderPausedUntil ? <OrderPauseBadge userId={a.userId} until={a.orderPausedUntil} /> : null}
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">{new Date(a.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</td>
-                    <td className="px-3 py-2">{a.hasVault ? "yes" : "—"}</td>
+                    <td className="px-3 py-2" title="Saved wallet record from before HME linking; not an HME Vault indicator">{a.hasVault ? "yes" : "—"}</td>
                     <td className="px-3 py-2" title={a.txcAddress ?? undefined}>{short(a.txcAddress)}</td>
                     <td className="px-3 py-2" title={a.evmAddress ?? undefined}>{short(a.evmAddress)}</td>
                     <td className="px-3 py-2 text-right" title={a.linked ? undefined : "No trading pocket linked"}>

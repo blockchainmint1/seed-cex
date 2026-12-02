@@ -24,6 +24,20 @@ export function countsAsTraded(status: string): boolean {
 }
 /** Most TSD balances one request may read: the biggest page. */
 export const MAX_TSD_READS = 100;
+
+/** Display-only TSD ordering for the loaded page; unreadable/unlinked balances stay last. */
+export function sortPageByTsd<T extends { userId: string; linked: boolean }>(rows: readonly T[], balances: Record<string, number | null> | undefined, dir: "asc" | "desc"): T[] {
+  const value = (r: T) => {
+    const n = r.linked ? balances?.[r.userId] : null;
+    return typeof n === "number" && Number.isFinite(n) ? n : null;
+  };
+  return [...rows].sort((a, b) => {
+    const av = value(a), bv = value(b);
+    if (av === null) return bv === null ? 0 : 1;
+    if (bv === null) return -1;
+    return dir === "asc" ? av - bv : bv - av;
+  });
+}
 /** Shortest text that also searches addresses (shorter would match nearly every address of a coin). */
 export const MIN_ADDRESS_SEARCH = 6;
 /** Most members one address search may hand to the page query. */
