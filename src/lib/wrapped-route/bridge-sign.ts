@@ -8,7 +8,7 @@ export type WrappedCoin = "TXC" | "ZCU" | "ISK";
 export const BRIDGES: Record<WrappedCoin, { host: string; secretEnv: string }> = {
   TXC: { host: "https://wtxc.texitcoin.org", secretEnv: "WTXC_SECRET" },
   ZCU: { host: "https://wzcu.zerochill.com", secretEnv: "WZCU_SECRET" },
-  // wISK signs timestamp + "." + raw body only (handoff e71c1e9); never the ZCU five-line signer.
+  // wISK signs like wTXC (both dot-delimited HMACs, IS1); never the ZCU five-line signer.
   ISK: { host: "https://wisk.iskandercoin.com", secretEnv: "WISK_SECRET" },
 };
 
@@ -19,15 +19,8 @@ export function signBridge(secret: string, method: "GET" | "POST", path: string,
 
 export function bridgeHeaders(secret: string, method: "GET" | "POST", path: string, rawBody: string, nowMs: number, nonce: string, coin: WrappedCoin = "ZCU"): Record<string, string> {
   const ts = String(Math.floor(nowMs / 1000));
-  if (coin === "ISK") {
-    return {
-      "content-type": "application/json",
-      "x-seeds-timestamp": ts,
-      "x-seeds-nonce": nonce,
-      "x-seeds-signature": createHmac("sha256", secret).update(`${ts}.${rawBody}`, "utf8").digest("hex"),
-    };
-  }
-  if (coin === "TXC") {
+  // TXC and ISK (IS1, wISK 91fa406a) both require the dot-delimited body and request HMACs.
+  if (coin === "TXC" || coin === "ISK") {
     return {
       "content-type": "application/json",
       "x-seeds-timestamp": ts,

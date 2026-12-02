@@ -45,9 +45,9 @@ describe("wrapped chain rules", () => {
 
 import { WRAPPED_NATIVES, bridgeUnitsFor, tokenUnitsFor, unwrapBridgeUnits, wrappedCoinClosed } from "./chain-rules";
 describe("one-tap ISK and ZCU", () => {
-  test("ISK stays closed until its bridge is fixed and audited; TXC and ZCU are open", () => {
+  test("TXC, ISK and ZCU are open", () => {
     expect(wrappedCoinClosed("TXC")).toBeNull();
-    expect(wrappedCoinClosed("ISK")).not.toBeNull();
+    expect(wrappedCoinClosed("ISK")).toBeNull();
     expect(wrappedCoinClosed("ZCU")).toBeNull();
   });
   test("wZCU's 18 decimals settle at 8: the leftover dust stays in the pocket, never more than step 1 delivered", () => {

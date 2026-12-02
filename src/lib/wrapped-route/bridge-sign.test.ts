@@ -50,10 +50,10 @@ describe("bridge signing", () => {
     expect(headers["x-seeds-signature"]).toBe(signBridge("s", "GET", "/order/a", "1700000000", "0123456789abcdef", ""));
     expect(headers["x-seeds-request-signature"]).toBeUndefined();
   });
-  test("ISK uses wisk.iskandercoin.com and signs timestamp.rawBody (not the ZCU signer)", () => {
+  test("ISK uses wisk.iskandercoin.com and signs both wTXC-style HMACs incl. nonce/method/path (IS1)", () => {
     expect(BRIDGES.ISK).toEqual({ host: "https://wisk.iskandercoin.com", secretEnv: "WISK_SECRET" });
     const h = bridgeHeaders("s", "GET", "/api/public/partner/seeds/order/x", "", 1700000000999, "nonce-12345", "ISK");
     expect(h["x-seeds-signature"]).toBe(createHmac("sha256", "s").update("1700000000.").digest("hex"));
-    expect(h["x-seeds-request-signature"]).toBeUndefined();
+    expect(h["x-seeds-request-signature"]).toBe(createHmac("sha256", "s").update("1700000000.nonce-12345.GET./api/public/partner/seeds/order/x.").digest("hex"));
   });
 });
