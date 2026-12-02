@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { safeOrigin } from "./safe-origin";
-import { confirmedClassSeat, inviteUrl, validateDetails, type Details } from "./ignite-registration";
+import { classMaterialsAccess, confirmedClassSeat, inviteUrl, validateDetails, type Details } from "./ignite-registration";
 import { emailsLeft, peerLinkState, peerToken, selfCheckoutBlock } from "./ignite-peer";
 import type { ClassPrice, IgniteClassPublic, MinerStatus } from "./ignite-classes";
 
@@ -93,13 +93,15 @@ export const getMyIgnite = createServerFn({ method: "GET" })
     const regClass = await classSummary(reg?.class_id ?? null);
     const seatUrl = reg?.status === "confirmed" && !!prof?.hm_member_id && regClass ? SEAT_LINKS[regClass.slug] ?? null : null;
     let recordings: Recording[] = [];
+    let canViewMaterials = false;
     if (viewedSlug && CLASS_RECORDINGS[viewedSlug]) {
       const registered = confirmedClassSeat(reg, data.classId);
       const { hasAdminRole } = await import("./admin-guard");
-      if (registered || (await hasAdminRole({ supabase: context.supabase, userId: context.userId }))) recordings = CLASS_RECORDINGS[viewedSlug];
+      canViewMaterials = classMaterialsAccess(registered, registered ? false : await hasAdminRole({ supabase: context.supabase, userId: context.userId }));
+      if (canViewMaterials) recordings = CLASS_RECORDINGS[viewedSlug];
     }
     // Keep meeting credentials inside the authenticated handler, never in public client constants.
-    if (viewedSlug === "ignite" && confirmedClassSeat(reg, data.classId)) {
+    if (viewedSlug === "ignite" && canViewMaterials) {
       recordings = [{
         label: "Friday Zoom Link",
         url: "https://zoom.us/j/93461164078?pwd=QqQlYzSjiVmieDFVyeW1mDbnWv73jK.1",

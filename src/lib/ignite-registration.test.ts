@@ -1,9 +1,18 @@
 import { describe, expect, test as it } from "bun:test";
-import { validateDetails, normalizeEmail, SEAT_CAPACITY, DEPOSIT_USD, canCancelSeat, canConfirmSeat, confirmedClassSeat } from "./ignite-registration";
+import { validateDetails, normalizeEmail, SEAT_CAPACITY, DEPOSIT_USD, canCancelSeat, canConfirmSeat, confirmedClassSeat, classMaterialsAccess } from "./ignite-registration";
 
 const ok = { fullName: "Ada Lovelace", email: "Ada@Example.com ", countryCode: "+1", phone: "555 123 4567", marketingOptIn: false };
 
 describe("private class meeting access", () => {
+  it("allows an admin without a class registration", () => {
+    expect(classMaterialsAccess(confirmedClassSeat(null, "ignite-id"), true)).toBe(true);
+  });
+  it("keeps confirmed student access without an admin role", () => {
+    expect(classMaterialsAccess(confirmedClassSeat({ status: "confirmed", class_id: "ignite-id" }, "ignite-id"), false)).toBe(true);
+  });
+  it("does not give ordinary nonregistrants access", () => {
+    expect(classMaterialsAccess(confirmedClassSeat(null, "ignite-id"), false)).toBe(false);
+  });
   it("allows a confirmed registrant of the viewed class", () => {
     expect(confirmedClassSeat({ status: "confirmed", class_id: "ignite-id" }, "ignite-id")).toBe(true);
   });
