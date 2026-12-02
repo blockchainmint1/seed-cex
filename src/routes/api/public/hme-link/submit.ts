@@ -5,7 +5,7 @@ import {
 } from "@/lib/hme-link.server";
 import { decryptDelegatedKey, encryptDelegatedKey } from "@/lib/delegation.server";
 import { pocketNumberProblem, replaceProblem } from "@/lib/hme-link-rules";
-import { moveBlockProblem, moveCooldownProblem, moveRequested } from "@/lib/move-link-rules";
+import { LINKED_ELSEWHERE_CODE, moveBlockProblem, moveCooldownProblem, moveRequested } from "@/lib/move-link-rules";
 
 type Body = {
   token?: string; mode?: string; account?: number; paths?: string[]; identity_address?: string;
@@ -50,14 +50,17 @@ export const Route = createFileRoute("/api/public/hme-link/submit")({
 
         const payloadSha = b.mode === "access" ? (b.payload ? payloadSha256(b.payload) : "") : "none";
         if (b.mode === "access" && !payloadSha) return json({ error: "missing payload" }, 400);
-        const expected = delegateMessage({ domain: linkDomainFor(request), challenge: req.challenge, mode: b.mode, paths: b.paths, payloadSha, moveLink: moveRequested(b.move_link) });
+        const expected = delegateMessage({ domain: linkDomainFor(request), challenge: req.challenge, mode: b.mode, paths: b.paths, payloadSha, moveLink: moveRequested(b.move_link),
+          moveTo: moveRequested(b.move_link) ? await (await import("@/lib/move-link.server")).accountLabelFor(req.user_id) : undefined });
         if (b.message !== expected) return json({ error: "message mismatch" }, 400);
         if (!verifyTxcMessage(b.identity_address, b.message, b.signature)) return json({ error: "bad signature" }, 401);
 
         // One wallet links to one Seeds account: refuse if this wallet identity
         // is already actively linked to a different account.
-        const { data: clash } = await supabaseAdmin.from("hme_links")
+        const { data: clash, error: clashErr } = await supabaseAdmin.from("hme_links")
           .select("user_id").eq("identity_address", b.identity_address).eq("status", "active").maybeSingle();
+        // Audit ML6: a failed read must refuse, never look like "not linked anywhere".
+        if (clashErr) return json({ error: "Seeds couldn't check this wallet's link right now. Nothing was changed. Try again in a minute." }, 503);
         // Move-link: the signature above covers the exact Move-Link line, so only the seed's holder can ask.
         const moveFrom = clash && clash.user_id !== req.user_id && moveRequested(b.move_link) ? clash.user_id : null;
         if (clash && clash.user_id !== req.user_id && !moveFrom) {
@@ -69,7 +72,8 @@ export const Route = createFileRoute("/api/public/hme-link/submit")({
             name: r.name, accountName: owner?.display_name || r.name,
             signInWith: owner?.hm_member_id ? "Honest.Money" : "your coin or wallet (Sign in with a coin)",
           }), { dedupe: `wallet-reminder:${new Date().toISOString().slice(0, 13)}` });
-          return json({ error: sent === "failed"
+          const { accountLabelFor } = await import("@/lib/move-link.server");
+          return json({ code: LINKED_ELSEWHERE_CODE, linked_account: await accountLabelFor(clash.user_id), error: sent === "failed"
             ? "This wallet is already linked to another Seeds account. Sign in to that account instead; if you can't remember it, contact support@honest.money."
             : "This wallet is already linked to another Seeds account. We've emailed that account a reminder of how to sign in — check your inbox (and spam). If no email arrives, contact support@honest.money." }, 409);
         }
@@ -104,22 +108,33 @@ export const Route = createFileRoute("/api/public/hme-link/submit")({
           keyCiphertext = await encryptDelegatedKey(JSON.stringify(keep), `link:${newLinkId}`);
         }
 
-        if (moveFrom) {
-          const { oldAccountActivity, lastMoveAt } = await import("@/lib/move-link.server");
-          const blocked = moveCooldownProblem(await lastMoveAt(b.identity_address), new Date())
-            ?? moveBlockProblem(await oldAccountActivity(moveFrom));
-          if (blocked) return json({ error: blocked }, 409);
-        }
-
         // Burn challenge first (single use), then retire any previous link.
-        const { data: burned } = await supabaseAdmin.from("hme_link_requests")
-          .update({ consumed_at: new Date().toISOString() }).eq("challenge_id", b.token).is("consumed_at", null).select("challenge_id");
-        if (!burned?.length) return json({ error: "already used" }, 409);
-
+        const burn = async () => {
+          const { data: burned } = await supabaseAdmin.from("hme_link_requests")
+            .update({ consumed_at: new Date().toISOString() }).eq("challenge_id", b.token!).is("consumed_at", null).select("challenge_id");
+          return Boolean(burned?.length);
+        };
         if (moveFrom) {
-          const { endOldLink } = await import("@/lib/move-link.server");
-          await endOldLink(moveFrom, b.identity_address);
-        }
+          // Audit ML3: hold the old account's spend lock from the "anything running?" check through the revoke,
+          // so it can't start a swap or withdrawal in between.
+          const { oldAccountActivity, lastMoveAt, endOldLink } = await import("@/lib/move-link.server");
+          const identity = b.identity_address!;
+          const { withPocketSpendLock } = await import("@/lib/set-asides.server");
+          let refusal: Response | null = null;
+          try {
+            refusal = await withPocketSpendLock(moveFrom, async () => {
+              const blocked = moveCooldownProblem(await lastMoveAt(identity), new Date())
+                ?? moveBlockProblem(await oldAccountActivity(moveFrom!));
+              if (blocked) return json({ error: blocked }, 409);
+              if (!(await burn())) return json({ error: "already used" }, 409);
+              await endOldLink(moveFrom!, identity);
+              return null;
+            });
+          } catch (e) {
+            return json({ error: e instanceof Error ? e.message : "Seeds couldn't move the link. Nothing was changed. Try again." }, 409);
+          }
+          if (refusal) return refusal;
+        } else if (!(await burn())) return json({ error: "already used" }, 409);
 
         const { data: retired } = await supabaseAdmin.from("hme_links")
           .update({ status: "revoked", revoked_at: new Date().toISOString(), revoked_by: "replaced", key_ciphertext: null })

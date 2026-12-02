@@ -19,6 +19,8 @@ export async function revokeActiveHmeLinks(userId: string, by: SeedsRevokeSource
     await cancelApprovals({ linkId: l.id }, "Seeds' access to your pocket was revoked.").catch(() => 0);
   }
   if (data?.length) {
+    const { pauseAiBuying } = await import("@/lib/move-link.server");
+    await pauseAiBuying(userId).catch(() => undefined); // audit ML4
     const { emailAccountChange } = await import("@/lib/email/send.server");
     const { extraPocketAddresses } = await import("@/lib/pockets/extra-addresses.server");
     const { recoveryLines } = await import("@/lib/pockets/hme-support");

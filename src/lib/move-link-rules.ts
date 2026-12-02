@@ -36,3 +36,15 @@ export function moveCooldownProblem(lastMovedAt: string | null, now: Date): stri
 export function moveRequested(moveLink: unknown): boolean {
   return moveLink === true;
 }
+
+/** Masked account label: "b***@gmail.com", else "Seeds account bo***". Printable ASCII, at most 64 chars,
+ *  so it can sit on one signed Move-To line. */
+export function accountLabel(email: string | null, displayName: string | null): string {
+  const ascii = (v: string) => v.replace(/[^\x21-\x7e]/g, "");
+  const [user = "", domain = ""] = ascii(email ?? "").split("@");
+  const out = user && domain ? `${user.slice(0, 1)}***@${domain}` : `Seeds account ${ascii(displayName ?? "").slice(0, 2) || "member"}***`;
+  return out.slice(0, 64);
+}
+
+/** Stable code on the "linked to another account" refusal, so HME Wallet needn't match wording (audit H1). */
+export const LINKED_ELSEWHERE_CODE = "wallet_linked_elsewhere";

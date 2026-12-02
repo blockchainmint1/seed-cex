@@ -20,7 +20,9 @@ export const Route = createFileRoute("/api/public/hme-link/manifest/$id")({
         const { data: active } = await supabaseAdmin.from("hme_links")
           .select("account, paths").eq("user_id", r.user_id).eq("status", "active").maybeSingle();
         const paths = requestPaths(active ? { account: active.account, paths: active.paths as string[] } : null);
+        const { accountLabelFor } = await import("@/lib/move-link.server");
         return json({
+          account_label: await accountLabelFor(r.user_id),
           type: "hm-link-delegate",
           version: 1,
           app_name: "Seeds Exchange",

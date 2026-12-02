@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { moveBlockProblem, moveCooldownProblem, moveRequested } from "./move-link-rules";
+import { accountLabel, moveBlockProblem, moveCooldownProblem, moveRequested } from "./move-link-rules";
 
 const idle = { swapsRunning: 0, tradesSettling: 0, p2pRunning: 0, loansOpen: 0, withdrawalsRunning: 0 };
 
@@ -18,5 +18,13 @@ describe("move link", () => {
     expect(moveRequested(true)).toBe(true);
     expect(moveRequested("true")).toBe(false);
     expect(moveRequested(undefined)).toBe(false);
+  });
+  test("account label masks the email, falls back to the name, stays one ASCII line ≤64", () => {
+    expect(accountLabel("bobby@gmail.com", "bobby")).toBe("b***@gmail.com");
+    expect(accountLabel(null, "chuck")).toBe("Seeds account ch***");
+    expect(accountLabel(null, null)).toBe("Seeds account member***");
+    const l = accountLabel(`x@${"a".repeat(90)}.com`, null);
+    expect(l.length).toBeLessThanOrEqual(64);
+    expect(/^[\x20-\x7e]+$/.test(accountLabel(null, "é\nzz"))).toBe(true);
   });
 });
