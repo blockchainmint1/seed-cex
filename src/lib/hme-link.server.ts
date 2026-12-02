@@ -1,3 +1,4 @@
+import { MOVE_LINK_LINE } from "./move-link-rules";
 /**
  * HME Wallet trading link (`hm-link-delegate`) — Seeds side.
  * Spec: HME Wallet reply doc. Two modes:
@@ -57,12 +58,12 @@ export function validAccount(n: unknown): n is number {
 
 // ---------- message templates ----------
 export function delegateMessage(p: {
-  domain: string; challenge: string; mode: "access" | "approve"; paths: string[]; payloadSha: string;
+  domain: string; challenge: string; mode: "access" | "approve"; paths: string[]; payloadSha: string; moveLink?: boolean;
 }): string {
   const last = p.mode === "access"
     ? "I authorize this site to spend from these branches until I revoke."
     : "I authorize this site to propose trades from these branches. Each trade needs my approval.";
-  return `Honest Money - Link wallet (delegate)\n\nDomain: ${p.domain}\nChallenge: ${p.challenge}\nMode: ${p.mode}\nPaths: ${p.paths.join(",")}\nPayload-SHA256: ${p.payloadSha}\n\n${last}`;
+  return `Honest Money - Link wallet (delegate)\n\nDomain: ${p.domain}\nChallenge: ${p.challenge}\nMode: ${p.mode}\nPaths: ${p.paths.join(",")}\nPayload-SHA256: ${p.payloadSha}\n${p.moveLink ? `Move-Link: ${MOVE_LINK_LINE}\n` : ""}\n${last}`;
 }
 export function revokeMessagePrefix(domain: string, linkId: string): string {
   return `Honest Money - Revoke link\n\nDomain: ${domain}\nLink: ${linkId}\nIssued At: `;

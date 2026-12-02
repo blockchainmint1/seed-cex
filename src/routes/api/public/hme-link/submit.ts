@@ -5,10 +5,11 @@ import {
 } from "@/lib/hme-link.server";
 import { decryptDelegatedKey, encryptDelegatedKey } from "@/lib/delegation.server";
 import { pocketNumberProblem, replaceProblem } from "@/lib/hme-link-rules";
+import { moveBlockProblem, moveCooldownProblem, moveRequested } from "@/lib/move-link-rules";
 
 type Body = {
   token?: string; mode?: string; account?: number; paths?: string[]; identity_address?: string;
-  signature?: string; message?: string; payload?: string; xpubs?: Record<string, string>;
+  signature?: string; message?: string; payload?: string; xpubs?: Record<string, string>; move_link?: unknown;
 };
 
 export const Route = createFileRoute("/api/public/hme-link/submit")({
@@ -49,7 +50,7 @@ export const Route = createFileRoute("/api/public/hme-link/submit")({
 
         const payloadSha = b.mode === "access" ? (b.payload ? payloadSha256(b.payload) : "") : "none";
         if (b.mode === "access" && !payloadSha) return json({ error: "missing payload" }, 400);
-        const expected = delegateMessage({ domain: linkDomainFor(request), challenge: req.challenge, mode: b.mode, paths: b.paths, payloadSha });
+        const expected = delegateMessage({ domain: linkDomainFor(request), challenge: req.challenge, mode: b.mode, paths: b.paths, payloadSha, moveLink: moveRequested(b.move_link) });
         if (b.message !== expected) return json({ error: "message mismatch" }, 400);
         if (!verifyTxcMessage(b.identity_address, b.message, b.signature)) return json({ error: "bad signature" }, 401);
 
@@ -57,7 +58,9 @@ export const Route = createFileRoute("/api/public/hme-link/submit")({
         // is already actively linked to a different account.
         const { data: clash } = await supabaseAdmin.from("hme_links")
           .select("user_id").eq("identity_address", b.identity_address).eq("status", "active").maybeSingle();
-        if (clash && clash.user_id !== req.user_id) {
+        // Move-link: the signature above covers the exact Move-Link line, so only the seed's holder can ask.
+        const moveFrom = clash && clash.user_id !== req.user_id && moveRequested(b.move_link) ? clash.user_id : null;
+        if (clash && clash.user_id !== req.user_id && !moveFrom) {
           // Forgot which account: the wallet signature above proves it's this wallet, so remind the
           // owning account by its own email (never shown here), at most once an hour.
           const { data: owner } = await supabaseAdmin.from("profiles").select("display_name, hm_member_id").eq("id", clash.user_id).maybeSingle();
@@ -101,10 +104,22 @@ export const Route = createFileRoute("/api/public/hme-link/submit")({
           keyCiphertext = await encryptDelegatedKey(JSON.stringify(keep), `link:${newLinkId}`);
         }
 
+        if (moveFrom) {
+          const { oldAccountActivity, lastMoveAt } = await import("@/lib/move-link.server");
+          const blocked = moveCooldownProblem(await lastMoveAt(b.identity_address), new Date())
+            ?? moveBlockProblem(await oldAccountActivity(moveFrom));
+          if (blocked) return json({ error: blocked }, 409);
+        }
+
         // Burn challenge first (single use), then retire any previous link.
         const { data: burned } = await supabaseAdmin.from("hme_link_requests")
           .update({ consumed_at: new Date().toISOString() }).eq("challenge_id", b.token).is("consumed_at", null).select("challenge_id");
         if (!burned?.length) return json({ error: "already used" }, 409);
+
+        if (moveFrom) {
+          const { endOldLink } = await import("@/lib/move-link.server");
+          await endOldLink(moveFrom, b.identity_address);
+        }
 
         const { data: retired } = await supabaseAdmin.from("hme_links")
           .update({ status: "revoked", revoked_at: new Date().toISOString(), revoked_by: "replaced", key_ciphertext: null })
@@ -128,6 +143,10 @@ export const Route = createFileRoute("/api/public/hme-link/submit")({
             : `Linked pocket #${b.account} (${b.mode === "access" ? "instant trades — Seeds can sign" : "you approve every trade"})`,
           `Coins: ${chains.join(", ")}`,
         ], "revoke the link in HME Wallet right away, then contact support@honest.money.");
+        if (moveFrom) {
+          const { warnMoveBoth } = await import("@/lib/move-link.server");
+          await warnMoveBoth(moveFrom, req.user_id);
+        }
         return json({ linked_to: "Seeds Exchange", link_id: link.id });
       },
     },
