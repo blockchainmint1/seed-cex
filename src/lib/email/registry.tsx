@@ -12,6 +12,7 @@ import { PeerPayRequestEmail, type PeerPayRequestProps } from "./templates/peer-
 import { PeerPayPaidEmail, type PeerPayPaidProps } from "./templates/peer-pay-paid";
 import { IgniteSeatConfirmedEmail, type IgniteSeatConfirmedProps } from "./templates/ignite-seat-confirmed";
 import { LegacyLinkEmail, type LegacyLinkProps } from "./templates/legacy-link";
+import { AccountReminderEmail, type AccountReminderProps } from "./templates/account-reminder";
 import { IgniteReminderEmail, type IgniteReminderProps } from "./templates/ignite-reminder";
 import { IgniteMessageEmail, type IgniteMessageProps } from "./templates/ignite-message";
 import { IgniteInterestEmail, type IgniteInterestProps } from "./templates/ignite-interest";
@@ -28,6 +29,7 @@ export type TemplateProps = {
   "peer-pay-paid": PeerPayPaidProps;
   "ignite-seat-confirmed": IgniteSeatConfirmedProps;
   "legacy-link": LegacyLinkProps;
+  "account-reminder": AccountReminderProps;
   "ignite-reminder": IgniteReminderProps;
   "ignite-message": IgniteMessageProps;
   "ignite-interest": IgniteInterestProps;
@@ -130,6 +132,13 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
     subject: () => "Your To the Moon seat is reserved",
     render: (p) => <IgniteSeatConfirmedEmail {...p} />,
     sample: { name: "Alex", amount: 499, paidBy: null, paidWith: "TSD on TXC", confirmedAt: "2026-11-18T15:10:00Z", timezone: "America/Chicago", referralUrl: "https://seeds.honest.money/invite/alex", className: "Spark", classSlug: "spark", dates: "December 12–13, 2026", time: "1:00–5:00 PM CST", feeUsd: 99, minerDiscountUsd: 0, depositUsd: 400 },
+  },
+  "account-reminder": {
+    label: "Which account your wallet belongs to",
+    category: "security",
+    subject: () => "Your HME Wallet already has a Seeds account",
+    render: (p) => <AccountReminderEmail {...p} />,
+    sample: { name: "Alex", signInWith: "Honest.Money", accountName: "alex" },
   },
   "legacy-link": {
     label: "Link your older account",

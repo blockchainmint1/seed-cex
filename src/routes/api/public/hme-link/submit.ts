@@ -57,8 +57,19 @@ export const Route = createFileRoute("/api/public/hme-link/submit")({
         // is already actively linked to a different account.
         const { data: clash } = await supabaseAdmin.from("hme_links")
           .select("user_id").eq("identity_address", b.identity_address).eq("status", "active").maybeSingle();
-        if (clash && clash.user_id !== req.user_id)
-          return json({ error: "wallet already linked to another Seeds account; revoke that link first" }, 409);
+        if (clash && clash.user_id !== req.user_id) {
+          // Forgot which account: the wallet signature above proves it's this wallet, so remind the
+          // owning account by its own email (never shown here), at most once an hour.
+          const { data: owner } = await supabaseAdmin.from("profiles").select("display_name, hm_member_id").eq("id", clash.user_id).maybeSingle();
+          const { emailUser } = await import("@/lib/email/send.server");
+          const sent = await emailUser(clash.user_id, "account-reminder", (r) => ({
+            name: r.name, accountName: owner?.display_name || r.name,
+            signInWith: owner?.hm_member_id ? "Honest.Money" : "your coin or wallet (Sign in with a coin)",
+          }), { dedupe: `wallet-reminder:${new Date().toISOString().slice(0, 13)}` });
+          return json({ error: sent === "failed"
+            ? "This wallet is already linked to another Seeds account. Sign in to that account instead; if you can't remember it, contact support@honest.money."
+            : "This wallet is already linked to another Seeds account. We've emailed that account a reminder of how to sign in — check your inbox (and spam). If no email arrives, contact support@honest.money." }, 409);
+        }
 
         // Replacing a live link: same pocket only, and never fewer coins (Seeds would wipe keys to coins HME Wallet can't move).
         const { data: active } = await supabaseAdmin.from("hme_links")
