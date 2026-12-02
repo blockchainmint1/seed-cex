@@ -1,5 +1,7 @@
 - [x] One-tap TSD → ISK and TSD → ZCU built, switched off (turn on per coin after its bridge is fixed + audit)
-- [ ] Switch on ISK and ZCU once Bobby confirms the wISK fixes and wZCU unlimited mode are published
+- [x] ZCU switched on for testers (Dec 2)
+- [ ] Switch on ISK (blocked: wISK fixes awaiting audit/publish; wISK signature must cover nonce, method, path — IS1)
+- [x] All 102 confirmed class students made beta testers (Dec 2)
 
 ## Trade approval choice: PIN, Telegram tap or both (Bobby, Dec 1)
 - [x] Members pick PIN / Telegram tap / both in Account → Security (email + 2FA stay required; withdrawals keep Telegram); "confirm it's you" to change

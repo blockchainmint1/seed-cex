@@ -16,7 +16,7 @@ export type WrappedNative = "TXC" | "ISK" | "ZCU";
 export const WRAPPED_NATIVES: Record<WrappedNative, { wrapped: "wTXC" | "wISK" | "wZCU"; name: string; tokenDecimals: number; minBridge: bigint; live: boolean; pocket: "TXC" | "ISK" | "EVM" }> = {
   TXC: { wrapped: "wTXC", name: "TEXITcoin", tokenDecimals: 8, minBridge: 546n, live: true, pocket: "TXC" },
   ISK: { wrapped: "wISK", name: "Iskander Coin", tokenDecimals: 8, minBridge: 10n * 10n ** 8n, live: false, pocket: "ISK" },
-  ZCU: { wrapped: "wZCU", name: "ZeroChill", tokenDecimals: 18, minBridge: 1n, live: false, pocket: "EVM" },
+  ZCU: { wrapped: "wZCU", name: "ZeroChill", tokenDecimals: 18, minBridge: 1n, live: true, pocket: "EVM" },
 };
 export const WRAPPED_NATIVE_IDS = Object.keys(WRAPPED_NATIVES) as WrappedNative[];
 export const isWrappedNative = (c: string): c is WrappedNative => c in WRAPPED_NATIVES;
