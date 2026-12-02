@@ -1,3 +1,7 @@
+## Class registrants wallet export (Bobby, Dec 2)
+- [x] Replace payout sheet with separate TSD/ETH text downloads: wallet,amount only, no header or personal details; keep confirmed-seat and current-list filtering.
+- [x] Verify focused export tests: 22 pass; preview build OK. Signed-in browser reached the admin authenticator unlock, so actual downloads require Bobby's unlock; no gate bypassed.
+
 ## Ignite Day 2 recording (Bobby, Dec 2)
 - [x] Add supplied StreamTXC Day 2 embed beside Day 1, keeping confirmed-class-registrant/admin access; signed-in embeds and PDF verified, signed-out has no recording; 23 tests pass. StreamTXC playback not verified in sandbox; independent review required before publishing.
 

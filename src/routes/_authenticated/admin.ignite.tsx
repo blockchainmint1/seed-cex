@@ -7,7 +7,7 @@ import { Download, Eye, EyeOff, Mail, Search, Send, X } from "lucide-react";
 import { cancelIgniteSeat, moveIgniteSeat, setIgniteSeatHidden, type AdminIgniteRow } from "@/lib/admin.functions";
 import { checkIgniteMiner, setIgniteMinerMark } from "@/lib/ignite-classes.functions";
 import { sendIgniteMessage, sendIgniteReminders } from "@/lib/ignite-admin.functions";
-import { BODY_MAX, MAX_RECIPIENTS, REMINDABLE, PAYOUT_HEAD, filterIgniteRows, payoutRows, reminderBlock, sortIgniteRows, validateMessage, type SortKey } from "@/lib/ignite-admin";
+import { BODY_MAX, MAX_RECIPIENTS, REMINDABLE, filterIgniteRows, payoutText, reminderBlock, sortIgniteRows, validateMessage, type SortKey } from "@/lib/ignite-admin";
 import { Note, TabTitle, fieldLabel, inputCls } from "@/components/account/ui";
 import { Loading, SortHeader, Stat, short, useAdminIgnite } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
@@ -149,12 +149,13 @@ function IgniteAdminPage() {
 
   const [tsdAmt, setTsdAmt] = useState("390");
   const [ethAmt, setEthAmt] = useState("0.006");
-  function downloadPayout() {
-    const lines = payoutRows(rows, tsdAmt.trim(), ethAmt.trim()).map((l) => l.map(csvCell).join(","));
-    const blob = new Blob([[PAYOUT_HEAD.map(csvCell).join(","), ...lines].join("\n")], { type: "text/csv" });
+  function downloadPayout(asset: "TSD" | "ETH") {
+    const text = payoutText(rows, asset, asset === "TSD" ? tsdAmt : ethAmt);
+    if (!text) return;
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `class-payout-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `class-payout-${asset.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.txt`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
   }
@@ -238,7 +239,8 @@ function IgniteAdminPage() {
                   <input aria-label="TSD each" className={`${inputCls} h-8 w-20 py-1`} inputMode="decimal" value={tsdAmt} onChange={(e) => setTsdAmt(e.target.value)} /></label>
                 <label className="flex items-center gap-1 text-xs text-muted-foreground">ETH each
                   <input aria-label="ETH each" className={`${inputCls} h-8 w-20 py-1`} inputMode="decimal" value={ethAmt} onChange={(e) => setEthAmt(e.target.value)} /></label>
-                <Button size="sm" variant="outline" onClick={downloadPayout} disabled={!rows.length} title="Paid students shown in the list, with their TSD and EVM addresses"><Download /> Payout sheet</Button>
+                <Button size="sm" variant="outline" onClick={() => downloadPayout("TSD")} disabled={!payoutText(rows, "TSD", tsdAmt)} title="TSD wallet and amount only"><Download /> TSD .txt</Button>
+                <Button size="sm" variant="outline" onClick={() => downloadPayout("ETH")} disabled={!payoutText(rows, "ETH", ethAmt)} title="EVM wallet and ETH amount only"><Download /> ETH .txt</Button>
                 <Button size="sm" variant="outline" onClick={downloadCsv} disabled={!rows.length}><Download /> CSV</Button>
               </div>
             </header>

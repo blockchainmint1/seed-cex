@@ -100,17 +100,22 @@ describe("expired checkouts move to the interest list", () => {
   });
 });
 
-import { payoutRows } from "./ignite-admin";
-describe("payoutRows", () => {
-  test("paid students only, fixed amounts, no amount without an address", () => {
-    const out = payoutRows([
-      { fullName: "A", email: "a@x", status: "confirmed", tsdAddress: "T1", evmAddress: "0x1" },
-      { fullName: "B", email: "b@x", status: "pending", tsdAddress: "T2", evmAddress: "0x2" },
-      { fullName: "C", email: "c@x", status: "confirmed", tsdAddress: null, evmAddress: null },
-    ], "390", "0.006");
-    expect(out).toEqual([
-      ["A", "a@x", "T1", "390", "0x1", "0.006", "yes"],
-      ["C", "c@x", "", "", "", "", "no"],
-    ]);
+import { payoutText } from "./ignite-admin";
+describe("payout text", () => {
+  const rows = [
+    { fullName: "A", email: "a@x", status: "confirmed", tsdAddress: "T1", evmAddress: "0x1" },
+    { fullName: "B", email: "b@x", status: "pending", tsdAddress: "T2", evmAddress: "0x2" },
+    { fullName: "C", email: "c@x", status: "confirmed", tsdAddress: null, evmAddress: null },
+    { fullName: "D", email: "d@x", status: "confirmed", tsdAddress: "T4", evmAddress: "0x4" },
+  ];
+  test("TSD contains only wallet,amount lines at 390 each", () => {
+    expect(payoutText(rows, "TSD", "390")).toBe("T1,390\nT4,390");
+  });
+  test("ETH contains only EVM wallet,amount lines at 0.006 each", () => {
+    expect(payoutText(rows, "ETH", "0.006")).toBe("0x1,0.006\n0x4,0.006");
+  });
+  test("uses the entered amount and has no empty-wallet lines", () => {
+    expect(payoutText(rows, "TSD", " 400 ")).toBe("T1,400\nT4,400");
+    expect(payoutText([], "ETH", "0.006")).toBe("");
   });
 });
