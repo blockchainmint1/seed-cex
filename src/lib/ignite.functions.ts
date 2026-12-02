@@ -20,6 +20,10 @@ const CLASS_RECORDINGS: Record<string, Recording[]> = {
     url: "https://streamtxc.com/v/bafybeihvteafgpo7g4ly6kspfjzzxupi5eqjvgbx5gvcbqoeqvkp2ckiga",
     embed: "https://streamtxc.com/embed/bafybeihvteafgpo7g4ly6kspfjzzxupi5eqjvgbx5gvcbqoeqvkp2ckiga",
     handout: { label: "Student training deck (PDF)", url: STUDENT_DECK_URL },
+  }, {
+    label: "Class 2 of 5",
+    url: "https://streamtxc.com/v/bafybeihcrf5ifhhmcqodosefluviqv6oku3q3eduigibvttcpo3gwffdw4",
+    embed: "https://streamtxc.com/embed/bafybeihcrf5ifhhmcqodosefluviqv6oku3q3eduigibvttcpo3gwffdw4?",
   }],
 };
 

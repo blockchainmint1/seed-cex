@@ -1,3 +1,6 @@
+## Ignite Day 2 recording (Bobby, Dec 2)
+- [x] Add supplied StreamTXC Day 2 embed beside Day 1, keeping confirmed-class-registrant/admin access; signed-in embeds and PDF verified, signed-out has no recording; 23 tests pass. StreamTXC playback not verified in sandbox; independent review required before publishing.
+
 - [x] One-tap TSD → ISK and TSD → ZCU built, switched off (turn on per coin after its bridge is fixed + audit)
 - [x] ZCU switched on for testers (Dec 2)
 - [ ] Switch on ISK (blocked: wISK fixes awaiting audit/publish; wISK signature must cover nonce, method, path — IS1)
