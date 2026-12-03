@@ -257,7 +257,7 @@ function WrappedItem({ x, onCancel, cancelling }: { x: WrappedRow; onCancel: () 
         </span>
         <span className={`font-mono text-[11px] ${x.status === "done" ? "text-primary" : stopped ? "text-destructive" : ""}`}>{x.label}</span>
       </div>
-      <StepTrack steps={wrappedSteps(x)} status={x.status} stopped={stopped} at={WRAPPED_AT[x.status]} />
+      <StepTrack steps={wrappedSteps(x)} status={x.status} stopped={stopped} at={WRAPPED_AT[x.status]} stoppedAt={x.status === "kept_mid" ? 2 : x.status === "failed" ? (x.legStatus === "done" ? 2 : x.poolTx ? 1 : undefined) : undefined} />
       <p className="font-mono text-[11px] text-muted-foreground">
         {x.status === "done" && x.amount_out != null ? `Got ${num(x.amount_out)} ${x.coin}` : `Expecting ≈ ${num(x.shown_out)} ${x.coin}`} · {when(x.created_at)}
       </p>
@@ -508,7 +508,7 @@ function SwapDetails({ entries }: { entries: LogEntry[] }) {
 const CHAIN_AT: Record<string, number> = { awaiting_approval: 0, approved: 1, leg1: 1, mid: 2, leg2: 2, mid2: 3, leg3: 3 };
 
 /** Live step tracker: done steps get a check, the running one spins, later ones wait. */
-function StepTrack({ steps, status, stopped, at: atIn }: { steps: string[]; status: string; stopped: boolean; at?: number }) {
+function StepTrack({ steps, status, stopped, at: atIn, stoppedAt }: { steps: string[]; status: string; stopped: boolean; at?: number; stoppedAt?: number }) {
   const at = status === "done" ? steps.length : atIn ?? CHAIN_AT[status] ?? 0;
   const pct = Math.round((Math.min(at, steps.length) / steps.length) * 100);
   return (
@@ -518,11 +518,12 @@ function StepTrack({ steps, status, stopped, at: atIn }: { steps: string[]; stat
       </div>
       <ol className="flex flex-wrap gap-x-4 gap-y-1.5">
         {steps.map((s, i) => {
-          const done = !stopped && i < at;
+          const done = stopped ? stoppedAt != null && i < stoppedAt : i < at;
           const live = !stopped && i === at && status !== "done";
+          const failedHere = stopped && (stoppedAt == null || i === stoppedAt);
           return (
-            <li key={s} className={`flex items-center gap-1.5 font-mono text-[11px] ${live ? "text-foreground" : done ? "text-primary" : "text-muted-foreground"}`}>
-              {done ? <CheckCircle2 className="h-3.5 w-3.5" /> : live ? <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" /> : stopped ? <XCircle className="h-3.5 w-3.5 opacity-60" /> : <Circle className="h-3.5 w-3.5 opacity-50" />}
+            <li key={s} className={`flex items-center gap-1.5 font-mono text-[11px] ${live ? "text-foreground" : done ? "text-primary" : failedHere && stoppedAt != null ? "text-destructive" : "text-muted-foreground"}`}>
+              {done ? <CheckCircle2 className="h-3.5 w-3.5" /> : live ? <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" /> : failedHere ? <XCircle className="h-3.5 w-3.5 opacity-60" /> : <Circle className="h-3.5 w-3.5 opacity-50" />}
               {s}
             </li>
           );
