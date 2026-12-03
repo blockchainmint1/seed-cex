@@ -1051,6 +1051,13 @@
       "when": 1796266517369,
       "tag": "0149_admin_message_log_gift_review_token_out",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1796267316069,
+      "tag": "0150_admin_message_cap_20",
+      "breakpoints": true
     }
   ]
 }

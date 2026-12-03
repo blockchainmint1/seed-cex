@@ -23,7 +23,7 @@ describe("member message delivery", () => {
   });
   test("daily cap stops delivery", async () => {
     const { state, io } = fixture(); state.claim = "cap";
-    await expect(sendMemberMessage("admin-id", input, io)).rejects.toThrow("Daily limit reached: 50"); expect(state.sends).toBe(0);
+    await expect(sendMemberMessage("admin-id", input, io)).rejects.toThrow("Daily limit reached: 20"); expect(state.sends).toBe(0);
   });
   test("audit failure prevents delivery", async () => {
     const { state, io } = fixture(); state.claimError = true;
