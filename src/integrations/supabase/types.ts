@@ -1179,6 +1179,25 @@ export type Database = {
         }
         Relationships: []
       }
+      class_chat_typing: {
+        Row: {
+          at: string
+          class_slug: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          class_slug: string
+          user_id: string
+        }
+        Update: {
+          at?: string
+          class_slug?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       class_meetings: {
         Row: {
           class_slug: string

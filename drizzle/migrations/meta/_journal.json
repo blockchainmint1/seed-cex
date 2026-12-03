@@ -1107,6 +1107,13 @@
       "when": 1796331507308,
       "tag": "0157_orders_cancel_reason_account_closed",
       "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1796331867763,
+      "tag": "0158_class_chat_typing",
+      "breakpoints": true
     }
   ]
 }

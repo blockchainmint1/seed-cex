@@ -17,7 +17,20 @@ export const getClassChat = createServerFn({ method: "GET" })
     // Audit CC3: one cheap check; send nothing when the room hasn't changed since the caller's copy.
     const { data: v } = await supabaseAdmin.rpc("class_chat_version", { _slug: st.slug, _user: context.userId });
     const version = `${v ?? ""}|${st.teamBadge ? "t" : "m"}`;
-    if (data.since && data.since === version) return { unchanged: true as const, version };
+    // "X is typing…": others who pinged in the last 8 seconds (server-only table).
+    const { data: tp } = await supabaseAdmin.from("class_chat_typing").select("user_id").eq("class_slug", st.slug)
+      .neq("user_id", context.userId).gte("at", new Date(Date.now() - 8000).toISOString()).limit(5);
+    const tIds = (tp ?? []).map((t) => t.user_id);
+    let typing: string[] = [];
+    if (tIds.length) {
+      const [{ data: tpro }, { data: tadm }] = await Promise.all([
+        supabaseAdmin.from("profiles").select("id, display_name").in("id", tIds),
+        supabaseAdmin.from("class_chat_messages").select("user_id").eq("class_slug", st.slug).eq("is_admin", true).in("user_id", tIds).limit(5),
+      ]);
+      const team = new Set((tadm ?? []).map((r) => r.user_id));
+      typing = (tpro ?? []).map((p) => chatDisplayName(p.display_name as string | null, team.has(p.id)));
+    }
+    if (data.since && data.since === version) return { unchanged: true as const, version, typing };
     const [{ data: rows }, { data: room }, { data: mute }, { data: pref }, { data: me }] = await Promise.all([
       supabaseAdmin.from("class_chat_messages").select("id, user_id, body, is_admin, pinned, created_at")
         .eq("class_slug", st.slug).is("deleted_at", null).order("created_at", { ascending: false }).limit(CHAT_PAGE),
@@ -47,7 +60,7 @@ export const getClassChat = createServerFn({ method: "GET" })
       userId: st.teamBadge ? r.user_id : null,
     }));
     return {
-      unchanged: false as const, version,
+      unchanged: false as const, version, typing,
       messages, adminsOnly, moderator: st.teamBadge, adminLocked: st.isAdmin && !st.teamBadge,
       muted: !!mute, mutedIds, tgSkippedToday,
       telegram: { connected: me?.telegram_verified === true && !!me?.telegram_chat_id, prefs: pref ?? DEFAULT_CHAT_PREFS },
@@ -67,6 +80,7 @@ export const postClassChat = createServerFn({ method: "POST" })
     const { data: res, error } = await supabaseAdmin.rpc("post_class_chat_message", { _user: context.userId, _slug: st.slug, _body: body, _is_admin: st.teamBadge });
     if (error) { console.error("class chat post failed", error.message); return { ok: false as const, error: "Couldn't send. Try again." }; }
     if (res !== "ok") return { ok: false as const, error: POST_REFUSALS[res as string] ?? "Couldn't send." };
+    await supabaseAdmin.from("class_chat_typing").delete().eq("class_slug", st.slug).eq("user_id", context.userId);
     const { data: room } = await supabaseAdmin.from("class_chat_rooms").select("admins_only").eq("class_slug", st.slug).maybeSingle();
     const kind = chatKind(st.teamBadge, !!room?.admins_only);
     const { data: prof } = await supabaseAdmin.from("profiles").select("display_name").eq("id", context.userId).maybeSingle();
@@ -77,6 +91,17 @@ export const postClassChat = createServerFn({ method: "POST" })
     const { fanOutToTelegram } = await import("./class-chat.server");
     await fanOutToTelegram({ classId: data.classId, slug: st.slug, className: st.name, authorId: context.userId, authorName: chatDisplayName(prof?.display_name, st.teamBadge), team: st.teamBadge, body, kind });
     return { ok: true as const };
+  });
+
+export const pingClassChatTyping = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ classId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { chatStanding } = await import("./class-chat.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const st = await chatStanding(context, data.classId);
+    await supabaseAdmin.from("class_chat_typing").upsert({ class_slug: st.slug, user_id: context.userId, at: new Date().toISOString() });
+    return { ok: true };
   });
 
 export const setClassChatPrefs = createServerFn({ method: "POST" })

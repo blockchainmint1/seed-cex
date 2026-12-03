@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { MessageCircle, Pin, ShieldCheck } from "lucide-react";
 import { useSession } from "@/hooks/use-session";
-import { getClassChat, moderateClassChat, postClassChat, setClassChatPrefs, type ChatMessage } from "@/lib/class-chat.functions";
+import { getClassChat, moderateClassChat, postClassChat, setClassChatPrefs, pingClassChatTyping, type ChatMessage } from "@/lib/class-chat.functions";
 import { CHAT_MAX_LEN, type ChatTelegramPrefs } from "@/lib/class-chat-rules";
 import { Link } from "@tanstack/react-router";
 import type { PublicClass } from "@/lib/ignite.functions";
@@ -20,6 +20,9 @@ export function ClassChat({ cls }: { cls: PublicClass }) {
   const send = useServerFn(postClassChat);
   const moderate = useServerFn(moderateClassChat);
   const savePrefs = useServerFn(setClassChatPrefs);
+  const ping = useServerFn(pingClassChatTyping);
+  const lastPing = useRef(0);
+  const typed = () => { const n = Date.now(); if (n - lastPing.current > 3000) { lastPing.current = n; ping({ data: { classId: cls.id } }).catch(() => {}); } };
   const key = ["class-chat", user?.id, cls.id];
   type Full = Extract<Awaited<ReturnType<typeof fetchChat>>, { unchanged: false }>;
   const chat = useQuery({
@@ -27,9 +30,9 @@ export function ClassChat({ cls }: { cls: PublicClass }) {
     queryFn: async (): Promise<Full> => {
       const prev = qc.getQueryData<Full>(key);
       const r = await fetchChat({ data: { classId: cls.id, ...(prev ? { since: prev.version } : {}) } });
-      return r.unchanged && prev ? prev : (r as Full);
+      return r.unchanged && prev ? { ...prev, typing: r.typing } : (r as Full);
     },
-    enabled: !!user, refetchInterval: (q) => (q.state.status === "error" ? false : 10_000), retry: false,
+    enabled: !!user, refetchInterval: (q) => (q.state.status === "error" ? false : 5_000), retry: false,
   });
   const [text, setText] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -107,13 +110,16 @@ export function ClassChat({ cls }: { cls: PublicClass }) {
             {d.messages.length ? <ul>{d.messages.map((m) => <Row key={m.id} m={m} />)}</ul>
               : <p className="py-6 text-center text-sm text-muted-foreground">No messages yet. Say hi to your class!</p>}
           </div>
+          <p aria-live="polite" className="h-6 border-t border-border bg-background px-3 text-xs leading-6 italic text-muted-foreground">
+            {d.typing.length ? `${d.typing.slice(0, 3).join(", ")}${d.typing.length > 3 ? " and others" : ""} ${d.typing.length === 1 ? "is" : "are"} typing…` : ""}
+          </p>
           <div className="border-t border-border p-3">
             {d.adminLocked ? <p className="mb-2 text-xs text-muted-foreground">Unlock Admin with your authenticator code to post with the Seeds team badge and moderate.</p> : null}
             {d.canPost ? (
               <form className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) post.mutate(text); }}>
                 <Textarea aria-label="Message your class" placeholder="Type a message and press Enter…" value={text} maxLength={CHAT_MAX_LEN} rows={1}
                   className="min-h-10 resize-none"
-                  onChange={(e) => setText(e.target.value)}
+                  onChange={(e) => { setText(e.target.value); if (e.target.value.trim()) typed(); }}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (text.trim()) post.mutate(text); } }} />
                 <Button type="submit" disabled={post.isPending || !text.trim()}>Send</Button>
               </form>
