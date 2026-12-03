@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { legForCoin, legForEvmToken, legForSwapAsset, ordersToCancel, rowSetAsides, setAsidesByLeg, spendProblem, type SetAside } from "./set-asides";
+import { availableAfterSetAsides, legForCoin, legForEvmToken, legForSwapAsset, ordersToCancel, rowSetAsides, setAsidesByLeg, spendProblem, type SetAside } from "./set-asides";
 
 const order = (id: string, side: "buy" | "sell", amount: number, price: number, created_at: string, filled = 0) =>
   ({ id, pair: "TSD_TXC", side, amount, price, filled, created_at });
@@ -18,6 +18,24 @@ describe("what is set aside", () => {
 });
 
 const held = (total: number): SetAside => ({ orders: total, trades: 0, p2p: 0, goingOut: 0, total, openOrders: 1 });
+
+describe("swap availability excludes committed TSD", () => {
+  test("10,000 TSD with the 198,800 TXC buy at 0.05 leaves only 60 TSD available", () => {
+    const s = setAsidesByLeg({ orders: [order("liquidity", "buy", 198800, 0.05, "2026-12-03T00:00:00Z")], unsentLegs: [], p2p: [] });
+    expect(s.tsd?.total).toBe(9940);
+    expect(availableAfterSetAsides(10000, s.tsd?.total ?? null)).toBe(60);
+  });
+  test("TSD owed to a matched trade cannot be swapped", () => {
+    const s = setAsidesByLeg({ orders: [], unsentLegs: [{ leg: "tsd", amount: 10000 }], p2p: [] });
+    expect(availableAfterSetAsides(10000, s.tsd?.total ?? null)).toBe(0);
+    expect(spendProblem({ symbol: "TSD", setAside: s.tsd ?? held(0), balances: [{ network: null, balance: 10000 }], amount: 50 })).not.toBeNull();
+  });
+  test("unknown commitments never expose the full balance or a Max amount", () => {
+    expect(availableAfterSetAsides(10000, null)).toBeNull();
+    expect(availableAfterSetAsides(null, 9940)).toBeNull();
+    expect(availableAfterSetAsides(50, 60)).toBe(0);
+  });
+});
 
 describe("sending while coins are set aside", () => {
   test("nothing set aside: never blocked", () => {

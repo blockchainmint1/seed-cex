@@ -1,3 +1,8 @@
+## Swap available balance (Bobby, Dec 3)
+- [x] Subtract the signed-in account's trade/order/pending-send commitments from Swap's available amount and Max; unknown checks expose no Max.
+- [x] Verify existing server TSD guard with isolated tests; 27 focused tests pass, build OK; owner's signed-in Swap shows 1,948 TSD and Max fills 1,948, no coins sent.
+- [ ] Independent review and publication (blocked: auditor); the screenshot's separate liquidity account was inspected read-only, not impersonated.
+
 ## Ignite Friday Zoom (Bobby, Dec 2)
 - [x] Add Friday Zoom Link as a video-style join panel with passcode beneath; meeting credentials returned to signed-in confirmed Ignite registrants and Seeds admins (admin access added at Bobby's request).
 - [x] 28 class/access tests pass; build OK. Signed-in owner sees the correct Zoom panel and passcode; signed-out page contains no meeting URL. Joining Zoom still needs the member's check; no seat or account was altered.

@@ -37,6 +37,9 @@ import { TonUsdtResult, type TonUsdtQuote } from "@/components/swap/TonUsdtResul
 import { WrappedChainResult, type WrappedBuyQuote } from "@/components/swap/WrappedChainResult";
 import { quoteWrappedBuySwap } from "@/lib/wrapped-route/chain.functions";
 import { WRAPPED_NATIVES } from "@/lib/wrapped-route/chain-rules";
+import { rowKey, useSetAsides } from "@/components/account/use-set-asides";
+import { availableAfterSetAsides } from "@/lib/set-asides";
+import { Button } from "@/components/ui/button";
 
 type SwapSearch = { from?: string; to?: string; amount?: string; sw?: string };
 const sideOk = (v: unknown): v is string => v === "TSD" || v === "TXC" || v === "ISK" || v === "ZCU" || v === "HYPE" || v === "TON" || v === "USDT_TON" || (typeof v === "string" && (Boolean(swapCoin(v as SwapCoinId)) || ECOSYSTEM_TOKENS.some((t) => t.symbol === v)));
@@ -302,6 +305,10 @@ function SwapPage() {
     : null;
 
   const fromRow = pl ? balanceRowFor(from, pocketRows) : null;
+  const setAsides = useSetAsides(pocketRows, Boolean(user && pl));
+  const fromHeld = fromRow && setAsides.query.data && !setAsides.query.isError
+    ? setAsides.byRow[rowKey(fromRow)] ?? 0 : null;
+  const fromAvailable = availableAfterSetAsides(fromRow?.balance ?? null, fromHeld);
 
   return (
     <div className="mx-auto max-w-7xl space-y-12 px-5 py-14">
@@ -343,13 +350,15 @@ function SwapPage() {
                 ≈ {usd(Number.isFinite(amountNum) && fromPrice ? amountNum * fromPrice : null)} · {fromL.network}
                 {fromRow && (
                   <>
-                    {" · "}You have <span className="text-foreground">{fromRow.balance == null ? "…" : fmtCoin(fromRow.balance)} {fromL.symbol}</span>
-                    {fromRow.balance != null && fromRow.balance > 0 && (
-                      <button type="button" className="ml-2 text-primary underline-offset-2 hover:underline" onClick={() => { setAmount(String(fromRow.balance)); reset(); }}>Max</button>
+                    {" · "}Available to swap <span className="text-foreground">{fromAvailable == null ? "…" : fmtCoin(fromAvailable)} {fromL.symbol}</span>
+                    {fromAvailable != null && fromAvailable > 0 && (
+                      <Button type="button" variant="link" className="ml-2 h-auto p-0 text-[11px]" onClick={() => { setAmount(String(fromAvailable)); reset(); }}>Max</Button>
                     )}
                   </>
                 )}
               </p>
+              {fromHeld != null && fromHeld > 0 ? <p className="font-mono text-[11px] text-muted-foreground">{fmtCoin(fromHeld)} {fromL.symbol} in orders, trades & pending sends — not available to swap.</p> : null}
+              {fromRow && setAsides.query.isError ? <p role="alert" className="text-xs text-destructive">Couldn't check your trade commitments. Available balance is unavailable until they can be checked.</p> : null}
               {plan.options.some(routeUsesEthereum) ? <p className="text-xs text-muted-foreground">Ethereum routes: minimum $10 worth of the coin you send.</p> : null}
             </div>
 

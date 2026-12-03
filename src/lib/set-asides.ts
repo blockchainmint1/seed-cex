@@ -31,6 +31,12 @@ export type SetAside = {
 
 export const NOTHING_SET_ASIDE: SetAside = { orders: 0, trades: 0, p2p: 0, goingOut: 0, total: 0, openOrders: 0 };
 
+/** Spendable display amount; unknown balance or commitments never enables Max. */
+export function availableAfterSetAsides(balance: number | null, held: number | null): number | null {
+  if (balance == null || held == null || !Number.isFinite(balance) || !Number.isFinite(held) || balance < 0 || held < 0) return null;
+  return Math.max(0, balance - held);
+}
+
 const EPS = 1e-8;
 const round8 = (n: number) => Math.round(n * 1e8) / 1e8;
 const fmt = (n: number) => String(Number(Math.max(0, n).toFixed(8)));
