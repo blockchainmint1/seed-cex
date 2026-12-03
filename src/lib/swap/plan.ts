@@ -38,7 +38,7 @@ export type RouteOption =
   /** Any coin or TSD <-> HYPE in one tap: THORChain/Maya or the TSD route to ETH, then Relay (src/lib/hype-chain). */
   | { kind: "hype_chain"; direction: "to_hype" | "from_hype" | "to_ton" | "to_ton_usdt"; via: "tsd" | "xchain"; coin: string }
   /** TSD -> wTXC on Uniswap -> TXC through the wTXC bridge at 0%, one tap (src/lib/wrapped-route/chain.server.ts). */
-  | { kind: "wrapped_chain"; direction: "buy"; coin: "TXC" | "ISK" | "ZCU" }
+  | { kind: "wrapped_chain"; direction: "buy"; coin: "TXC" | "ISK" | "ZCU"; /** Ethereum coin it starts from (lowercase address); absent = TSD. */ tokenIn?: string }
   /** TON -> USD₮ on TON through STON.fi, own TON pocket only (src/lib/ston). */
   | { kind: "ston" };
 
@@ -132,7 +132,13 @@ export function planSwap(fromIn: SwapSide, toIn: SwapSide): SwapPlan {
       const closed = wrappedCoinClosed(c);
       return closed ? none(closed) : { options: [{ kind: "wrapped_chain", direction: "buy", coin: c }], problem: null };
     }
-    return none(`${c} can be bought with TSD here for now. Swap your coin to TSD first, or use the ${c} order book on Trade.`);
+    // Any coin on Ethereum (ETH, USDC, any token, or the wrapped coin itself) -> pool -> unwrap at 0%.
+    const t = asToken(from);
+    if (t && t.network === "ethereum" && !isTsdDex(t.address)) {
+      const closed = wrappedCoinClosed(c);
+      return closed ? none(closed) : { options: [{ kind: "wrapped_chain", direction: "buy", coin: c, tokenIn: t.address.toLowerCase() }], problem: null };
+    }
+    return none(`${c} can be bought with TSD or any coin on Ethereum. Swap your coin to TSD, ETH or USDC first, then to ${c}.`);
   }
   if (from.kind === "txc") return none(`Selling ${from.coin ?? "TXC"} through Uniswap is coming soon. For now, sell it on its order book on Trade.`);
 

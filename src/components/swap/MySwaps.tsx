@@ -244,8 +244,8 @@ function WrappedItem({ x, onCancel, cancelling }: { x: WrappedRow; onCancel: () 
     <li data-swap={`wrapped-${x.id}`} className="space-y-2 px-4 py-3 text-xs">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-semibold">
-          {num(x.amount_in)} TSD → TXC
-          <span className="ml-2 font-mono text-[10px] font-normal text-muted-foreground">via wTXC on Uniswap + wTXC bridge</span>
+          {num(x.amount_in)} {x.symbol_in} → {x.coin}
+          <span className="ml-2 font-mono text-[10px] font-normal text-muted-foreground">via w{x.coin} on Uniswap + w{x.coin} bridge</span>
         </span>
         <span className={`font-mono text-[11px] ${x.status === "done" ? "text-primary" : stopped ? "text-destructive" : ""}`}>{x.label}</span>
       </div>

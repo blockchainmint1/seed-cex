@@ -134,3 +134,8 @@ test("TSD -> ISK and TSD -> ZCU are open", () => {
   }
   expect(planSwapTxc({ kind: "txc", coin: "ISK" }, { kind: "txc", coin: "ZCU" }).problem).not.toBe("Pick two different coins.");
 });
+test("any Ethereum coin, and the wrapped coin itself, goes to TXC in one tap", () => {
+  expect(planSwapTxc({ kind: "coin", id: "ETH" as never }, { kind: "txc" }).options).toEqual([{ kind: "wrapped_chain", direction: "buy", coin: "TXC", tokenIn: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" }]);
+  const wtxc = { kind: "token", network: "ethereum", address: "0x9FC65df3997073B8551Ffd617154B5102fACbb88", symbol: "wTXC" } as const;
+  expect(planSwapTxc(wtxc, { kind: "txc" }).options).toEqual([{ kind: "wrapped_chain", direction: "buy", coin: "TXC", tokenIn: "0x9fc65df3997073b8551ffd617154b5102facbb88" }]);
+});

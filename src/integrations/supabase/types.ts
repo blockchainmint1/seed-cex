@@ -6117,6 +6117,7 @@ export type Database = {
           slippage_bps: number
           status: string
           step_at: string
+          token_in: string
           txc_address: string
           updated_at: string
           user_id: string
@@ -6147,6 +6148,7 @@ export type Database = {
           slippage_bps: number
           status?: string
           step_at?: string
+          token_in?: string
           txc_address: string
           updated_at?: string
           user_id: string
@@ -6176,6 +6178,7 @@ export type Database = {
           slippage_bps?: number
           status?: string
           step_at?: string
+          token_in?: string
           txc_address?: string
           updated_at?: string
           user_id?: string

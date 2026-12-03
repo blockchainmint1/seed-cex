@@ -30,14 +30,20 @@ const OPEN = "(done,failed,kept_mid,declined,expired,cancelled)";
 const clean = (m: string) => m.replace(/^.*?ERROR:\s*/i, "").trim();
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: n >= 1 ? 4 : 8 });
 const minutesSince = (iso: string) => (Date.now() - Date.parse(iso)) / 60_000;
+/** "tsd" or a lowercase Ethereum coin address. */
+export const TSD_IN = "tsd";
+const isTsdIn = (t: string | null | undefined) => !t || t === TSD_IN;
+const isWrappedIn = (coin: WrappedNative, t: string) => !isTsdIn(t) && t.toLowerCase() === tokenOf(coin).address.toLowerCase();
+const inSymbol = (t: string) => (isTsdIn(t) ? "TSD" : t === "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" ? "ETH" : t === BRIDGE_USDC_ETH.toLowerCase() ? "USDC" : ECOSYSTEM_TOKENS.find((x) => x.address.toLowerCase() === t)?.symbol ?? "tokens");
 const keptIn = (coin: WrappedNative) => `Your ${WRAPPED_NATIVES[coin].wrapped} is in your Ethereum pocket; you can unwrap it later or swap it on Seeds → Swap.`;
 
 /* ---------------------------------- quote ---------------------------------- */
 
-export async function quoteWrappedBuy(amount: string, coin: WrappedNative = "TXC") {
+export async function quoteWrappedBuy(amount: string, coin: WrappedNative = "TXC", tokenIn: string = TSD_IN) {
   const T = tokenOf(coin);
   const n = Number(amount);
   if (!/^\d+(\.\d{1,8})?$/.test(amount) || !(n > 0)) throw new Error("Enter an amount above zero (at most 8 decimal places).");
+  if (!isTsdIn(tokenIn)) return quoteFromToken(amount, coin, tokenIn.toLowerCase());
   const { bridgeSettings, tsdBridgeConfigured } = await import("@/lib/xchain/tsd-bridge.server");
   if (!tsdBridgeConfigured()) throw new Error("TSD Bridge isn't connected.");
   const st = await bridgeSettings();
@@ -50,12 +56,34 @@ export async function quoteWrappedBuy(amount: string, coin: WrappedNative = "TXC
   if (!best || best.amountOut <= 0n) throw new Error(`No Uniswap pool trades USDC → ${T.symbol} right now.`);
   const out = fromUnits(best.amountOut, T.decimals);
   return { amountIn: n, usdc: fromUnits(usdcUnits, 6), wrapped: out, out, venueName: best.venueName, bridgeFeeBps: st.redeemFeeBps,
-    gasUnits: wrappedBuyGasUnits(best.kind, best.path.length - 1) };
+    gasUnits: wrappedBuyGasUnits(best.kind, best.path.length - 1), symbolIn: "TSD", amountUsd: n as number | null };
+}
+
+/** Any Ethereum coin -> wrapped coin on a pool (or the wrapped coin itself) -> unwrap at 0%. */
+async function quoteFromToken(amount: string, coin: WrappedNative, tokenIn: string) {
+  const T = tokenOf(coin);
+  const n = Number(amount);
+  const { quoteRoutes, toUnits, fromUnits } = await import("@/lib/dex/quote.server");
+  const { dexCoinInfo } = await import("@/lib/dex/swap.server");
+  const { tokenMarket } = await import("@/lib/dex/market.server");
+  const info = await dexCoinInfo("ethereum", tokenIn);
+  if (!info) throw new Error("That address isn't a coin on Ethereum.");
+  const units = toUnits(amount, info.decimals);
+  const market = await tokenMarket("ethereum", tokenIn, { fresh: true }).catch(() => null);
+  const usd = market?.priceUsd != null ? n * market.priceUsd : null;
+  if (isWrappedIn(coin, tokenIn)) {
+    return { amountIn: n, usdc: 0, wrapped: n, out: n, venueName: `${T.symbol} bridge`, bridgeFeeBps: 0, gasUnits: (await import("./chain-rules")).WRAPPED_UNWRAP_GAS_UNITS, symbolIn: info.symbol, amountUsd: usd };
+  }
+  const best = (await quoteRoutes("ethereum", tokenIn, T.address, units))[0];
+  if (!best || best.amountOut <= 0n) throw new Error(`No Uniswap pool trades ${info.symbol} → ${T.symbol} right now.`);
+  const out = fromUnits(best.amountOut, T.decimals);
+  return { amountIn: n, usdc: 0, wrapped: out, out, venueName: best.venueName, bridgeFeeBps: 0,
+    gasUnits: wrappedBuyGasUnits(best.kind, best.path.length - 1), symbolIn: info.symbol, amountUsd: usd };
 }
 
 /* ---------------------------------- request ---------------------------------- */
 
-export type WrappedBuyRequest = { amount: string; shownOut: number; slippageBps: number; coin?: WrappedNative };
+export type WrappedBuyRequest = { amount: string; shownOut: number; slippageBps: number; coin?: WrappedNative; tokenIn?: string };
 
 export async function requestWrappedBuy(userId: string, tester: boolean, input: WrappedBuyRequest) {
   const { withPocketSpendLock } = await import("@/lib/set-asides.server");
@@ -77,13 +105,35 @@ async function requestUnlocked(userId: string, tester: boolean, input: WrappedBu
   if (prof?.telegram_verified !== true && !(await (await import("@/lib/approval-pin/method.server")).canApproveSends(userId))) throw new Error("Connect Telegram first: every swap waits for your Approve tap there.");
 
   const payout = link.addresses[C.pocket]!;
-  const q = await quoteWrappedBuy(input.amount, coin);
-  requireEthereumMinimum(true, q.amountIn);
+  const tokenIn = (input.tokenIn ?? TSD_IN).toLowerCase();
+  const q = await quoteWrappedBuy(input.amount, coin, tokenIn);
+  // Fresh server value of the INPUT coin; a missing price fails closed (src/lib/swap/AGENTS.md).
+  requireEthereumMinimum(true, q.amountUsd);
   if (!(q.out >= input.shownOut * 0.99)) throw new Error(`The price moved more than 1% since you looked (now about ${fmt(q.out)} ${coin}). Check the new quote and try again.`);
-  const { freeTsdFor } = await import("@/lib/xchain/tsd-route.server");
-  const free = await freeTsdFor(userId, link.addresses.TXC);
-  if (free == null) throw new Error("Couldn't read your TSD balance. Try again in a minute.");
-  if (free < q.amountIn) throw new Error(`Your trading pocket has ${fmt(free)} TSD free to swap.`);
+  let valueWei = 0n;
+  if (isTsdIn(tokenIn)) {
+    const { freeTsdFor } = await import("@/lib/xchain/tsd-route.server");
+    const free = await freeTsdFor(userId, link.addresses.TXC);
+    if (free == null) throw new Error("Couldn't read your TSD balance. Try again in a minute.");
+    if (free < q.amountIn) throw new Error(`Your trading pocket has ${fmt(free)} TSD free to swap.`);
+  } else {
+    const { dexBalanceOf: balOf, dexCoinInfo } = await import("@/lib/dex/swap.server");
+    const { toUnits } = await import("@/lib/dex/quote.server");
+    const info = await dexCoinInfo("ethereum", tokenIn);
+    if (!info) throw new Error("That address isn't a coin on Ethereum.");
+    const need = toUnits(input.amount, info.decimals);
+    const bal = await balOf("ethereum", tokenIn, link.addresses.EVM).catch(() => null);
+    if (bal == null) throw new Error("Couldn't read your Ethereum pocket. Try again in a minute.");
+    if (bal < need) throw new Error(`Your pocket holds less than ${fmt(q.amountIn)} ${q.symbolIn} on Ethereum.`);
+    const { legForEvmToken } = await import("@/lib/set-asides");
+    const held = legForEvmToken("ethereum", tokenIn === "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" ? null : tokenIn);
+    if (held) {
+      const { pocketSpendProblem } = await import("@/lib/set-asides.server");
+      const why = await pocketSpendProblem(userId, held, q.amountIn, { address: link.addresses.EVM, network: "ethereum" });
+      if (why) throw new Error(why);
+    }
+    if (tokenIn === "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee") valueWei = need;
+  }
   // Live reads only: budget the pool's approval/reset/swap AND the final bridge transfer.
   // This is a preflight, not an ETH reservation or a guarantee against later gas rises.
   const { dexBalanceOf, dexNetworkFees } = await import("@/lib/dex/swap.server");
@@ -92,25 +142,28 @@ async function requestUnlocked(userId: string, tester: boolean, input: WrappedBu
     dexBalanceOf("ethereum", "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", link.addresses.EVM),
   ]);
   if (!fees || eth == null) throw new Error("Couldn't check your ETH balance and Ethereum fees. Nothing was started; try again in a minute.");
-  const gasWhy = feeProblem("ethereum", { needWei: feeNeedWei("ethereum", q.gasUnits, fees.maxFeePerGas), haveWei: eth, valueWei: 0n });
+  const gasWhy = feeProblem("ethereum", { needWei: feeNeedWei("ethereum", q.gasUnits, fees.maxFeePerGas), haveWei: eth, valueWei });
   if (gasWhy) throw new Error(`${gasWhy} This includes the pool swap and the final ${C.wrapped} transfer to the bridge.`);
   const { assertSwapLaneFree } = await import("@/lib/swap/lanes.server");
-  const { wrappedChainLanes, TSD_PASSES } = await import("@/lib/swap/lanes");
-  await assertSwapLaneFree(userId, { kind: "wrapped_chain", lanes: wrappedChainLanes(coin), passes: TSD_PASSES });
+  const { wrappedChainLanes, TSD_PASSES, dexLanes } = await import("@/lib/swap/lanes");
+  const lanes = isTsdIn(tokenIn) ? wrappedChainLanes(coin) : [...new Set([...wrappedChainLanes(coin), ...dexLanes("ethereum", tokenIn, tokenOf(coin).address)])];
+  await assertSwapLaneFree(userId, { kind: "wrapped_chain", lanes, passes: isTsdIn(tokenIn) ? TSD_PASSES : [] });
 
   const min = agreedMinimum(input.shownOut, input.slippageBps);
   const { data: id, error } = await supabaseAdmin.rpc("reserve_wrapped_chain", {
     _row: { user_id: userId, link_id: link.id, direction: "buy", coin, pocket: link.addresses.EVM, txc_address: payout,
-      amount_in: q.amountIn, amount_usd: Math.round(q.amountIn * 100) / 100, shown_out: input.shownOut, min_out: min, slippage_bps: input.slippageBps } as never,
+      amount_in: q.amountIn, amount_usd: Math.round((q.amountUsd ?? 0) * 100) / 100, shown_out: input.shownOut, min_out: min, slippage_bps: input.slippageBps, token_in: tokenIn } as never,
   });
   if (error || !id) throw new Error(clean(error?.message ?? "Could not start this swap."));
   const chainId = id as string;
   try {
     const { requestSendApproval } = await import("@/lib/pocket-send/approvals.server");
     const ap = await requestSendApproval({
-      userId, linkId: link.id, purpose: "wrapped_chain", refId: chainId, leg: "wrapped_chain:buy", asset: "TSD", amount: q.amountIn,
-      from: link.addresses.TXC, to: payout,
-      what: `Swap ${fmt(q.amountIn)} TSD to about ${fmt(input.shownOut)} ${coin} (at least ${fmt(min)} ${C.wrapped} on Uniswap): TSD → ${C.wrapped} on Uniswap → ${coin} at 0% through the ${C.wrapped} bridge. Every step pays your own pocket.`,
+      userId, linkId: link.id, purpose: "wrapped_chain", refId: chainId, leg: "wrapped_chain:buy", asset: q.symbolIn, amount: q.amountIn,
+      from: isTsdIn(tokenIn) ? link.addresses.TXC : link.addresses.EVM, to: payout,
+      what: isWrappedIn(coin, tokenIn)
+        ? `Unwrap ${fmt(q.amountIn)} ${C.wrapped} to ${coin} at 0% through the ${C.wrapped} bridge, paid to your own ${coin} pocket.`
+        : `Swap ${fmt(q.amountIn)} ${q.symbolIn} to about ${fmt(input.shownOut)} ${coin} (at least ${fmt(min)} ${C.wrapped} on Uniswap): ${q.symbolIn} → ${C.wrapped} on Uniswap → ${coin} at 0% through the ${C.wrapped} bridge. Every step pays your own pocket.`,
       meta: { coin },
     });
     await supabaseAdmin.from("wrapped_chains").update({ approval_id: ap.id, updated_at: new Date().toISOString() }).eq("id", chainId);
@@ -163,7 +216,7 @@ async function step(r: Row): Promise<boolean> {
     const changed = patch.status !== undefined && patch.status !== status;
     if (changed && (patch.status === "kept_mid" || patch.status === "failed")) {
       const { alertSwapStopped } = await import("@/lib/swap/stop-alert.server");
-      void alertSwapStopped({ userId: r.user_id, id: r.id, what: `${fmt(Number(r.amount_in))} TSD → ${coin} (via ${W})`, was: status, now: String(patch.status), why: patch.error }).catch(() => undefined);
+      void alertSwapStopped({ userId: r.user_id, id: r.id, what: `${fmt(Number(r.amount_in))} ${inSymbol(r.token_in)} → ${coin} (via ${W})`, was: status, now: String(patch.status), why: patch.error }).catch(() => undefined);
     }
     return changed;
   };
@@ -185,6 +238,12 @@ async function step(r: Row): Promise<boolean> {
 
     case "approved": {
       if (r.leg1_id) return go(move("leg1"));
+      // Starting from the wrapped coin itself: no pool step, unwrap exactly the approved amount.
+      if (isWrappedIn(coin, r.token_in)) {
+        const units = amountToUnits(Number(r.amount_in).toFixed(8));
+        if (units == null || units <= 0n) return go(move("failed", { error: "Amount unreadable. Nothing was sent." }));
+        return go(move("wrapped", { wrapped_units: tokenUnitsFor(coin, units).toString() }));
+      }
       const { data: earlier } = await supabaseAdmin.from("dex_swaps").select("id").eq("user_id", r.user_id).eq("wrapped_chain_id", r.id).limit(1);
       if (earlier?.[0]) return go(move("leg1", { leg1_id: earlier[0].id }));
       if (!(await linkStillSame(r))) return go(move("failed", { error: "Your trading pocket was unlinked, so Seeds stopped this swap. Nothing was sent." }));
@@ -192,7 +251,7 @@ async function step(r: Row): Promise<boolean> {
         const { requestDexSwap } = await import("@/lib/dex/swap.server");
         const { isTesterUser } = await import("@/lib/ai/execute.server");
         const res = await requestDexSwap(r.user_id, await isTesterUser(r.user_id), {
-          network: "ethereum", tokenIn: TSD_DEX, tokenOut: T.address, amount: String(r.amount_in), shownOut: Number(r.shown_out), slippageBps: r.slippage_bps,
+          network: "ethereum", tokenIn: isTsdIn(r.token_in) ? TSD_DEX : r.token_in, tokenOut: T.address, amount: String(r.amount_in), shownOut: Number(r.shown_out), slippageBps: r.slippage_bps,
         }, { wrappedChainId: r.id });
         return go(move("leg1", { leg1_id: res.id }));
       } catch (e) {
@@ -215,6 +274,7 @@ async function step(r: Row): Promise<boolean> {
         return go(move("wrapped", { wrapped_units: got.toString() }));
       }
       if (d.status === "kept_usdc") return go(move("kept_mid", { error: `Step 1 stopped: ${d.error ?? "the pool price moved"}. Your USDC is in your Ethereum pocket.`.slice(0, 300) }));
+      if (d.status === "failed" && !isTsdIn(r.token_in)) return go(move("failed", { error: `Step 1 stopped: ${d.error ?? "failed"}. Your ${inSymbol(r.token_in)} stays in your Ethereum pocket.`.slice(0, 300) }));
       if (["failed", "declined", "expired", "cancelled"].includes(d.status)) return go(move("failed", { error: `Step 1 stopped: ${d.error ?? d.status}`.slice(0, 300) }));
       return go(minutesSince(r.step_at) > 60 && !r.error ? { error: "Step 1 is taking longer than usual; the team will check. Nothing is re-sent." } : {});
     }
@@ -278,7 +338,7 @@ async function step(r: Row): Promise<boolean> {
       if (o.status === "paid") {
         const out = amountToUnits(o.expectedOut);
         const got = out == null ? null : Number(out) / 1e8;
-        try { const { notifyUser } = await import("@/lib/telegram.server"); await notifyUser(r.user_id, "notify_settlement", `Swap done: ${fmt(Number(r.amount_in))} TSD → ${got != null ? fmt(got) : "your"} ${coin}, in your own ${coin} pocket.`); } catch { /* alert only */ }
+        try { const { notifyUser } = await import("@/lib/telegram.server"); await notifyUser(r.user_id, "notify_settlement", `Swap done: ${fmt(Number(r.amount_in))} ${inSymbol(r.token_in)} → ${got != null ? fmt(got) : "your"} ${coin}, in your own ${coin} pocket.`); } catch { /* alert only */ }
         return go(move("done", { amount_out: got, payout_txid: o.payoutTxid ?? null }));
       }
       if (o.status === "failed" || o.status === "refunded") {
@@ -321,14 +381,14 @@ export async function listWrappedChains(userId: string) {
   const { data: open } = await supabaseAdmin.from("wrapped_chains").select("id").eq("user_id", userId).not("status", "in", OPEN).limit(3);
   for (const r of open ?? []) await advanceWrappedChain(r.id).catch(() => undefined);
   const { data, error } = await supabaseAdmin.from("wrapped_chains")
-    .select("id, coin, status, amount_in, shown_out, amount_out, error, created_at, leg1_id, bridge_order_id, send_txid, payout_txid")
+    .select("id, coin, token_in, status, amount_in, shown_out, amount_out, error, created_at, leg1_id, bridge_order_id, send_txid, payout_txid")
     .eq("user_id", userId).order("created_at", { ascending: false }).limit(20);
   if (error) throw new Error(error.message);
   const legIds = (data ?? []).map((r) => r.leg1_id).filter(Boolean) as string[];
   const legs = legIds.length ? (await supabaseAdmin.from("dex_swaps").select("id, swap_txid").in("id", legIds)).data ?? [] : [];
   return (data ?? []).map((r) => ({
     id: r.id, status: r.status, coin: coinOf(r), label: wrappedChainLabel(r.status, coinOf(r)), terminal: isWrappedTerminal(r.status), error: r.error, created_at: r.created_at,
-    amount_in: Number(r.amount_in), shown_out: Number(r.shown_out), amount_out: r.amount_out == null ? null : Number(r.amount_out),
+    symbol_in: inSymbol(r.token_in), amount_in: Number(r.amount_in), shown_out: Number(r.shown_out), amount_out: r.amount_out == null ? null : Number(r.amount_out),
     poolTx: legs.find((l) => l.id === r.leg1_id)?.swap_txid ?? null, bridgeOrder: r.bridge_order_id, sendTx: r.send_txid, payoutTx: r.payout_txid,
   }));
 }
