@@ -129,9 +129,11 @@ function ClassPage() {
           <svg aria-hidden className="pointer-events-none absolute -top-24 -right-20 hidden h-80 w-80 lg:block" viewBox="0 0 320 320" fill="none">
             <path d="M 68 68 A 130 130 0 0 1 290 200" stroke="var(--action)" strokeWidth="2" strokeLinecap="round" />
           </svg>
-          <div className="relative"><RegistrationFlow cls={c} /><IgniteRecordings cls={c} /><ClassChat cls={c} /></div>
+          <div className="relative"><RegistrationFlow cls={c} /><IgniteRecordings cls={c} /></div>
         </aside>
       </div>
+
+      <div className="mx-auto max-w-7xl px-5 pb-12"><ClassChat cls={c} /></div>
 
       <section className="mx-auto max-w-7xl px-5 pb-16">
         <div className="border-t border-border pt-16">
