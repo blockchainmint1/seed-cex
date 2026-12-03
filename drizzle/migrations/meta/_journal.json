@@ -1058,6 +1058,13 @@
       "when": 1796267316069,
       "tag": "0150_admin_message_cap_20",
       "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1796313955114,
+      "tag": "0151_class_chat",
+      "breakpoints": true
     }
   ]
 }

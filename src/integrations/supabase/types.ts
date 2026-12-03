@@ -1001,6 +1001,118 @@ export type Database = {
         }
         Relationships: []
       }
+      class_chat_events: {
+        Row: {
+          action: string
+          actor_id: string
+          class_slug: string
+          created_at: string
+          id: string
+          message_id: string | null
+          target_user: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          class_slug: string
+          created_at?: string
+          id?: string
+          message_id?: string | null
+          target_user?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          class_slug?: string
+          created_at?: string
+          id?: string
+          message_id?: string | null
+          target_user?: string | null
+        }
+        Relationships: []
+      }
+      class_chat_messages: {
+        Row: {
+          body: string
+          class_slug: string
+          created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
+          id: string
+          is_admin: boolean
+          pinned: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          class_slug: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          id?: string
+          is_admin?: boolean
+          pinned?: boolean
+          user_id: string
+        }
+        Update: {
+          body?: string
+          class_slug?: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          id?: string
+          is_admin?: boolean
+          pinned?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
+      class_chat_mutes: {
+        Row: {
+          class_slug: string
+          created_at: string
+          muted_by: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_slug: string
+          created_at?: string
+          muted_by: string
+          user_id: string
+        }
+        Update: {
+          class_slug?: string
+          created_at?: string
+          muted_by?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      class_chat_rooms: {
+        Row: {
+          admins_only: boolean
+          class_slug: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          admins_only?: boolean
+          class_slug: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          admins_only?: boolean
+          class_slug?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       class_meetings: {
         Row: {
           class_slug: string
@@ -6762,6 +6874,15 @@ export type Database = {
       monero_take_lease: {
         Args: { _holder: string; _seconds: number }
         Returns: boolean
+      }
+      post_class_chat_message: {
+        Args: {
+          _body: string
+          _is_admin: boolean
+          _slug: string
+          _user: string
+        }
+        Returns: string
       }
       prepare_txc_gift: {
         Args: {
