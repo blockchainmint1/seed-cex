@@ -65,3 +65,32 @@ describe.skipIf(!process.env['PGHOST'])("browser roles cannot write server-owned
     expect(text.trim()).toBe("0");
   });
 });
+
+describe.skipIf(!process.env['PGHOST'])("internal issue-note privacy (AI1)", () => {
+  async function query(sql: string): Promise<string> {
+    const proc = Bun.spawn(["psql", "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", sql], { stdout: "pipe", stderr: "pipe" });
+    const text = await new Response(proc.stdout).text();
+    expect(await proc.exited).toBe(0);
+    return text.trim();
+  }
+
+  test("members cannot read admin_issue_note, including alongside other permissive policies", async () => {
+    const policy = await query("select permissive || '|' || roles::text || '|' || cmd || '|' || qual from pg_policies where schemaname='public' and tablename='trade_events' and policyname='trade_events_hide_internal_notes'");
+    expect(policy).toBe("RESTRICTIVE|{authenticated}|SELECT|(event <> 'admin_issue_note'::text)");
+    const expression = await query("select qual from pg_policies where schemaname='public' and tablename='trade_events' and policyname='trade_events_hide_internal_notes'");
+    expect(await query(`select (${expression}) from (values ('admin_issue_note'::text)) as trade_events(event)`)).toBe("f");
+  }, 30_000);
+
+  test("normal trade events retain the participant rule and protected admin reads retain access", async () => {
+    const expression = await query("select qual from pg_policies where schemaname='public' and tablename='trade_events' and policyname='trade_events_hide_internal_notes'");
+    expect(expression).toBe("(event <> 'admin_issue_note'::text)");
+    expect(await query(`select (${expression}) from (values ('settle_started'::text), ('settle_failed'::text)) as trade_events(event)`)).toBe("t\nt");
+    const participant = await query("select roles::text || '|' || permissive || '|' || qual from pg_policies where schemaname='public' and tablename='trade_events' and policyname='trade_events_participant_read'");
+    expect(participant).toContain("{authenticated}|PERMISSIVE|");
+    expect(participant).toContain("t.maker_id = auth.uid()");
+    expect(participant).toContain("t.taker_id = auth.uid()");
+    expect(participant).toContain("r.role = 'arbitrator'::app_role");
+    expect(await query("select has_table_privilege('service_role', 'public.trade_events', 'SELECT') and rolbypassrls from pg_roles where rolname='service_role'")).toBe("t");
+    expect(await query("select relrowsecurity from pg_class where oid='public.trade_events'::regclass")).toBe("t");
+  }, 30_000);
+});
