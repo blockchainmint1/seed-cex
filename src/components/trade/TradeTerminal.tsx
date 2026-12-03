@@ -28,6 +28,7 @@ import {
   DEFAULT_MARKET_SLIPPAGE_PCT,
   MARKET_SLIPPAGE_OPTIONS,
   estimateMarketFill,
+  baseForQuote,
   marketOrderNotes,
   withoutOwnOrders,
 } from "@/lib/market-order";
@@ -159,6 +160,9 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [price, setPrice] = useState("");
   const [amount, setAmount] = useState("");
+  // Type the order as base ("how many TXC") or quote ("how much TSD"); the order itself is always base.
+  const [inQuote, setInQuote] = useState(false);
+  const [quoteText, setQuoteText] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<string | null>(null);
   const [waitingFor, setWaitingFor] = useState<{ id: string; side: "buy" | "sell" } | null>(null);
@@ -195,6 +199,7 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
       );
       setWaitingFor({ id: res.requestId, side: res.side });
       setAmount("");
+      setQuoteText("");
     },
     onError: (e) => {
       setReceipt(null);
@@ -311,6 +316,17 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
     const a = Number(amount);
     return estimateMarketFill(side, withoutOwnOrders(levels, own), Number.isFinite(a) ? a : 0, slippagePct);
   }, [side, book.data, myOrders.data, amount, slippagePct, PAIR]);
+  // In "TSD" mode the base amount follows the typed TSD (limit price, or a walk of the book for market).
+  useEffect(() => {
+    if (!inQuote) return;
+    const q = Number(quoteText);
+    const own = (myOrders.data ?? [])
+      .filter((o) => o.pair === PAIR && o.side === (side === "buy" ? "sell" : "buy") && (o.status === "open" || o.status === "partial"))
+      .map((o) => ({ price: Number(o.price), remaining: Number(o.amount) - Number(o.filled) }));
+    const levels = withoutOwnOrders(((side === "buy" ? book.data?.asks : book.data?.bids) ?? []), own);
+    const b = baseForQuote(orderType, side, q, { price: Number(price), levels, slippagePct });
+    setAmount(b > 0 ? String(b) : "");
+  }, [inQuote, quoteText, orderType, side, price, book.data, myOrders.data, slippagePct, PAIR]);
   const marketCheck = useMemo(
     () =>
       marketOrderNotes(marketEstimate, {
@@ -735,7 +751,7 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
                       <span className="text-foreground">{f.available == null ? "—" : `${fmtAmount(f.available, 4)} ${sym}`}</span>
                       {f.setAside > 1e-8 ? <span className="block">+ {fmtAmount(f.setAside, 4)} {sym} in orders &amp; trades</span> : null}
                       {maxBase != null && maxBase > 0 ? (
-                        <button type="button" onClick={() => setAmount(String(Math.floor(maxBase * 1000) / 1000))} className="block w-full text-right text-primary hover:underline">
+                        <button type="button" onClick={() => { setInQuote(false); setAmount(String(Math.floor(maxBase * 1000) / 1000)); }} className="block w-full text-right text-primary hover:underline">
                           {side === "buy" ? "Buy" : "Sell"} up to {fmtAmount(Math.floor(maxBase * 1000) / 1000, 3)} {pair.base} · use max
                         </button>
                       ) : null}
@@ -744,21 +760,45 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
                 );
               })() : null}
 
-              <label
-                htmlFor="ticket-amount"
-                className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase"
-              >
-                Amount ({pair.base})
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="ticket-amount"
+                  className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase"
+                >
+                  {inQuote ? `${side === "buy" ? "Spend" : "Receive"} (${pair.quote})` : `Amount (${pair.base})`}
+                </label>
+                <span className="flex overflow-hidden rounded border border-border font-mono text-[10px]" role="group" aria-label="Enter amount in">
+                  {[false, true].map((q) => (
+                    <button key={String(q)} type="button" aria-pressed={inQuote === q}
+                      onClick={() => {
+                        if (q === inQuote) return;
+                        if (q) setQuoteText(notional > 0 ? String(Math.floor((orderType === "limit" ? notional : marketEstimate.total) * 100) / 100) : "");
+                        setInQuote(q);
+                      }}
+                      className={`px-2 py-0.5 ${inQuote === q ? "bg-primary/20 text-primary" : "text-muted-foreground hover:text-foreground"}`}>
+                      {q ? pair.quote : pair.base}
+                    </button>
+                  ))}
+                </span>
+              </div>
+              {inQuote && orderType === "limit" && !(Number(price) > 0) ? (
+                <p className="mt-1 font-mono text-[10px] text-warn">Set a price first to turn {pair.quote} into {pair.base}.</p>
+              ) : null}
               <input
                 id="ticket-amount"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                value={inQuote ? quoteText : amount}
+                onChange={(e) => (inQuote ? setQuoteText(e.target.value) : setAmount(e.target.value))}
                 inputMode="decimal"
                 maxLength={20}
                 className="mt-1 mb-3 w-full rounded-sm border border-input bg-background px-3 py-2 num text-sm outline-none focus:border-primary"
               />
 
+              {inQuote ? (
+                <p className="-mt-2 mb-2 flex justify-between font-mono text-[11px] text-muted-foreground">
+                  <span>{side === "buy" ? "You buy" : "You sell"}</span>
+                  <span className="tabular-nums text-foreground">{amount ? `${fmtAmount(Number(amount), 8)} ${pair.base}` : "—"}</span>
+                </p>
+              ) : null}
               {orderType === "limit" ? (
                 <p className="mb-4 flex justify-between font-mono text-[11px] text-muted-foreground">
                   <span>Notional</span>

@@ -88,3 +88,14 @@ test("a market order ends filled or cancelled, never open", () => {
   expect(marketFinalStatus(100, 40)).toBe("cancelled");
   expect(marketFinalStatus(100, 0)).toBe("cancelled");
 });
+
+import { baseForQuote } from "./market-order";
+test("spend-in-TSD: limit divides by price, market never costs more than typed", () => {
+  expect(baseForQuote("limit", "buy", 100, { price: 0.08 })).toBe(1250);
+  const asks = [{ price: 0.08, amount: 500, total: 500 }, { price: 0.081, amount: 1000, total: 1500 }];
+  const base = baseForQuote("market", "buy", 100, { levels: asks, slippagePct: 5 });
+  // 500 at 0.08 = 40 TSD, then 60 TSD / 0.081 ≈ 740.74 more
+  expect(base).toBeCloseTo(1240.7407, 3);
+  expect(estimateMarketFill("buy", asks, base, 5).total).toBeLessThanOrEqual(100);
+  expect(baseForQuote("limit", "buy", 100, { price: 0 })).toBe(0);
+});

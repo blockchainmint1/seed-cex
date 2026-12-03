@@ -184,3 +184,38 @@ export function marketOrderNotes(
 export function marketFinalStatus(requested: number, filled: number): "filled" | "cancelled" {
   return filled >= requested - EPS ? "filled" : "cancelled";
 }
+
+/**
+ * "Spend this much quote" → how much base to order, rounded down to 8 decimals (pure, tested).
+ * Limit: quote / price. Market buy: walks the asks within the price protection, so the
+ * estimated cost never exceeds what the member typed. Market sell: base whose estimated
+ * proceeds reach the typed amount (best bids first). The order itself is still in base.
+ */
+export function baseForQuote(
+  orderType: "limit" | "market",
+  side: Side,
+  quote: number,
+  opts: { price?: number; levels?: BookLevel[]; slippagePct?: number },
+): number {
+  if (!Number.isFinite(quote) || quote <= 0) return 0;
+  const floor8 = (n: number) => Math.floor(n * 1e8 + 1e-6) / 1e8;
+  if (orderType === "limit") {
+    const p = opts.price ?? 0;
+    return p > 0 ? floor8(quote / p) : 0;
+  }
+  const sorted = sortBestFirst(side, opts.levels ?? []);
+  const best = sorted[0]?.price;
+  if (best == null) return 0;
+  const limit = protectionPrice(side, best, opts.slippagePct ?? DEFAULT_MARKET_SLIPPAGE_PCT);
+  let left = quote;
+  let base = 0;
+  for (const l of sorted) {
+    if (left <= EPS) break;
+    const crosses = side === "buy" ? l.price <= limit + EPS : l.price >= limit - EPS;
+    if (!crosses) break;
+    const take = Math.min(l.amount, left / l.price);
+    base += take;
+    left -= take * l.price;
+  }
+  return floor8(base);
+}
