@@ -22,6 +22,7 @@ import { useSession } from "@/hooks/use-session";
 import { getPair, PAIRS, type PairId } from "@/lib/chains";
 import { fmtAgo, fmtAmount, fmtPrice, fmtTime } from "@/lib/format";
 import { MarketOrderConfirm } from "@/components/trade/MarketOrderConfirm";
+import { Button } from "@/components/ui/button";
 import { ThorChartPanel } from "@/components/markets/ThorChartPanel";
 import { WrappedPriceCard } from "@/components/trade/WrappedPriceCard";
 import { thorMarketForBookBase } from "@/lib/markets/thor-markets";
@@ -719,9 +720,10 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
                   </p>
                   <div className="mt-1 mb-1 flex gap-1.5">
                     {MARKET_SLIPPAGE_OPTIONS.map((o) => (
-                      <button
+                      <Button
                         key={o}
                         type="button"
+                        variant="outline"
                         aria-pressed={slippagePct === o}
                         onClick={() => setSlippagePct(o)}
                         className={`flex-1 rounded-sm border px-2 py-1 font-mono text-[11px] ${
@@ -730,12 +732,12 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
                             : "border-border text-muted-foreground hover:text-foreground"
                         }`}
                       >
-                        {o}%
-                      </button>
+                        {o === 0 ? "Off" : `${o}%`}
+                      </Button>
                     ))}
                   </div>
                   <p className="mb-3 text-[11px] leading-relaxed text-muted-foreground">
-                    The most the price may move from the best {side === "buy" ? "ask" : "bid"} before Seeds stops filling.
+                    {slippagePct === 0 ? "No percentage limit: you may pay much more or receive much less than the best price. Your approval still fixes the worst price and maximum spend." : `The most the price may move from the best ${side === "buy" ? "ask" : "bid"} before Seeds stops filling.`}
                   </p>
                 </>
               )}

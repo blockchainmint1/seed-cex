@@ -22,7 +22,7 @@ const placeOrderInput = (input: unknown) =>
         side: z.enum(["buy", "sell"]),
         amount: amountSchema,
         // Price protection in percent; the server caps it (market-order.ts).
-        slippagePct: z.number().positive().max(MAX_MARKET_SLIPPAGE_PCT).optional(),
+        slippagePct: z.union([z.literal(0), z.number().positive().max(MAX_MARKET_SLIPPAGE_PCT)]).optional(),
       }),
     ])
     .parse(

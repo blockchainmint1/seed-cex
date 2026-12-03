@@ -9,7 +9,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getLeg, getPair, type LegId } from "@/lib/chains";
-import { clampSlippagePct, marketFinalStatus, protectionPrice } from "@/lib/market-order";
+import { clampSlippagePct, marketFinalStatus, marketOrderPrice } from "@/lib/market-order";
 
 type Side = "buy" | "sell";
 type Leg = LegId;
@@ -96,7 +96,7 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
       );
     }
     // The protection the member approved in Telegram wins; it is never recomputed after the tap.
-    price = opts.marketPrice ?? protectionPrice(input.side, best, clampSlippagePct(input.slippagePct));
+    price = opts.marketPrice ?? marketOrderPrice(input.side, candidates.map((o) => ({ price: Number(o.price), amount: Number(o.amount) - Number(o.filled) })), input.amount, clampSlippagePct(input.slippagePct));
     candidates = candidates.filter((o) =>
       input.side === "buy" ? Number(o.price) <= price + 1e-12 : Number(o.price) >= price - 1e-12,
     );

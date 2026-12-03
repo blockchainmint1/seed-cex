@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   clampSlippagePct,
+  DEFAULT_MARKET_SLIPPAGE_PCT,
+  marketOrderPrice,
   estimateMarketFill,
   marketFinalStatus,
   marketOrderNotes,
@@ -19,6 +21,31 @@ const bids = [
 ];
 
 describe("price protection", () => {
+  test("2% stays the default; only explicit zero selects Off", () => {
+    expect(DEFAULT_MARKET_SLIPPAGE_PCT).toBe(2);
+    expect(clampSlippagePct(0)).toBe(0);
+    expect(clampSlippagePct(undefined)).toBe(2);
+    expect(clampSlippagePct(null)).toBe(2);
+  });
+  test("Off buys beyond 10% without granting an infinite price or spend", () => {
+    const e = estimateMarketFill("buy", asks, 1600, 0);
+    expect(e.filled).toBe(1600);
+    expect(e.total).toBe(82);
+    expect(e.limitPrice).toBe(0.06);
+    expect(marketOrderPrice("buy", asks, 1600, 0)).toBe(0.06);
+    expect(marketOrderPrice("buy", asks, 400, 0)).toBe(0.05);
+    expect(estimateMarketFill("buy", asks, 1600, 10).filled).toBe(1500);
+  });
+  test("Off sells beyond 10% and still cancels unavailable size", () => {
+    const book = [{ price: 10, amount: 2 }, { price: 1, amount: 3 }];
+    const e = estimateMarketFill("sell", book, 6, 0);
+    expect(e.filled).toBe(5);
+    expect(e.total).toBe(23);
+    expect(e.unfilled).toBe(1);
+    expect(e.limitPrice).toBe(1);
+    expect(marketFinalStatus(6, e.filled)).toBe("cancelled");
+    expect(() => marketOrderPrice("buy", [], 100, 0)).toThrow();
+  });
   test("buy may pay up to 2% over the best price by default", () => {
     expect(protectionPrice("buy", 0.05, 2)).toBe(0.051);
   });
@@ -90,6 +117,11 @@ test("a market order ends filled or cancelled, never open", () => {
 });
 
 import { baseForQuote } from "./market-order";
+test("Off quote-budget conversion still does not exceed the typed TSD amount", () => {
+  const base = baseForQuote("market", "buy", 82, { levels: asks, slippagePct: 0 });
+  expect(base).toBe(1600);
+  expect(estimateMarketFill("buy", asks, base, 0).total).toBe(82);
+});
 test("spend-in-TSD: limit divides by price, market never costs more than typed", () => {
   expect(baseForQuote("limit", "buy", 100, { price: 0.08 })).toBe(1250);
   const asks = [{ price: 0.08, amount: 500, total: 500 }, { price: 0.081, amount: 1000, total: 1500 }];

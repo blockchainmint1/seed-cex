@@ -8,6 +8,13 @@ const approval: OrderApprovalView = {
 const fill = { userId: "u1", linkId: "l1", fromAddress: "Taddr", leg: "tsd", amount: 5, price: 0.1, side: "buy" as const, nowMs: 1_000, alreadyCommitted: 0 };
 
 describe("order approval", () => {
+  test("Off's book-derived price still enforces approved spend and rejects a worse fill", () => {
+    const a = { ...approval, cap: 96, limitPrice: 0.06 };
+    expect(orderApprovalCap("buy", 1600, 0.06)).toBe(96);
+    expect(fillFromOrderProblem(a, { ...fill, price: 0.06, amount: 96 })).toBeNull();
+    expect(fillFromOrderProblem(a, { ...fill, price: 0.061 })).not.toBeNull();
+    expect(fillFromOrderProblem(a, { ...fill, price: 0.06, amount: 96.01 })).not.toBeNull();
+  });
   test("a sell approves its size; a buy approves size x price", () => {
     expect(orderApprovalCap("sell", 150, 0.1)).toBe(150);
     expect(orderApprovalCap("buy", 150, 0.1)).toBeCloseTo(15, 10);

@@ -97,8 +97,8 @@ export function MarketOrderConfirm({
               <li className="flex gap-2">
                 <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
                 <span>
-                  Prices can move in the moment between now and when your order lands. Your price
-                  protection is {slippagePct}%: Seeds won't {buying ? "pay more" : "accept less"} than{" "}
+                  {slippagePct === 0 ? "Price protection is OFF. There is no percentage limit: you may pay much more or receive much less than the best price. " : `Prices can move before your order lands. Your price protection is ${slippagePct}%. `}
+                  Your approval still fixes the worst price shown: Seeds won't {buying ? "pay more" : "accept less"} than{" "}
                   {estimate.limitPrice != null ? px(estimate.limitPrice) : "—"} {quote} per {base}. Anything
                   that can't fill at that price or better is cancelled. Nothing is left waiting on the book.
                 </span>

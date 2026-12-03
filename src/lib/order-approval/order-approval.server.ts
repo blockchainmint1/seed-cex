@@ -39,17 +39,18 @@ export async function requestOrder(userId: string, pair: string, input: PlaceOrd
   let price: number;
   if (isMarket) {
     // The worst price the member approves: today's best price plus their protection. Fixed at the tap.
-    const { clampSlippagePct, protectionPrice } = await import("@/lib/market-order");
+    const { clampSlippagePct, marketOrderPrice } = await import("@/lib/market-order");
     const opposite = input.side === "buy" ? "sell" : "buy";
-    const { data: best } = await supabaseAdmin.from("orders").select("price").eq("pair", pair).eq("side", opposite)
+    const { data: levels, error: bookError } = await supabaseAdmin.from("orders").select("price, amount, filled").eq("pair", pair).eq("side", opposite)
       .in("status", ["open", "partial"]).neq("user_id", userId)
-      .order("price", { ascending: input.side === "buy" }).limit(1).maybeSingle();
-    if (!best) {
+      .order("price", { ascending: input.side === "buy" }).order("created_at", { ascending: true }).limit(25);
+    if (bookError) throw new Error("Couldn't read the order book. Try again before placing this order.");
+    if (!levels?.length) {
       throw new Error(input.side === "buy"
         ? "Nobody is selling right now, so a market buy can't fill. Try a limit order instead."
         : "Nobody is buying right now, so a market sell can't fill. Try a limit order instead.");
     }
-    price = protectionPrice(input.side, Number(best.price), clampSlippagePct(input.slippagePct));
+    price = marketOrderPrice(input.side, levels.map((o) => ({ price: Number(o.price), amount: Number(o.amount) - Number(o.filled) })), input.amount, clampSlippagePct(input.slippagePct));
   } else {
     price = input.price;
   }
@@ -79,7 +80,7 @@ export async function requestOrder(userId: string, pair: string, input: PlaceOrd
     const refLine = ref?.reference ? `${ref.reference.source === "outside" ? "market price" : "Seeds price"} ${num(ref.reference.price)}` : "no outside price to compare — check this price yourself";
     const tap = orderTapText({
       side: input.side, orderType: isMarket ? "market" : "limit", amount: input.amount, price, baseSymbol, quoteSymbol,
-      pair: `${baseSymbol}/${quoteSymbol}`, reference: refLine, warning: terms.warning,
+      pair: `${baseSymbol}/${quoteSymbol}`, reference: refLine, warning: [isMarket && input.slippagePct === 0 ? "Price protection is OFF: there is no percentage limit. This approval still fixes the worst price and maximum amount shown above." : null, terms.warning].filter(Boolean).join(" ") || null,
     });
     const line = `${input.side === "buy" ? "Buy" : "Sell"} ${num(input.amount)} ${baseSymbol} ${isMarket ? "at market (limit" : "at"} ${num(price)} ${quoteSymbol}${isMarket ? ")" : ""} · ${baseSymbol}/${quoteSymbol}`;
     const { requestSendApproval } = await import("@/lib/pocket-send/approvals.server");

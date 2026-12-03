@@ -294,8 +294,8 @@ export function validateMarketOrder(pair: PairDef, qty: number, maxSlippagePct: 
   if (!Number.isFinite(qty) || qty <= 0) return "Invalid quantity";
   if (qty < Number(f.minQty)) return `Quantity below LOT_SIZE minQty ${f.minQty}`;
   if (qty > Number(f.maxQty)) return `Quantity above LOT_SIZE maxQty ${f.maxQty}`;
-  if (maxSlippagePct != null && (!Number.isFinite(maxSlippagePct) || maxSlippagePct <= 0 || maxSlippagePct > MAX_MARKET_SLIPPAGE_PCT)) {
-    return `maxSlippagePct must be above 0 and at most ${MAX_MARKET_SLIPPAGE_PCT}`;
+  if (maxSlippagePct != null && (!Number.isFinite(maxSlippagePct) || maxSlippagePct < 0 || maxSlippagePct > MAX_MARKET_SLIPPAGE_PCT)) {
+    return `maxSlippagePct must be 0 (Off) or above 0 and at most ${MAX_MARKET_SLIPPAGE_PCT}`;
   }
   return null;
 }

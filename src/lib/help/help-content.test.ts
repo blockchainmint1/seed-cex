@@ -96,7 +96,7 @@ describe("help facts match Seeds' own rules", () => {
 
   test("market-order protection choices match the order ticket", () => {
     const t = text("limit-market-orders");
-    for (const o of MARKET_SLIPPAGE_OPTIONS) expect(t).toContain(`**${o}%**`);
+    for (const o of MARKET_SLIPPAGE_OPTIONS.filter((value) => value > 0)) expect(t).toContain(`**${o}%**`);
     expect(t).toContain(`**${DEFAULT_MARKET_SLIPPAGE_PCT}%** (default)`);
   });
 });

@@ -1,3 +1,8 @@
+## Market-order price protection Off (Bobby, Dec 3)
+- [x] Add Off to the Trade market-order ticket with 2% default, explicit warning and server-supported finite book-derived approval terms; preserve funding, fees and one-tap rules. Help guide updated; swaps unchanged.
+- [x] Verify buy/sell, quote-budget conversion, approval caps and signed-in desktop/phone confirmation controls; no real order placed or coins moved. Auditor handoff prepared.
+- [ ] Independent audit, funded Off-order execution and publication (blocked: auditor review and owner-approved funded test).
+
 ## Across Ethereum ↔ Base connection (Bobby, Dec 3)
 - [x] Prepare current Across v1 capability discovery and read-only quote integration in the existing Swap form; preserve existing route choices. No send/start function added.
 - [x] Verify missing-access errors and retry on desktop/phone, response validation and Ethereum minimum tests (48 focused tests pass); auditor handoff prepared. No authenticated Across quote or funded execution verified.

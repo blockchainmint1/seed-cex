@@ -9,7 +9,9 @@
 export type Side = "buy" | "sell";
 
 /** Price-protection choices on the ticket, in percent. */
-export const MARKET_SLIPPAGE_OPTIONS = [1, 2, 5] as const;
+export const MARKET_SLIPPAGE_OPTIONS = [1, 2, 5, 0] as const;
+/** Explicit numeric zero means Off; omitted/invalid input still defaults to 2%. */
+export const MARKET_PROTECTION_OFF = 0;
 export const DEFAULT_MARKET_SLIPPAGE_PCT = 2;
 /** Hard ceiling the server accepts (API callers included). */
 export const MAX_MARKET_SLIPPAGE_PCT = 10;
@@ -22,6 +24,7 @@ const EPS = 1e-8;
 const round8 = (n: number) => Math.round(n * 1e8) / 1e8;
 
 export function clampSlippagePct(pct: unknown): number {
+  if (pct === MARKET_PROTECTION_OFF) return MARKET_PROTECTION_OFF;
   const n = typeof pct === "number" ? pct : Number(pct);
   if (!Number.isFinite(n) || n <= 0) return DEFAULT_MARKET_SLIPPAGE_PCT;
   return Math.min(MAX_MARKET_SLIPPAGE_PCT, Math.max(0.1, n));
@@ -33,6 +36,7 @@ export function clampSlippagePct(pct: unknown): number {
  */
 export function protectionPrice(side: Side, bestPrice: number, slippagePct: number): number {
   if (!Number.isFinite(bestPrice) || bestPrice <= 0) throw new Error("No best price");
+  if (slippagePct === MARKET_PROTECTION_OFF) throw new Error("Protection Off requires live book prices, not an unlimited approval.");
   const s = clampSlippagePct(slippagePct) / 100;
   if (side === "buy") return Math.max(bestPrice, Math.floor(bestPrice * (1 + s) * 1e8) / 1e8);
   return Math.min(bestPrice, Math.max(1e-8, Math.ceil(bestPrice * (1 - s) * 1e8) / 1e8));
@@ -77,17 +81,18 @@ export function estimateMarketFill(
 ): MarketEstimate {
   const sorted = sortBestFirst(side, levels);
   const best = sorted[0]?.price ?? null;
-  const limit = best != null ? protectionPrice(side, best, slippagePct) : null;
+  const off = slippagePct === MARKET_PROTECTION_OFF;
+  const limit = best != null ? (off ? null : protectionPrice(side, best, slippagePct)) : null;
   let remaining = Number.isFinite(amount) && amount > 0 ? amount : 0;
   const requested = remaining;
   let total = 0;
   let worst: number | null = null;
   let used = 0;
 
-  if (limit != null) {
+  if (best != null) {
     for (const l of sorted) {
       if (remaining <= EPS) break;
-      const crosses = side === "buy" ? l.price <= limit + EPS : l.price >= limit - EPS;
+      const crosses = off || (limit != null && (side === "buy" ? l.price <= limit + EPS : l.price >= limit - EPS));
       if (!crosses) break;
       const take = Math.min(remaining, l.amount);
       total += take * l.price;
@@ -109,10 +114,17 @@ export function estimateMarketFill(
     avgPrice: avg,
     bestPrice: best,
     worstPrice: worst,
-    limitPrice: limit,
+    limitPrice: off ? worst : limit,
     avgMovePct: move,
     levelsUsed: used,
   };
+}
+
+/** Off removes the percentage band, not the fixed finite price/cap the owner approves. */
+export function marketOrderPrice(side: Side, levels: BookLevel[], amount: number, slippagePct: number = DEFAULT_MARKET_SLIPPAGE_PCT): number {
+  const estimate = estimateMarketFill(side, levels, amount, clampSlippagePct(slippagePct));
+  if (estimate.limitPrice == null || !Number.isFinite(estimate.limitPrice) || estimate.limitPrice <= 0) throw new Error("No available market price.");
+  return estimate.limitPrice;
 }
 
 /** Take the member's own resting orders out of the book (they never self-trade). */
@@ -206,12 +218,13 @@ export function baseForQuote(
   const sorted = sortBestFirst(side, opts.levels ?? []);
   const best = sorted[0]?.price;
   if (best == null) return 0;
-  const limit = protectionPrice(side, best, opts.slippagePct ?? DEFAULT_MARKET_SLIPPAGE_PCT);
+  const off = opts.slippagePct === MARKET_PROTECTION_OFF;
+  const limit = off ? null : protectionPrice(side, best, opts.slippagePct ?? DEFAULT_MARKET_SLIPPAGE_PCT);
   let left = quote;
   let base = 0;
   for (const l of sorted) {
     if (left <= EPS) break;
-    const crosses = side === "buy" ? l.price <= limit + EPS : l.price >= limit - EPS;
+    const crosses = off || (limit != null && (side === "buy" ? l.price <= limit + EPS : l.price >= limit - EPS));
     if (!crosses) break;
     const take = Math.min(l.amount, left / l.price);
     base += take;
