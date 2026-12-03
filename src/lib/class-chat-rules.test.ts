@@ -41,3 +41,18 @@ describe("class chat on Telegram", () => {
     expect(chatKind(false, true)).toBe("student");
   });
 });
+
+import { chatDisplayName, looksLikeStaffName } from "./class-chat-rules";
+describe("fake staff names", () => {
+  test("staff-looking student names show as Student", () => {
+    for (const n of ["Seeds Team ✅", "S e e d s", "5EED5 support", "Admin", "Mod Jim", "s\u200Beeds"]) expect(chatDisplayName(n, false)).toBe("Student");
+  });
+  test("normal names pass, and the real team keeps its name", () => {
+    expect(chatDisplayName("Jennifer", false)).toBe("Jennifer");
+    expect(chatDisplayName("Edmond", false)).toBe("Edmond");
+    expect(chatDisplayName("Bobby", true)).toBe("Bobby");
+    expect(looksLikeStaffName("Matt Sistrunk")).toBe(false);
+    expect(looksLikeStaffName("TeamLakeman")).toBe(false);
+    expect(looksLikeStaffName("Jeff Seed")).toBe(false);
+  });
+});

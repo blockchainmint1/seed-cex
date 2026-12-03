@@ -21,7 +21,16 @@ export function ClassChat({ cls }: { cls: PublicClass }) {
   const moderate = useServerFn(moderateClassChat);
   const savePrefs = useServerFn(setClassChatPrefs);
   const key = ["class-chat", user?.id, cls.id];
-  const chat = useQuery({ queryKey: key, queryFn: () => fetchChat({ data: { classId: cls.id } }), enabled: !!user, refetchInterval: (q) => (q.state.status === "error" ? false : 5000), retry: false });
+  type Full = Extract<Awaited<ReturnType<typeof fetchChat>>, { unchanged: false }>;
+  const chat = useQuery({
+    queryKey: key,
+    queryFn: async (): Promise<Full> => {
+      const prev = qc.getQueryData<Full>(key);
+      const r = await fetchChat({ data: { classId: cls.id, ...(prev ? { since: prev.version } : {}) } });
+      return r.unchanged && prev ? prev : (r as Full);
+    },
+    enabled: !!user, refetchInterval: (q) => (q.state.status === "error" ? false : 10_000), retry: false,
+  });
   const [text, setText] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -34,7 +43,10 @@ export function ClassChat({ cls }: { cls: PublicClass }) {
     onError: () => setErr("Couldn't send. Try again."),
   });
   const mod = useMutation({
-    mutationFn: (v: { action: "remove" | "pin" | "unpin" | "mute" | "unmute" | "admins_only_on" | "admins_only_off"; messageId?: string; userId?: string }) => moderate({ data: { classId: cls.id, ...v } }),
+    mutationFn: (v: { action: "remove" | "pin" | "unpin" | "mute" | "unmute" | "admins_only_on" | "admins_only_off"; messageId?: string; userId?: string }) => {
+      const note = (window.prompt("Optional reason for the record (leave blank to skip):") ?? "").trim().slice(0, 200);
+      return moderate({ data: { classId: cls.id, ...v, ...(note ? { note } : {}) } });
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
     onError: (e) => setErr(e instanceof Error ? e.message : "Couldn't do that."),
   });
@@ -95,7 +107,7 @@ export function ClassChat({ cls }: { cls: PublicClass }) {
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (text.trim()) post.mutate(text); } }} />
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-            <p className="min-w-0 text-xs text-muted-foreground">Only your class and the Seeds team can see this. The Seeds team will never ask you to send coins or share your recovery phrase.</p>
+            <p className="min-w-0 text-xs text-muted-foreground">Only your class and the Seeds team can see this. Messages are kept on record, even ones that are removed. The Seeds team will never ask you to send coins or share your recovery phrase.</p>
             <Button type="submit" disabled={post.isPending || !text.trim()}>Send</Button>
           </div>
         </form>

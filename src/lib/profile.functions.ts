@@ -79,6 +79,14 @@ export const updateMyProfile = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<Profile> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: before } = await supabaseAdmin.from("profiles").select(COLS).eq("id", context.userId).maybeSingle();
+    // Audit CC1: members can't pick a name that reads as Seeds staff (admins may).
+    if (data.display_name && data.display_name !== before?.display_name) {
+      const { looksLikeStaffName } = await import("./class-chat-rules");
+      if (looksLikeStaffName(data.display_name)) {
+        const { hasAdminRole } = await import("./admin-guard");
+        if (!(await hasAdminRole(context))) throw new Error("Please pick a name that doesn't sound like Seeds staff (words like Seeds, Admin, Support or Staff are reserved).");
+      }
+    }
     const { data: row, error } = await supabaseAdmin
       .from("profiles")
       .upsert({ id: context.userId, ...data } as never, { onConflict: "id" })

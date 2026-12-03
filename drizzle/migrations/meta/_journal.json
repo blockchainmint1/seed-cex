@@ -1072,6 +1072,13 @@
       "when": 1796314240930,
       "tag": "0152_class_chat_telegram_prefs",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796314707228,
+      "tag": "0153_class_chat_notes_version",
+      "breakpoints": true
     }
   ]
 }

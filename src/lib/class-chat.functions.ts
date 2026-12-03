@@ -1,11 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CHAT_MAX_LEN, CHAT_PAGE, DEFAULT_CHAT_PREFS, POST_REFUSALS, canPostChat, chatKind, cleanChatBody } from "./class-chat-rules";
+import { CHAT_MAX_LEN, CHAT_PAGE, DEFAULT_CHAT_PREFS, POST_REFUSALS, canPostChat, chatDisplayName, chatKind, cleanChatBody } from "./class-chat-rules";
 
 export type ChatMessage = { id: string; name: string; team: boolean; pinned: boolean; body: string; createdAt: string; mine: boolean; userId: string | null };
 
-const classIdSchema = z.object({ classId: z.string().uuid() });
+const classIdSchema = z.object({ classId: z.string().uuid(), since: z.string().max(400).optional() });
 
 export const getClassChat = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -14,6 +14,10 @@ export const getClassChat = createServerFn({ method: "GET" })
     const { chatStanding } = await import("./class-chat.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const st = await chatStanding(context, data.classId);
+    // Audit CC3: one cheap check; send nothing when the room hasn't changed since the caller's copy.
+    const { data: v } = await supabaseAdmin.rpc("class_chat_version", { _slug: st.slug, _user: context.userId });
+    const version = `${v ?? ""}|${st.teamBadge ? "t" : "m"}`;
+    if (data.since && data.since === version) return { unchanged: true as const, version };
     const [{ data: rows }, { data: room }, { data: mute }, { data: pref }, { data: me }] = await Promise.all([
       supabaseAdmin.from("class_chat_messages").select("id, user_id, body, is_admin, pinned, created_at")
         .eq("class_slug", st.slug).is("deleted_at", null).order("created_at", { ascending: false }).limit(CHAT_PAGE),
@@ -34,11 +38,12 @@ export const getClassChat = createServerFn({ method: "GET" })
     const adminsOnly = !!room?.admins_only;
     const messages: ChatMessage[] = list.map((r) => ({
       id: r.id, body: r.body, pinned: r.pinned, createdAt: r.created_at, team: r.is_admin,
-      name: r.is_admin ? `${names.get(r.user_id) || "Seeds"}` : names.get(r.user_id) || "Student",
+      name: chatDisplayName(names.get(r.user_id), r.is_admin),
       mine: r.user_id === context.userId,
       userId: st.teamBadge ? r.user_id : null,
     }));
     return {
+      unchanged: false as const, version,
       messages, adminsOnly, moderator: st.teamBadge, adminLocked: st.isAdmin && !st.teamBadge,
       muted: !!mute, mutedIds,
       telegram: { connected: me?.telegram_verified === true && !!me?.telegram_chat_id, prefs: pref ?? DEFAULT_CHAT_PREFS },
@@ -66,7 +71,7 @@ export const postClassChat = createServerFn({ method: "POST" })
       if (msg) await supabaseAdmin.from("class_chat_messages").update({ announced: true }).eq("id", msg.id);
     }
     const { fanOutToTelegram } = await import("./class-chat.server");
-    await fanOutToTelegram({ classId: data.classId, slug: st.slug, className: st.name, authorId: context.userId, authorName: prof?.display_name || (st.teamBadge ? "Seeds" : "Student"), team: st.teamBadge, body, kind });
+    await fanOutToTelegram({ classId: data.classId, slug: st.slug, className: st.name, authorId: context.userId, authorName: chatDisplayName(prof?.display_name, st.teamBadge), team: st.teamBadge, body, kind });
     return { ok: true as const };
   });
 
@@ -89,6 +94,7 @@ export const moderateClassChat = createServerFn({ method: "POST" })
     action: z.enum(["remove", "pin", "unpin", "mute", "unmute", "admins_only_on", "admins_only_off"]),
     messageId: z.string().uuid().optional(),
     userId: z.string().uuid().optional(),
+    note: z.string().trim().max(200).optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { requireAdmin } = await import("./admin-guard");
@@ -102,7 +108,7 @@ export const moderateClassChat = createServerFn({ method: "POST" })
       const patch = a === "remove" ? { deleted_at: new Date().toISOString(), deleted_by: context.userId } : { pinned: a === "pin" };
       const { error } = await supabaseAdmin.from("class_chat_messages").update(patch).eq("id", data.messageId).eq("class_slug", st.slug).is("deleted_at", null);
       if (error) throw new Error("Couldn't update that message.");
-      await logChatEvent(st.slug, context.userId, a, { message_id: data.messageId });
+      await logChatEvent(st.slug, context.userId, a, { message_id: data.messageId, ...(data.note ? { note: data.note } : {}) });
       if (a === "pin") {
         // A pinned team message goes out once as an announcement (announced is one-way).
         const { data: m } = await supabaseAdmin.from("class_chat_messages").update({ announced: true })
@@ -110,22 +116,27 @@ export const moderateClassChat = createServerFn({ method: "POST" })
         if (m) {
           const { fanOutToTelegram } = await import("./class-chat.server");
           const { data: prof } = await supabaseAdmin.from("profiles").select("display_name").eq("id", m.user_id).maybeSingle();
-          await fanOutToTelegram({ classId: data.classId, slug: st.slug, className: st.name, authorId: m.user_id, authorName: prof?.display_name || "Seeds", team: true, body: m.body, kind: "announcement" });
+          await fanOutToTelegram({ classId: data.classId, slug: st.slug, className: st.name, authorId: m.user_id, authorName: chatDisplayName(prof?.display_name, true), team: true, body: m.body, kind: "announcement" });
         }
       }
     } else if (a === "mute" || a === "unmute") {
       if (!data.userId) throw new Error("Member required");
       if (data.userId === context.userId) throw new Error("You can't mute yourself.");
+      if (a === "mute") {
+        // Audit CC2: only people with a confirmed seat in this class can be muted.
+        const { data: seat } = await supabaseAdmin.from("ignite_registrations").select("user_id").eq("user_id", data.userId).eq("class_id", data.classId).eq("status", "confirmed").maybeSingle();
+        if (!seat) throw new Error("That person isn't a student in this class.");
+      }
       const q = a === "mute"
         ? supabaseAdmin.from("class_chat_mutes").upsert({ class_slug: st.slug, user_id: data.userId, muted_by: context.userId })
         : supabaseAdmin.from("class_chat_mutes").delete().eq("class_slug", st.slug).eq("user_id", data.userId);
       const { error } = await q;
       if (error) throw new Error("Couldn't change that.");
-      await logChatEvent(st.slug, context.userId, a, { target_user: data.userId });
+      await logChatEvent(st.slug, context.userId, a, { target_user: data.userId, ...(data.note ? { note: data.note } : {}) });
     } else {
       const { error } = await supabaseAdmin.from("class_chat_rooms").upsert({ class_slug: st.slug, admins_only: a === "admins_only_on", updated_by: context.userId, updated_at: new Date().toISOString() });
       if (error) throw new Error("Couldn't change the room setting.");
-      await logChatEvent(st.slug, context.userId, a, {});
+      await logChatEvent(st.slug, context.userId, a, data.note ? { note: data.note } : {});
     }
     return { ok: true };
   });

@@ -1009,6 +1009,7 @@ export type Database = {
           created_at: string
           id: string
           message_id: string | null
+          note: string | null
           target_user: string | null
         }
         ComputedFields: never
@@ -1019,6 +1020,7 @@ export type Database = {
           created_at?: string
           id?: string
           message_id?: string | null
+          note?: string | null
           target_user?: string | null
         }
         Update: {
@@ -1028,6 +1030,7 @@ export type Database = {
           created_at?: string
           id?: string
           message_id?: string | null
+          note?: string | null
           target_user?: string | null
         }
         Relationships: []
@@ -6787,6 +6790,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      class_chat_version: {
+        Args: { _slug: string; _user: string }
+        Returns: string
       }
       client_errors_prune: {
         Args: Record<PropertyKey, never>

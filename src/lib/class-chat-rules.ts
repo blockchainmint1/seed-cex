@@ -45,3 +45,22 @@ export function wantsOnTelegram(p: ChatTelegramPrefs, kind: ChatKind): boolean {
   if (kind === "team") return p.team;
   return p.announcements || p.team;
 }
+
+const HIDDEN = /[\u0000-\u001F\u007F\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+const STAFF = /(seeds|admin|support|staff|moderator|official|honestmoney|helpdesk)/;
+
+/** Does this name read as Seeds staff? Ignores case, spacing, symbols and simple look-alike digits. */
+export function looksLikeStaffName(raw: string): boolean {
+  const flat = raw.normalize("NFKD").replace(HIDDEN, "").toLowerCase()
+    .replace(/0/g, "o").replace(/[1!|]/g, "i").replace(/3/g, "e").replace(/[5$]/g, "s").replace(/@/g, "a")
+    .replace(/[^a-z]/g, "");
+  return STAFF.test(flat) || /\bmods?\b/i.test(raw);
+}
+
+/** Name shown in the chat: hidden characters stripped; non-team names that look like staff become "Student". */
+export function chatDisplayName(raw: string | null | undefined, team: boolean): string {
+  const name = (raw ?? "").replace(HIDDEN, "").trim().slice(0, 60);
+  if (team) return name || "Seeds";
+  if (!name || looksLikeStaffName(name)) return "Student";
+  return name;
+}

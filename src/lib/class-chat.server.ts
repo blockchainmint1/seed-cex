@@ -18,7 +18,7 @@ export async function chatStanding(ctx: Ctx, classId: string) {
   return { slug: cls.slug as string, name: String(cls.name ?? cls.slug), isAdmin, teamBadge };
 }
 
-export async function logChatEvent(slug: string, actor: string, action: string, extra: { message_id?: string; target_user?: string }) {
+export async function logChatEvent(slug: string, actor: string, action: string, extra: { message_id?: string; target_user?: string; note?: string }) {
   await supabaseAdmin.from("class_chat_events").insert({ class_slug: slug, actor_id: actor, action, ...extra });
 }
 
