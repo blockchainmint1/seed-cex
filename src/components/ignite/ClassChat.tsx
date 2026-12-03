@@ -125,7 +125,7 @@ export function ClassChat({ cls }: { cls: PublicClass }) {
                 {label}
               </label>
             ))}
-            <p className="text-xs text-muted-foreground">Telegram only shows you messages. To reply, open the chat here on Seeds.</p>
+            <p className="text-xs text-muted-foreground">Telegram only shows you messages. To reply, open the chat here on Seeds. Copies sent to Telegram can’t be taken back, even if a message is removed here.</p>
           </div>
         ) : (
           <p className="mt-1 text-sm text-muted-foreground">Connect Telegram in <Link to="/account" className="font-semibold text-primary underline-offset-4 hover:underline">your account</Link> to get class messages there.</p>

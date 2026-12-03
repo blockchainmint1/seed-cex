@@ -112,7 +112,7 @@ export const moderateClassChat = createServerFn({ method: "POST" })
       if (a === "pin") {
         // A pinned team message goes out once as an announcement (announced is one-way).
         const { data: m } = await supabaseAdmin.from("class_chat_messages").update({ announced: true })
-          .eq("id", data.messageId).eq("is_admin", true).eq("announced", false).select("user_id, body").maybeSingle();
+          .eq("id", data.messageId).eq("class_slug", st.slug).eq("is_admin", true).eq("announced", false).is("deleted_at", null).select("user_id, body").maybeSingle();
         if (m) {
           const { fanOutToTelegram } = await import("./class-chat.server");
           const { data: prof } = await supabaseAdmin.from("profiles").select("display_name").eq("id", m.user_id).maybeSingle();

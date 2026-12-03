@@ -1147,6 +1147,22 @@ export type Database = {
         }
         Relationships: []
       }
+      class_chat_tg_minutes: {
+        Row: {
+          minute: string
+          sent: number
+        }
+        ComputedFields: never
+        Insert: {
+          minute: string
+          sent?: number
+        }
+        Update: {
+          minute?: string
+          sent?: number
+        }
+        Relationships: []
+      }
       class_meetings: {
         Row: {
           class_slug: string
@@ -6745,6 +6761,10 @@ export type Database = {
       cancel_pocket_withdrawal: {
         Args: { _id: string; _user_id: string }
         Returns: boolean
+      }
+      claim_class_chat_tg: {
+        Args: { _n: number; _student: boolean }
+        Returns: number
       }
       claim_evm_sign_lock: {
         Args: { _key: string; _token: string; _ttl_seconds: number }

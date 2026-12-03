@@ -25,6 +25,8 @@ export async function logChatEvent(slug: string, actor: string, action: string, 
 import { DEFAULT_CHAT_PREFS, wantsOnTelegram, type ChatKind } from "./class-chat-rules";
 
 const SITE = "https://seeds.honest.money";
+const CHAT_TG_BATCH = 10;
+const CHAT_TG_GAP_MS = 1000;
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Send one class chat message to every student/admin of the class who chose this kind on Telegram. Best effort. */
@@ -47,8 +49,12 @@ export async function fanOutToTelegram(input: { classId: string; slug: string; c
     const body = input.body.length > 600 ? `${input.body.slice(0, 600)}…` : input.body;
     const text = `${head} · ${esc(input.className)}\n<b>${esc(input.authorName)}</b>${input.team ? " (Seeds team)" : ""}:\n${esc(body)}\n\nReply on Seeds — the team never asks you to send coins here.`;
     const markup = { inline_keyboard: [[{ text: "Open class chat", url: `${SITE}/to-the-moon/${encodeURIComponent(input.slug)}` }]] };
-    for (let i = 0; i < chats.length; i += 25) {
-      await Promise.allSettled(chats.slice(i, i + 25).map((c) => sendTelegram(c, text, markup)));
+    // Audit TG1: shared per-minute budget (student copies only) + paced batches, so chat never crowds out approval taps.
+    const { data: granted } = await supabaseAdmin.rpc("claim_class_chat_tg", { _n: chats.length, _student: input.kind === "student" });
+    const send = chats.slice(0, Math.max(0, Number(granted ?? 0)));
+    for (let i = 0; i < send.length; i += CHAT_TG_BATCH) {
+      if (i > 0) await new Promise((r) => setTimeout(r, CHAT_TG_GAP_MS));
+      await Promise.allSettled(send.slice(i, i + CHAT_TG_BATCH).map((c) => sendTelegram(c, text, markup)));
     }
   } catch (err) {
     console.error("class chat telegram fan-out failed", err);

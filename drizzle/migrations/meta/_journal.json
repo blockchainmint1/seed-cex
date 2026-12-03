@@ -1079,6 +1079,13 @@
       "when": 1796314707228,
       "tag": "0153_class_chat_notes_version",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796315645990,
+      "tag": "0154_class_chat_telegram_budget",
+      "breakpoints": true
     }
   ]
 }
