@@ -30,7 +30,12 @@ export type OrderBook = {
   asks: BookLevel[];
   spread: number | null;
   mid: number | null;
+  /** Whole-book totals per side (every open level, not just the ones returned). */
+  totals?: { bidSize: number; bidValue: number; bidLevels: number; askSize: number; askValue: number; askLevels: number };
 };
+
+/** Most price levels per side sent to the page (the depth picker shows 12/25/50). */
+export const BOOK_MAX_LEVELS = 50;
 
 function aggregate(rows: Array<{ price: string | number; amount: string | number; filled: string | number }>) {
   const byPrice = new Map<number, number>();
@@ -63,7 +68,7 @@ export async function fetchOrderBook(pair: string): Promise<OrderBook> {
   const build = (map: Map<number, number>, desc: boolean): BookLevel[] => {
     const levels = [...map.entries()].sort((a, b) => (desc ? b[0] - a[0] : a[0] - b[0]));
     let running = 0;
-    return levels.slice(0, 12).map(([price, amount]) => {
+    return levels.slice(0, BOOK_MAX_LEVELS).map(([price, amount]) => {
       running += amount;
       return { price, amount, total: running };
     });
@@ -71,6 +76,9 @@ export async function fetchOrderBook(pair: string): Promise<OrderBook> {
 
   const bids = build(bidMap, true);
   const asks = build(askMap, false);
+  const sum = (m: Map<number, number>) => [...m.entries()].reduce((t, [p, a]) => ({ size: t.size + a, value: t.value + p * a }), { size: 0, value: 0 });
+  const b = sum(bidMap), a = sum(askMap);
+  const totals = { bidSize: b.size, bidValue: b.value, bidLevels: bidMap.size, askSize: a.size, askValue: a.value, askLevels: askMap.size };
   const bestBid = bids[0]?.price ?? null;
   const bestAsk = asks[0]?.price ?? null;
 
@@ -80,6 +88,7 @@ export async function fetchOrderBook(pair: string): Promise<OrderBook> {
     asks,
     spread: bestBid !== null && bestAsk !== null ? bestAsk - bestBid : null,
     mid: bestBid !== null && bestAsk !== null ? (bestBid + bestAsk) / 2 : null,
+    totals,
   };
 }
 

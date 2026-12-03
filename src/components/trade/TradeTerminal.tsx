@@ -83,6 +83,7 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
   const here = useLocation({ select: (l) => l.href });
   const queryClient = useQueryClient();
 
+  const [depth, setDepth] = useState(12);
   const book = useQuery({
     queryKey: ["book", PAIR],
     queryFn: () => getOrderBook({ data: { pair: PAIR } }),
@@ -336,11 +337,10 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
     submit.mutate();
   };
 
-  const maxTotal = Math.max(
-    ...(book.data?.bids.map((b) => b.total) ?? [1]),
-    ...(book.data?.asks.map((a) => a.total) ?? [1]),
-    1,
-  );
+  const shownAsks = (book.data?.asks ?? []).slice(0, depth);
+  const shownBids = (book.data?.bids ?? []).slice(0, depth);
+  const maxTotal = Math.max(...shownBids.map((b) => b.total), ...shownAsks.map((a) => a.total), 1);
+  const totals = book.data?.totals;
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-8">
@@ -557,7 +557,13 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
         <Panel
           title="Order book"
           right={
-            <span className="font-mono text-[10px] text-muted-foreground">
+            <span className="flex items-center gap-2 font-mono text-[10px] text-muted-foreground">
+              <span className="flex overflow-hidden rounded border border-border" role="group" aria-label="Rows shown per side">
+                {[12, 25, 50].map((n) => (
+                  <button key={n} type="button" aria-pressed={depth === n} onClick={() => setDepth(n)}
+                    className={`px-1.5 py-0.5 ${depth === n ? "bg-primary/20 text-primary" : "hover:text-foreground"}`}>{n}</button>
+                ))}
+              </span>
               spread {book.data?.spread != null ? px(book.data.spread) : "—"}
             </span>
           }
@@ -568,8 +574,9 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
               <span>Size {pair.base}</span>
             </div>
           </div>
+          {totals ? <BookTotal label="Sellers" size={totals.askSize} value={totals.askValue} levels={totals.askLevels} base={pair.base} quote={pair.quote} tone="text-ask" /> : null}
           <ul>
-            {[...(book.data?.asks ?? [])].reverse().map((l) => (
+            {[...shownAsks].reverse().map((l) => (
               <li key={`a-${l.price}`} className="relative flex justify-between px-3 py-1 font-mono text-xs">
                 <span
                   className="absolute inset-y-0 right-0 bg-ask-muted"
@@ -585,7 +592,7 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
             {book.data?.mid != null ? px(book.data.mid) : "—"}
           </div>
           <ul>
-            {(book.data?.bids ?? []).map((l) => (
+            {shownBids.map((l) => (
               <li key={`b-${l.price}`} className="relative flex justify-between px-3 py-1 font-mono text-xs">
                 <span
                   className="absolute inset-y-0 right-0 bg-bid-muted"
@@ -597,6 +604,7 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
               </li>
             ))}
           </ul>
+          {totals ? <BookTotal label="Buyers" size={totals.bidSize} value={totals.bidValue} levels={totals.bidLevels} base={pair.base} quote={pair.quote} tone="text-bid" /> : null}
         </Panel>
 
         {/* ticket + tape */}
@@ -856,6 +864,16 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
           </Panel>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Whole-book total for one side: coins on offer and what they're worth at their own prices. */
+function BookTotal({ label, size, value, levels, base, quote, tone }: { label: string; size: number; value: number; levels: number; base: string; quote: string; tone: string }) {
+  return (
+    <div className="flex justify-between gap-2 border-y border-border bg-muted/30 px-3 py-1.5 font-mono text-[11px]">
+      <span className={tone}>{label} total · {levels} prices</span>
+      <span className="text-right tabular-nums">{fmtAmount(size, 3)} {base} <span className="text-muted-foreground">≈ {fmtAmount(value, 2)} {quote}</span></span>
     </div>
   );
 }
