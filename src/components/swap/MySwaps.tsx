@@ -175,9 +175,9 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
                 {s.error ? <p className="text-[11px] text-muted-foreground">{s.error}</p> : null}
                 <SwapDetails entries={log(
                   { at: s.created_at, text: `Swap started: ${num(Number(s.amount_in))} ${from.symbol}` },
-                  s.approve_txid ? { at: s.created_at, text: "Token approval", txid: s.approve_txid } : null,
+                  s.approve_txid ? { at: s.created_at, text: "Token approval", txid: s.approve_txid, url: coinTxUrl(s.from_asset, s.approve_txid) } : null,
                   s.txid && s.status !== "failed" ? { at: s.created_at, text: `Sent ${from.symbol} to ${PROTOCOL_LABEL[s.protocol as keyof typeof PROTOCOL_LABEL] ?? "THORChain"}`, txid: s.txid, url: trackerUrl(s.protocol === "maya" ? "maya" : "thorchain", s.txid) } : null,
-                  s.out_txid ? { at: s.checked_at ?? s.created_at, text: s.status === "refunded" ? "Refund paid back" : `${to.symbol} paid out`, txid: s.out_txid } : null,
+                  s.out_txid ? { at: s.checked_at ?? s.created_at, text: s.status === "refunded" ? "Refund paid back" : `${to.symbol} paid out`, txid: s.out_txid, url: coinTxUrl(s.status === "refunded" ? s.from_asset : s.to_asset, s.out_txid) } : null,
                 )} />
               </li>
             );
@@ -453,6 +453,23 @@ function TwoStepItem({ t, onCancel, cancelling, focus }: { t: TwoRow; onCancel: 
 
 type LogEntry = { at: string; text: string; txid?: string | null; url?: string | null };
 const TXC_TX = "https://mempool.texitcoin.org/tx/", ETH_TX = "https://etherscan.io/tx/";
+
+/** Explorer link for a txid on a swap coin's own network (THORChain reports UTXO txids upper-case, no 0x). */
+const CHAIN_TX: Record<string, string> = {
+  BTC: "https://mempool.space/tx/", LTC: "https://litecoinspace.org/tx/", DOGE: "https://blockchair.com/dogecoin/transaction/",
+  BCH: "https://blockchair.com/bitcoin-cash/transaction/", DASH: "https://blockchair.com/dash/transaction/",
+  ETH: "https://etherscan.io/tx/", BASE: "https://basescan.org/tx/", BSC: "https://bscscan.com/tx/", AVAX: "https://snowtrace.io/tx/",
+  TRON: "https://tronscan.org/#/transaction/", SOL: "https://solscan.io/tx/", XRP: "https://livenet.xrpl.org/transactions/",
+};
+const EVM_CHAINS = new Set(["ETH", "BASE", "BSC", "AVAX"]);
+function coinTxUrl(asset: string, txid: string): string | null {
+  const chain = asset.split(".")[0]!.toUpperCase();
+  const base = CHAIN_TX[chain];
+  if (!base || !txid) return null;
+  if (EVM_CHAINS.has(chain)) return /^(0x)?[0-9a-f]{64}$/i.test(txid) ? `${base}0x${txid.replace(/^0x/i, "").toLowerCase()}` : null;
+  if (chain === "SOL") return base + txid;
+  return base + (/^[0-9a-f]{64}$/i.test(txid) ? (chain === "XRP" ? txid.toUpperCase() : txid.toLowerCase()) : txid);
+}
 const bridgeOrderUrl = (id: string) => `https://tsd.honest.money/swap/TX-${id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
 const log = (...e: Array<LogEntry | null | false | undefined>) => e.filter((x): x is LogEntry => Boolean(x)).sort((a, b) => a.at.localeCompare(b.at));
 
