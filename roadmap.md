@@ -1,3 +1,9 @@
+## Admin member popup and contact (Bobby, Dec 3)
+- [x] Keep member details and addresses within the screen, with search and copy controls; isolated desktop/phone example verified.
+- [x] Add admin-confirmed email / Telegram messages through existing SES/Telegram services; retain requireAdmin, saved-recipient selection, actor/target claims, duplicate prevention and uncertain-delivery handling; 56 focused tests pass.
+- [x] Confirm reported error is stored in My swaps and triggers member Telegram when settlement alerts are on (this member has them on); read/delivery receipt unavailable. Preview build OK; auditor handoff prepared.
+- [ ] Real unlocked-admin contact/send/read-back verification (blocked: owner's authenticator unlock and an approved test message); no member message sent during testing. Independent review required before publication.
+
 ## One tap for anything → TXC/ISK/ZCU (Bobby, Dec 3)
 - [x] BTC, DASH, LTC, DOGE, BCH, BNB and other THORChain/Maya coins → TXC/ISK/ZCU in one tap (coin → ETH → wrapped coin → 0% unwrap); live quotes checked, no coins sent
 - [x] Pairs Seeds can't do (HYPE, TON, Base coins, unsendable coins) say plainly what to do instead

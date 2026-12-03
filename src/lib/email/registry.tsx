@@ -18,8 +18,10 @@ import { IgniteMessageEmail, type IgniteMessageProps } from "./templates/ignite-
 import { IgniteInterestEmail, type IgniteInterestProps } from "./templates/ignite-interest";
 import { WithdrawalCodeEmail, type WithdrawalCodeProps } from "./templates/withdrawal-code";
 import { fmt, usd } from "./components";
+import { MemberMessageEmail, type MemberMessageProps } from "./templates/member-message";
 
 export type TemplateProps = {
+  "member-message": MemberMessageProps;
   welcome: WelcomeProps;
   "trade-confirmation": TradeConfirmationProps;
   "p2p-order": P2pOrderProps;
@@ -48,6 +50,13 @@ type Def<K extends TemplateName> = {
 };
 
 export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
+  "member-message": {
+    label: "Message from Seeds",
+    category: "receipt",
+    subject: (p) => p.subject,
+    render: (p) => <MemberMessageEmail {...p} />,
+    sample: { subject: "Help with your swap", message: "Please open My swaps to see the latest status." },
+  },
   "withdrawal-code": {
     label: "Withdrawal code",
     category: "security",

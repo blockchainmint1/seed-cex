@@ -11,11 +11,13 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAdmin } from "./admin-guard";
 import type { AdminAccountRow } from "./admin.functions";
 import { DEFAULT_SORT, MAX_ADDRESS_HITS, addressSearchTerm, isSortKey, pageSize, tsdReadIds, type AccountSortKey } from "./admin-accounts";
+import { memberMessageSchema } from "./admin-member-message";
 
 export type AdminPocketAddress = { pocket: string; name: string; covers: string[]; address: string };
 export type AdminMemberAddresses = {
   userId: string;
   displayName: string;
+  contact: { email: string | null; telegram: boolean };
   link: { mode: string; createdAt: string; vaultName: string | null; addresses: AdminPocketAddress[] } | null;
   /** Addresses saved on the old pre-HME wallet record, if any. */
   legacy: { coin: string; address: string }[];
@@ -147,5 +149,16 @@ export const getAdminMemberAddresses = createServerFn({ method: "POST" })
     const w = wallet.data;
     const legacy = w ? ([["TXC", w.txc_address], ["ISK", w.isk_address], ["LTC", w.ltc_address], ["EVM", w.evm_address]] as const)
       .filter(([, a]) => Boolean(a)).map(([coin, address]) => ({ coin, address: address as string })) : [];
-    return { userId: data.userId, displayName: prof.data.display_name, link: linkOut, legacy };
+    const { memberContact } = await import("./admin-member-message.server");
+    const contact = await memberContact(data.userId);
+    return { userId: data.userId, displayName: prof.data.display_name, contact: { email: contact.email, telegram: contact.telegram }, link: linkOut, legacy };
+  });
+
+export const sendAdminMemberMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => memberMessageSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never);
+    const { sendMemberMessage } = await import("./admin-member-message.server");
+    return sendMemberMessage(context.userId, data);
   });
