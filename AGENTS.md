@@ -47,3 +47,4 @@
 - Training agenda: src/lib/ignite-agenda.ts (tested) → /admin/ignite-agenda. Why: one source for class, quizzes, handouts.
 - Wrapped-coin routing: src/lib/wrapped-route/AGENTS.md.
 - Move-link (HME Wallet move_link): rules in src/lib/move-link-rules.ts (tested). Why: seed signature proves ownership; nothing mid-flight may be stranded.
+- Close account: src/lib/close-account/AGENTS.md.

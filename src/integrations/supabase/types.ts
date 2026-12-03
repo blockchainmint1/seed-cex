@@ -1301,6 +1301,40 @@ export type Database = {
           },
         ]
       }
+      closed_accounts: {
+        Row: {
+          cancelled_orders: number
+          closed_at: string
+          email: string | null
+          hm_member_id: string | null
+          identity_address: string | null
+          identity_kind: string | null
+          revoked_links: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cancelled_orders?: number
+          closed_at?: string
+          email?: string | null
+          hm_member_id?: string | null
+          identity_address?: string | null
+          identity_kind?: string | null
+          revoked_links?: number
+          user_id: string
+        }
+        Update: {
+          cancelled_orders?: number
+          closed_at?: string
+          email?: string | null
+          hm_member_id?: string | null
+          identity_address?: string | null
+          identity_kind?: string | null
+          revoked_links?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       coin_videos: {
         Row: {
           added_by: string
@@ -4375,6 +4409,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          closed_at: string | null
           confirm_before_order: boolean
           created_at: string
           default_auth_cap: number | null
@@ -4419,6 +4454,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          closed_at?: string | null
           confirm_before_order?: boolean
           created_at?: string
           default_auth_cap?: number | null
@@ -4462,6 +4498,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          closed_at?: string | null
           confirm_before_order?: boolean
           created_at?: string
           default_auth_cap?: number | null

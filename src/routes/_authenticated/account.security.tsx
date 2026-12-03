@@ -15,6 +15,7 @@ import { TwoFactorCard, useMyTwoFactor } from "@/components/account/TwoFactorCar
 import { FactorTrustCard } from "@/components/account/FactorTrustCard";
 import { LinkHistoryCard } from "@/components/account/LinkHistoryCard";
 import { ConnectedAppsCard } from "@/components/account/ConnectedAppsCard";
+import { CloseAccountCard } from "@/components/account/CloseAccountCard";
 import { KeyWithdrawSteps } from "@/components/account/KeyWithdrawSteps";
 import { useMyIdentity } from "@/components/account/use-identity";
 import { keyThing, relinkStep } from "@/lib/account/sign-in-kind";
@@ -125,6 +126,8 @@ function SecurityTab() {
           <Button variant="outline" onClick={() => signOutOfSeeds(qc)}><LogOut /> Sign out</Button>
         </div>
       </Card>
+
+      <CloseAccountCard />
     </div>
   );
 }

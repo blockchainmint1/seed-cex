@@ -1093,6 +1093,20 @@
       "when": 1796320500728,
       "tag": "0155_class_chat_tg_skip_count",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1796331383829,
+      "tag": "0156_close_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796331507308,
+      "tag": "0157_orders_cancel_reason_account_closed",
+      "breakpoints": true
     }
   ]
 }

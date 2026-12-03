@@ -17,6 +17,7 @@ import { IgniteReminderEmail, type IgniteReminderProps } from "./templates/ignit
 import { IgniteMessageEmail, type IgniteMessageProps } from "./templates/ignite-message";
 import { IgniteInterestEmail, type IgniteInterestProps } from "./templates/ignite-interest";
 import { WithdrawalCodeEmail, type WithdrawalCodeProps } from "./templates/withdrawal-code";
+import { CloseAccountCodeEmail, type CloseAccountCodeProps } from "./templates/close-account-code";
 import { fmt, usd } from "./components";
 import { MemberMessageEmail, type MemberMessageProps } from "./templates/member-message";
 
@@ -36,6 +37,7 @@ export type TemplateProps = {
   "ignite-message": IgniteMessageProps;
   "ignite-interest": IgniteInterestProps;
   "withdrawal-code": WithdrawalCodeProps;
+  "close-account-code": CloseAccountCodeProps;
 };
 export type TemplateName = keyof TemplateProps;
 /** security = always sent; trades = email_trade_confirmations; weekly = email_weekly_update; welcome = once; receipt = always (payment receipts); invite = to a non-member, sent by direct delivery; ignite = sent by an admin to an Ignite registrant's registration email. */
@@ -63,6 +65,13 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
     subject: (p) => `Seeds withdrawal code ${p.code} for ${p.amount} ${p.symbol}`,
     render: (p) => <WithdrawalCodeEmail {...p} />,
     sample: { name: "Alex", code: "482913", amount: "250", symbol: "TSD", network: "TEXITcoin · Omni #39", to: "TKx8sample3Fh9zQyW2m7cR1vB4nD6pLaEo", minutes: 10 },
+  },
+  "close-account-code": {
+    label: "Close account code",
+    category: "security",
+    subject: (p) => `Seeds code ${p.code} to close your account`,
+    render: (p) => <CloseAccountCodeEmail {...p} />,
+    sample: { name: "Alex", code: "482913", minutes: 10 },
   },
   welcome: {
     label: "Welcome to Seeds",
