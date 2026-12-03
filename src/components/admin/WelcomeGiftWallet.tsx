@@ -5,19 +5,23 @@ import { Copy, ExternalLink, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Note, Toggle, fieldLabel, inputCls } from "@/components/account/ui";
 import { Loading } from "@/components/admin/ui";
-import { getWelcomeGiftStatus, saveWelcomeGiftSettings } from "@/lib/welcome-gift/admin.functions";
-import { giftSettingsProblem, WELCOME_GIFT_TXC, type GiftWalletStatus } from "@/lib/welcome-gift/rules";
+import { getWelcomeGiftStatus, resolveWelcomeGiftReview, saveWelcomeGiftSettings } from "@/lib/welcome-gift/admin.functions";
+import { giftSettingsProblem, WELCOME_GIFT_TXC, type GiftReviewAction, type GiftWalletStatus } from "@/lib/welcome-gift/rules";
 import { fmtAgo } from "@/lib/format";
 
 export function WelcomeGiftWallet() {
   const load = useServerFn(getWelcomeGiftStatus);
   const save = useServerFn(saveWelcomeGiftSettings);
+  const resolve = useServerFn(resolveWelcomeGiftReview);
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["admin-welcome-gifts"], queryFn: () => load(), retry: false });
   return (
     <Card title="New-member TXC gifts">
       {query.isPending ? <Loading /> : query.error || !query.data ? <p role="alert" className="text-sm text-destructive">Couldn't load welcome gifts. Refresh to retry.</p> : (
-        <WelcomeGiftWalletView data={query.data} onSave={async (enabled, dailyBudgetTxc) => {
+        <WelcomeGiftWalletView data={query.data} onResolve={async (id, action, note) => {
+          await resolve({ data: { id, action, note } });
+          await queryClient.invalidateQueries({ queryKey: ["admin-welcome-gifts"] });
+        }} onSave={async (enabled, dailyBudgetTxc) => {
           await save({ data: { enabled, dailyBudgetTxc } });
           await queryClient.invalidateQueries({ queryKey: ["admin-welcome-gifts"] });
         }} />
@@ -26,7 +30,7 @@ export function WelcomeGiftWallet() {
   );
 }
 
-export function WelcomeGiftWalletView({ data, onSave }: { data: GiftWalletStatus; onSave: (enabled: boolean, budget: number) => Promise<void> }) {
+export function WelcomeGiftWalletView({ data, onSave, onResolve }: { data: GiftWalletStatus; onSave: (enabled: boolean, budget: number) => Promise<void>; onResolve?: (id: string, action: GiftReviewAction, note: string) => Promise<void> }) {
   const [enabled, setEnabled] = useState(data.enabled);
   const [budget, setBudget] = useState(String(data.dailyBudgetTxc));
   const [busy, setBusy] = useState(false);
@@ -91,11 +95,43 @@ export function WelcomeGiftWalletView({ data, onSave }: { data: GiftWalletStatus
                 <p className="font-mono break-all">{gift.address}</p>
                 {gift.txid ? <a href={`https://mempool.texitcoin.org/tx/${gift.txid}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary underline underline-offset-2">View transaction <ExternalLink aria-hidden className="h-3 w-3" /></a> : null}
                 {gift.note ? <p className="text-muted-foreground">{gift.note}</p> : null}
+                {gift.actions.length && onResolve ? <GiftReview id={gift.id} actions={gift.actions} onResolve={onResolve} /> : null}
               </li>
             ))}
           </ul>
         )}
       </div>
+    </div>
+  );
+}
+const ACTION_TEXT: Record<GiftReviewAction, { button: string; explain: string }> = {
+  rebroadcast: { button: "Resend saved transaction", explain: "Sends the exact same signed transaction again. It can never pay twice." },
+  cancel: { button: "Cancel this gift", explain: "This gift was never signed, so nothing was sent. The member will not get a gift; the queue moves on." },
+};
+
+function GiftReview({ id, actions, onResolve }: { id: string; actions: GiftReviewAction[]; onResolve: (id: string, action: GiftReviewAction, note: string) => Promise<void> }) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function run(action: GiftReviewAction) {
+    if (busy || note.trim().length < 3) return;
+    setBusy(true); setError(null);
+    try { await onResolve(id, action, note.trim()); }
+    catch (e) { setError(e instanceof Error ? e.message : "Couldn't resolve that gift."); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="mt-2 space-y-2 rounded-md border border-border p-2">
+      <p className="font-medium">This gift is holding up the queue. What happened?</p>
+      {actions.map((a) => <p key={a} className="text-muted-foreground">{ACTION_TEXT[a].explain}</p>)}
+      <label className="block">
+        <span className={fieldLabel}>Your note (saved with your name)</span>
+        <input aria-label="Review note" value={note} maxLength={500} disabled={busy} onChange={(e) => setNote(e.target.value)} className={`${inputCls} mt-1`} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        {actions.map((a) => <Button key={a} size="sm" variant={a === "cancel" ? "outline" : "default"} disabled={busy || note.trim().length < 3} onClick={() => run(a)}>{ACTION_TEXT[a].button}</Button>)}
+      </div>
+      {error ? <Note tone="error">{error}</Note> : null}
     </div>
   );
 }

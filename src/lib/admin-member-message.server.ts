@@ -1,4 +1,4 @@
-import { messageAuditKey, messageChannelProblem, type MemberMessage } from "./admin-member-message";
+import { ADMIN_MESSAGE_DAILY_CAP, messageChannelProblem, type MemberMessage } from "./admin-member-message";
 import { isPlaceholderEmail } from "./key-signin/rules";
 
 export async function memberContact(userId: string) {
@@ -18,7 +18,7 @@ type Contact = { email: string | null; telegram: boolean; chatId: string | null 
 export type MemberMessageIO = {
   contact: (userId: string) => Promise<Contact>;
   configured: (channel: MemberMessage["channel"]) => Promise<boolean>;
-  claim: (actorId: string, input: MemberMessage) => Promise<boolean>;
+  claim: (actorId: string, input: MemberMessage) => Promise<"ok" | "duplicate" | "cap">;
   deliver: (contact: Contact, input: MemberMessage) => Promise<void>;
 };
 const delivery: MemberMessageIO = {
@@ -29,12 +29,16 @@ const delivery: MemberMessageIO = {
   },
   claim: async (actorId, input) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Target = user_id; subject = actor + per-composition UUID. No message/contact text in the log.
-    const { data: claimed, error } = await supabaseAdmin.from("alert_log").upsert({
-      user_id: input.userId, kind: `admin-message:${input.channel}`, subject: messageAuditKey(actorId, input.requestId),
-    }, { onConflict: "user_id,kind,subject", ignoreDuplicates: true }).select("user_id");
-    if (error) throw new Error("Couldn't record the message. Nothing was sent.");
-    return Boolean(claimed?.length);
+    // Audit AM1: append-only log of who sent what to whom, capped per admin per day, written before any provider call.
+    const { data, error } = await supabaseAdmin.rpc("log_admin_member_message", {
+      _actor: actorId, _user: input.userId, _request: input.requestId, _channel: input.channel, _subject: input.subject, _message: input.message,
+    });
+    if (error || (data !== "ok" && data !== "duplicate" && data !== "cap")) throw new Error("Couldn't record the message. Nothing was sent.");
+    if (data === "cap") {
+      const { alertAdmins } = await import("./alerts.server");
+      await alertAdmins(`⚠️ Seeds: an admin reached the daily limit of ${ADMIN_MESSAGE_DAILY_CAP} member messages. Further messages are blocked for 24 hours. Check Admin if this wasn't expected.`).catch(() => undefined);
+    }
+    return data;
   },
   deliver: async (contact, input) => {
     if (input.channel === "email" && contact.email) {
@@ -55,7 +59,9 @@ export async function sendMemberMessage(actorId: string, input: MemberMessage, i
   if (problem) throw new Error(problem);
   if (!await io.configured(input.channel)) throw new Error("This delivery service is not configured.");
   // Claim before calling a provider. Keep the claim on uncertain delivery; no automatic retry.
-  if (!await io.claim(actorId, input)) throw new Error("This message was already attempted. Check with the member before sending another.");
+  const claim = await io.claim(actorId, input);
+  if (claim === "cap") throw new Error(`Daily limit reached: ${ADMIN_MESSAGE_DAILY_CAP} member messages per admin in 24 hours. Nothing was sent.`);
+  if (claim !== "ok") throw new Error("This message was already attempted. Check with the member before sending another.");
   try {
     await io.deliver(contact, input);
     return { accepted: true as const, channel: input.channel };

@@ -28,3 +28,22 @@ describe("Bobby's new-member TXC fee gift", () => {
     expect(giftSettingsProblem(true, 0, true, true)).not.toBeNull();
   });
 });
+import { giftReviewActions } from "./rules";
+describe("stuck gift review (audit WG1)", () => {
+  const now = 10_000_000;
+  test("signed gift needing review can only resend its saved bytes", () => {
+    expect(giftReviewActions({ status: "needs_review", signed: true, claimedAtMs: now - 1, nowMs: now })).toEqual(["rebroadcast"]);
+  });
+  test("never-signed gift needing review can only be cancelled", () => {
+    expect(giftReviewActions({ status: "needs_review", signed: false, claimedAtMs: now - 1, nowMs: now })).toEqual(["cancel"]);
+  });
+  test("a gift being signed right now cannot be touched", () => {
+    expect(giftReviewActions({ status: "signing", signed: false, claimedAtMs: now - 60_000, nowMs: now })).toEqual([]);
+  });
+  test("signing stuck over 30 minutes can be cancelled", () => {
+    expect(giftReviewActions({ status: "signing", signed: false, claimedAtMs: now - 31 * 60_000, nowMs: now })).toEqual(["cancel"]);
+  });
+  test("pending, sent and confirmed gifts offer nothing", () => {
+    for (const status of ["pending", "sent", "confirmed", "cancelled"]) expect(giftReviewActions({ status, signed: status !== "pending", claimedAtMs: 0, nowMs: now })).toEqual([]);
+  });
+});

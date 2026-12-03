@@ -15,6 +15,9 @@ export function messageChannelProblem(channel: MemberMessage["channel"], contact
   return null;
 }
 
+/** Matches log_admin_member_message (migration 0149). Agent-chosen. */
+export const ADMIN_MESSAGE_DAILY_CAP = 50;
+
 export function messageAuditKey(actorId: string, requestId: string): string {
   return `${actorId}:${requestId}`;
 }

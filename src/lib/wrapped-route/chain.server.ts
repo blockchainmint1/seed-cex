@@ -212,13 +212,13 @@ async function requestUnlocked(userId: string, tester: boolean, input: WrappedBu
   const { data: id, error } = await supabaseAdmin.rpc("reserve_wrapped_chain", {
     _row: { user_id: userId, link_id: link.id, direction: "buy", coin, pocket: link.addresses.EVM, txc_address: payout,
       amount_in: q.amountIn, amount_usd: Math.round((q.amountUsd ?? 0) * 100) / 100, shown_out: input.shownOut, min_out: min, slippage_bps: input.slippageBps, token_in: tokenIn,
-      pre_coin: pre?.id ?? "", pre_protocol: pre ? (q as { preProtocol?: string }).preProtocol ?? "" : "" } as never,
+      pre_coin: pre?.id ?? "", pre_protocol: pre ? (q as { preProtocol?: string }).preProtocol ?? "" : "",
+      // Audit GD1/XC3: the wrapped coin bought is fixed in the same insert; the database refuses a pool step buying anything else.
+      token_out: tokenOf(coin).address.toLowerCase() } as never,
   });
   if (error || !id) throw new Error(clean(error?.message ?? "Could not start this swap."));
   const chainId = id as string;
   try {
-    // Audit GD1: record the wrapped coin bought; the database refuses a pool step buying anything else.
-    { const { error: e2 } = await supabaseAdmin.from("wrapped_chains").update({ token_out: tokenOf(coin).address.toLowerCase() }).eq("id", chainId); if (e2) throw new Error("Could not start this swap."); }
     const { tapTokenLabel } = await import("./chain-rules");
     const symTap = pre || isTsdIn(tokenIn) ? q.symbolIn : tapTokenLabel(q.symbolIn, tokenIn);
     const { requestSendApproval } = await import("@/lib/pocket-send/approvals.server");
@@ -226,7 +226,7 @@ async function requestUnlocked(userId: string, tester: boolean, input: WrappedBu
       userId, linkId: link.id, purpose: "wrapped_chain", refId: chainId, leg: "wrapped_chain:buy", asset: q.symbolIn, amount: q.amountIn,
       from: pre ? preFrom! : isTsdIn(tokenIn) ? link.addresses.TXC : link.addresses.EVM, to: payout,
       what: pre
-        ? `Swap ${fmt(q.amountIn)} ${symTap} to about ${fmt(input.shownOut)} ${coin} (at least ${fmt(min)} ${C.wrapped} on Uniswap): ${symTap} → ETH (${(q as { preProtocol?: string }).preProtocol === "maya" ? "Maya" : "THORChain"}) → ${C.wrapped} on Uniswap → ${coin} at 0% through the ${C.wrapped} bridge. Every step pays your own pocket.`
+        ? `Swap ${fmt(q.amountIn)} ${symTap} to about ${fmt(input.shownOut)} ${coin} (at least ${fmt(min)} ${C.wrapped} on Uniswap): ${symTap} → ETH (${(q as { preProtocol?: string }).preProtocol === "maya" ? "Maya" : "THORChain"}) → ${C.wrapped} on Uniswap → ${coin} at 0% through the ${C.wrapped} bridge. Every step pays your own pocket. If the price falls below your minimum after step 1, your ETH stays in your own Ethereum pocket.`
         : isWrappedIn(coin, tokenIn)
         ? `Unwrap ${fmt(q.amountIn)} ${C.wrapped} to ${coin} at 0% through the ${C.wrapped} bridge, paid to your own ${coin} pocket.`
         : `Swap ${fmt(q.amountIn)} ${symTap} to about ${fmt(input.shownOut)} ${coin} (at least ${fmt(min)} ${C.wrapped} on Uniswap): ${symTap} → ${C.wrapped} on Uniswap → ${coin} at 0% through the ${C.wrapped} bridge. Every step pays your own pocket.`,

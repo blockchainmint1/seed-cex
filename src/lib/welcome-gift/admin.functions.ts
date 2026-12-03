@@ -29,3 +29,13 @@ export const saveWelcomeGiftSettings = createServerFn({ method: "POST" })
     if (error) throw new Error("Couldn't save the welcome-gift settings.");
     return { ok: true };
   });
+
+export const resolveWelcomeGiftReview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), action: z.enum(["rebroadcast", "cancel"]), note: z.string().trim().min(3).max(500) }).strict().parse(input))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never);
+    const { resolveGiftReview } = await import("./gift.server");
+    await resolveGiftReview(context.userId, data.id, data.action, data.note);
+    return { ok: true };
+  });

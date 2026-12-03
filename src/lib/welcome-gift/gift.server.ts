@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { p2pkhAddress } from "@/lib/pockets/encode";
 import { broadcastFor, confirmationsFor, feeRateFor, loadUtxosFor } from "@/lib/utxo/io.server";
 import { rpc } from "@/lib/rpc.server";
-import { giftSendingAllowed, WELCOME_GIFT_REVIEWED, type GiftWalletStatus } from "./rules";
+import { giftReviewActions, giftSendingAllowed, WELCOME_GIFT_REVIEWED, type GiftWalletStatus } from "./rules";
 import { giftWalletConfigured, giftWalletSigner } from "./kms.server";
 import { giftEvidenceMatches, planGift, signGift } from "./tx";
 
@@ -18,7 +18,7 @@ export async function dedicatedGiftWallet() {
 export async function giftStatus(): Promise<GiftWalletStatus> {
   const [settings, rows, pending, confirmed, review] = await Promise.all([
     supabaseAdmin.from("txc_gift_settings").select("enabled,daily_budget_txc").eq("id", true).single(),
-    supabaseAdmin.from("txc_welcome_gifts").select("id,user_id,to_address,status,txid,error_note,created_at").order("created_at", { ascending: false }).limit(12),
+    supabaseAdmin.from("txc_welcome_gifts").select("id,user_id,to_address,status,txid,raw_hex,claimed_at,error_note,created_at").order("created_at", { ascending: false }).limit(12),
     supabaseAdmin.from("txc_welcome_gifts").select("id", { count: "exact", head: true }).eq("status", "pending"),
     supabaseAdmin.from("txc_welcome_gifts").select("id", { count: "exact", head: true }).eq("status", "confirmed"),
     supabaseAdmin.from("txc_welcome_gifts").select("id", { count: "exact", head: true }).in("status", ["needs_review", "signing"]),
@@ -47,7 +47,8 @@ export async function giftStatus(): Promise<GiftWalletStatus> {
     reviewed: WELCOME_GIFT_REVIEWED, configured: configured && address !== null, enabled: settings.data.enabled,
     dailyBudgetTxc: settings.data.daily_budget_txc, address, balanceTxc, walletNote,
     pending: pending.count ?? 0, confirmed: confirmed.count ?? 0, needsReview: review.count ?? 0,
-    recent: (rows.data ?? []).map((r) => ({ id: r.id, member: names.get(r.user_id) ?? r.user_id.slice(0, 8), address: r.to_address, status: r.status, txid: r.txid, note: r.error_note, at: r.created_at })),
+    recent: (rows.data ?? []).map((r) => ({ id: r.id, member: names.get(r.user_id) ?? r.user_id.slice(0, 8), address: r.to_address, status: r.status, txid: r.txid, note: r.error_note, at: r.created_at,
+      actions: giftReviewActions({ status: r.status, signed: Boolean(r.raw_hex), claimedAtMs: r.claimed_at ? Date.parse(r.claimed_at) : null, nowMs: Date.now() }) })),
   };
 }
 
@@ -126,4 +127,15 @@ export async function advanceWelcomeGifts(): Promise<{ state: string }> {
     await markReview(gift.id, "Gift preparation was interrupted. Nothing new will be sent until the saved records are reviewed.");
     return { state: "needs_review" };
   }
+}
+/** Audit WG1: an admin's reviewed way out of a stuck gift. Called only after requireAdmin. */
+export async function resolveGiftReview(actorId: string, id: string, action: "rebroadcast" | "cancel", note: string): Promise<void> {
+  const { data: g, error } = await supabaseAdmin.from("txc_welcome_gifts").select("status,raw_hex,unsigned_hex,txid").eq("id", id).maybeSingle();
+  if (error || !g) throw new Error("Couldn't find that gift.");
+  // Resend only bytes that still match the saved unsigned transaction and txid.
+  if (action === "rebroadcast" && (!g.raw_hex || !g.unsigned_hex || !g.txid || !giftEvidenceMatches(g.unsigned_hex, g.raw_hex, g.txid))) {
+    throw new Error("The saved transaction doesn't check out, so it can't be resent. Leave this gift for the auditor.");
+  }
+  const { data, error: e2 } = await supabaseAdmin.rpc("resolve_txc_gift_review", { _actor: actorId, _id: id, _action: action, _note: note });
+  if (e2 || data !== true) throw new Error(e2?.message && /review|resend|cancel|note/i.test(e2.message) ? e2.message : "Couldn't resolve that gift.");
 }

@@ -32,3 +32,5 @@
 
 - Move-link: The running-check uses loadOpenSwaps + pocket_withdrawals, fails closed on read errors and runs with the revoke under the old account's withPocketSpendLock; moves sign a Move-To masked account label (accountLabel, also in the manifest and the linked_account/code 409). Why: audit ML1–ML6/H1 and HME Wallet's addendum.
 - Class meeting links (Zoom URL + passcode) live only in server-only class_meetings, edited in Admin → Classes, served by getMyIgnite to confirmed students/admins; cross-chain swaps store their approval in swap_sends.approval_id. Why: audit ZM1/AP5 — the repo is public.
+
+- Admin → member messages are logged in full (actor, member, channel, subject, text) in append-only admin_member_messages before any send, capped per admin per day (log_admin_member_message; reaching the cap alerts every admin). Why: audit AM1 — a stolen admin session must not mass-message members unseen.

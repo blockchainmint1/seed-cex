@@ -17,9 +17,19 @@ export function giftSettingsProblem(enabled: boolean, budget: number, reviewed: 
   return null;
 }
 
+export type GiftReviewAction = "rebroadcast" | "cancel";
+/** Mirrors resolve_txc_gift_review (migration 0149): signed gifts can only resend their saved bytes; never-signed gifts can only be cancelled. */
+export const STUCK_SIGNING_MS = 30 * 60_000;
+export function giftReviewActions(p: { status: string; signed: boolean; claimedAtMs: number | null; nowMs: number }): GiftReviewAction[] {
+  const stuck = p.status === "needs_review" || (p.status === "signing" && p.claimedAtMs !== null && p.nowMs - p.claimedAtMs > STUCK_SIGNING_MS);
+  if (!stuck) return [];
+  if (p.signed) return p.status === "needs_review" ? ["rebroadcast"] : [];
+  return ["cancel"];
+}
+
 export type GiftRow = {
   id: string; member: string; address: string; status: string;
-  txid: string | null; note: string | null; at: string;
+  txid: string | null; note: string | null; at: string; actions: GiftReviewAction[];
 };
 export type GiftWalletStatus = {
   reviewed: boolean; configured: boolean; enabled: boolean; dailyBudgetTxc: number;

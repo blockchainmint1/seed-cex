@@ -335,6 +335,40 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_member_messages: {
+        Row: {
+          actor_id: string
+          channel: string
+          created_at: string
+          id: string
+          message: string
+          request_id: string
+          subject: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          channel: string
+          created_at?: string
+          id?: string
+          message: string
+          request_id: string
+          subject: string
+          user_id: string
+        }
+        Update: {
+          actor_id?: string
+          channel?: string
+          created_at?: string
+          id?: string
+          message?: string
+          request_id?: string
+          subject?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       admin_role_events: {
         Row: {
           action: string
@@ -5751,6 +5785,45 @@ export type Database = {
           },
         ]
       }
+      txc_gift_review_events: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          from_status: string
+          gift_id: string
+          id: string
+          note: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          from_status: string
+          gift_id: string
+          id?: string
+          note: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          from_status?: string
+          gift_id?: string
+          id?: string
+          note?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "txc_gift_review_events_gift_id_fkey"
+            columns: ["gift_id"]
+            isOneToOne: false
+            referencedRelation: "txc_welcome_gifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       txc_gift_setting_events: {
         Row: {
           actor_id: string
@@ -6618,6 +6691,17 @@ export type Database = {
       }
       legacy_user_for_email: { Args: { _email: string }; Returns: string }
       links_missing_addresses: { Args: { _limit: number }; Returns: string[] }
+      log_admin_member_message: {
+        Args: {
+          _actor: string
+          _channel: string
+          _message: string
+          _request: string
+          _subject: string
+          _user: string
+        }
+        Returns: string
+      }
       market_snapshot_latest: {
         Args: { _max_age_minutes?: number }
         Returns: {
@@ -6865,6 +6949,10 @@ export type Database = {
         Returns: string
       }
       reserve_wrapped_chain: { Args: { _row: Json }; Returns: string }
+      resolve_txc_gift_review: {
+        Args: { _action: string; _actor: string; _id: string; _note: string }
+        Returns: boolean
+      }
       retry_ai_unstarted_day: {
         Args: { _check: string; _user: string }
         Returns: undefined

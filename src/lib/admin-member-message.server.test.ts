@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { sendMemberMessage, type MemberMessageIO } from "./admin-member-message.server";
 const input = { userId: "425f4aa7-9f22-4eca-86e0-c9e61a093ef2", requestId: "4dd63fce-5bc1-48c6-a36c-8e079949936f", channel: "email" as const, subject: "Swap help", message: "Please check My swaps." };
 function fixture() {
-  const state = { sends: 0, claims: 0, claim: true, claimError: false, fails: false, configured: true, actor: "", target: "", email: "member@example.com" as string | null, telegram: true };
+  const state = { sends: 0, claims: 0, claim: "ok" as "ok" | "duplicate" | "cap", claimError: false, fails: false, configured: true, actor: "", target: "", email: "member@example.com" as string | null, telegram: true };
   const io: MemberMessageIO = {
     contact: async (id) => { state.target = id; return { email: state.email, telegram: state.telegram, chatId: "12345" }; },
     configured: async () => state.configured,
@@ -18,8 +18,12 @@ describe("member message delivery", () => {
     expect(state.target).toBe(input.userId); expect(state.actor).toBe("admin-id"); expect(state.sends).toBe(1);
   });
   test("duplicate request never calls the provider", async () => {
-    const { state, io } = fixture(); state.claim = false;
+    const { state, io } = fixture(); state.claim = "duplicate";
     await expect(sendMemberMessage("admin-id", input, io)).rejects.toThrow("already attempted"); expect(state.sends).toBe(0);
+  });
+  test("daily cap stops delivery", async () => {
+    const { state, io } = fixture(); state.claim = "cap";
+    await expect(sendMemberMessage("admin-id", input, io)).rejects.toThrow("Daily limit reached: 50"); expect(state.sends).toBe(0);
   });
   test("audit failure prevents delivery", async () => {
     const { state, io } = fixture(); state.claimError = true;
