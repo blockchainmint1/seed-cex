@@ -29,3 +29,19 @@ export const POST_REFUSALS: Record<string, string> = {
   admins_only: "The chat is in announcements-only mode right now.",
   slow: "Slow down a little — wait a few seconds and send again.",
 };
+
+export type ChatTelegramPrefs = { announcements: boolean; team: boolean; students: boolean };
+export const DEFAULT_CHAT_PREFS: ChatTelegramPrefs = { announcements: true, team: false, students: false };
+export type ChatKind = "announcement" | "team" | "student";
+
+/** What kind of message this is for Telegram: team posts in announcements-only mode, and pins, are announcements. */
+export function chatKind(team: boolean, adminsOnly: boolean): ChatKind {
+  return team ? (adminsOnly ? "announcement" : "team") : "student";
+}
+
+/** Does this student want this kind of message on Telegram? Choosing team messages includes announcements. */
+export function wantsOnTelegram(p: ChatTelegramPrefs, kind: ChatKind): boolean {
+  if (kind === "student") return p.students;
+  if (kind === "team") return p.team;
+  return p.announcements || p.team;
+}

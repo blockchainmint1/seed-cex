@@ -20,3 +20,24 @@ describe("class chat", () => {
     expect(cleanChatBody("a\n\n\n\nb")).toBe("a\n\nb");
   });
 });
+
+import { DEFAULT_CHAT_PREFS, chatKind, wantsOnTelegram } from "./class-chat-rules";
+describe("class chat on Telegram", () => {
+  test("by default students get announcements only", () => {
+    expect(wantsOnTelegram(DEFAULT_CHAT_PREFS, "announcement")).toBe(true);
+    expect(wantsOnTelegram(DEFAULT_CHAT_PREFS, "team")).toBe(false);
+    expect(wantsOnTelegram(DEFAULT_CHAT_PREFS, "student")).toBe(false);
+  });
+  test("each choice is honoured; team messages include announcements", () => {
+    const team = { announcements: false, team: true, students: false };
+    expect(wantsOnTelegram(team, "announcement")).toBe(true);
+    expect(wantsOnTelegram(team, "student")).toBe(false);
+    expect(wantsOnTelegram({ announcements: false, team: false, students: true }, "student")).toBe(true);
+    expect(wantsOnTelegram({ announcements: false, team: false, students: false }, "announcement")).toBe(false);
+  });
+  test("team posts in announcements-only mode are announcements", () => {
+    expect(chatKind(true, true)).toBe("announcement");
+    expect(chatKind(true, false)).toBe("team");
+    expect(chatKind(false, true)).toBe("student");
+  });
+});

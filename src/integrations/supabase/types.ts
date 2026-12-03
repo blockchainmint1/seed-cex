@@ -1034,6 +1034,7 @@ export type Database = {
       }
       class_chat_messages: {
         Row: {
+          announced: boolean
           body: string
           class_slug: string
           created_at: string
@@ -1046,6 +1047,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          announced?: boolean
           body: string
           class_slug: string
           created_at?: string
@@ -1057,6 +1059,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          announced?: boolean
           body?: string
           class_slug?: string
           created_at?: string
@@ -1087,6 +1090,34 @@ export type Database = {
           class_slug?: string
           created_at?: string
           muted_by?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      class_chat_prefs: {
+        Row: {
+          announcements: boolean
+          class_slug: string
+          students: boolean
+          team: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          announcements?: boolean
+          class_slug: string
+          students?: boolean
+          team?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          announcements?: boolean
+          class_slug?: string
+          students?: boolean
+          team?: boolean
+          updated_at?: string
           user_id?: string
         }
         Relationships: []

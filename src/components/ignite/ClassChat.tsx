@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { MessageCircle, Pin, ShieldCheck } from "lucide-react";
 import { useSession } from "@/hooks/use-session";
-import { getClassChat, moderateClassChat, postClassChat, type ChatMessage } from "@/lib/class-chat.functions";
-import { CHAT_MAX_LEN } from "@/lib/class-chat-rules";
+import { getClassChat, moderateClassChat, postClassChat, setClassChatPrefs, type ChatMessage } from "@/lib/class-chat.functions";
+import { CHAT_MAX_LEN, type ChatTelegramPrefs } from "@/lib/class-chat-rules";
+import { Link } from "@tanstack/react-router";
 import type { PublicClass } from "@/lib/ignite.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +19,7 @@ export function ClassChat({ cls }: { cls: PublicClass }) {
   const fetchChat = useServerFn(getClassChat);
   const send = useServerFn(postClassChat);
   const moderate = useServerFn(moderateClassChat);
+  const savePrefs = useServerFn(setClassChatPrefs);
   const key = ["class-chat", user?.id, cls.id];
   const chat = useQuery({ queryKey: key, queryFn: () => fetchChat({ data: { classId: cls.id } }), enabled: !!user, refetchInterval: (q) => (q.state.status === "error" ? false : 5000), retry: false });
   const [text, setText] = useState("");
@@ -35,6 +37,12 @@ export function ClassChat({ cls }: { cls: PublicClass }) {
     mutationFn: (v: { action: "remove" | "pin" | "unpin" | "mute" | "unmute" | "admins_only_on" | "admins_only_off"; messageId?: string; userId?: string }) => moderate({ data: { classId: cls.id, ...v } }),
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
     onError: (e) => setErr(e instanceof Error ? e.message : "Couldn't do that."),
+  });
+
+  const prefs = useMutation({
+    mutationFn: (p: ChatTelegramPrefs) => savePrefs({ data: { classId: cls.id, ...p } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+    onError: () => setErr("Couldn't save your Telegram choices."),
   });
 
   if (!user || !chat.data) return null;
@@ -94,6 +102,23 @@ export function ClassChat({ cls }: { cls: PublicClass }) {
       ) : (
         <p className="mt-4 text-sm text-muted-foreground">{d.muted ? "You've been muted in this chat." : "The chat is in announcements-only mode right now."}</p>
       )}
+      <fieldset className="mt-5 rounded-xl border border-border p-4">
+        <legend className="px-1 text-sm font-semibold">Also send to my Telegram</legend>
+        {d.telegram.connected ? (
+          <div className="mt-1 space-y-2 text-sm">
+            {([["announcements", "Seeds team announcements"], ["team", "All Seeds team messages"], ["students", "All student messages"]] as const).map(([k, label]) => (
+              <label key={k} className="flex items-center gap-2">
+                <input type="checkbox" className="size-4 accent-[var(--action)]" checked={d.telegram.prefs[k]} disabled={prefs.isPending}
+                  onChange={(e) => prefs.mutate({ ...d.telegram.prefs, [k]: e.target.checked })} />
+                {label}
+              </label>
+            ))}
+            <p className="text-xs text-muted-foreground">Telegram only shows you messages. To reply, open the chat here on Seeds.</p>
+          </div>
+        ) : (
+          <p className="mt-1 text-sm text-muted-foreground">Connect Telegram in <Link to="/account" className="font-semibold text-primary underline-offset-4 hover:underline">your account</Link> to get class messages there.</p>
+        )}
+      </fieldset>
       {err ? <p role="alert" className="mt-2 text-sm text-destructive">{err}</p> : null}
     </section>
   );

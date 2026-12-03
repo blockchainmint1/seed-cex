@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CHAT_MAX_LEN, CHAT_PAGE, POST_REFUSALS, canPostChat, cleanChatBody } from "./class-chat-rules";
+import { CHAT_MAX_LEN, CHAT_PAGE, DEFAULT_CHAT_PREFS, POST_REFUSALS, canPostChat, chatKind, cleanChatBody } from "./class-chat-rules";
 
 export type ChatMessage = { id: string; name: string; team: boolean; pinned: boolean; body: string; createdAt: string; mine: boolean; userId: string | null };
 
@@ -14,11 +14,13 @@ export const getClassChat = createServerFn({ method: "GET" })
     const { chatStanding } = await import("./class-chat.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const st = await chatStanding(context, data.classId);
-    const [{ data: rows }, { data: room }, { data: mute }] = await Promise.all([
+    const [{ data: rows }, { data: room }, { data: mute }, { data: pref }, { data: me }] = await Promise.all([
       supabaseAdmin.from("class_chat_messages").select("id, user_id, body, is_admin, pinned, created_at")
         .eq("class_slug", st.slug).is("deleted_at", null).order("created_at", { ascending: false }).limit(CHAT_PAGE),
       supabaseAdmin.from("class_chat_rooms").select("admins_only").eq("class_slug", st.slug).maybeSingle(),
       supabaseAdmin.from("class_chat_mutes").select("user_id").eq("class_slug", st.slug).eq("user_id", context.userId).maybeSingle(),
+      supabaseAdmin.from("class_chat_prefs").select("announcements, team, students").eq("class_slug", st.slug).eq("user_id", context.userId).maybeSingle(),
+      supabaseAdmin.from("profiles").select("telegram_verified, telegram_chat_id").eq("id", context.userId).maybeSingle(),
     ]);
     const list = (rows ?? []).reverse();
     const ids = [...new Set(list.map((r) => r.user_id))];
@@ -39,6 +41,7 @@ export const getClassChat = createServerFn({ method: "GET" })
     return {
       messages, adminsOnly, moderator: st.teamBadge, adminLocked: st.isAdmin && !st.teamBadge,
       muted: !!mute, mutedIds,
+      telegram: { connected: me?.telegram_verified === true && !!me?.telegram_chat_id, prefs: pref ?? DEFAULT_CHAT_PREFS },
       canPost: canPostChat({ access: true, teamBadge: st.teamBadge, muted: !!mute, adminsOnly }),
     };
   });
@@ -55,7 +58,28 @@ export const postClassChat = createServerFn({ method: "POST" })
     const { data: res, error } = await supabaseAdmin.rpc("post_class_chat_message", { _user: context.userId, _slug: st.slug, _body: body, _is_admin: st.teamBadge });
     if (error) { console.error("class chat post failed", error.message); return { ok: false as const, error: "Couldn't send. Try again." }; }
     if (res !== "ok") return { ok: false as const, error: POST_REFUSALS[res as string] ?? "Couldn't send." };
+    const { data: room } = await supabaseAdmin.from("class_chat_rooms").select("admins_only").eq("class_slug", st.slug).maybeSingle();
+    const kind = chatKind(st.teamBadge, !!room?.admins_only);
+    const { data: prof } = await supabaseAdmin.from("profiles").select("display_name").eq("id", context.userId).maybeSingle();
+    if (kind === "announcement") {
+      const { data: msg } = await supabaseAdmin.from("class_chat_messages").select("id").eq("user_id", context.userId).eq("class_slug", st.slug).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (msg) await supabaseAdmin.from("class_chat_messages").update({ announced: true }).eq("id", msg.id);
+    }
+    const { fanOutToTelegram } = await import("./class-chat.server");
+    await fanOutToTelegram({ classId: data.classId, slug: st.slug, className: st.name, authorId: context.userId, authorName: prof?.display_name || (st.teamBadge ? "Seeds" : "Student"), team: st.teamBadge, body, kind });
     return { ok: true as const };
+  });
+
+export const setClassChatPrefs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ classId: z.string().uuid(), announcements: z.boolean(), team: z.boolean(), students: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { chatStanding } = await import("./class-chat.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const st = await chatStanding(context, data.classId);
+    const { error } = await supabaseAdmin.from("class_chat_prefs").upsert({ user_id: context.userId, class_slug: st.slug, announcements: data.announcements, team: data.team, students: data.students, updated_at: new Date().toISOString() });
+    if (error) throw new Error("Couldn't save your Telegram choices.");
+    return { ok: true };
   });
 
 export const moderateClassChat = createServerFn({ method: "POST" })
@@ -79,6 +103,16 @@ export const moderateClassChat = createServerFn({ method: "POST" })
       const { error } = await supabaseAdmin.from("class_chat_messages").update(patch).eq("id", data.messageId).eq("class_slug", st.slug).is("deleted_at", null);
       if (error) throw new Error("Couldn't update that message.");
       await logChatEvent(st.slug, context.userId, a, { message_id: data.messageId });
+      if (a === "pin") {
+        // A pinned team message goes out once as an announcement (announced is one-way).
+        const { data: m } = await supabaseAdmin.from("class_chat_messages").update({ announced: true })
+          .eq("id", data.messageId).eq("is_admin", true).eq("announced", false).select("user_id, body").maybeSingle();
+        if (m) {
+          const { fanOutToTelegram } = await import("./class-chat.server");
+          const { data: prof } = await supabaseAdmin.from("profiles").select("display_name").eq("id", m.user_id).maybeSingle();
+          await fanOutToTelegram({ classId: data.classId, slug: st.slug, className: st.name, authorId: m.user_id, authorName: prof?.display_name || "Seeds", team: true, body: m.body, kind: "announcement" });
+        }
+      }
     } else if (a === "mute" || a === "unmute") {
       if (!data.userId) throw new Error("Member required");
       if (data.userId === context.userId) throw new Error("You can't mute yourself.");
