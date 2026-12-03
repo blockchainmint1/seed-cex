@@ -47,11 +47,15 @@ const SPECIAL: Record<string, { side: SwapSide; token: string }> = {
   "USDT:ton": { side: { kind: "ton_usdt" }, token: "USDT_TON" },
   "TON:ton": { side: { kind: "ton" }, token: "TON" },
   "HYPE:hyperevm": { side: { kind: "hype" }, token: "HYPE" },
+  // Native TXC/ISK/ZCU: bought from TSD in one tap via their wrapped coins (selling back opens the same form once planSwap allows it).
+  "TXC:txc": { side: { kind: "txc" }, token: "TXC" },
+  "ISK:isk": { side: { kind: "txc", coin: "ISK" }, token: "ISK" },
+  "ZCU:zcu": { side: { kind: "txc", coin: "ZCU" }, token: "ZCU" },
 };
 
 /**
  * The swap side behind a Balances row (coin symbol + network id), or null when Seeds
- * has no swap side for that coin at all (TXC, ISK, ZCU, PulseChain coins, HEX, XMR…).
+ * has no swap side for that coin at all (PulseChain coins, HEX, XMR…).
  */
 export function sideFor(symbol: string, netId: string): { side: SwapSide; token: string } | null {
   const special = SPECIAL[`${symbol}:${netId}`];

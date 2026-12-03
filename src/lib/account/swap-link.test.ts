@@ -55,7 +55,7 @@ describe("balances Swap link", () => {
   });
 
   test("coins Seeds can't swap get no pair", () => {
-    for (const [symbol, net] of [["TXC", "txc"], ["ISK", "isk"], ["ZCU", "zcu"], ["XMR", "xmr"]] as const) {
+    for (const [symbol, net] of [["XMR", "xmr"]] as const) {
       expect(swapPairForRow(symbol, net, 5)).toBeNull();
     }
     expect(sideFor("HEX", "ethereum")).toBeNull();
@@ -93,4 +93,10 @@ describe("balances Swap link", () => {
     const plan = planSwap({ kind: "tsd" }, { kind: "ton_usdt" });
     expect(plan.options).toEqual([{ kind: "hype_chain", direction: "to_ton_usdt", via: "tsd", coin: "TSD" }]);
   });
+});
+
+test("TXC, ISK and ZCU rows open the one-tap swap form", () => {
+  expect(swapPairForRow("TXC", "txc", 5)).toEqual({ from: "TSD", to: "TXC" });
+  expect(swapPairForRow("ISK", "isk", 5)).toEqual({ from: "TSD", to: "ISK" });
+  expect(swapPairForRow("ZCU", "zcu", 0)).toEqual({ from: "TSD", to: "ZCU" });
 });
