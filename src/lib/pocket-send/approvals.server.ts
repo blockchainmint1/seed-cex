@@ -315,10 +315,20 @@ function describeRow(r: ApprovalRow): string {
   return `${fmt(r.amount)} ${esc(r.asset)} to <code>${esc(r.to_address)}</code>`;
 }
 
-async function editApprovalMessage(r: ApprovalRow, text: string) {
+async function editApprovalMessage(r: ApprovalRow, text: string, keepButtons = false) {
   if (!r.telegram_chat_id || !r.telegram_message_id) return;
-  const { telegramCall } = await import("@/lib/telegram.server");
-  await telegramCall("editMessageText", { chat_id: r.telegram_chat_id, message_id: r.telegram_message_id, text, parse_mode: "HTML" }).catch(() => {});
+  const { telegramCall, telegramActionKey } = await import("@/lib/telegram.server");
+  // Editing text without reply_markup removes the buttons; keep them while a tap is still needed (QA-0041).
+  let reply_markup: unknown;
+  if (keepButtons) {
+    const { approvalButtonData } = await import("./rules");
+    const key = await telegramActionKey();
+    reply_markup = { inline_keyboard: [[
+      { text: "✅ Approve", callback_data: await approvalButtonData(key, "yes", r.id, r.user_id) },
+      { text: "Decline", callback_data: await approvalButtonData(key, "no", r.id, r.user_id) },
+    ]] };
+  }
+  await telegramCall("editMessageText", { chat_id: r.telegram_chat_id, message_id: r.telegram_message_id, text, parse_mode: "HTML", ...(reply_markup ? { reply_markup } : {}) }).catch(() => {});
 }
 
 /** After a decision, move the thing it was for along (send, or cancel). Never throws. */
@@ -570,7 +580,7 @@ export async function decideWithPin(p: { userId: string; approvalId: string; cho
   if (!marked?.length) return { outcome: "ended" as const };
   const fresh = norm(marked[0]);
   if (fresh.needs_tap && !fresh.tap_verified_at) {
-    await editApprovalMessage(fresh, `🔢 <b>PIN entered on Seeds</b>\n${describeRow(fresh)}\nTap Approve above to finish, or Decline.`);
+    await editApprovalMessage(fresh, `🔢 <b>PIN entered on Seeds</b>\n${describeRow(fresh)}\nTap Approve below to finish, or Decline.`, true);
     return { outcome: "waiting_tap" as const };
   }
   const r = await finishApproval(fresh, noop);

@@ -656,7 +656,7 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
                       setFormError(null);
                     }}
                     className={`rounded-[2px] px-3 py-1.5 font-mono text-[11px] tracking-[0.16em] uppercase ${
-                      orderType === t ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
+                      orderType === t ? "bg-foreground text-background font-semibold" : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     {t}

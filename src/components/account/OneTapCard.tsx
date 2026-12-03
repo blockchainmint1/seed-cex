@@ -55,7 +55,7 @@ export function OneTapCard() {
             <input id="one-tap-amount" className={`${inputCls} mt-1 block !w-40`} type="number" inputMode="decimal" min={0} max={d.adminMax} step="1"
               value={amount} onChange={(e) => { setNote(null); setAmount(e.target.value); }} />
           </label>
-          {needsCode ? <CodeField id="one-tap-code" value={code} onChange={setCode} /> : null}
+          {needsCode ? <CodeField id="one-tap-code" label="Code from your authenticator app (not your Seeds PIN)" value={code} onChange={setCode} /> : null}
           <Button type="submit" disabled={m.isPending || !Number.isFinite(typed) || typed === d.limit || blocked || (needsCode && code.length !== 6)}>
             {m.isPending ? "Saving…" : "Save limit"}
           </Button>
