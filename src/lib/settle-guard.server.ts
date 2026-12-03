@@ -15,6 +15,7 @@ export async function spendWithin<T>(
   asset: string,
   amount: number,
   send: () => Promise<T>,
+  committed: () => boolean = () => false,
 ): Promise<T> {
   const { data: id, error } = await supabaseAdmin.rpc("reserve_delegation_spend", {
     _user_id: userId,
@@ -31,27 +32,28 @@ export async function spendWithin<T>(
   try {
     return await send();
   } catch (e) {
-    await supabaseAdmin.rpc("release_delegation_spend", { _id: id as string, _amount: amount });
+    if (!committed()) await supabaseAdmin.rpc("release_delegation_spend", { _id: id as string, _amount: amount });
     throw e;
   }
 }
 
 /** Claim a leg for broadcasting. Throws when another caller already holds it. */
-export async function claimLeg(escrowId: string): Promise<() => Promise<void>> {
+export async function claimLeg(escrowId: string): Promise<(() => Promise<void>) & { claimedAt: string }> {
   // Claims older than 10 minutes are considered abandoned (crashed worker).
   const stale = new Date(Date.now() - 10 * 60_000).toISOString();
+  const claimedAt = new Date().toISOString();
   const { data, error } = await supabaseAdmin
     .from("escrows")
-    .update({ claimed_at: new Date().toISOString() })
+    .update({ claimed_at: claimedAt })
     .eq("id", escrowId)
     .is("release_txid", null)
     .or(`claimed_at.is.null,claimed_at.lt.${stale}`)
     .select("id");
   if (error) throw new Error(error.message);
   if (!data || data.length === 0) throw new Error("This leg is already being sent");
-  return async () => {
-    await supabaseAdmin.from("escrows").update({ claimed_at: null }).eq("id", escrowId).is("release_txid", null);
-  };
+  return Object.assign(async () => {
+    await supabaseAdmin.from("escrows").update({ claimed_at: null }).eq("id", escrowId).eq("claimed_at", claimedAt).is("release_txid", null);
+  }, { claimedAt });
 }
 
 export { assertDeliverer } from "./leg-roles";

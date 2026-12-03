@@ -278,6 +278,7 @@ export async function settleEvmLeg(
   const target = isNative ? to : (asset.contract as string);
 
   const unclaim = await claimLeg(escrow.id);
+  let evidenceSaved = false;
   let hash: string;
   try {
   hash = await spendWithin(sender, del.chain, def.symbol, amount, async () => {
@@ -312,9 +313,14 @@ export async function settleEvmLeg(
     throw new Error("The authorized key does not control the funding address");
   }
 
-  return sendRawTransaction(del.chain, signed.raw);
-  });
+  const { saveSignedEscrow } = await import("./settle/send-evidence.server");
+  await saveSignedEscrow(escrow.id, unclaim.claimedAt, { txid: signed.hash, raw: signed.raw, chain: del.chain, from: del.address, nonce });
+  evidenceSaved = true;
+  await sendRawTransaction(del.chain, signed.raw);
+  return signed.hash;
+  }, () => evidenceSaved);
   } catch (e) {
+    if (evidenceSaved) throw new Error("This leg is already being sent; its saved payment is waiting for the network check.");
     await unclaim();
     throw e;
   }

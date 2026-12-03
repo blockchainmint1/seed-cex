@@ -361,8 +361,8 @@ export async function autoSettleTrade(tradeId: string): Promise<AutoLegResult[]>
   // Audit ST1: another worker may be sending this trade right now (restart raced a slow run).
   // Never cancel while any leg is claimed or sent; the minute job carries the trade instead.
   const anotherWorkerSending = async (message: string) => {
-    const { data: esc } = await supabaseAdmin.from("escrows").select("claimed_at, release_txid").eq("trade_id", tradeId);
-    const busy = message.includes("already being sent") || (esc ?? []).some((e) => e.claimed_at != null || e.release_txid != null);
+    const { data: esc, error } = await supabaseAdmin.from("escrows").select("claimed_at, release_txid").eq("trade_id", tradeId);
+    const busy = !!error || message.includes("already being sent") || (esc ?? []).some((e) => e.claimed_at != null || e.release_txid != null);
     if (busy) await supabaseAdmin.from("trade_events").insert({ trade_id: tradeId, actor_id: null, event: "settle_contended", detail: { error: message.slice(0, 300) } });
     return busy;
   };
@@ -400,6 +400,8 @@ export async function autoSettleTrade(tradeId: string): Promise<AutoLegResult[]>
     firstResult = await settleOne(first.payer as string, tradeId, first.leg);
   } catch (e) {
     const message = e instanceof Error ? e.message : "Settlement failed";
+    const { data: saved, error: readError } = await supabaseAdmin.from("escrows").select("release_txid").eq("trade_id", tradeId).eq("leg", first.leg as never).maybeSingle();
+    if (readError || saved?.release_txid) return [{ leg: first.leg, ok: false, pending: true, error: "Saved payment waiting for its network check" }];
     // The txid was stored before broadcast and the error says it may have gone out anyway:
     // never cancel (the coins may be on their way) and never re-send. An admin checks it.
     const { maybeBroadcast } = await import("./broadcast-rules");

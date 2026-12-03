@@ -1,3 +1,13 @@
+## Admin issues and interrupted trade sends (Bobby, Dec 3)
+- [x] Add /admin/issues with live held/delayed trades, payment evidence, reasons, member contact and permanent review notes; gated by unlocked admin.
+- [x] Verify existing TXC/ISK/LTC placement/fill reserves; extend live EVM preflight to keep full signing gas budget on native coins and tokens.
+- [x] Commit signed transaction evidence before broadcast across pocket and legacy exchange sends, fence stale claims, preserve cumulative caps and leave recovery to exact-byte confirmation/resend.
+- [x] Assess five held trades; restore three missing payment records after chain/raw-hash checks, confirm 1,000 TXC and 10 TXC; 0.17 TSD carrier awaits Omni validity. All five remain disputed, unpaid approvals were voided. No coins sent.
+- [x] QA-0058 tester note and ready_for_retest added; reported member currently has no disputed trades. Auditor handoff and regression tests prepared.
+- [ ] Unlocked-admin UI payment-check/note/contact read-back (blocked: Bobby's authenticator unlock; signed-in check correctly reached unlock screen).
+- [ ] Finish five held payments (blocked: fresh payer authorization; ISK fee money; TSD Omni validation). No old voided approval is reset.
+- [ ] Independent audit before publication and funded interruption/recovery tests (blocked: auditor and member-funded test).
+
 ## New-member TXC fee gift (Bobby, Dec 3)
 - [x] Prepare 1 TXC welcome gifts from a dedicated Seeds fee wallet, with admin funding/status view and an off-by-default audit gate. No schedule activated.
 - [x] Enforce once-per-member, known HME identity and TXC address gifts, live linked-address validation, serialized funding-wallet spending and permanent transaction evidence; privacy grants verified.

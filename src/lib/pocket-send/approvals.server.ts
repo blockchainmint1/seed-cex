@@ -273,7 +273,12 @@ export async function voidReservedApprovals(tradeId: string, why: string) {
 }
 
 export async function recordApprovalTx(id: string, txid: string) {
-  await supabaseAdmin.from("send_approvals").update({ txid }).eq("id", id).is("txid", null);
+  const { data, error } = await supabaseAdmin.from("send_approvals").update({ txid }).eq("id", id).is("txid", null).select("id");
+  if (error) throw new Error("Couldn't save the payment reference. Nothing more was sent.");
+  if (!data?.length) {
+    const { data: prior, error: readError } = await supabaseAdmin.from("send_approvals").select("txid").eq("id", id).maybeSingle();
+    if (readError || prior?.txid !== txid) throw new Error("The payment reference could not be verified. Nothing more was sent.");
+  }
 }
 
 export async function recordApprovalError(id: string, message: string) {

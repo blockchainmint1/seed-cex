@@ -198,6 +198,7 @@ export type OmniSendParams = {
   propertyId?: number;
   /** Called with the txid after signing, before broadcast, so callers can record it first. */
   beforeBroadcast?: (txid: string) => Promise<void>;
+  beforeSignedBroadcast?: (txid: string, raw: string) => Promise<void>;
 };
 
 export type OmniSendResult = {
@@ -347,6 +348,7 @@ export async function omniSimpleSend(params: OmniSendParams): Promise<OmniSendRe
     throw new Error(`The node rejected the TSD transfer: ${accept[0]["reject-reason"] ?? "unknown"}`);
   }
 
+  if (params.beforeSignedBroadcast) await params.beforeSignedBroadcast(signed.txid, signed.hex);
   if (params.beforeBroadcast) await params.beforeBroadcast(signed.txid);
   const txid = await rpc<string>("txc", "sendrawtransaction", [signed.hex]);
   const { recordSeedsBroadcast } = await import("@/lib/utxo/seeds-made.server");

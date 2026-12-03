@@ -6,9 +6,11 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getLeg, type ExchangeLegId, type LegId } from "@/lib/chains";
 import { assertDeliverer, claimLeg } from "@/lib/settle-guard.server";
 import { delivererOf, legAmount, legRole, receiverOf, type TradeShape } from "@/lib/leg-roles";
-import { coverProblem, pocketLegBalance, pocketSender, receiveAddress, sendFromPocket, validDestination } from "./pocket.server";
+import { coverProblem, pocketFeeProblem, pocketLegBalance, pocketSender, receiveAddress, sendFromPocket, validDestination } from "./pocket.server";
 import type { PreflightFault } from "@/lib/order-readiness";
 import { memberSideOf, priceKey } from "./trade-terms";
+import { persistBeforeBroadcast } from "@/lib/settle/send-evidence";
+import { saveSignedEscrow } from "@/lib/settle/send-evidence.server";
 
 export type PocketLegPreview = {
   ready: boolean;
@@ -78,6 +80,8 @@ export async function previewPocketLeg(userId: string, tradeId: string, leg: Leg
   const problem = coverProblem(leg, bal, amount, true);
   // An unreadable balance is our servers' problem, not the payer's.
   if (problem) return { ...withBal, fault: bal.balance == null ? "network" : "payer", reason: sender === userId ? problem : "The other side's trading pocket can't cover this trade" };
+  const feeProblem = await pocketFeeProblem(leg, s.address, to, amount, bal);
+  if (feeProblem) return { ...withBal, fault: feeProblem.startsWith("Couldn't") ? "network" : "payer", reason: sender === userId ? feeProblem : "The other side's trading pocket can't cover this trade's network fee" };
   return { ...withBal, ready: true };
 }
 
@@ -112,6 +116,8 @@ async function preparePocketLeg(userId: string, tradeId: string, leg: LegId) {
   const bal = await pocketLegBalance(s.address, leg, amount);
   const problem = coverProblem(leg, bal, amount);
   if (problem) throw new Error(problem);
+  const feeProblem = await pocketFeeProblem(leg, s.address, to, amount, bal);
+  if (feeProblem) throw new Error(feeProblem);
   return { t, escrow, amount, s, to, sender };
 }
 
@@ -137,6 +143,7 @@ export async function settlePocketLeg(userId: string, tradeId: string, leg: LegI
   const unclaim = await claimLeg(escrow.id);
   const { spendApproval, reservedApproval, recordApprovalTx, recordApprovalError } = await import("./approvals.server");
   let approvalId: string | null = null;
+  let evidenceSaved = false;
   let sent: Awaited<ReturnType<typeof sendFromPocket>>;
   try {
     const want = { purpose: "trade_leg" as const, refId: t.id, leg, userId: sender, linkId: s.link.id, amount, from: s.address, to };
@@ -144,23 +151,30 @@ export async function settlePocketLeg(userId: string, tradeId: string, leg: LegI
     approvalId = approval.id;
     sent = await sendFromPocket({
       link: s.link, leg, from: s.address, to, amount,
-      record: async (txid) => {
-        await recordApprovalTx(approval.id, txid);
+      beforeBroadcast: async (evidence) => {
+        if (!evidence.raw) throw new Error("The signed payment couldn't be saved. Nothing was sent.");
+        await persistBeforeBroadcast(evidence, async (r) => {
+          await saveSignedEscrow(escrow.id, unclaim.claimedAt, r);
+          evidenceSaved = true;
+        }, () => recordApprovalTx(approval.id, evidence.txid));
       },
     });
     await recordApprovalTx(approval.id, sent.txid);
   } catch (e) {
+    // The watcher checks/rebroadcasts this exact transaction; never unlock a second signature.
+    if (evidenceSaved) throw new Error("This leg is already being sent; its saved payment is waiting for the network check.");
     await unclaim();
     if (approvalId) await recordApprovalError(approvalId, e instanceof Error ? e.message : String(e));
     throw e;
   }
 
-  await supabaseAdmin.from("escrows")
+  const { error: saveError } = await supabaseAdmin.from("escrows")
     .update({
       status: "released", release_txid: sent.txid, funded_amount: amount, confirmations: 0, sent_at: new Date().toISOString(), sent_network: sent.chain,
       sent_raw: sent.raw ?? null, sent_from: sent.from, sent_nonce: sent.nonce ?? null,
     })
     .eq("id", escrow.id);
+  if (saveError) throw new Error("This leg is already being sent; its saved payment is waiting for the network check.");
   await supabaseAdmin.from("trade_events").insert({
     trade_id: t.id,
     actor_id: userId,
@@ -211,6 +225,9 @@ export async function orderPayProblem(userId: string, leg: LegId, need: number):
     return fee ? `Before you can place this order: ${fee}` : null;
   };
   const quick = problemWith(recent);
-  if (!placeCheckNeedsLiveRead(quick)) return null;
-  return problemWith(await pocketLegBalance(s.address, leg, committed + need));
+  const checked = placeCheckNeedsLiveRead(quick) ? await pocketLegBalance(s.address, leg, committed + need) : recent;
+  const balanceProblem = problemWith(checked);
+  if (balanceProblem) return balanceProblem;
+  // Self destination estimates the same transfer shape without inventing a future counterparty.
+  return pocketFeeProblem(leg, s.address, s.address, need + committed, checked);
 }

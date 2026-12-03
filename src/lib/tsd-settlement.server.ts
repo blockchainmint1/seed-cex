@@ -250,6 +250,7 @@ export async function settleTsdLeg(
   }
 
   const unclaim = await claimLeg(escrowLeg.id);
+  let evidenceSaved = false;
   let sent: Awaited<ReturnType<typeof omniSimpleSend>>;
   try {
     sent = await spendWithin(sender, "txc", symbol, amount, async () =>
@@ -260,9 +261,16 @@ export async function settleTsdLeg(
         toAddress: to,
         amount,
         propertyId,
+        beforeSignedBroadcast: async (txid, raw) => {
+          const { saveSignedEscrow } = await import("./settle/send-evidence.server");
+          await saveSignedEscrow(escrowLeg.id, unclaim.claimedAt, { txid, raw, chain: "txc", from: del.address });
+          evidenceSaved = true;
+        },
       }),
+      () => evidenceSaved,
     );
   } catch (e) {
+    if (evidenceSaved) throw new Error("This leg is already being sent; its saved payment is waiting for the network check.");
     await unclaim();
     throw e;
   }

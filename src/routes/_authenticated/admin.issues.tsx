@@ -1,0 +1,70 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { AlertTriangle, RefreshCw, Search, Send, Mail, MessageCircle } from "lucide-react";
+import { getAdminIssues, addAdminIssueNote, checkAdminIssuePayments } from "@/lib/admin-issues.functions";
+import { Button } from "@/components/ui/button";
+import { MemberContactComposer } from "@/components/admin/MemberContactComposer";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { getChain, getLeg, type LegId } from "@/lib/chains";
+
+export const Route = createFileRoute("/_authenticated/admin/issues")({
+  staticData: { sitemap: false },
+  head: () => ({ meta: [
+    { title: "Team Issues — Seeds admin" }, { name: "description", content: "Review held Seeds trades, payment evidence and team follow-up." },
+    { property: "og:title", content: "Team Issues — Seeds admin" }, { property: "og:description", content: "Held trades and team payment review." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" },
+  ] }), component: IssuesPage,
+});
+
+type Issue = Awaited<ReturnType<typeof getAdminIssues>>["rows"][number];
+
+function IssuesPage() {
+  const load = useServerFn(getAdminIssues);
+  const q = useQuery({ queryKey: ["admin-issues"], queryFn: () => load(), refetchInterval: 60_000, retry: false });
+  const [search, setSearch] = useState("");
+  const rows = (q.data?.rows ?? []).filter((r) => `${r.id} ${r.pair} ${r.maker.name} ${r.maker.id} ${r.taker.name} ${r.taker.id}`.toLowerCase().includes(search.toLowerCase()));
+  return <section className="min-w-0 space-y-6">
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div><h2 className="font-display text-2xl font-bold">Team issues</h2><p className="mt-1 text-sm text-muted-foreground">{q.data ? `${q.data.total} trades need attention` : "Checking held trades…"}</p></div>
+      <Button variant="outline" disabled={q.isFetching} onClick={() => void q.refetch()}><RefreshCw className="h-4 w-4" />Refresh</Button>
+    </header>
+    <label className="flex items-center gap-2 border-b border-border pb-3"><Search className="h-4 w-4 text-muted-foreground" /><input aria-label="Search issues" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Trade ID, member or market" className="min-w-0 flex-1 bg-transparent text-sm outline-none" /></label>
+    {q.error ? <p role="alert" className="text-sm text-destructive">{q.error.message}</p> : null}
+    {q.isPending ? <p className="text-sm text-muted-foreground">Loading issues…</p> : !rows.length ? <p className="text-sm text-muted-foreground">{search ? "No matching issues." : "No held trades."}</p> : rows.map((r) => <IssueRow key={r.id} issue={r} />)}
+    {q.data && q.data.total > q.data.rows.length ? <p className="text-sm text-muted-foreground">Showing the oldest {q.data.rows.length} of {q.data.total} issues.</p> : null}
+  </section>;
+}
+
+function IssueRow({ issue: r }: { issue: Issue }) {
+  const qc = useQueryClient();
+  const save = useServerFn(addAdminIssueNote);
+  const check = useServerFn(checkAdminIssuePayments);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [checks, setChecks] = useState<Awaited<ReturnType<typeof checkAdminIssuePayments>> | null>(null);
+  const [contact, setContact] = useState<{ member: Issue["maker"]; channel: "email" | "telegram" } | null>(null);
+  return <article className="border-b border-border pb-6">
+    <div className="flex flex-wrap items-center gap-2"><AlertTriangle className="h-4 w-4 text-destructive" /><h3 className="font-semibold">{r.pair.replaceAll("_", " / ")}</h3><span className="text-xs text-destructive">{r.status === "disputed" ? "On hold" : "Delayed"}</span><code className="ml-auto break-all text-xs text-muted-foreground">{r.id}</code></div>
+    <p className="mt-2 text-sm">{r.reason}</p>
+    <p className="mt-1 text-xs text-muted-foreground">Matched {new Date(r.createdAt).toLocaleString()}</p>
+    <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="text-xs text-muted-foreground"><th className="pb-2 pr-4">Paying member</th><th className="pb-2 pr-4">Payment owed</th><th className="pb-2">Payment evidence</th></tr></thead><tbody>{r.legs.map((l) => {
+      const c = checks?.find((x) => x.leg === l.leg);
+      const def = getLeg(l.leg as LegId);
+      const network = l.network ?? def.chain ?? def.evmChains?.[0] ?? "txc";
+      const base = getChain(network as never).explorer.replace(/\/address\/$/, "/tx/");
+      return <tr key={l.leg} className="border-t border-border align-top"><td className="py-3 pr-4"><p>{l.payer.name}</p><code className="text-[10px] text-muted-foreground">{l.payer.id?.slice(0, 8)}</code></td><td className="whitespace-nowrap py-3 pr-4 tabular-nums">{l.amount.toLocaleString(undefined, { maximumFractionDigits: 8 })} {l.symbol}</td><td className="py-3">
+        <p className={l.txid ? "text-primary" : "text-destructive"}>{c ? c.rejected ? "Rejected by network" : c.found === true ? `${c.confirmations ?? 0} confirmations` : c.recorded ? c.found === false ? "Not found — review required" : "Network could not confirm" : "No recorded payment" : l.confirmedAt ? "Confirmed" : l.txid ? l.evidenceOnly ? "Approval has transaction — result missing" : "Payment recorded; awaiting verification" : "Not paid"}</p>
+        {l.txid ? <a href={`${base}${l.txid}`} target="_blank" rel="noreferrer" className="mt-1 block break-all font-mono text-xs text-primary underline">{l.txid.slice(0, 12)}…{l.txid.slice(-8)}</a> : <p className="mt-1 max-w-sm text-xs text-muted-foreground">{l.approvalError || "No usable payment reference. Owner authorization must be checked before sending."}</p>}
+      </td></tr>;
+    })}</tbody></table></div>
+    <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={busy} onClick={async () => { setBusy(true); setError(null); try { setChecks(await check({ data: { tradeId: r.id } })); } catch (e) { setError(e instanceof Error ? e.message : "Payment check failed."); } finally { setBusy(false); } }}><RefreshCw className="h-3 w-3" />Check payments</Button>
+      {[r.maker, r.taker].map((m) => <div key={m.id} className="flex items-center gap-1"><span className="ml-2 text-xs text-muted-foreground">{m.name}</span><Button size="icon" variant="ghost" aria-label={`Email ${m.name}`} title={`Email ${m.name}`} disabled={!m.email} onClick={() => setContact({ member: m, channel: "email" })}><Mail className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label={`Message ${m.name} on Telegram`} title={`Telegram ${m.name}`} disabled={!m.telegram} onClick={() => setContact({ member: m, channel: "telegram" })}><MessageCircle className="h-4 w-4" /></Button></div>)}
+    </div>
+    <details className="mt-4"><summary className="cursor-pointer text-sm font-medium">Review notes ({r.notes.length})</summary><div className="mt-3 space-y-3">{r.notes.map((n, i) => <div key={`${n.at}-${i}`} className="border-l-2 border-border pl-3"><p className="whitespace-pre-wrap text-sm">{n.body}</p><p className="text-xs text-muted-foreground">{new Date(n.at).toLocaleString()}</p></div>)}<form className="flex flex-col items-end gap-2" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setError(null); try { await save({ data: { tradeId: r.id, body: note } }); setNote(""); await qc.invalidateQueries({ queryKey: ["admin-issues"] }); } catch (x) { setError(x instanceof Error ? x.message : "Couldn't save note."); } finally { setBusy(false); } }}><textarea aria-label="Review note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={3} placeholder="Team review note" className="w-full rounded-md border border-input bg-background p-3 text-sm" /><Button type="submit" size="sm" disabled={busy || !note.trim()}><Send className="h-3 w-3" />Save note</Button></form></div></details>
+    {error ? <p role="alert" className="mt-2 text-sm text-destructive">{error}</p> : null}
+    <Dialog open={!!contact} onOpenChange={(open) => { if (!open) setContact(null); }}><DialogContent><DialogHeader><DialogTitle>Contact {contact?.member.name}</DialogTitle></DialogHeader>{contact?.member.id ? <MemberContactComposer key={`${contact.member.id}-${contact.channel}`} userId={contact.member.id} name={contact.member.name} channel={contact.channel} contact={{ email: contact.member.email, telegram: contact.member.telegram }} onCancel={() => setContact(null)} /> : null}</DialogContent></Dialog>
+  </article>;
+}

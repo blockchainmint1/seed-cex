@@ -12,7 +12,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getLeg, isOmniLeg, type ChainId, type LegId } from "@/lib/chains";
-import { delivererOf, legRole, type TradeShape } from "@/lib/leg-roles";
+import { delivererOf, legAmount, legRole, type TradeShape } from "@/lib/leg-roles";
 import { confirmationsNeeded, lookupVerdict, nextSettleStep, resendDue, resendOutcome, sentLegState, txIndexCacheMs, type SentLegCheck, type SentLegState } from "./confirm-rules";
 
 /**
@@ -159,7 +159,11 @@ async function advanceOne(t: TradeRow): Promise<string> {
     }
     let state = sentLegState(check, confirmationsNeeded(network));
     if (state === "resend") state = await resendLeg(t, l, network);
-    const patch: { confirmations?: number; confirmed_at?: string } = {};
+    const patch: { confirmations?: number; confirmed_at?: string; status?: "released"; funded_amount?: number } = {};
+    if (check.found === true && !check.rejected) {
+      patch.status = "released";
+      patch.funded_amount = legAmount(t, legRole(t.pair, l.leg));
+    }
     if (check.confirmations != null) patch.confirmations = check.confirmations;
     if (state === "confirmed") patch.confirmed_at = new Date().toISOString();
     if (Object.keys(patch).length) await supabaseAdmin.from("escrows").update(patch).eq("id", l.id);
@@ -186,6 +190,9 @@ async function advanceOne(t: TradeRow): Promise<string> {
       await settleOne(second.payer as string, t.id, second.leg);
       return "sent_second";
     } catch (e) {
+      const { data: saved, error: readError } = await supabaseAdmin.from("escrows").select("release_txid").eq("id", second.id).maybeSingle();
+      // A saved signature may already be on chain, even if the sender's request was cut off.
+      if (readError || saved?.release_txid) return "waiting";
       const message = e instanceof Error ? e.message : "Settlement failed";
       await hold(t, `${second.leg}_autosettle_failed_disputed`, { leg: second.leg, error: message },
         `the ${getLeg(second.leg).symbol} side couldn't be sent after the other side was paid (${message}). The team will sort it out.`);

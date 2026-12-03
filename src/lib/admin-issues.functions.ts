@@ -1,0 +1,109 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAdmin } from "@/lib/admin-guard";
+import { delivererOf, legAmount, legRole, type TradeShape } from "@/lib/leg-roles";
+import { getLeg, type LegId } from "@/lib/chains";
+import { matchingSendEvidence } from "@/lib/settle/send-evidence";
+
+export const getAdminIssues = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const cutoff = new Date(Date.now() - 30 * 60_000).toISOString();
+    const { data: trades, error, count } = await supabaseAdmin.from("trades")
+      .select("id,pair,side,amount,price,status,maker_id,taker_id,created_at,settle_started_at", { count: "exact" })
+      .or(`status.eq.disputed,and(status.in.(matched,both_funded),settle_started_at.lt.${cutoff})`)
+      .order("created_at", { ascending: true }).limit(100);
+    if (error) throw new Error("Couldn't load the issues. Try again.");
+    const ids = (trades ?? []).map((t) => t.id);
+    if (!ids.length) return { total: 0, rows: [] };
+    const members = [...new Set((trades ?? []).flatMap((t) => [t.maker_id, t.taker_id]).filter((id): id is string => !!id))];
+    const [esc, approvals, events, profiles] = await Promise.all([
+      supabaseAdmin.from("escrows").select("id,trade_id,leg,status,release_txid,confirmed_at,sent_network,sent_at,confirmations").in("trade_id", ids),
+      supabaseAdmin.from("send_approvals").select("ref_id,leg,user_id,status,txid,error,amount,from_address,to_address").eq("purpose", "trade_leg").in("ref_id", ids).order("created_at", { ascending: false }),
+      supabaseAdmin.from("trade_events").select("trade_id,event,detail,created_at,actor_id").in("trade_id", ids).order("created_at", { ascending: false }).limit(2000),
+      supabaseAdmin.from("profiles").select("id,display_name,telegram_chat_id,telegram_verified_at").in("id", members),
+    ]);
+    if (esc.error || approvals.error || events.error || profiles.error) throw new Error("Couldn't read all payment records. Try again.");
+    const { memberContact } = await import("@/lib/admin-member-message.server");
+    const contacts = new Map(await Promise.all(members.map(async (id) => {
+      return [id, await memberContact(id)] as const;
+    })));
+    const person = (id: string | null) => {
+      const p = profiles.data?.find((r) => r.id === id);
+      const contact = id ? contacts.get(id) : null;
+      return { id, name: p?.display_name || (id ? id.slice(0, 8) : "Unknown member"), email: contact?.email ?? null, telegram: contact?.telegram ?? false };
+    };
+    return { total: count ?? ids.length, rows: (trades ?? []).map((t) => {
+      const shape = { ...t, amount: Number(t.amount), price: Number(t.price) } as TradeShape;
+      const history = (events.data ?? []).filter((e) => e.trade_id === t.id);
+      const problem = history.find((e) => /stuck|failed|unsure|vanished/.test(e.event));
+      const detail = problem?.detail as Record<string, unknown> | null;
+      const reason = typeof detail?.["error"] === "string" ? detail["error"] : detail?.["why"] === "nothing_sent"
+        ? "Seeds stopped before saving the payment result. Check the approval transaction below; coins may already have arrived."
+        : "Settlement is taking too long and needs a payment check.";
+      return {
+        id: t.id, pair: t.pair ?? "", status: t.status, createdAt: t.created_at, reason,
+        maker: person(t.maker_id), taker: person(t.taker_id),
+        legs: (esc.data ?? []).filter((e) => e.trade_id === t.id).map((e) => {
+          const leg = e.leg as LegId;
+          const amount = legAmount(shape, legRole(t.pair, leg));
+          const payer = delivererOf(shape, legRole(t.pair, leg));
+          const a = approvals.data?.find((r) => r.ref_id === t.id && r.leg === leg && matchingSendEvidence({
+            status: r.status, txid: r.txid, userId: r.user_id, amount: Number(r.amount), from: r.from_address, to: r.to_address,
+          }, { payer, amount }));
+          const latest = approvals.data?.find((r) => r.ref_id === t.id && r.leg === leg);
+          const txid = e.release_txid ?? a?.txid ?? null;
+          return { leg, symbol: getLeg(leg).symbol, amount, payer: person(payer), txid, network: e.sent_network,
+            confirmedAt: e.confirmed_at, confirmations: e.confirmations, evidenceOnly: !!a?.txid && !e.release_txid,
+            approvalError: !txid ? latest?.error ?? null : null };
+        }),
+        notes: history.filter((e) => e.event === "admin_issue_note").map((e) => ({
+          at: e.created_at, body: String((e.detail as Record<string, unknown> | null)?.["body"] ?? ""),
+        })),
+      };
+    }) };
+  });
+
+export const addAdminIssueNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ tradeId: z.string().uuid(), body: z.string().trim().min(1).max(2000) }).parse(input))
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: trade, error: readError } = await supabaseAdmin.from("trades").select("id").eq("id", data.tradeId).maybeSingle();
+    if (readError || !trade) throw new Error("Trade not found.");
+    const { error } = await supabaseAdmin.from("trade_events").insert({ trade_id: data.tradeId, actor_id: context.userId, event: "admin_issue_note", detail: { body: data.body } });
+    if (error) throw new Error("Couldn't save the review note.");
+    return { ok: true };
+  });
+
+/** Read only: never resumes, re-signs, clears approval errors or moves coins. */
+export const checkAdminIssuePayments = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ tradeId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: t, error } = await supabaseAdmin.from("trades").select("id,status,pair,side,amount,price,maker_id,taker_id").eq("id", data.tradeId).maybeSingle();
+    if (error || !t) throw new Error("Couldn't read this trade.");
+    const shape = { ...t, amount: Number(t.amount), price: Number(t.price) } as TradeShape;
+    const [esc, approvals] = await Promise.all([
+      supabaseAdmin.from("escrows").select("leg,release_txid,sent_network,sent_at").eq("trade_id", t.id),
+      supabaseAdmin.from("send_approvals").select("leg,user_id,status,txid,amount,from_address,to_address").eq("purpose", "trade_leg").eq("ref_id", t.id),
+    ]);
+    if (esc.error || approvals.error) throw new Error("Couldn't read the payment references.");
+    const { checkSentLeg } = await import("@/lib/settle/confirm.server");
+    return Promise.all((esc.data ?? []).map(async (e) => {
+      const leg = e.leg as LegId;
+      const payer = delivererOf(shape, legRole(t.pair, leg));
+      const amount = legAmount(shape, legRole(t.pair, leg));
+      const a = approvals.data?.find((r) => r.leg === leg && matchingSendEvidence({ status: r.status, txid: r.txid, userId: r.user_id, amount: Number(r.amount), from: r.from_address, to: r.to_address }, { payer, amount }));
+      const txid = e.release_txid ?? a?.txid;
+      if (!txid) return { leg, found: null, confirmations: null, rejected: false, recorded: false };
+      const result = await checkSentLeg(leg, txid, e.sent_network ?? getLeg(leg).evmChains?.[0] ?? null, e.sent_at ? Date.now() - Date.parse(e.sent_at) : 0);
+      return { leg, found: result.found, confirmations: result.confirmations, rejected: result.rejected, recorded: true };
+    }));
+  });

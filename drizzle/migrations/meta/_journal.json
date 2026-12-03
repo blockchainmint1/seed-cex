@@ -1121,6 +1121,13 @@
       "when": 1796332776580,
       "tag": "0159_class_chat_typing_server_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1796336665627,
+      "tag": "0160_trade_signed_evidence_before_broadcast",
+      "breakpoints": true
     }
   ]
 }

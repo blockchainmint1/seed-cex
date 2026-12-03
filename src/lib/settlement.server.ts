@@ -188,6 +188,7 @@ export async function settleUtxoLeg(
 
   const amount = legAmount(t, legRole(t.pair, chain), leg.expected_amount);
   const unclaim = await claimLeg(leg.id);
+  let evidenceSaved = false;
   let auth!: AuthorizedKey;
   let built!: ReturnType<typeof buildAndSignTransfer>;
   let txid: string;
@@ -208,9 +209,13 @@ export async function settleUtxoLeg(
         p2pkhVersion: p2pkhVersionOf(chain),
         symbol,
       });
+      const { saveSignedEscrow } = await import("./settle/send-evidence.server");
+      await saveSignedEscrow(leg.id, unclaim.claimedAt, { txid: built.txid, raw: built.hex, chain, from: auth.address });
+      evidenceSaved = true;
       return broadcastFor(chain, built.hex);
-    });
+    }, () => evidenceSaved);
   } catch (e) {
+    if (evidenceSaved) throw new Error("This leg is already being sent; its saved payment is waiting for the network check.");
     await unclaim();
     throw e;
   }

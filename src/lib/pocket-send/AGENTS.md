@@ -5,3 +5,5 @@
 - A reserved trade-leg approval survives a re-link of the same pocket: reservedApproval matches user + from/to address + amount, not link id (trade a43eedbe). Why: re-linking keeps pocket 1106, and a fresh link id must not strand the second side after the first was paid.
 - Preflight checks (order placement, fill preflight, P2P open) keep MAX_SEND_FEE free on coins that pay their own fee (TXC/ISK/LTC; coverProblem keepFee, feeReserveFor in order-readiness.ts, tested); the send itself doesn't. Why: trade cd56394b sold 1000 of 1000 ISK and the fee had nothing to come from after the buyer had paid.
 - Members can call off their own unsent swap_out approval from My swaps (cancelOwnSwapApproval), which frees the held coins. Why: QA-0049 — a hidden 15-minute hold looked like stuck funds.
+
+- EVM placement/fill preflight uses pocketFeeProblem with the same 120% gas budget as signing; native balances must leave that fee, tokens need separate gas. Why: a positive gas balance is not enough, and the first side must not pay before the other side can cover its fee.

@@ -227,6 +227,27 @@ export function coverProblem(leg: LegId, b: PocketBalance, amount: number, keepF
   return null;
 }
 
+/** Live EVM fee preflight used before a match pays either side. */
+export async function pocketFeeProblem(leg: LegId, from: string, to: string, amount: number, bal: PocketBalance): Promise<string | null> {
+  if (getLeg(leg).kind !== "evm") return null;
+  if (!bal.chain) return "Couldn't check the network fee. Nothing was sent.";
+  const asset = evmAssetFor(bal.chain, leg);
+  if (!asset) return "Couldn't check the network fee. Nothing was sent.";
+  const { estimateGas, suggestFees } = await import("@/lib/evm.server");
+  const { toBaseUnits, erc20TransferData } = await import("@/lib/evm/tx.server");
+  const { evmFeeRoomProblem } = await import("@/lib/settle/fee-room");
+  try {
+    const native = asset.contract === null;
+    const units = toBaseUnits(amount, asset.decimals);
+    const [gas, fees] = await Promise.all([
+      estimateGas(bal.chain, { from, to: asset.contract ?? to, data: native ? "0x" : erc20TransferData(to, units), value: native ? `0x${units.toString(16)}` : "0x0" }),
+      suggestFees(bal.chain),
+    ]);
+    const fee = fees ? Number(((gas ?? (native ? 21_000n : 90_000n)) * 12n / 10n) * fees.maxFeePerGas) / 1e18 : null;
+    return evmFeeRoomProblem(native ? bal.balance : bal.feeBalance, amount, native, fee, getChain(bal.chain).nativeSymbol);
+  } catch { return "Couldn't check the network fee. Nothing was sent."; }
+}
+
 /** raw = the signed transaction (rebroadcast if the network drops it); nonce = EVM only. */
 export type PocketSendResult = { txid: string; chain: string; from: string; raw?: string; nonce?: number };
 
@@ -242,6 +263,8 @@ export async function sendFromPocket(p: {
   amount: number;
   /** Called with the txid before broadcast where the network allows it. */
   record?: (txid: string) => Promise<void>;
+  /** Full signed evidence must be durable before an exchange leg is broadcast. */
+  beforeBroadcast?: (sent: PocketSendResult) => Promise<void>;
 }): Promise<PocketSendResult> {
   const def = getLeg(p.leg);
   const pocket = pocketForLeg(p.leg);
@@ -253,7 +276,11 @@ export async function sendFromPocket(p: {
     const { omniSimpleSend } = await import("@/lib/omni.server");
     const { propertyId } = omniLegAsset(p.leg);
     const sent = await withPocketKey(p.link, pocket, p.from, (priv) =>
-      omniSimpleSend({ privateKeyHex: bytesToHex(priv), fromAddress: p.from, toAddress: p.to, amount: p.amount, propertyId, beforeBroadcast: p.record }),
+      omniSimpleSend({ privateKeyHex: bytesToHex(priv), fromAddress: p.from, toAddress: p.to, amount: p.amount, propertyId,
+        beforeSignedBroadcast: async (txid, raw) => {
+          await p.beforeBroadcast?.({ txid, raw, chain: "txc", from: p.from });
+          await p.record?.(txid);
+        } }),
     );
     return { txid: sent.txid, chain: "txc", from: p.from, raw: sent.hex };
   }
@@ -269,6 +296,7 @@ export async function sendFromPocket(p: {
         utxos, feeRate, p2pkhVersion: p2pkhVersionOf(chain), symbol: def.symbol,
       }),
     );
+    await p.beforeBroadcast?.({ txid: built.txid, raw: built.hex, chain, from: p.from });
     if (p.record) await p.record(built.txid);
     const txid = await broadcastFor(chain, built.hex);
     return { txid: txid || built.txid, chain, from: p.from, raw: built.hex };
@@ -321,6 +349,7 @@ export async function sendFromPocket(p: {
       }),
     );
     if (signed.from.toLowerCase() !== p.from.toLowerCase()) throw new Error("The stored key doesn't match your pocket address. Nothing was sent.");
+    await p.beforeBroadcast?.({ txid: signed.hash, raw: signed.raw, chain: chainId, from: p.from, nonce });
     if (p.record) await p.record(signed.hash);
     await sendRawTransaction(chainId, signed.raw);
     return { txid: signed.hash, chain: chainId, from: p.from, raw: signed.raw, nonce };
