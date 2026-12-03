@@ -1030,6 +1030,20 @@
       "when": 1796261593518,
       "tag": "0146_wrapped_chains_token_out_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1796264920329,
+      "tag": "0147_txc_welcome_gift_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1796265157699,
+      "tag": "0148_txc_gift_server_only_grants",
+      "breakpoints": true
     }
   ]
 }

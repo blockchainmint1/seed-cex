@@ -1,0 +1,4 @@
+REVOKE ALL ON public.txc_gift_settings, public.txc_welcome_gifts, public.txc_gift_inputs, public.txc_gift_setting_events FROM PUBLIC,anon,authenticated;
+GRANT ALL ON public.txc_gift_settings, public.txc_welcome_gifts, public.txc_gift_inputs, public.txc_gift_setting_events TO service_role;
+REVOKE ALL ON FUNCTION public.txc_gift_history_guard(),public.txc_gift_append_only() FROM PUBLIC,anon,authenticated;
+COMMENT ON TABLE public.txc_welcome_gifts IS 'Server-only one-time new-member TXC gifts. No deletion, recipient changes, claim recycling or replacement sends. Automatic sending requires an independently reviewed dedicated Seeds wallet.';

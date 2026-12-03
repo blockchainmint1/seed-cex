@@ -13,6 +13,7 @@ import { Loading, Pager, SortHeader } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtAgo } from "@/lib/format";
+import { WelcomeGiftWallet } from "@/components/admin/WelcomeGiftWallet";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   staticData: { sitemap: false },
@@ -55,6 +56,7 @@ function AdminSettingsPage() {
           </Note>
           <TierEditor tiers={d.tiers} members={d.members} maxWaiting={d.maxWaiting} />
           <MemberLimits members={d.members} tiers={d.tiers} me={d.me} meTwoFactor={d.meTwoFactor} />
+          <WelcomeGiftWallet />
           <GasWallet />
           <PocketKeys />
           <Card title="History" desc="Every change to levels or a member's limits, newest first.">

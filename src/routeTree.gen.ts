@@ -150,6 +150,7 @@ import { Route as ApiPublicJobsMoneroRouteImport } from './routes/api/public/job
 import { Route as ApiPublicJobsPulseWithdrawalsRouteImport } from './routes/api/public/jobs/pulse-withdrawals'
 import { Route as ApiPublicJobsSendApprovalsRouteImport } from './routes/api/public/jobs/send-approvals'
 import { Route as ApiPublicJobsTsdRoutesRouteImport } from './routes/api/public/jobs/tsd-routes'
+import { Route as ApiPublicJobsTxcGiftsRouteImport } from './routes/api/public/jobs/txc-gifts'
 import { Route as ApiPublicKeySigninSubmitRouteImport } from './routes/api/public/key-signin/submit'
 import { Route as ApiPublicKeySigninVaultSignerRouteImport } from './routes/api/public/key-signin/vault-signer'
 import { Route as ApiPublicMinehmeProfileUpdateRouteImport } from './routes/api/public/minehme/profile-update'
@@ -922,6 +923,11 @@ const ApiPublicJobsTsdRoutesRoute = ApiPublicJobsTsdRoutesRouteImport.update({
   path: '/api/public/jobs/tsd-routes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsTxcGiftsRoute = ApiPublicJobsTxcGiftsRouteImport.update({
+  id: '/api/public/jobs/txc-gifts',
+  path: '/api/public/jobs/txc-gifts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicKeySigninSubmitRoute =
   ApiPublicKeySigninSubmitRouteImport.update({
     id: '/api/public/key-signin/submit',
@@ -1205,6 +1211,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/pulse-withdrawals': typeof ApiPublicJobsPulseWithdrawalsRoute
   '/api/public/jobs/send-approvals': typeof ApiPublicJobsSendApprovalsRoute
   '/api/public/jobs/tsd-routes': typeof ApiPublicJobsTsdRoutesRoute
+  '/api/public/jobs/txc-gifts': typeof ApiPublicJobsTxcGiftsRoute
   '/api/public/key-signin/submit': typeof ApiPublicKeySigninSubmitRoute
   '/api/public/key-signin/vault-signer': typeof ApiPublicKeySigninVaultSignerRoute
   '/api/public/minehme/profile-update': typeof ApiPublicMinehmeProfileUpdateRoute
@@ -1369,6 +1376,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/pulse-withdrawals': typeof ApiPublicJobsPulseWithdrawalsRoute
   '/api/public/jobs/send-approvals': typeof ApiPublicJobsSendApprovalsRoute
   '/api/public/jobs/tsd-routes': typeof ApiPublicJobsTsdRoutesRoute
+  '/api/public/jobs/txc-gifts': typeof ApiPublicJobsTxcGiftsRoute
   '/api/public/key-signin/submit': typeof ApiPublicKeySigninSubmitRoute
   '/api/public/key-signin/vault-signer': typeof ApiPublicKeySigninVaultSignerRoute
   '/api/public/minehme/profile-update': typeof ApiPublicMinehmeProfileUpdateRoute
@@ -1540,6 +1548,7 @@ export interface FileRoutesById {
   '/api/public/jobs/pulse-withdrawals': typeof ApiPublicJobsPulseWithdrawalsRoute
   '/api/public/jobs/send-approvals': typeof ApiPublicJobsSendApprovalsRoute
   '/api/public/jobs/tsd-routes': typeof ApiPublicJobsTsdRoutesRoute
+  '/api/public/jobs/txc-gifts': typeof ApiPublicJobsTxcGiftsRoute
   '/api/public/key-signin/submit': typeof ApiPublicKeySigninSubmitRoute
   '/api/public/key-signin/vault-signer': typeof ApiPublicKeySigninVaultSignerRoute
   '/api/public/minehme/profile-update': typeof ApiPublicMinehmeProfileUpdateRoute
@@ -1711,6 +1720,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/pulse-withdrawals'
     | '/api/public/jobs/send-approvals'
     | '/api/public/jobs/tsd-routes'
+    | '/api/public/jobs/txc-gifts'
     | '/api/public/key-signin/submit'
     | '/api/public/key-signin/vault-signer'
     | '/api/public/minehme/profile-update'
@@ -1875,6 +1885,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/pulse-withdrawals'
     | '/api/public/jobs/send-approvals'
     | '/api/public/jobs/tsd-routes'
+    | '/api/public/jobs/txc-gifts'
     | '/api/public/key-signin/submit'
     | '/api/public/key-signin/vault-signer'
     | '/api/public/minehme/profile-update'
@@ -2045,6 +2056,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/pulse-withdrawals'
     | '/api/public/jobs/send-approvals'
     | '/api/public/jobs/tsd-routes'
+    | '/api/public/jobs/txc-gifts'
     | '/api/public/key-signin/submit'
     | '/api/public/key-signin/vault-signer'
     | '/api/public/minehme/profile-update'
@@ -2167,6 +2179,7 @@ export interface RootRouteChildren {
   ApiPublicJobsPulseWithdrawalsRoute: typeof ApiPublicJobsPulseWithdrawalsRoute
   ApiPublicJobsSendApprovalsRoute: typeof ApiPublicJobsSendApprovalsRoute
   ApiPublicJobsTsdRoutesRoute: typeof ApiPublicJobsTsdRoutesRoute
+  ApiPublicJobsTxcGiftsRoute: typeof ApiPublicJobsTxcGiftsRoute
   ApiPublicKeySigninSubmitRoute: typeof ApiPublicKeySigninSubmitRoute
   ApiPublicKeySigninVaultSignerRoute: typeof ApiPublicKeySigninVaultSignerRoute
   ApiPublicMinehmeProfileUpdateRoute: typeof ApiPublicMinehmeProfileUpdateRoute
@@ -3185,6 +3198,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsTsdRoutesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/txc-gifts': {
+      id: '/api/public/jobs/txc-gifts'
+      path: '/api/public/jobs/txc-gifts'
+      fullPath: '/api/public/jobs/txc-gifts'
+      preLoaderRoute: typeof ApiPublicJobsTxcGiftsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/key-signin/submit': {
       id: '/api/public/key-signin/submit'
       path: '/api/public/key-signin/submit'
@@ -3657,6 +3677,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsPulseWithdrawalsRoute: ApiPublicJobsPulseWithdrawalsRoute,
   ApiPublicJobsSendApprovalsRoute: ApiPublicJobsSendApprovalsRoute,
   ApiPublicJobsTsdRoutesRoute: ApiPublicJobsTsdRoutesRoute,
+  ApiPublicJobsTxcGiftsRoute: ApiPublicJobsTxcGiftsRoute,
   ApiPublicKeySigninSubmitRoute: ApiPublicKeySigninSubmitRoute,
   ApiPublicKeySigninVaultSignerRoute: ApiPublicKeySigninVaultSignerRoute,
   ApiPublicMinehmeProfileUpdateRoute: ApiPublicMinehmeProfileUpdateRoute,

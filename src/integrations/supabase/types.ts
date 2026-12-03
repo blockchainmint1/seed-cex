@@ -5724,6 +5724,152 @@ export type Database = {
         }
         Relationships: []
       }
+      txc_gift_inputs: {
+        Row: {
+          gift_id: string
+          txid: string
+          vout: number
+        }
+        ComputedFields: never
+        Insert: {
+          gift_id: string
+          txid: string
+          vout: number
+        }
+        Update: {
+          gift_id?: string
+          txid?: string
+          vout?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "txc_gift_inputs_gift_id_fkey"
+            columns: ["gift_id"]
+            isOneToOne: false
+            referencedRelation: "txc_welcome_gifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      txc_gift_setting_events: {
+        Row: {
+          actor_id: string
+          created_at: string
+          daily_budget_txc: number
+          enabled: boolean
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          daily_budget_txc: number
+          enabled: boolean
+          id?: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          daily_budget_txc?: number
+          enabled?: boolean
+          id?: string
+        }
+        Relationships: []
+      }
+      txc_gift_settings: {
+        Row: {
+          daily_budget_txc: number
+          eligible_since: string
+          enabled: boolean
+          id: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          daily_budget_txc?: number
+          eligible_since?: string
+          enabled?: boolean
+          id?: boolean
+          updated_at?: string
+        }
+        Update: {
+          daily_budget_txc?: number
+          eligible_since?: string
+          enabled?: boolean
+          id?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      txc_welcome_gifts: {
+        Row: {
+          amount_sats: number
+          claim_token: string | null
+          claimed_at: string | null
+          confirmed_at: string | null
+          created_at: string
+          error_note: string | null
+          fee_sats: number | null
+          funding_address: string | null
+          hm_member_id: string | null
+          id: string
+          link_id: string
+          raw_hex: string | null
+          status: string
+          to_address: string
+          txid: string | null
+          unsigned_hex: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_sats?: number
+          claim_token?: string | null
+          claimed_at?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          error_note?: string | null
+          fee_sats?: number | null
+          funding_address?: string | null
+          hm_member_id?: string | null
+          id?: string
+          link_id: string
+          raw_hex?: string | null
+          status?: string
+          to_address: string
+          txid?: string | null
+          unsigned_hex?: string | null
+          user_id: string
+        }
+        Update: {
+          amount_sats?: number
+          claim_token?: string | null
+          claimed_at?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          error_note?: string | null
+          fee_sats?: number | null
+          funding_address?: string | null
+          hm_member_id?: string | null
+          id?: string
+          link_id?: string
+          raw_hex?: string | null
+          status?: string
+          to_address?: string
+          txid?: string | null
+          unsigned_hex?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "txc_welcome_gifts_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "hme_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -6398,6 +6544,34 @@ export type Database = {
         Returns: boolean
       }
       claim_pocket_withdrawal: { Args: { _id: string }; Returns: boolean }
+      claim_txc_welcome_gift: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          amount_sats: number
+          claim_token: string | null
+          claimed_at: string | null
+          confirmed_at: string | null
+          created_at: string
+          error_note: string | null
+          fee_sats: number | null
+          funding_address: string | null
+          hm_member_id: string | null
+          id: string
+          link_id: string
+          raw_hex: string | null
+          status: string
+          to_address: string
+          txid: string | null
+          unsigned_hex: string | null
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "txc_welcome_gifts"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       client_errors_prune: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -6505,6 +6679,17 @@ export type Database = {
         Args: { _holder: string; _seconds: number }
         Returns: boolean
       }
+      prepare_txc_gift: {
+        Args: {
+          _claim: string
+          _fee: number
+          _funding: string
+          _id: string
+          _inputs: Json
+          _unsigned: string
+        }
+        Returns: boolean
+      }
       purge_expired_delegations: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -6529,6 +6714,10 @@ export type Database = {
           _viewport: string
         }
         Returns: string
+      }
+      record_txc_gift_send: {
+        Args: { _claim: string; _id: string; _raw: string; _txid: string }
+        Returns: boolean
       }
       redeem_legacy_claim: { Args: { _token_hash: string }; Returns: string }
       release_delegation_spend: {
@@ -6683,6 +6872,10 @@ export type Database = {
       rewrap_pocket_key: {
         Args: { p_link: string; p_new: string; p_old: string }
         Returns: boolean
+      }
+      save_txc_gift_settings: {
+        Args: { _actor: string; _daily_budget: number; _enabled: boolean }
+        Returns: undefined
       }
       save_withdrawal_tiers: {
         Args: { _actor: string; _tiers: Json }

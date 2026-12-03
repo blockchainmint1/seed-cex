@@ -1,0 +1,7 @@
+# TXC welcome gifts
+
+- This module spends only a dedicated Seeds-owned, non-exportable KMS signing key; it never reads member private keys or reuses lock/ETH funding keys. Why: welcome gifts must not spend trading funds or weaken member approval rules.
+- Gifts are queued by the TXC pocket-address insert trigger for first-ever links created after the feature start, once per account, known HME identity and TXC receive address; no historical backfill. Why: relinking, moving a link and repeated address saves must not produce more gifts.
+- Sending requires WELCOME_GIFT_REVIEWED, a configured key, the admin-enabled setting and a positive admin-set daily gift budget; settings changes require requireAdmin and are logged. Why: preparing a money path must not activate it before audit and funding.
+- Claim and input reservations are durable and never recycled; the single dedicated wallet waits for confirmation before another gift, and signed bytes/txid are saved before broadcast. Uncertain sends only rebroadcast those bytes; interrupted signing or mismatches block the queue for review. Why: timeouts and overlapping callbacks must never pay twice.
+- Transaction construction uses existing legacy serializer/SIGHASH_ALL, node-verified confirmed TXC inputs, owner-script checks, exact gift output and the shared TXC send fee ceiling. Why: the gift amount and network fee cannot be replaced by caller-provided terms.

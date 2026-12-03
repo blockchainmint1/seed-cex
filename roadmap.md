@@ -1,6 +1,8 @@
 ## New-member TXC fee gift (Bobby, Dec 3)
-- [ ] Send 1 TXC after a new member links a wallet (blocked: funding wallet and its spending authorization must be chosen; independent audit before automatic payments).
-- [ ] Define duplicate/relink and abuse protection before enabling payments; no coins sent.
+- [x] Prepare 1 TXC welcome gifts from a dedicated Seeds fee wallet, with admin funding/status view and an off-by-default audit gate. No schedule activated.
+- [x] Enforce once-per-member, known HME identity and TXC address gifts, live linked-address validation, serialized funding-wallet spending and permanent transaction evidence; privacy grants verified.
+- [x] Desktop/phone isolated controls and mock budget save/read-back verified; real signed-in admin page requires owner's authenticator (not bypassed). Unauthorized gift callback returns 401.
+- [ ] Fund the dedicated wallet, independent audit and real gift verification before automatic payments (blocked: secure wallet provisioning and funding; auditor). No coins sent during preparation.
 
 ## Admin member popup and contact (Bobby, Dec 3)
 - [x] Keep member details and addresses within the screen, with search and copy controls; isolated desktop/phone example verified.
