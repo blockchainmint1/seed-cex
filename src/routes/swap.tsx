@@ -40,6 +40,7 @@ import { WRAPPED_NATIVES } from "@/lib/wrapped-route/chain-rules";
 import { rowKey, useSetAsides } from "@/components/account/use-set-asides";
 import { availableAfterSetAsides } from "@/lib/set-asides";
 import { Button } from "@/components/ui/button";
+import { quoteFailures } from "@/lib/swap/quote-failures";
 
 type SwapSearch = { from?: string; to?: string; amount?: string; sw?: string };
 const sideOk = (v: unknown): v is string => v === "TSD" || v === "TXC" || v === "ISK" || v === "ZCU" || v === "HYPE" || v === "TON" || v === "USDT_TON" || (typeof v === "string" && (Boolean(swapCoin(v as SwapCoinId)) || ECOSYSTEM_TOKENS.some((t) => t.symbol === v)));
@@ -139,6 +140,14 @@ type Result =
   | { kind: "wrapped_chain"; opt: Extract<RouteOption, { kind: "wrapped_chain" }>; out: number | null; label: string; data: WrappedBuyQuote; error?: undefined }
   | { kind: "ston"; opt: Extract<RouteOption, { kind: "ston" }>; out: number | null; label: string; data: TonUsdtQuote; error?: undefined }
   | { kind: "error"; opt: RouteOption; out: null; label: string; error: string };
+
+function failedReasons(r: Result): string[] {
+  if (r.kind === "error") return quoteFailures({ error: r.error });
+  if (r.kind === "xchain") return quoteFailures({ routes: r.routes });
+  if (r.kind === "dex") return ["No supported pool returned a price for this pair on this network."];
+  return "error" in r.data && typeof r.data.error === "string"
+    ? quoteFailures({ error: r.data.error }) : [];
+}
 
 function optionLabel(o: RouteOption): string {
   if (o.kind === "xchain") return "THORChain / Maya";
@@ -282,6 +291,7 @@ function SwapPage() {
   const best = bestIndex(results.map((r) => r.out));
   const pickIdx = chosen ?? best;
   const sel = pickIdx != null ? results[pickIdx] : null;
+  const failed = results.filter((r) => r.out == null);
   const fromL = sideLabel(from), toL = sideLabel(to);
   const pocketLink = usePocketLink();
   const pl = user ? pocketLink.data ?? null : null;
@@ -382,6 +392,11 @@ function SwapPage() {
                 <SideButton label="Coin you receive" side={to} onClick={() => setPicking("to")} />
               </div>
               <p className="font-mono text-[11px] text-muted-foreground">{toL.network}{sel ? ` · via ${sel.label}` : ""}</p>
+              {fromL.network !== toL.network && plan.options.length ? (
+                <p className="text-xs text-muted-foreground">
+                  {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network} needs a cross-network route. Seeds’ Uniswap connection swaps only within one network; it does not bridge coins.
+                </p>
+              ) : null}
             </div>
 
             {plan.problem ? <p className="border-l-2 border-warn pl-3 text-xs text-foreground">{plan.problem}</p> : null}
@@ -493,7 +508,7 @@ function SwapPage() {
                       <span className="min-w-0">
                         <span className="block font-semibold">{r.label}</span>
                         {r.out == null ? (
-                          <span className="block text-xs text-muted-foreground">{r.kind === "error" ? r.error : r.kind === "two" ? r.data.error : r.kind === "tsd" ? r.data.error : "No price right now."}</span>
+                          <span className="block text-xs text-muted-foreground">{failedReasons(r).join(" ") || "This route did not return a price. Try Get price again shortly."}</span>
                         ) : null}
                       </span>
                       <span className="shrink-0 text-right font-mono text-xs tabular-nums">
@@ -507,10 +522,23 @@ function SwapPage() {
             </div>
           ) : null}
 
-          {results.length === 1 && results[0]!.out == null ? (
-            <p role="alert" className="font-mono text-xs text-destructive">
-              {results[0]!.kind === "error" ? results[0]!.error : results[0]!.kind === "two" ? results[0]!.data.error ?? "No route right now." : results[0]!.kind === "tsd" ? results[0]!.data.error ?? "No route right now." : results[0]!.kind === "dex" ? "No pool trades this pair right now." : null}
-            </p>
+          {results.length > 0 && best == null ? (
+            <div role="alert" className="space-y-3 border-l-2 border-destructive bg-surface p-4 text-sm">
+              <h2 className="font-semibold text-destructive">Couldn’t get a price: {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network}</h2>
+              <p>No swap was started by this price request.</p>
+              <ul className="space-y-2 text-muted-foreground">
+                {failed.map((r, i) => (
+                  <li key={`${r.opt.kind}-${i}`}>
+                    <span className="font-semibold text-foreground">{r.label}: </span>
+                    {failedReasons(r).join(" ") || "The route did not return a price or a reason."}
+                  </li>
+                ))}
+              </ul>
+              <p>{failed.some((r) => failedReasons(r).some((why) => /paused|halted/i.test(why)))
+                ? "A required network is paused. Try again when trading resumes, or choose a different receiving network. Swapping to ETH on Ethereum alone will not move it to Base."
+                : "Check the reasons above. If a minimum or fee is mentioned, adjust the amount or fee balance; otherwise try Get price again shortly or choose another pair."}</p>
+              <Button type="button" variant="outline" disabled={quote.isPending || !validAmount} onClick={() => quote.mutate()}>Try Get price again</Button>
+            </div>
           ) : null}
 
           {sel ? <Selected r={sel} from={from} to={to} amount={amount} destination={destination} signedIn={Boolean(user)} sendCtx={sendCtx ?? null} linkCtx={linkCtx} onSent={reset} /> : null}

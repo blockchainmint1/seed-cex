@@ -1,3 +1,8 @@
+## Swap errors and Ethereum → Base (Bobby, Dec 3)
+- [x] Reproduce missing failure output; Base trading is paused on THORChain and not offered on Maya; Seeds' Uniswap connection is same-network only.
+- [x] Show every failed route's reason, pair/network context, safe retry and next action; no money routing or send permissions changed.
+- [x] Verify real provider failure/retry on desktop and phone, no overflow; 30 tests pass; QA #55 has a team note and ready_for_retest. Auditor handoff prepared; no bridge or send changes.
+
 ## Admin issues and interrupted trade sends (Bobby, Dec 3)
 - [x] Add /admin/issues with live held/delayed trades, payment evidence, reasons, member contact and permanent review notes; gated by unlocked admin.
 - [x] Verify existing TXC/ISK/LTC placement/fill reserves; extend live EVM preflight to keep full signing gas budget on native coins and tokens.
