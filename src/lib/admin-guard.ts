@@ -37,10 +37,13 @@ export function adminUnlockedUntil(claims: SessionClaims | null | undefined, now
   return age != null && age <= ADMIN_CODE_MAX_AGE_SEC ? nowSec - age + ADMIN_CODE_MAX_AGE_SEC : null;
 }
 
-type RoleCtx = { supabase: { from: (t: "user_roles") => any }; userId: string; claims?: unknown };
+type RoleCtx = { supabase: { from: (t: "user_roles" | "profiles") => any }; userId: string; claims?: unknown };
 
 /** Does this account hold the Seeds admin role? (Read as the caller, through their own session.) */
 export async function hasAdminRole(ctx: RoleCtx): Promise<boolean> {
+  // Audit CA8: role rows are history, not permission for a closed account.
+  const { data: profile, error } = await ctx.supabase.from("profiles").select("closed_at").eq("id", ctx.userId).maybeSingle();
+  if (error || !profile || profile.closed_at) return false;
   const { data } = await ctx.supabase.from("user_roles").select("role").eq("user_id", ctx.userId).eq("role", "admin").maybeSingle();
   return Boolean(data);
 }

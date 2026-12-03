@@ -34,8 +34,10 @@ describe("admin console lock", () => {
   });
 });
 
-const roleDb = (isAdmin: boolean) => ({
-  from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: isAdmin ? { role: "admin" } : null }) }) }) }) }),
+const roleDb = (isAdmin: boolean, closedAt: string | null = null, failed = false) => ({
+  from: (table: string) => table === "profiles"
+    ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { closed_at: closedAt }, error: failed ? { message: "unavailable" } : null }) }) }) }
+    : { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: isAdmin ? { role: "admin" } : null }) }) }) }) },
 });
 const nowClaims = (agoSec: number) => {
   const t = Math.floor(Date.now() / 1000) - agoSec;
@@ -43,6 +45,14 @@ const nowClaims = (agoSec: number) => {
 };
 
 describe("server-side admin check", () => {
+  test("a closed admin is refused despite a fresh authenticator code", async () => {
+    const ctx = { supabase: roleDb(true, "2026-12-03T21:31:00Z"), userId: "u", claims: nowClaims(5) };
+    await expect(requireAdmin(ctx)).rejects.toThrow(NOT_ADMIN);
+    expect(await adminUnlocked(ctx)).toBe(false);
+  });
+  test("a failed closed-status check never grants admin access", async () => {
+    await expect(requireAdmin({ supabase: roleDb(true, null, true), userId: "u", claims: nowClaims(5) })).rejects.toThrow(NOT_ADMIN);
+  });
   test("an admin without a code on this session is refused with the lock message", async () => {
     await expect(requireAdmin({ supabase: roleDb(true), userId: "u", claims: { aal: "aal1", amr: [] } })).rejects.toThrow(ADMIN_LOCKED);
   });

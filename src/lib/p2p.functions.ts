@@ -27,7 +27,7 @@ async function namesFor(ids: string[]) {
 }
 
 /** Admin powers here (arbitration, seeing others' trades) need the role AND a recent authenticator code. */
-async function isAdmin(supabase: { from: (t: "user_roles") => any }, userId: string, claims: unknown) {
+async function isAdmin(supabase: { from: (t: "user_roles" | "profiles") => any }, userId: string, claims: unknown) {
   return adminUnlocked({ supabase, userId, claims });
 }
 

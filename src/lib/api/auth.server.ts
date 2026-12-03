@@ -102,6 +102,11 @@ export async function authenticate(
     return { ok: false, response: apiError(ERR.BAD_API_KEY, "Invalid or disabled API key", 401) };
   }
 
+  // Audit CA7: keys minted by a lingering session must not outlive account closure.
+  const { closedApiKeyResponse } = await import("./closed-account.server");
+  const closedResponse = await closedApiKeyResponse(key.user_id);
+  if (closedResponse) return { ok: false, response: closedResponse };
+
   const allow = key.ip_allowlist ?? [];
   if (allow.length > 0) {
     const ip = clientIp(request);

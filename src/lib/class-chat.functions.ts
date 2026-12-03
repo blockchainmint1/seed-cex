@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CHAT_MAX_LEN, CHAT_PAGE, DEFAULT_CHAT_PREFS, POST_REFUSALS, canPostChat, chatDisplayName, chatKind, cleanChatBody } from "./class-chat-rules";
+import { chatVersion } from "./class-chat-version";
 
 export type ChatMessage = { id: string; name: string; team: boolean; pinned: boolean; body: string; createdAt: string; mine: boolean; userId: string | null };
 
@@ -16,7 +17,7 @@ export const getClassChat = createServerFn({ method: "GET" })
     const st = await chatStanding(context, data.classId);
     // Audit CC3: one cheap check; send nothing when the room hasn't changed since the caller's copy.
     const { data: v } = await supabaseAdmin.rpc("class_chat_version", { _slug: st.slug, _user: context.userId });
-    const version = `${v ?? ""}|${st.teamBadge ? "t" : "m"}`;
+    const version = await chatVersion(String(v ?? ""), st.teamBadge);
     if (data.since && data.since === version) return { unchanged: true as const, version };
     // "X is typing…": others who pinged in the last 8 seconds (server-only table).
     const { data: tp } = await supabaseAdmin.from("class_chat_typing").select("user_id").eq("class_slug", st.slug)

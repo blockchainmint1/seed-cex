@@ -756,3 +756,9 @@
 - [x] QA-0020: auto-restart trades stopped before anything was sent
 
 </details>
+
+## Audit follow-ups CH3 / CA7 / CA8 (Dec 3)
+- [x] Hash class-chat cursors so typing member IDs are not returned.
+- [x] Block closed sessions and API callers, preserving the authenticated closure retry.
+- [x] Refuse closed admins through the shared admin guard.
+- [x] Run regression checks and prepare the auditor handoff; do not publish.
