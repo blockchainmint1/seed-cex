@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
-  ACCEPTED_CHAINS, ALLOWED_CHAINS, type LinkChain, chainForPath, checkXprvMatches, delegateMessage, json,
+  ACCEPTED_CHAINS, type LinkChain, chainForPath, checkXprvMatches, delegateMessage, json,
   linkDomainFor, openSealed, canonicalLinkedPublicKey, sameLinkedPublicKey, payloadSha256, validAccount, verifyTxcMessage,
 } from "@/lib/hme-link.server";
 import { decryptDelegatedKey, encryptDelegatedKey } from "@/lib/delegation.server";
@@ -39,8 +39,6 @@ export const Route = createFileRoute("/api/public/hme-link/submit")({
         for (const p of b.paths) {
           const c = chainForPath(p);
           if (!c || c.account !== b.account || chains.includes(c.chain)) return json({ error: `refused path ${p}` }, 400);
-          // Approve-every-trade needs the wallet to sign; HME Wallet can't sign the optional coins.
-          if (b.mode === "approve" && !(ALLOWED_CHAINS as readonly string[]).includes(c.chain)) return json({ error: `${c.chain} needs instant access` }, 400);
           chains.push(c.chain);
         }
         const xpubs: Record<string, string> = {};
