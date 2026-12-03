@@ -524,6 +524,8 @@ export const openTrade = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!o) throw new Error("Ad is no longer available");
     if (o.seller_id === me) throw new Error("You can't trade with your own ad");
+    const { isClosedAccount } = await import("./close-account/closed-guard.server");
+    if (await isClosedAccount(o.seller_id) || await isClosedAccount(me)) throw new Error("This ad isn't available any more.");
     if (!o.payment_methods.includes(data.method)) throw new Error("That payment method isn't on this ad");
     if (data.fiat < Number(o.min_fiat) || data.fiat > Number(o.max_fiat))
       throw new Error(`Amount must be between $${o.min_fiat} and $${o.max_fiat}`);

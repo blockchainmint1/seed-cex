@@ -33,6 +33,7 @@ export const Route = createFileRoute("/api/public/hme-link/submit")({
 
         const { data: req } = await supabaseAdmin.from("hme_link_requests").select("*").eq("challenge_id", b.token).maybeSingle();
         if (!req || req.consumed_at || new Date(req.expires_at) < new Date()) return json({ error: "expired" }, 410);
+        if (await (await import("@/lib/close-account/closed-guard.server")).isClosedAccount(req.user_id)) return json({ error: "account closed" }, 410);
 
         // Paths: allowed chains only, all on the account the wallet reports.
         const chains: LinkChain[] = [];

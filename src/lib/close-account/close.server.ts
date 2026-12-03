@@ -31,9 +31,26 @@ export async function sendCloseCode(userId: string) {
   return { sentTo: maskEmail(r.email) };
 }
 
+/** Final step, also the retry path: ban sign-in, free the old email and sign out every device. Audit CA1. */
+async function lockOut(userId: string, bearer: string | null) {
+  const { error: ue } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+    email: closedEmail(userId), email_confirm: true, ban_duration: "876000h",
+  });
+  if (ue) {
+    console.error("close account: auth update failed", userId, ue.message);
+    throw new Error("Your account is closed, but Seeds couldn't finish locking sign-in. Press Close account again to finish.");
+  }
+  if (bearer) await supabaseAdmin.auth.admin.signOut(bearer, "global").catch(() => undefined);
+}
+
 /** Step 2: phrase + email code + fresh 2FA, nothing running, then close. */
-export async function closeAccount(userId: string, input: { phrase: string; emailCode: string }, claims: SessionClaims | null) {
+export async function closeAccount(userId: string, input: { phrase: string; emailCode: string }, claims: SessionClaims | null, bearer: string | null = null) {
   if (!phraseOk(input.phrase)) throw new Error("Type CLOSE MY ACCOUNT exactly.");
+  // Retry after a half-finished close: the close was already authorised, only the lock-out remains.
+  const { data: done } = await supabaseAdmin.from("closed_accounts").select("user_id").eq("user_id", userId).maybeSingle();
+  const { data: pc } = await supabaseAdmin.from("profiles").select("closed_at").eq("id", userId).maybeSingle();
+  if (done && pc?.closed_at) { await lockOut(userId, bearer); return { revoked: 0, cancelledOrders: 0 }; }
+
   const { hasTwoFactor } = await import("@/lib/two-factor.server");
   if (!(await hasTwoFactor(userId))) throw new Error("Turn on two-factor sign-in above first. Closing needs your authenticator code.");
   if (!freshTwoFactor(claims, Math.floor(Date.now() / 1000))) throw new Error("Enter the 6-digit code from your authenticator app.");
@@ -54,52 +71,60 @@ export async function closeAccount(userId: string, input: { phrase: string; emai
   if (codeProblem) throw new Error(codeProblem);
 
   const [{ data: prof }, { data: u }] = await Promise.all([
-    supabaseAdmin.from("profiles").select("hm_member_id, identity_kind, identity_address, closed_at").eq("id", userId).maybeSingle(),
+    supabaseAdmin.from("profiles").select("hm_member_id, identity_kind, identity_address").eq("id", userId).maybeSingle(),
     supabaseAdmin.auth.admin.getUserById(userId),
   ]);
-  if (prof?.closed_at) throw new Error("This account is already closed.");
   const email = u?.user?.email ?? null;
 
-  // 1. Cancel open orders (they'd trade from a pocket Seeds can no longer reach).
+  // 1. Audit CA2: write the closing record first (upsert keeps a retry safe).
+  const { error: re } = await supabaseAdmin.from("closed_accounts").upsert({
+    user_id: userId, hm_member_id: prof?.hm_member_id ?? null, identity_kind: prof?.identity_kind ?? null,
+    identity_address: prof?.identity_address ?? null, email,
+  }, { onConflict: "user_id" });
+  if (re) throw new Error("Couldn't save the closing record. Nothing was closed. Try again.");
+
+  // 2. Cancel open orders (they'd trade from a pocket Seeds can no longer reach).
   const { data: orders, error: oe } = await supabaseAdmin.from("orders").update({ status: "cancelled", cancel_reason: "account_closed" })
     .eq("user_id", userId).in("status", ["open", "partial"]).select("id");
-  if (oe) throw new Error("Couldn't cancel your open orders. Nothing was closed. Try again.");
+  if (oe) throw new Error("Couldn't cancel your open orders. Try again to finish closing.");
   if (orders?.length) {
     const { endOrderApprovals } = await import("@/lib/order-approval/order-approval.server");
     await endOrderApprovals(orders.map((o) => o.id), "This Seeds account was closed.").catch(() => undefined);
   }
-  // 2. Revoke every wallet link and delete Seeds' copy of the private key (emails recovery paths first).
+  // 3. Audit CA3: switch off P2P ads so no buyer opens a deal that can't finish.
+  const { error: ae } = await supabaseAdmin.from("p2p_offers").update({ active: false }).eq("seller_id", userId).eq("active", true);
+  if (ae) throw new Error("Couldn't pause your P2P ads. Try again to finish closing.");
+  // 4. Revoke every wallet link and delete Seeds' copy of the private key (emails recovery paths first).
   const { revokeActiveHmeLinks } = await import("@/lib/hme-link-revoke.server");
   const { revoked } = await revokeActiveHmeLinks(userId, "seeds");
   // Belt and braces: no key copy may survive on any link, request or old wallet record.
-  await supabaseAdmin.from("hme_links").update({ key_ciphertext: null }).eq("user_id", userId).not("key_ciphertext", "is", null);
-  await supabaseAdmin.from("hme_link_requests").update({ recipient_priv_ciphertext: "" }).eq("user_id", userId);
-  await supabaseAdmin.from("wallet_delegations").update({ key_ciphertext: "", revoked_at: new Date().toISOString() }).eq("user_id", userId);
-  // 3. API keys, PIN, 2FA.
+  const wipes = await Promise.all([
+    supabaseAdmin.from("hme_links").update({ key_ciphertext: null }).eq("user_id", userId).not("key_ciphertext", "is", null),
+    supabaseAdmin.from("hme_link_requests").update({ recipient_priv_ciphertext: "" }).eq("user_id", userId),
+    supabaseAdmin.from("wallet_delegations").update({ key_ciphertext: "", revoked_at: new Date().toISOString() }).eq("user_id", userId),
+  ]);
+  if (wipes.some((w) => w.error)) throw new Error("Couldn't finish removing Seeds' key copies. Try again to finish closing.");
   await supabaseAdmin.from("api_keys").delete().eq("user_id", userId);
-  await supabaseAdmin.from("approval_pins").delete().eq("user_id", userId);
-  const { removeAllFactors } = await import("@/lib/two-factor.server");
-  await removeAllFactors(userId).catch(() => 0);
+  await supabaseAdmin.from("closed_accounts").update({ revoked_links: revoked, cancelled_orders: orders?.length ?? 0 }).eq("user_id", userId);
 
-  // 4. Keep the audit record, then free the identities so the member can start over.
-  const { error: re } = await supabaseAdmin.from("closed_accounts").insert({
-    user_id: userId, hm_member_id: prof?.hm_member_id ?? null, identity_kind: prof?.identity_kind ?? null,
-    identity_address: prof?.identity_address ?? null, email, revoked_links: revoked, cancelled_orders: orders?.length ?? 0,
-  });
-  if (re) throw new Error("Couldn't save the closing record. Your wallet links are already revoked; try again to finish.");
+  // 5. Mark closed and free the identities so the member can start over.
   const { error: pe } = await supabaseAdmin.from("profiles").update({
     closed_at: new Date().toISOString(), hm_member_id: null, identity_address: null, hm_status: "closed",
-    telegram_chat_id: null, telegram_verified: false, telegram_code: null, two_factor_on: false,
+    telegram_chat_id: null, telegram_verified: false, telegram_code: null,
     notify_login: false, notify_deposit: false, notify_order_filled: false, notify_p2p: false, notify_settlement: false,
     notify_settlement_failed: false, notify_weekly_digest: false, notify_auth_expiring: false,
     email_trade_confirmations: false, email_weekly_update: false, display_name: "Closed account",
   }).eq("id", userId);
   if (pe) throw new Error("Couldn't finish closing. Your wallet links are already revoked; try again.");
-  // 5. Lock sign-in for good; the old email is free for a new account.
-  const { error: ue } = await supabaseAdmin.auth.admin.updateUserById(userId, {
-    email: closedEmail(userId), email_confirm: true, ban_duration: "876000h",
-  });
-  if (ue) console.error("close account: auth update failed", userId, ue.message);
+
+  // 6. Audit CA2: PIN and 2FA go last, so every earlier failure can be retried with them.
+  await supabaseAdmin.from("approval_pins").delete().eq("user_id", userId);
+  const { removeAllFactors } = await import("@/lib/two-factor.server");
+  await removeAllFactors(userId).catch(() => 0);
+  await supabaseAdmin.from("profiles").update({ two_factor_on: false }).eq("id", userId);
+
+  // 7. Lock sign-in for good and sign out every device; a failure here is retryable (path above).
+  await lockOut(userId, bearer);
   if (email) {
     const { deliver } = await import("@/lib/email/send.server");
     await deliver(email, "account-change", {

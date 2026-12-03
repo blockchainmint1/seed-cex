@@ -6,6 +6,7 @@ export const startHmeLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { origin: string }) => d)
   .handler(async ({ data, context }) => {
+    await (await import("./close-account/closed-guard.server")).refuseClosedAccount(context.userId);
     const { newRecipientKeypair } = await import("./hme-link.server");
     const { encryptDelegatedKey } = await import("./delegation.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
