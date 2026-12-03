@@ -75,18 +75,37 @@ async function latestPrices(coinIds: string[]): Promise<Record<string, number>> 
   return out;
 }
 
+/** Fresh prices from Seeds' 5-minute record for on-screen value (daily close stays the fallback and the plan-check price). */
+async function livePrices(coinIds: string[]): Promise<Record<string, number>> {
+  const { livePriceFromSnapshots, LIVE_PRICE_MAX_AGE_MIN } = await import("./price-catchup");
+  const now = Date.now();
+  const out: Record<string, number> = {};
+  const { data: coins } = await db.from("ai_coins").select("id, swap_coin").in("id", coinIds);
+  await Promise.all((coins ?? []).map(async (c) => {
+    if (!c.swap_coin || c.swap_coin.includes(":")) return;
+    const { data } = await db.from("market_snapshots_5min").select("bucket, price, asset_tor_price, live")
+      .eq("base", c.swap_coin.toUpperCase()).gte("bucket", new Date(now - LIVE_PRICE_MAX_AGE_MIN * 60_000).toISOString())
+      .order("bucket", { ascending: false }).limit(6);
+    const px = livePriceFromSnapshots((data ?? []) as Parameters<typeof livePriceFromSnapshots>[0], now);
+    if (px != null) out[c.id] = px;
+  }));
+  return out;
+}
+
 export async function planLedger(plan: { id: string; commit_tsd: number }): Promise<Ledger> {
   const { data } = await db.from("ai_plan_moves").select("side, coin_id, amount_in, amount_out").eq("plan_id", plan.id).eq("status", "done");
   const done: DoneMove[] = (data ?? []).map((m) => ({ side: m.side as MoveSide, coin: m.coin_id, amountIn: Number(m.amount_in ?? 0), amountOut: Number(m.amount_out ?? 0) }));
   return ledgerFrom(Number(plan.commit_tsd), done);
 }
 
-/** QA-0008: the plan's positions from its own finished Seeds trades, valued at the newest daily close. */
+/** QA-0008: the plan's positions from its own finished Seeds trades, valued at the newest live price (daily close fallback). */
 export async function planPositions(planId: string) {
   const { positionsFrom } = await import("./positions");
   const { data } = await db.from("ai_plan_moves").select("side, coin_id, amount_in, amount_out, finished_at").eq("plan_id", planId).eq("status", "done").order("finished_at", { ascending: true });
   const moves = (data ?? []).map((m) => ({ side: m.side as "buy" | "sell", coin: m.coin_id, amountIn: Number(m.amount_in ?? 0), amountOut: Number(m.amount_out ?? 0) }));
-  const prices = await latestPrices([...new Set(moves.map((m) => m.coin))]);
+  const ids = [...new Set(moves.map((m) => m.coin))];
+  const prices = await latestPrices(ids);
+  Object.assign(prices, await livePrices(ids));
   return positionsFrom(moves, prices);
 }
 

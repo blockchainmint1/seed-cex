@@ -507,7 +507,7 @@ function PositionBox({ s, symbol }: { s: import("@/lib/ai/positions").PositionSu
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-[11px] text-muted-foreground">In TSD, from this plan's own Seeds buys and sells only, valued at the latest daily close. Coins sent in from outside don't count.</p>
+      <p className="mt-2 text-[11px] text-muted-foreground">In TSD, from this plan's own Seeds buys and sells only, valued at Seeds' latest price (updated every 5 minutes; daily close if none). The plan's buy/sell decisions still use daily closes. Coins sent in from outside don't count.</p>
     </div>
   );
 }

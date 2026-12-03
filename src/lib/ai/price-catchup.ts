@@ -57,3 +57,20 @@ export function closeFromSnapshots(rows: SnapshotRow[], day: string): number | n
   }
   return best?.px ?? null;
 }
+
+/** Minutes a 5-minute record stays fresh enough to value a basket on screen. */
+export const LIVE_PRICE_MAX_AGE_MIN = 30;
+
+/** Newest live price from Seeds' 5-minute record, or null when none is fresh (display only; plan checks keep daily closes). */
+export function livePriceFromSnapshots(rows: SnapshotRow[], nowMs: number): number | null {
+  let best: { t: number; px: number } | null = null;
+  for (const r of rows) {
+    if (r.live === false) continue;
+    const px = Number(r.asset_tor_price ?? r.price);
+    const t = Date.parse(r.bucket);
+    if (!Number.isFinite(px) || px <= 0 || !Number.isFinite(t)) continue;
+    if (nowMs - t > LIVE_PRICE_MAX_AGE_MIN * 60_000) continue;
+    if (!best || t > best.t) best = { t, px };
+  }
+  return best?.px ?? null;
+}

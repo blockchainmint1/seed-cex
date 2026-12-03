@@ -54,3 +54,15 @@ describe("the close from Seeds' own 5-minute record", () => {
     expect(closeFromSnapshots([{ ...rows[1]!, live: false }], "2026-11-19")).toBeNull();
   });
 });
+
+import { livePriceFromSnapshots } from "./price-catchup";
+test("basket value uses the newest fresh live 5-minute price", () => {
+  const now = Date.parse("2026-12-03T17:30:00Z");
+  const rows = [
+    { bucket: "2026-12-03T17:20:00Z", price: 2, asset_tor_price: null, live: true },
+    { bucket: "2026-12-03T17:25:00Z", price: 3, asset_tor_price: null, live: true },
+    { bucket: "2026-12-03T17:28:00Z", price: 9, asset_tor_price: null, live: false },
+  ];
+  expect(livePriceFromSnapshots(rows, now)).toBe(3);
+  expect(livePriceFromSnapshots([{ bucket: "2026-12-03T16:00:00Z", price: 5, asset_tor_price: null, live: true }], now)).toBeNull();
+});
