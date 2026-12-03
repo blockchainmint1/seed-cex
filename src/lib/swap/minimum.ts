@@ -6,6 +6,7 @@ export const ETHEREUM_SWAP_MIN_USD = 10;
 
 export function routeUsesEthereum(route: RouteOption): boolean {
   switch (route.kind) {
+    case "across": return true;
     case "dex": return route.network === "ethereum";
     case "two": return route.network === "ethereum" || swapCoin(route.coin)?.chain === "ETH";
     case "xchain": return swapCoin(route.from)?.chain === "ETH" || swapCoin(route.to)?.chain === "ETH";

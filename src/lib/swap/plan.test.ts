@@ -72,8 +72,17 @@ describe("planSwap", () => {
   test("PulseChain coins stay on PulseChain", () => {
     expect(planSwap(coin("BTC"), token("pulsechain", "0x95B303987A60C71504D99Aa1b13B4DA07b0790ab")).problem).toMatch(/PulseChain/);
   });
-  test("tokens on two different pool networks need a coin in between", () => {
-    expect(planSwap(token("ethereum", PEPE), token("base", AERO)).problem).toMatch(/different networks/);
+  test("Ethereum and Base tokens get an Across preview, not a same-network pool route", () => {
+    expect(planSwap(token("ethereum", PEPE), token("base", AERO)).options).toEqual([{ kind: "across", originNetwork: "ethereum", destinationNetwork: "base", tokenIn: PEPE, tokenOut: AERO }]);
+  });
+  test("150 USDC on Ethereum to ETH on Base retains THORChain/Maya and adds Across", () => {
+    const options = planSwap(coin("USDC"), coin("ETH.BASE")).options;
+    expect(options).toContainEqual({ kind: "xchain", from: "USDC", to: "ETH.BASE" });
+    expect(options).toContainEqual({ kind: "across", originNetwork: "ethereum", destinationNetwork: "base", tokenIn: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", tokenOut: NATIVE });
+    expect(options.some((o) => o.kind === "dex")).toBe(false);
+  });
+  test("Base ETH to Ethereum USDC has the reverse Across preview", () => {
+    expect(planSwap(coin("ETH.BASE"), coin("USDC")).options).toContainEqual({ kind: "across", originNetwork: "base", destinationNetwork: "ethereum", tokenIn: NATIVE, tokenOut: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48" });
   });
   test("TSD → BTC is a TSD Bridge route; TSD → PEPE is the Ethereum pool route", () => {
     expect(planSwap({ kind: "tsd" }, coin("BTC")).options).toEqual([{ kind: "tsd", direction: "buy", coin: "BTC" }]);

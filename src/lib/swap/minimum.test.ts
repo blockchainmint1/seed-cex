@@ -26,6 +26,8 @@ describe("Bobby's $10 Ethereum swap input-value minimum", () => {
   });
   test("Ethereum includes pools, cross-chain sends or payouts, TSD, wrapped, Relay and multi-step routes", () => {
     const routes: RouteOption[] = [
+      { kind: "across", originNetwork: "ethereum", destinationNetwork: "base", tokenIn: "a", tokenOut: "b" },
+      { kind: "across", originNetwork: "base", destinationNetwork: "ethereum", tokenIn: "a", tokenOut: "b" },
       { kind: "dex", network: "ethereum", tokenIn: "a", tokenOut: "b" },
       { kind: "xchain", from: "BTC", to: "ETH" },
       { kind: "xchain", from: "ETH", to: "BTC" },

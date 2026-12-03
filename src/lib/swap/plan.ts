@@ -13,6 +13,7 @@ import { receivePocket, sendSource } from "@/lib/xchain/send-rules";
 import { routeCoinProblem } from "@/lib/xchain/tsd-route";
 import { DEX_NETWORKS, NATIVE, sameAddr, type DexNetwork } from "@/lib/dex/venues";
 import { BRIDGE_USDC_ETH, TSD_DEX, isTsdDex } from "@/lib/dex/swap-rules";
+import { acrossNetwork, type AcrossPair } from "@/lib/across/rules";
 
 export type SwapSide =
   | { kind: "tsd" }
@@ -30,6 +31,7 @@ export type SwapSide =
 export type TwoStepDirection = "dex_then_x" | "x_then_dex";
 
 export type RouteOption =
+  | ({ kind: "across" } & AcrossPair)
   | { kind: "xchain"; from: SwapCoinId; to: SwapCoinId }
   | { kind: "tsd"; direction: "buy" | "sell"; coin: SwapCoinId }
   | { kind: "dex"; network: DexNetwork; tokenIn: string; tokenOut: string }
@@ -222,6 +224,9 @@ export function planSwap(fromIn: SwapSide, toIn: SwapSide): SwapPlan {
   const options: RouteOption[] = [];
   if (a && b) options.push({ kind: "xchain", from: a.id, to: b.id });
   if (ta && tb && ta.network === tb.network) options.push({ kind: "dex", network: ta.network, tokenIn: ta.address, tokenOut: tb.address });
+  if (ta && tb && ta.network !== tb.network && acrossNetwork(ta.network) && acrossNetwork(tb.network)) {
+    options.push({ kind: "across", originNetwork: ta.network, destinationNetwork: tb.network, tokenIn: ta.address, tokenOut: tb.address });
+  }
   if (options.length) return { options, problem: null };
 
   // Token → coin elsewhere: pool hop on the token's network, then THORChain/Maya from Ethereum.

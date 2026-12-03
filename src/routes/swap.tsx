@@ -41,6 +41,7 @@ import { rowKey, useSetAsides } from "@/components/account/use-set-asides";
 import { availableAfterSetAsides } from "@/lib/set-asides";
 import { Button } from "@/components/ui/button";
 import { quoteFailures } from "@/lib/swap/quote-failures";
+import { quoteAcrossPreview } from "@/lib/across/across.functions";
 
 type SwapSearch = { from?: string; to?: string; amount?: string; sw?: string };
 const sideOk = (v: unknown): v is string => v === "TSD" || v === "TXC" || v === "ISK" || v === "ZCU" || v === "HYPE" || v === "TON" || v === "USDT_TON" || (typeof v === "string" && (Boolean(swapCoin(v as SwapCoinId)) || ECOSYSTEM_TOKENS.some((t) => t.symbol === v)));
@@ -131,6 +132,7 @@ function asDexCoin(s: SwapSide, address: string): DexCoin {
 }
 
 type Result =
+  | { kind: "across"; opt: Extract<RouteOption, { kind: "across" }>; out: null; label: string; data: Awaited<ReturnType<typeof quoteAcrossPreview>>; error?: undefined }
   | { kind: "xchain"; opt: Extract<RouteOption, { kind: "xchain" }>; out: number | null; label: string; routes: XRoute[]; inputUsd: number | null; error?: undefined }
   | { kind: "tsd"; opt: Extract<RouteOption, { kind: "tsd" }>; out: number | null; label: string; data: Awaited<ReturnType<typeof getTsdRouteQuote>>; error?: undefined }
   | { kind: "dex"; opt: Extract<RouteOption, { kind: "dex" }>; out: number | null; label: string; data: DexQuoteResult; error?: undefined }
@@ -142,6 +144,7 @@ type Result =
   | { kind: "error"; opt: RouteOption; out: null; label: string; error: string };
 
 function failedReasons(r: Result): string[] {
+  if (r.kind === "across") return [`Price preview: ${fmtNum(r.data.expectedOut)} received, minimum ${fmtNum(r.data.minimumOut)}; estimated ${r.data.seconds} seconds. ${r.data.blocker}`];
   if (r.kind === "error") return quoteFailures({ error: r.error });
   if (r.kind === "xchain") return quoteFailures({ routes: r.routes });
   if (r.kind === "dex") return ["No supported pool returned a price for this pair on this network."];
@@ -150,6 +153,7 @@ function failedReasons(r: Result): string[] {
 }
 
 function optionLabel(o: RouteOption): string {
+  if (o.kind === "across") return "Across · Ethereum ↔ Base (not enabled)";
   if (o.kind === "xchain") return "THORChain / Maya";
   if (o.kind === "tsd") return "TSD Bridge + THORChain / Maya";
   if (o.kind === "dex") return `Pools on ${DEX_NETWORKS[o.network].name}`;
@@ -219,12 +223,18 @@ function SwapPage() {
   const fetchChain = useServerFn(quoteHypeChainSwap);
   const fetchSton = useServerFn(quoteTonUsdt);
   const fetchWrapped = useServerFn(quoteWrappedBuySwap);
+  const fetchAcross = useServerFn(quoteAcrossPreview);
   const quote = useMutation({
     mutationFn: async (): Promise<Result[]> => {
       const opts = outside ? plan.options.filter((o) => o.kind === "xchain") : plan.options;
       return Promise.all(opts.map(async (o): Promise<Result> => {
         const label = optionLabel(o);
         try {
+          if (o.kind === "across") {
+            const d = await fetchAcross({ data: { originNetwork: o.originNetwork, destinationNetwork: o.destinationNetwork, tokenIn: o.tokenIn, tokenOut: o.tokenOut, amount } });
+            // A preview must never displace a route with a verified send flow.
+            return { kind: "across", opt: o, out: null, label, data: d };
+          }
           if (o.kind === "xchain") {
             const r = await fetchX({ data: { from: o.from, to: o.to, amount, destination: toPocket ? ownAddress ?? "" : destination } });
             const best = r.routes.filter((x) => x.ok).sort((a, b) => b.expectedOut - a.expectedOut)[0];
@@ -394,7 +404,7 @@ function SwapPage() {
               <p className="font-mono text-[11px] text-muted-foreground">{toL.network}{sel ? ` · via ${sel.label}` : ""}</p>
               {fromL.network !== toL.network && plan.options.length ? (
                 <p className="text-xs text-muted-foreground">
-                  {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network} needs a cross-network route. Seeds’ Uniswap connection swaps only within one network; it does not bridge coins.
+                  {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network} needs a bridge. Uniswap pools swap within one network; Across is a separate cross-network connection{plan.options.some((o) => o.kind === "across") ? ", currently being prepared in Seeds and not enabled for transfers" : ""}.
                 </p>
               ) : null}
             </div>
@@ -524,7 +534,7 @@ function SwapPage() {
 
           {results.length > 0 && best == null ? (
             <div role="alert" className="space-y-3 border-l-2 border-destructive bg-surface p-4 text-sm">
-              <h2 className="font-semibold text-destructive">Couldn’t get a price: {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network}</h2>
+              <h2 className="font-semibold text-destructive">{results.some((r) => r.kind === "across") ? "No ready-to-send route" : "Couldn’t get a price"}: {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network}</h2>
               <p>No swap was started by this price request.</p>
               <ul className="space-y-2 text-muted-foreground">
                 {failed.map((r, i) => (

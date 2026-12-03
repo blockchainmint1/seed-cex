@@ -1,3 +1,8 @@
+## Across Ethereum ↔ Base connection (Bobby, Dec 3)
+- [x] Prepare current Across v1 capability discovery and read-only quote integration in the existing Swap form; preserve existing route choices. No send/start function added.
+- [x] Verify missing-access errors and retry on desktop/phone, response validation and Ethereum minimum tests (48 focused tests pass); auditor handoff prepared. No authenticated Across quote or funded execution verified.
+- [ ] Enable one-tap funded execution and delivery tracking (blocked: Across developer access/API key, live contract/action verification, independent audit and funded test). Never sign unverified provider instructions.
+
 ## Swap errors and Ethereum → Base (Bobby, Dec 3)
 - [x] Reproduce missing failure output; Base trading is paused on THORChain and not offered on Maya; Seeds' Uniswap connection is same-network only.
 - [x] Show every failed route's reason, pair/network context, safe retry and next action; no money routing or send permissions changed.
