@@ -154,7 +154,7 @@ export async function releaseTrade(tradeId: string, actorId: string, resolution?
   if (!s.ok) throw new Error(actorId === t.seller_id ? s.reason : `The seller's pocket can't send yet: ${s.reason}`);
   if (!(await validDestination(leg, t.buyer_address))) throw new Error("The buyer's receiving address isn't valid for this coin");
   const amount = Number(t.crypto_amount);
-  const problem = coverProblem(leg, await pocketLegBalance(s.address, leg, amount), amount);
+  const problem = coverProblem(leg, await pocketLegBalance(s.address, leg, amount), amount, true);
   if (problem) throw new Error(problem);
 
   const { requestSendApproval } = await import("@/lib/pocket-send/approvals.server");

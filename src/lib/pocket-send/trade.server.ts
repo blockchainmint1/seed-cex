@@ -75,7 +75,7 @@ export async function previewPocketLeg(userId: string, tradeId: string, leg: Leg
     ...ctx, fromAddress: s.address, balance: bal.balance, feeBalance: bal.feeBalance,
     chain: bal.chain, chainName: bal.chain ? getChain(bal.chain).name : null,
   };
-  const problem = coverProblem(leg, bal, amount);
+  const problem = coverProblem(leg, bal, amount, true);
   // An unreadable balance is our servers' problem, not the payer's.
   if (problem) return { ...withBal, fault: bal.balance == null ? "network" : "payer", reason: sender === userId ? problem : "The other side's trading pocket can't cover this trade" };
   return { ...withBal, ready: true };
@@ -186,7 +186,7 @@ export async function pocketLegChain(tradeId: string, leg: LegId): Promise<strin
  * enough beyond what their other open orders already promise. Returns a plain reason, or null.
  */
 export async function orderPayProblem(userId: string, leg: LegId, need: number): Promise<string | null> {
-  const { orderCoverProblem } = await import("@/lib/order-readiness");
+  const { orderCoverProblem, feeReserveFor } = await import("@/lib/order-readiness");
   const { setAsideFor } = await import("@/lib/set-asides.server");
   const symbol = getLeg(leg).symbol;
   const s = await pocketSender(userId, leg, "trade");
@@ -204,10 +204,10 @@ export async function orderPayProblem(userId: string, leg: LegId, need: number):
   if (!held) return "Couldn't check your open orders right now, so the order wasn't placed. Try again in a minute.";
   const committed = held.total;
   const problemWith = (bal: Awaited<ReturnType<typeof pocketLegBalance>>) => {
-    const short = orderCoverProblem({ symbol, balance: bal.balance, committed, need });
+    const short = orderCoverProblem({ symbol, balance: bal.balance, committed, need, feeReserve: feeReserveFor(leg) });
     if (short) return short;
     // Fee coins (Omni carrier TXC, EVM gas) — same rule a fill would apply.
-    const fee = coverProblem(leg, bal, need);
+    const fee = coverProblem(leg, bal, need, true);
     return fee ? `Before you can place this order: ${fee}` : null;
   };
   const quick = problemWith(recent);

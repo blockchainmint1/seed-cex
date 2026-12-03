@@ -244,7 +244,8 @@ export async function spendApproval(p: {
  * An exchange leg's approval that was spent when the trade started but hasn't been sent
  * yet (audit #3 A1: the second side is sent only after the first side confirms, which
  * can outlast the tap's 15 minutes). Matches the same user, link, amount and addresses;
- * once a txid or an error is recorded on it, it can never be used again.
+ * once a txid or an error is recorded on it, it can never be used again. The link id may
+ * differ after a re-link of the same pocket (same user + from address).
  */
 export async function reservedApproval(p: {
   purpose: ApprovalPurpose; refId: string; leg: string; userId: string; linkId: string; amount: number; from: string; to: string;
@@ -257,7 +258,10 @@ export async function reservedApproval(p: {
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!data) return null;
   const row = norm(data);
-  const same = row.user_id === p.userId && row.link_id === p.linkId && Math.abs(row.amount - p.amount) <= 1e-8
+  // Trade a43eedbe: a re-link (same pocket 1106, so the same from address) mid-trade gave the
+  // member a new link id and stranded the second side. The tap was the same member's for the
+  // same pocket, amount and payee, so a re-link keeps it; a different pocket address still fails.
+  const same = row.user_id === p.userId && Math.abs(row.amount - p.amount) <= 1e-8
     && row.from_address === p.from && row.to_address === p.to;
   return same ? row : null;
 }
@@ -585,4 +589,17 @@ export async function decideWithPin(p: { userId: string; approvalId: string; cho
   }
   const r = await finishApproval(fresh, noop);
   return { outcome: r === "approved" ? ("approved" as const) : ("ended" as const) };
+}
+
+/**
+ * QA-0049: the member calls off their own swap that is still waiting for a tap (or for the
+ * Swap page to send it), so its coins stop being held. Only unsent swap_out rows they own.
+ */
+export async function cancelOwnSwapApproval(userId: string, id: string): Promise<boolean> {
+  const { data } = await supabaseAdmin.from("send_approvals")
+    .update({ status: "cancelled", decided_at: new Date().toISOString(), error: "Called off by the member" })
+    .eq("id", id).eq("user_id", userId).eq("purpose", "swap_out").in("status", ["pending", "approved"]).is("txid", null)
+    .select(COLS);
+  for (const r of data ?? []) await editApprovalMessage(norm(r), "❌ <b>Swap called off</b>\nYou called this swap off on Seeds. Nothing was sent.");
+  return (data ?? []).length > 0;
 }

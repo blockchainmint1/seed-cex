@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Check, CheckCircle2, ChevronDown, Circle, Coins, ExternalLink, Loader2, XCircle } from "lucide-react";
 import { parseSwapRef } from "@/lib/activity/activity-rules";
 import { PROTOCOL_LABEL, SWAP_COINS, swapCoin } from "@/lib/xchain/assets";
-import type { getSwapSendContext } from "@/lib/xchain/swap.functions";
+import { cancelMyWaitingSwap, getMyWaitingSwaps, type getSwapSendContext } from "@/lib/xchain/swap.functions";
 import { answerTsdSwap, getTsdRoutes } from "@/lib/xchain/tsd-route.functions";
 import { isTerminal, routeSteps, stepIndex, SWAPPER_SHORT, type RouteDirection } from "@/lib/xchain/tsd-route";
 import { TRACKER_NAME, trackerUrl } from "@/lib/xchain/send-rules";
@@ -143,9 +143,34 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     el.querySelector("details")?.setAttribute("open", "");
   }, [focusKey, rows.length]);
-  if (!rows.length) return null;
+  const fetchWaiting = useServerFn(getMyWaitingSwaps);
+  const { data: waitingData } = useQuery({ queryKey: ["waiting-swaps"], queryFn: () => fetchWaiting(), enabled: signedIn, refetchInterval: 15_000 });
+  const callOff = useServerFn(cancelMyWaitingSwap);
+  const stopWaiting = useMutation({ mutationFn: (id: string) => callOff({ data: { id } }), onSettled: () => qc.invalidateQueries({ queryKey: ["waiting-swaps"] }) });
+  const waiting = waitingData?.waiting ?? [];
+  if (!rows.length && !waiting.length) return null;
 
   return (
+    <div className="space-y-4">
+    {waiting.length > 0 && (
+      <div className="rounded-sm border border-border bg-surface" data-testid="waiting-swaps">
+        <h2 className="border-b border-border px-4 py-3 font-mono text-[11px] tracking-[0.2em] uppercase">Waiting for your approval</h2>
+        <p className="px-4 pt-3 text-xs text-muted-foreground">These coins are held so they can't be spent twice. Nothing has been sent. The hold ends when you approve, call it off, or the request runs out.</p>
+        <ul className="divide-y divide-border">
+          {waiting.map((w) => (
+            <li key={w.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-sm">
+              <div className="min-w-0">
+                <div className="font-medium">{num(w.amount)} {w.from} → {w.to}</div>
+                <div className="text-xs text-muted-foreground">{w.approved ? "Approved — finishing on the Swap page" : "Not approved yet"} · held until {new Date(w.expiresAt).toLocaleTimeString("en-US", { timeStyle: "short" })}</div>
+              </div>
+              <button type="button" onClick={() => stopWaiting.mutate(w.id)} disabled={stopWaiting.isPending}
+                className="shrink-0 rounded-sm border border-border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50">Call off &amp; free {w.from}</button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+    {rows.length > 0 && (
     <div className="rounded-sm border border-border bg-surface">
       <h2 className="border-b border-border px-4 py-3 font-mono text-[11px] tracking-[0.2em] uppercase">My swaps</h2>
       <ul className="divide-y divide-border">
@@ -232,6 +257,8 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
       {act.error ? <p role="alert" className="px-4 pb-3 font-mono text-xs text-destructive">{(act.error as Error).message}</p> : null}
       {stopTwo.error ? <p role="alert" className="px-4 pb-3 font-mono text-xs text-destructive">{(stopTwo.error as Error).message}</p> : null}
       {stopDex.error ? <p role="alert" className="px-4 pb-3 font-mono text-xs text-destructive">{(stopDex.error as Error).message}</p> : null}
+    </div>
+    )}
     </div>
   );
 }

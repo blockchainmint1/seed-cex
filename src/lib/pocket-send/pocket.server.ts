@@ -1,3 +1,4 @@
+import { MAX_SEND_FEE } from "@/lib/utxo/fee-cap";
 /**
  * Reading and sending from a member's HME trading pocket (instant-access link).
  *
@@ -209,10 +210,14 @@ export async function pocketLegBalancesByNetwork(address: string, leg: LegId): P
 }
 
 /** Can the pocket cover `amount` plus its network fee? Plain reason, or null. */
-export function coverProblem(leg: LegId, b: PocketBalance, amount: number): string | null {
+/** keepFee: preflight checks (order, fill, P2P open) keep room for a coin that pays its own fee; the send itself does not. */
+export function coverProblem(leg: LegId, b: PocketBalance, amount: number, keepFee = false): string | null {
   const sym = getLeg(leg).symbol;
   if (b.balance == null) return b.reason ?? `Couldn't read your ${sym} balance`;
   if (b.balance + 1e-8 < amount) return `Your trading pocket holds ${b.balance} ${sym}, needs ${amount}`;
+  // Coins that pay their own fee must keep room for it (trade cd56394b: sold 1000 of 1000 ISK, fee couldn't be paid).
+  const reserve = keepFee ? (MAX_SEND_FEE as Record<string, number>)[leg] ?? 0 : 0;
+  if (reserve > 0 && b.balance + 1e-8 < amount + reserve) return `Your trading pocket holds ${b.balance} ${sym}; sending ${amount} also needs about ${reserve} ${sym} for the network fee`;
   if (isOmniLeg(leg) && (b.feeBalance ?? 0) < OMNI_CARRIER_FEE_TXC) {
     return `Your trading pocket needs about ${OMNI_CARRIER_FEE_TXC} TXC to pay the network fee for sending ${sym}`;
   }

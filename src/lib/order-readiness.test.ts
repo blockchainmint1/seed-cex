@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  committedOnLeg, failureCulprit, orderCoverProblem, ordersAfterFailedPreflight, payAmountOf, payLegOf,
+  committedOnLeg, failureCulprit, feeReserveFor, orderCoverProblem, ordersAfterFailedPreflight, payAmountOf, payLegOf,
   placeCheckNeedsLiveRead, REPEAT_FAILURE_LIMIT, repeatFailureMessage, repeatFailurePause,
 } from "./order-readiness";
 
@@ -94,5 +94,20 @@ describe("place-order balance check may reuse a recent read (audit R3)", () => {
   test("a recent read can let an order through, but a refusal is always re-checked live", () => {
     expect(placeCheckNeedsLiveRead(null)).toBe(false);
     expect(placeCheckNeedsLiveRead("This order needs 10 TSD")).toBe(true);
+  });
+});
+
+describe("network fee room (trade cd56394b)", () => {
+  test("selling every ISK in the pocket is refused: the fee would have nothing left to come from", () => {
+    expect(orderCoverProblem({ symbol: "ISK", balance: 1000, committed: 0, need: 1000, feeReserve: feeReserveFor("isk") })).toContain("network fee");
+  });
+  test("leaving 0.01 ISK for the fee is accepted", () => {
+    expect(orderCoverProblem({ symbol: "ISK", balance: 1000, committed: 0, need: 999.99, feeReserve: feeReserveFor("isk") })).toBeNull();
+  });
+  test("TXC and LTC keep room too; tokens that pay fees in another coin don't", () => {
+    expect(feeReserveFor("txc")).toBe(0.01);
+    expect(feeReserveFor("ltc")).toBe(0.002);
+    expect(feeReserveFor("tsd")).toBe(0);
+    expect(feeReserveFor("usdc")).toBe(0);
   });
 });

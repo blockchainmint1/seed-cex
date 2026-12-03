@@ -96,3 +96,27 @@ export const getSwapApproval = createServerFn({ method: "POST" })
     const status = (row.status === "pending" || row.status === "approved") && !live ? "expired" : row.status;
     return { status: status as string, expiresAt: row.expires_at };
   });
+
+/** QA-0049: swaps waiting for the member's tap. Their coins are held (not spendable) until approved, called off or expired. */
+export const getMyWaitingSwaps = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin.from("send_approvals").select("id, amount, meta, status, expires_at, created_at")
+      .eq("user_id", context.userId).eq("purpose", "swap_out").in("status", ["pending", "approved"]).is("txid", null)
+      .gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(20);
+    return {
+      waiting: (data ?? []).map((r) => {
+        const m = (r.meta ?? {}) as { from?: string; to?: string };
+        return { id: r.id as string, amount: Number(r.amount), from: String(m.from ?? ""), to: String(m.to ?? ""), approved: r.status === "approved", expiresAt: r.expires_at as string };
+      }),
+    };
+  });
+
+export const cancelMyWaitingSwap = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { cancelOwnSwapApproval } = await import("@/lib/pocket-send/approvals.server");
+    return { cancelled: await cancelOwnSwapApproval(context.userId, data.id) };
+  });

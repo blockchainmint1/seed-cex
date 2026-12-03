@@ -1,4 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
+import { feeReserveFor } from "@/lib/order-readiness";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
@@ -743,7 +744,9 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
                 const f = side === "buy" ? funds.data.quote : funds.data.base;
                 const sym = side === "buy" ? pair.quote : pair.base;
                 const px = Number(price);
-                const maxBase = f.available == null ? null : side === "sell" ? f.available : px > 0 ? f.available / px : null;
+                // Keep room for the network fee when the coin pays its own (TXC, ISK, LTC) — same rule the server applies.
+                const spendable = f.available == null ? null : Math.max(0, f.available - feeReserveFor(sym.toLowerCase()));
+                const maxBase = spendable == null ? null : side === "sell" ? spendable : px > 0 ? spendable / px : null;
                 return (
                   <p data-qa-mask className="mb-3 flex justify-between gap-3 font-mono text-[11px] text-muted-foreground">
                     <span>Available</span>
