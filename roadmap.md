@@ -1,3 +1,7 @@
+## New-member TXC fee gift (Bobby, Dec 3)
+- [ ] Send 1 TXC after a new member links a wallet (blocked: funding wallet and its spending authorization must be chosen; independent audit before automatic payments).
+- [ ] Define duplicate/relink and abuse protection before enabling payments; no coins sent.
+
 ## Admin member popup and contact (Bobby, Dec 3)
 - [x] Keep member details and addresses within the screen, with search and copy controls; isolated desktop/phone example verified.
 - [x] Add admin-confirmed email / Telegram messages through existing SES/Telegram services; retain requireAdmin, saved-recipient selection, actor/target claims, duplicate prevention and uncertain-delivery handling; 56 focused tests pass.
