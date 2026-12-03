@@ -236,6 +236,14 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
   );
 }
 
+const WRAPPED_AT: Record<string, number> = { awaiting_approval: 0, approved: 1, leg1: 1, wrapped: 2, unwrapping: 2 };
+const wrappedSteps = (x: WrappedRow) => [
+  "Approved",
+  x.symbol_in === `w${x.coin}` ? `w${x.coin} ready` : `${x.symbol_in} → w${x.coin} on Uniswap`,
+  `Unwrap at 0% (w${x.coin} bridge)`,
+  `${x.coin} arrives`,
+];
+
 /** A one-tap coin <-> HYPE swap through ETH: one row with its steps. */
 function WrappedItem({ x, onCancel, cancelling }: { x: WrappedRow; onCancel: () => void; cancelling: boolean }) {
   const stopped = ["failed", "kept_mid", "declined", "expired", "cancelled"].includes(x.status);
@@ -249,13 +257,15 @@ function WrappedItem({ x, onCancel, cancelling }: { x: WrappedRow; onCancel: () 
         </span>
         <span className={`font-mono text-[11px] ${x.status === "done" ? "text-primary" : stopped ? "text-destructive" : ""}`}>{x.label}</span>
       </div>
+      <StepTrack steps={wrappedSteps(x)} status={x.status} stopped={stopped} at={WRAPPED_AT[x.status]} />
       <p className="font-mono text-[11px] text-muted-foreground">
-        {x.status === "done" && x.amount_out != null ? `Got ${num(x.amount_out)} TXC` : `Expecting ≈ ${num(x.shown_out)} TXC`} · {when(x.created_at)}
+        {x.status === "done" && x.amount_out != null ? `Got ${num(x.amount_out)} ${x.coin}` : `Expecting ≈ ${num(x.shown_out)} ${x.coin}`} · {when(x.created_at)}
       </p>
       <p className="flex flex-wrap gap-3 font-mono text-[11px]">
-        {x.poolTx ? link("Uniswap swap", `https://etherscan.io/tx/${x.poolTx}`) : null}
-        {x.sendTx ? link("wTXC sent to bridge", `https://etherscan.io/tx/${x.sendTx}`) : null}
-        {x.payoutTx ? link("TXC payout", `https://mempool.texitcoin.org/tx/${x.payoutTx}`) : null}
+        {x.approveTx ? link("Token approval", `https://etherscan.io/tx/${x.approveTx}`) : null}
+        {x.poolTx ? link(x.legStatus === "done" ? "Uniswap swap ✓" : "Uniswap swap (confirming)", `https://etherscan.io/tx/${x.poolTx}`) : null}
+        {x.sendTx ? link(`w${x.coin} sent to bridge`, `https://etherscan.io/tx/${x.sendTx}`) : null}
+        {x.payoutTx ? (x.coin === "TXC" ? link("TXC payout", `https://mempool.texitcoin.org/tx/${x.payoutTx}`) : <span className="text-muted-foreground">{x.coin} payout {x.payoutTx.slice(0, 10)}…</span>) : null}
         {x.bridgeOrder ? <span className="text-muted-foreground">Bridge order {x.bridgeOrder.slice(0, 8)}</span> : null}
       </p>
       {x.error ? <p className="text-[11px] text-muted-foreground">{x.error}</p> : null}
