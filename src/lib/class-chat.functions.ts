@@ -17,6 +17,7 @@ export const getClassChat = createServerFn({ method: "GET" })
     // Audit CC3: one cheap check; send nothing when the room hasn't changed since the caller's copy.
     const { data: v } = await supabaseAdmin.rpc("class_chat_version", { _slug: st.slug, _user: context.userId });
     const version = `${v ?? ""}|${st.teamBadge ? "t" : "m"}`;
+    if (data.since && data.since === version) return { unchanged: true as const, version };
     // "X is typing…": others who pinged in the last 8 seconds (server-only table).
     const { data: tp } = await supabaseAdmin.from("class_chat_typing").select("user_id").eq("class_slug", st.slug)
       .neq("user_id", context.userId).gte("at", new Date(Date.now() - 8000).toISOString()).limit(5);
@@ -30,7 +31,6 @@ export const getClassChat = createServerFn({ method: "GET" })
       const team = new Set((tadm ?? []).map((r) => r.user_id));
       typing = (tpro ?? []).map((p) => chatDisplayName(p.display_name as string | null, team.has(p.id)));
     }
-    if (data.since && data.since === version) return { unchanged: true as const, version, typing };
     const [{ data: rows }, { data: room }, { data: mute }, { data: pref }, { data: me }] = await Promise.all([
       supabaseAdmin.from("class_chat_messages").select("id, user_id, body, is_admin, pinned, created_at")
         .eq("class_slug", st.slug).is("deleted_at", null).order("created_at", { ascending: false }).limit(CHAT_PAGE),
@@ -100,7 +100,8 @@ export const pingClassChatTyping = createServerFn({ method: "POST" })
     const { chatStanding } = await import("./class-chat.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const st = await chatStanding(context, data.classId);
-    await supabaseAdmin.from("class_chat_typing").upsert({ class_slug: st.slug, user_id: context.userId, at: new Date().toISOString() });
+    // Audit CH1: the server keeps at most one ping per 3 s and prunes old rows.
+    await supabaseAdmin.rpc("ping_class_chat_typing", { _slug: st.slug, _user: context.userId });
     return { ok: true };
   });
 

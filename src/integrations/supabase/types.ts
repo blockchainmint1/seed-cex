@@ -7005,6 +7005,10 @@ export type Database = {
         Args: { _holder: string; _seconds: number }
         Returns: boolean
       }
+      ping_class_chat_typing: {
+        Args: { _slug: string; _user: string }
+        Returns: undefined
+      }
       post_class_chat_message: {
         Args: {
           _body: string

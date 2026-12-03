@@ -1114,6 +1114,13 @@
       "when": 1796331867763,
       "tag": "0158_class_chat_typing",
       "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1796332776580,
+      "tag": "0159_class_chat_typing_server_limits",
+      "breakpoints": true
     }
   ]
 }

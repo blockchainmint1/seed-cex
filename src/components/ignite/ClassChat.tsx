@@ -30,7 +30,7 @@ export function ClassChat({ cls }: { cls: PublicClass }) {
     queryFn: async (): Promise<Full> => {
       const prev = qc.getQueryData<Full>(key);
       const r = await fetchChat({ data: { classId: cls.id, ...(prev ? { since: prev.version } : {}) } });
-      return r.unchanged && prev ? { ...prev, typing: r.typing } : (r as Full);
+      return r.unchanged && prev ? prev : (r as Full);
     },
     enabled: !!user, refetchInterval: (q) => (q.state.status === "error" ? false : 5_000), retry: false,
   });
