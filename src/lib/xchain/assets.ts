@@ -200,6 +200,11 @@ export function swapCoin(id: string): SwapCoin | null {
   return SWAP_COINS.find((c) => c.id === id) ?? null;
 }
 
+/** Look up by full pool asset (e.g. "BTC.BTC", "TRON.TRX"), as withdrawal address rules store it. */
+export function swapCoinByAsset(asset: string): SwapCoin | null {
+  return SWAP_COINS.find((c) => c.asset === asset) ?? null;
+}
+
 /**
  * Seeds affiliate (fee) per protocol. null = no affiliate in the memo.
  * A name must be registered on-chain (THORName / MAYAName) before it can be set;

@@ -65,9 +65,9 @@ export async function destinationProblem(c: WithdrawCoin, to: string, own: strin
     const { isValidUtxoAddress } = await import("@/lib/utxo/io.server");
     return isValidUtxoAddress("txc", t) ? null : "That isn't a TEXITcoin address. TSD goes to a TEXITcoin address.";
   }
-  const { swapCoin } = await import("@/lib/xchain/assets");
+  const { swapCoinByAsset } = await import("@/lib/xchain/assets");
   const { destinationValid } = await import("@/lib/xchain/safety");
-  const sc = swapCoin(c.addressAsset!);
+  const sc = swapCoinByAsset(c.addressAsset!);
   if (!sc) throw new Error(`No address rules for ${c.symbol}.`);
   return destinationValid(sc, t) ? null : `That isn't a ${c.networkLabel} address (${c.addressHint}).`;
 }
