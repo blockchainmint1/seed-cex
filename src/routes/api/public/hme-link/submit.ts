@@ -23,6 +23,8 @@ export const Route = createFileRoute("/api/public/hme-link/submit")({
 
         if (!b.token || !/^[A-Za-z0-9_-]{8,64}$/.test(b.token)) return json({ error: "bad token" }, 400);
         if (b.mode !== "access" && b.mode !== "approve") return json({ error: "bad mode" }, 400);
+        // New "Approve every trade" (watch-only) links are refused: Seeds can't trade for them. Bobby, Dec 3 2026.
+        if (b.mode === "approve") return json({ error: "Seeds needs Instant trades to trade for you. Choose Instant trades and link again — your coins never move, and you still approve each swap with a Telegram tap." }, 400);
         if (!validAccount(b.account)) return json({ error: "bad account" }, 400);
         const pocketProblem = pocketNumberProblem(b.account);
         if (pocketProblem) return json({ error: pocketProblem }, 400);

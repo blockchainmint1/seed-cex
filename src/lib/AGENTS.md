@@ -34,3 +34,5 @@
 - Class meeting links (Zoom URL + passcode) live only in server-only class_meetings, edited in Admin → Classes, served by getMyIgnite to confirmed students/admins; cross-chain swaps store their approval in swap_sends.approval_id. Why: audit ZM1/AP5 — the repo is public.
 
 - Admin → member messages are logged in full (actor, member, channel, subject, text) in append-only admin_member_messages before any send, capped per admin per day (log_admin_member_message; reaching the cap alerts every admin). Why: audit AM1 — a stolen admin session must not mass-message members unseen.
+
+- New HME links in "approve" (watch-only) mode are refused at api/public/hme-link/submit; existing approve links stay view-only. Why: members picked it by mistake and then couldn't trade.
