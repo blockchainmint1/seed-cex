@@ -123,9 +123,8 @@ describe("HYPE through Relay", () => {
 });
 
 import { planSwap as planSwapTxc } from "./plan";
-test("TSD -> TXC runs through wTXC and the wTXC bridge; other coins and TXC sells don't yet", () => {
+test("TSD -> TXC runs through wTXC and the wTXC bridge; TXC sells don't yet", () => {
   expect(planSwapTxc({ kind: "tsd" }, { kind: "txc" }).options).toEqual([{ kind: "wrapped_chain", direction: "buy", coin: "TXC" }]);
-  expect(planSwapTxc({ kind: "coin", id: "BTC" as never }, { kind: "txc" }).options).toEqual([]);
   expect(planSwapTxc({ kind: "txc" }, { kind: "tsd" }).options).toEqual([]);
 });
 test("TSD -> ISK and TSD -> ZCU are open", () => {
@@ -138,4 +137,17 @@ test("any Ethereum coin, and the wrapped coin itself, goes to TXC in one tap", (
   expect(planSwapTxc({ kind: "coin", id: "ETH" as never }, { kind: "txc" }).options).toEqual([{ kind: "wrapped_chain", direction: "buy", coin: "TXC", tokenIn: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" }]);
   const wtxc = { kind: "token", network: "ethereum", address: "0x9FC65df3997073B8551Ffd617154B5102fACbb88", symbol: "wTXC" } as const;
   expect(planSwapTxc(wtxc, { kind: "txc" }).options).toEqual([{ kind: "wrapped_chain", direction: "buy", coin: "TXC", tokenIn: "0x9fc65df3997073b8551ffd617154b5102facbb88" }]);
+});
+test("BTC, DASH and LTC reach TXC in one tap through ETH first (Bobby, Dec 3 2026)", () => {
+  const eth = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+  for (const id of ["BTC", "DASH", "LTC"]) {
+    expect(planSwapTxc({ kind: "coin", id: id as never }, { kind: "txc" }).options).toEqual([{ kind: "wrapped_chain", direction: "buy", coin: "TXC", tokenIn: eth, preCoin: id }]);
+  }
+  expect(planSwapTxc({ kind: "coin", id: "BTC" as never }, { kind: "txc", coin: "ZCU" }).options[0]).toMatchObject({ coin: "ZCU", preCoin: "BTC" });
+});
+test("coins with no one-tap path to TXC say what to do instead", () => {
+  expect(planSwapTxc({ kind: "hype" }, { kind: "txc" }).problem).toMatch(/HYPE to ETH first/);
+  const baseToken = { kind: "token", network: "base", address: "0x1111111111111111111111111111111111111111", symbol: "XYZ" } as const;
+  expect(planSwapTxc(baseToken, { kind: "txc" }).problem).toMatch(/Coins on Base can't reach TXC/);
+  expect(planSwapTxc({ kind: "coin", id: "ETH.BASE" as never }, { kind: "txc" }).problem).toMatch(/can't send ETH on Base/);
 });

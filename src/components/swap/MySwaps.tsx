@@ -237,12 +237,30 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
 }
 
 const WRAPPED_AT: Record<string, number> = { awaiting_approval: 0, approved: 1, leg1: 1, wrapped: 2, unwrapping: 2 };
+/** With a first hop (BTC, DASH… → ETH) every later step moves one along. */
+const wrappedAt = (x: WrappedRow) => {
+  const at = WRAPPED_AT[x.status];
+  if (!x.preCoin || at == null) return at;
+  if (x.status === "approved") return x.preStatus === "done" ? 2 : 1;
+  return at + 1;
+};
 const wrappedSteps = (x: WrappedRow) => [
   "Approved",
-  x.symbol_in === `w${x.coin}` ? `w${x.coin} ready` : `${x.symbol_in} → w${x.coin} on Uniswap`,
+  ...(x.preCoin ? [`${x.preCoin} → ETH on ${x.preProtocol === "maya" ? "Maya" : "THORChain"}`] : []),
+  x.symbol_in === `w${x.coin}` ? `w${x.coin} ready` : `${x.preCoin ? "ETH" : x.symbol_in} → w${x.coin} on Uniswap`,
   `Unwrap at 0% (w${x.coin} bridge)`,
   `${x.coin} arrives`,
 ];
+
+/** Which step a stopped one-tap TXC/ISK/ZCU swap stopped at (earlier steps get a check). */
+function wrappedStoppedAt(x: WrappedRow): number | undefined {
+  const p = x.preCoin ? 1 : 0;
+  if (x.status === "kept_mid") return x.legStatus === "done" ? 2 + p : x.preCoin ? 2 : 1;
+  if (x.status !== "failed") return undefined;
+  if (x.preCoin && x.preStatus !== "done") return x.preTx ? 1 : undefined;
+  if (x.legStatus === "done") return 2 + p;
+  return x.poolTx ? 1 + p : undefined;
+}
 
 /** A one-tap coin <-> HYPE swap through ETH: one row with its steps. */
 function WrappedItem({ x, onCancel, cancelling }: { x: WrappedRow; onCancel: () => void; cancelling: boolean }) {
@@ -257,11 +275,12 @@ function WrappedItem({ x, onCancel, cancelling }: { x: WrappedRow; onCancel: () 
         </span>
         <span className={`font-mono text-[11px] ${x.status === "done" ? "text-primary" : stopped ? "text-destructive" : ""}`}>{x.label}</span>
       </div>
-      <StepTrack steps={wrappedSteps(x)} status={x.status} stopped={stopped} at={WRAPPED_AT[x.status]} stoppedAt={x.status === "kept_mid" ? 2 : x.status === "failed" ? (x.legStatus === "done" ? 2 : x.poolTx ? 1 : undefined) : undefined} />
+      <StepTrack steps={wrappedSteps(x)} status={x.status} stopped={stopped} at={wrappedAt(x)} stoppedAt={wrappedStoppedAt(x)} />
       <p className="font-mono text-[11px] text-muted-foreground">
         {x.status === "done" && x.amount_out != null ? `Got ${num(x.amount_out)} ${x.coin}` : `Expecting ≈ ${num(x.shown_out)} ${x.coin}`} · {when(x.created_at)}
       </p>
       <p className="flex flex-wrap gap-3 font-mono text-[11px]">
+        {x.preTx ? <span className="text-muted-foreground">{x.preCoin} → ETH {x.preStatus === "done" ? "✓" : "(swapping)"} · {x.preTx.slice(0, 10)}…</span> : null}
         {x.approveTx ? link("Token approval", `https://etherscan.io/tx/${x.approveTx}`) : null}
         {x.poolTx ? link(x.legStatus === "done" ? "Uniswap swap ✓" : "Uniswap swap (confirming)", `https://etherscan.io/tx/${x.poolTx}`) : null}
         {x.sendTx ? link(`w${x.coin} sent to bridge`, `https://etherscan.io/tx/${x.sendTx}`) : null}

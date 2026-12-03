@@ -1009,6 +1009,13 @@
       "when": 1796256381067,
       "tag": "0143_wrapped_chain_any_input",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796261005302,
+      "tag": "0144_wrapped_chain_first_hop",
+      "breakpoints": true
     }
   ]
 }

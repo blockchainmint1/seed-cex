@@ -39,7 +39,7 @@ const symbolOf = (coinId: string) => (coinId === "TSD" ? "TSD" : swapCoin(coinId
 /* ---------------------------------- quotes ---------------------------------- */
 
 /** Best THORChain/Maya quote for from -> to where Seeds can send `from`. */
-async function bestX(from: SwapCoin, to: SwapCoin, amount: number) {
+export async function bestX(from: SwapCoin, to: SwapCoin, amount: number) {
   const units = toBaseUnits(floorAmount(amount, 8));
   if (!units || units <= 0n) return null;
   const { protocolQuote } = await import("@/lib/xchain/router.server");
@@ -264,7 +264,7 @@ async function tonNano(address: string): Promise<bigint | null> {
 
 type Follow = { state: "wait" | "done" | "stopped"; paid: number | null; note?: string };
 
-async function paidOut(protocol: Protocol, txid: string, asset: string): Promise<number | null> {
+export async function paidOut(protocol: Protocol, txid: string, asset: string): Promise<number | null> {
   const { protocolTxStatus } = await import("@/lib/xchain/router.server");
   const { thorTxId } = await import("@/lib/xchain/send-rules");
   const s = (await protocolTxStatus(protocol, thorTxId(txid))) as { out_txs?: Array<{ memo?: string; coins?: Array<{ asset?: string; amount?: string }> }> } | null;

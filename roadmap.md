@@ -1,3 +1,11 @@
+## One tap for anything → TXC/ISK/ZCU (Bobby, Dec 3)
+- [x] BTC, DASH, LTC, DOGE, BCH, BNB and other THORChain/Maya coins → TXC/ISK/ZCU in one tap (coin → ETH → wrapped coin → 0% unwrap); live quotes checked, no coins sent
+- [x] Pairs Seeds can't do (HYPE, TON, Base coins, unsendable coins) say plainly what to do instead
+- [x] My swaps marks the step a stopped one-tap swap stopped at
+- [ ] Selling TXC/ISK/ZCU back (wrap at 0% → Uniswap → TSD or any coin) — next build
+- [ ] HYPE → TXC in one tap (Relay HYPE → ETH first) — after sell-back
+- [ ] First real BTC/DASH → TXC swap by a tester; independent audit and publication (blocked: auditor)
+
 ## Swap available balance (Bobby, Dec 3)
 - [x] Subtract the signed-in account's trade/order/pending-send commitments from Swap's available amount and Max; unknown checks expose no Max.
 - [x] Verify existing server TSD guard with isolated tests; 27 focused tests pass, build OK; owner's signed-in Swap shows 1,948 TSD and Max fills 1,948, no coins sent.

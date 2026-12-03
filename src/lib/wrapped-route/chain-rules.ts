@@ -51,7 +51,7 @@ export function wrappedBuyGasUnits(kind: "v2" | "v3", hops: number): bigint {
 /** The bridge refuses an unwrap that pays less than this much TXC (dust). */
 export const MIN_UNWRAP_UNITS = 546n;
 
-export type WrappedChainStatus = "awaiting_approval" | "approved" | "leg1" | "wrapped" | "unwrapping" | "done" | "failed" | "kept_mid" | "declined" | "expired" | "cancelled";
+export type WrappedChainStatus = "awaiting_approval" | "approved" | "pre" | "leg1" | "wrapped" | "unwrapping" | "done" | "failed" | "kept_mid" | "declined" | "expired" | "cancelled";
 export const WRAPPED_TERMINAL: readonly WrappedChainStatus[] = ["done", "failed", "kept_mid", "declined", "expired", "cancelled"];
 export const isWrappedTerminal = (s: string) => (WRAPPED_TERMINAL as readonly string[]).includes(s);
 
@@ -96,6 +96,7 @@ export function wrappedChainLabel(s: string, coin: WrappedNative = "TXC"): strin
   const w = WRAPPED_NATIVES[coin]?.wrapped ?? "wTXC";
   switch (s) {
     case "awaiting_approval": return "Waiting for your approval";
+    case "pre": return "First swap to ETH";
     case "approved": case "leg1": return `TSD → ${w} on Uniswap`;
     case "wrapped": case "unwrapping": return `${w} → ${coin} through the ${w} bridge`;
     case "done": return "Done";

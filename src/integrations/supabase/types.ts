@@ -6106,12 +6106,17 @@ export type Database = {
           created_at: string
           direction: string
           error: string | null
+          eth_baseline_wei: string | null
           id: string
+          leg1_amount: number | null
           leg1_id: string | null
           link_id: string
           min_out: number
           payout_txid: string | null
           pocket: string
+          pre_coin: string | null
+          pre_protocol: string | null
+          pre_send_id: string | null
           send_txid: string | null
           shown_out: number
           slippage_bps: number
@@ -6137,12 +6142,17 @@ export type Database = {
           created_at?: string
           direction: string
           error?: string | null
+          eth_baseline_wei?: string | null
           id?: string
+          leg1_amount?: number | null
           leg1_id?: string | null
           link_id: string
           min_out: number
           payout_txid?: string | null
           pocket: string
+          pre_coin?: string | null
+          pre_protocol?: string | null
+          pre_send_id?: string | null
           send_txid?: string | null
           shown_out: number
           slippage_bps: number
@@ -6167,12 +6177,17 @@ export type Database = {
           created_at?: string
           direction?: string
           error?: string | null
+          eth_baseline_wei?: string | null
           id?: string
+          leg1_amount?: number | null
           leg1_id?: string | null
           link_id?: string
           min_out?: number
           payout_txid?: string | null
           pocket?: string
+          pre_coin?: string | null
+          pre_protocol?: string | null
+          pre_send_id?: string | null
           send_txid?: string | null
           shown_out?: number
           slippage_bps?: number

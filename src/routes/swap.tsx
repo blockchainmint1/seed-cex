@@ -146,7 +146,7 @@ function optionLabel(o: RouteOption): string {
   if (o.kind === "dex") return `Pools on ${DEX_NETWORKS[o.network].name}`;
   if (o.kind === "relay") return "Relay";
   if (o.kind === "ston") return "STON.fi on TON";
-  if (o.kind === "wrapped_chain") { const w = WRAPPED_NATIVES[o.coin].wrapped; return o.tokenIn ? `Uniswap (${w}) + ${w} bridge at 0%` : `TSD Bridge + Uniswap (${w}) + ${w} bridge at 0%`; }
+  if (o.kind === "wrapped_chain") { const w = WRAPPED_NATIVES[o.coin].wrapped; return o.preCoin ? `THORChain/Maya + Uniswap (${w}) + ${w} bridge at 0%` : o.tokenIn ? `Uniswap (${w}) + ${w} bridge at 0%` : `TSD Bridge + Uniswap (${w}) + ${w} bridge at 0%`; }
   if (o.kind === "hype_chain") return `${o.via === "tsd" ? "TSD Bridge" : "THORChain / Maya"} + Relay via ETH${o.direction === "to_ton_usdt" ? " + STON.fi" : ""}`;
   return `Two steps on ${DEX_NETWORKS[o.network].name}`;
 }
@@ -239,7 +239,7 @@ function SwapPage() {
             return { kind: "ston", opt: o, out: d.out, label, data: d };
           }
           if (o.kind === "wrapped_chain") {
-            const d = await fetchWrapped({ data: { amount, coin: o.coin, tokenIn: o.tokenIn } });
+            const d = await fetchWrapped({ data: { amount, coin: o.coin, tokenIn: o.tokenIn, preCoin: o.preCoin } });
             if (!d.ok) return { kind: "error", opt: o, out: null, label, error: d.error ?? "No price right now." };
             return { kind: "wrapped_chain", opt: o, out: d.out, label, data: d };
           }
@@ -699,7 +699,7 @@ function Selected({ r, from, to, amount, destination, signedIn, sendCtx, linkCtx
   }
   if (r.kind === "relay") return <RelayResult q={r.data} amount={amount} onSent={onSent} />;
   if (r.kind === "ston") return <TonUsdtResult q={r.data} amount={amount} onSent={onSent} />;
-  if (r.kind === "wrapped_chain") return <WrappedChainResult q={r.data} coin={r.opt.coin} tokenIn={r.opt.tokenIn} amount={amount} onSent={onSent} />;
+  if (r.kind === "wrapped_chain") return <WrappedChainResult q={r.data} coin={r.opt.coin} tokenIn={r.opt.tokenIn} preCoin={r.opt.preCoin} amount={amount} onSent={onSent} />;
   if (r.kind === "hype_chain") return <HypeChainResult q={r.data} amount={amount} symbol={sideLabel(r.opt.direction === "from_hype" ? to : from).symbol} onSent={onSent} />;
   if (r.kind === "two") {
     return <TwoStepResult q={r.data} amount={amount} symbolIn={sideLabel(from).symbol} symbolOut={sideLabel(to).symbol} />;

@@ -1,7 +1,7 @@
 /** Reads a member's open top-level swaps as lanes (rules in lanes.ts) and refuses an overlapping new one. Call inside withPocketSpendLock. */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { swapCoin } from "@/lib/xchain/assets";
-import { assetLane, TSD_PASSES, hypeChainPasses, dexLanes, hypeChainLanes, laneBlocker, relayLanes, stonLanes, twoStepLanes, wrappedChainLanes, type OpenSwap } from "./lanes";
+import { assetLane, ETH_LANE, TSD_PASSES, hypeChainPasses, dexLanes, hypeChainLanes, laneBlocker, relayLanes, stonLanes, twoStepLanes, wrappedChainLanes, type OpenSwap } from "./lanes";
 
 const coinLane = (id: string | null | undefined) => (id && id !== "TSD" ? assetLane(swapCoin(id)?.asset ?? id) : null);
 const FAIL = "Couldn't check your other swaps. Nothing was sent. Try again in a minute.";
@@ -17,7 +17,7 @@ export async function loadOpenSwaps(userId: string): Promise<OpenSwap[]> {
     supabaseAdmin.from("relay_swaps").select("direction").eq("user_id", userId).is("parent_id", null).not("status", "in", "(done,refunded,failed,declined,expired,cancelled)"),
     supabaseAdmin.from("ton_swaps").select("id").eq("user_id", userId).is("parent_id", null).in("status", ["signing", "sent", "unknown"]),
     supabaseAdmin.from("hype_chains").select("direction, status, coin_id").eq("user_id", userId).not("status", "in", "(done,failed,kept_mid,declined,expired,cancelled)"),
-    supabaseAdmin.from("wrapped_chains").select("coin").eq("user_id", userId).not("status", "in", "(done,failed,kept_mid,declined,expired,cancelled)"),
+    supabaseAdmin.from("wrapped_chains").select("coin, pre_coin").eq("user_id", userId).not("status", "in", "(done,failed,kept_mid,declined,expired,cancelled)"),
   ]);
   if (tsd.error || sends.error || dex.error || two.error || relay.error || ston.error || chains.error || wrapped.error) throw new Error(FAIL);
   const tsdLegs = new Set((tsd.data ?? []).map((r) => r.swap_send_id).filter(Boolean));
@@ -29,7 +29,7 @@ export async function loadOpenSwaps(userId: string): Promise<OpenSwap[]> {
   for (const r of relay.data ?? []) out.push({ kind: "relay", lanes: relayLanes(r.direction) });
   for (const _ of ston.data ?? []) out.push({ kind: "ston", lanes: stonLanes() });
   for (const r of chains.data ?? []) out.push({ kind: "hype_chain", lanes: hypeChainLanes(r.direction, r.status, coinLane(r.coin_id)), passes: hypeChainPasses(r.status) });
-  for (const r of wrapped.data ?? []) out.push({ kind: "wrapped_chain", lanes: wrappedChainLanes(r.coin), passes: TSD_PASSES });
+  for (const r of wrapped.data ?? []) out.push({ kind: "wrapped_chain", lanes: r.pre_coin ? [...new Set([...wrappedChainLanes(r.coin), ETH_LANE, coinLane(r.pre_coin)].filter((x): x is string => !!x))] : wrappedChainLanes(r.coin), passes: TSD_PASSES });
   return out;
 }
 

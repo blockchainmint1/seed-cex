@@ -38,7 +38,7 @@ export type RouteOption =
   /** Any coin or TSD <-> HYPE in one tap: THORChain/Maya or the TSD route to ETH, then Relay (src/lib/hype-chain). */
   | { kind: "hype_chain"; direction: "to_hype" | "from_hype" | "to_ton" | "to_ton_usdt"; via: "tsd" | "xchain"; coin: string }
   /** TSD -> wTXC on Uniswap -> TXC through the wTXC bridge at 0%, one tap (src/lib/wrapped-route/chain.server.ts). */
-  | { kind: "wrapped_chain"; direction: "buy"; coin: "TXC" | "ISK" | "ZCU"; /** Ethereum coin it starts from (lowercase address); absent = TSD. */ tokenIn?: string }
+  | { kind: "wrapped_chain"; direction: "buy"; coin: "TXC" | "ISK" | "ZCU"; /** Ethereum coin it starts from (lowercase address); absent = TSD. */ tokenIn?: string; /** THORChain/Maya coin swapped to ETH first (own pocket), then ETH -> wrapped coin. */ preCoin?: SwapCoinId }
   /** TON -> USD₮ on TON through STON.fi, own TON pocket only (src/lib/ston). */
   | { kind: "ston" };
 
@@ -138,7 +138,19 @@ export function planSwap(fromIn: SwapSide, toIn: SwapSide): SwapPlan {
       const closed = wrappedCoinClosed(c);
       return closed ? none(closed) : { options: [{ kind: "wrapped_chain", direction: "buy", coin: c, tokenIn: t.address.toLowerCase() }], problem: null };
     }
-    return none(`${c} can be bought with TSD or any coin on Ethereum. Swap your coin to TSD, ETH or USDC first, then to ${c}.`);
+    // Any THORChain/Maya coin Seeds can send (BTC, DASH, LTC, Base ETH/USDC, BNB…): coin -> ETH, then ETH -> wrapped coin -> unwrap.
+    if (from.kind === "coin") {
+      const k = swapCoin(from.id), e = swapCoin("ETH");
+      if (k && e && k.id !== "ETH" && k.protocols.some((p) => e.protocols.includes(p) && sendSource(k, p) !== null)) {
+        const closed = wrappedCoinClosed(c);
+        return closed ? none(closed) : { options: [{ kind: "wrapped_chain", direction: "buy", coin: c, tokenIn: NATIVE, preCoin: k.id }], problem: null };
+      }
+      if (k) return none(`Seeds can't send ${k.symbol} on ${k.network} into a swap yet, so it can't reach ${c} for now. You can withdraw it, or swap it for another coin on ${k.network}.`);
+    }
+    if (from.kind === "hype") return none(`Swap HYPE to ETH first (one tap), then ETH to ${c}.`);
+    if (from.kind === "ton" || from.kind === "ton_usdt") return none(`TON coins can't reach ${c} yet. Withdraw them, or swap them to a coin Seeds can send first.`);
+    if (from.kind === "token") return none(`Coins on ${netName(from.network)} can't reach ${c} yet: Seeds can only swap them for other coins on ${netName(from.network)} for now.`);
+    return none(`${c} can be bought with TSD, any coin on Ethereum, or any coin THORChain or Maya carries.`);
   }
   if (from.kind === "txc") return none(`Selling ${from.coin ?? "TXC"} through Uniswap is coming soon. For now, sell it on its order book on Trade.`);
 

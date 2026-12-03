@@ -15,17 +15,17 @@ const CHOICES = [50, 100, 200, 300];
 const fmtNum = (n: number) => (n === 0 ? "0" : n >= 1 ? n.toLocaleString("en-US", { maximumFractionDigits: 4 }) : n.toPrecision(6).replace(/0+$/, ""));
 
 /** TSD -> TXC in one Telegram tap: TSD Bridge + Uniswap into wTXC, then the wTXC bridge unwraps at 0%. */
-export function WrappedChainResult({ q, amount, onSent, coin = "TXC", tokenIn }: { q: WrappedBuyQuote; amount: string; onSent?: () => void; coin?: WrappedNative; tokenIn?: string }) {
+export function WrappedChainResult({ q, amount, onSent, coin = "TXC", tokenIn, preCoin }: { q: WrappedBuyQuote; amount: string; onSent?: () => void; coin?: WrappedNative; tokenIn?: string; preCoin?: string }) {
   const W = WRAPPED_NATIVES[coin].wrapped;
   const S = q.symbolIn || "TSD";
-  const path = S === "TSD" ? `TSD → USDC → ${W} (${q.venueName}) → ${coin}` : S === W ? `${W} → ${coin} (0% unwrap)` : `${S} → ${W} (${q.venueName}) → ${coin}`;
+  const path = preCoin ? `${S} → ETH (${(q as { preProtocol?: string }).preProtocol === "maya" ? "Maya" : "THORChain"}) → ${W} (${q.venueName}) → ${coin}` : S === "TSD" ? `TSD → USDC → ${W} (${q.venueName}) → ${coin}` : S === W ? `${W} → ${coin} (0% unwrap)` : `${S} → ${W} (${q.venueName}) → ${coin}`;
   const { user } = useSession();
   const qc = useQueryClient();
   const [slippage, setSlippage] = useState(100);
   const [confirming, setConfirming] = useState(false);
   const start = useServerFn(startWrappedBuySwap);
   const go = useMutation({
-    mutationFn: () => start({ data: { amount, shownOut: q.out, slippageBps: slippage, coin, tokenIn } }),
+    mutationFn: () => start({ data: { amount, shownOut: q.out, slippageBps: slippage, coin, tokenIn, preCoin } }),
     onSuccess: () => { setConfirming(false); onSent?.(); void qc.invalidateQueries({ queryKey: ["wrapped-chains"] }); if (typeof window !== "undefined") document.getElementById("my-swaps")?.scrollIntoView({ behavior: "smooth", block: "start" }); },
   });
   if (!q.ok) return <p className="rounded-sm border border-border bg-surface p-5 text-sm text-destructive">{q.error}</p>;
