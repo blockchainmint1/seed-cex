@@ -967,6 +967,34 @@ export type Database = {
         }
         Relationships: []
       }
+      class_meetings: {
+        Row: {
+          class_slug: string
+          label: string
+          passcode: string | null
+          updated_at: string
+          updated_by: string | null
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_slug: string
+          label: string
+          passcode?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          url: string
+        }
+        Update: {
+          class_slug?: string
+          label?: string
+          passcode?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          url?: string
+        }
+        Relationships: []
+      }
       client_error_groups: {
         Row: {
           first_seen: string
@@ -5154,6 +5182,7 @@ export type Database = {
         Row: {
           amount_in: number
           amount_usd: number
+          approval_id: string | null
           approve_txid: string | null
           checked_at: string | null
           created_at: string
@@ -5182,6 +5211,7 @@ export type Database = {
         Insert: {
           amount_in: number
           amount_usd: number
+          approval_id?: string | null
           approve_txid?: string | null
           checked_at?: string | null
           created_at?: string
@@ -5209,6 +5239,7 @@ export type Database = {
         Update: {
           amount_in?: number
           amount_usd?: number
+          approval_id?: string | null
           approve_txid?: string | null
           checked_at?: string | null
           created_at?: string
@@ -6123,6 +6154,7 @@ export type Database = {
           status: string
           step_at: string
           token_in: string
+          token_out: string | null
           txc_address: string
           updated_at: string
           user_id: string
@@ -6159,6 +6191,7 @@ export type Database = {
           status?: string
           step_at?: string
           token_in?: string
+          token_out?: string | null
           txc_address: string
           updated_at?: string
           user_id: string
@@ -6194,6 +6227,7 @@ export type Database = {
           status?: string
           step_at?: string
           token_in?: string
+          token_out?: string | null
           txc_address?: string
           updated_at?: string
           user_id?: string

@@ -245,3 +245,37 @@ export const addIgniteInterest = createServerFn({ method: "POST" })
     }
     return { added, bad };
   });
+
+const MEETING_URL_RE = /^https:\/\/([a-z0-9-]+\.)*zoom\.us\/[^\s]{1,450}$/i;
+
+/** Admin: the private class meeting links (audit ZM1 — kept in the database, never in source). */
+export const getClassMeetings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin.from("class_meetings").select("class_slug, label, url, passcode, updated_at").order("class_slug");
+    return (data ?? []).map((m) => ({ slug: m.class_slug, label: m.label, url: m.url, passcode: m.passcode ?? "", updatedAt: m.updated_at }));
+  });
+
+/** Admin: set or clear (empty url) the meeting link shown to a class's confirmed students and admins. */
+export const saveClassMeeting = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { slug: string; label: string; url: string; passcode: string }) => {
+    const slug = String(d?.slug ?? "").trim();
+    if (!/^[a-z0-9-]{1,60}$/.test(slug)) throw new Error("Pick a class.");
+    const url = String(d?.url ?? "").trim();
+    if (url && !MEETING_URL_RE.test(url)) throw new Error("Use a zoom.us meeting link.");
+    const label = String(d?.label ?? "").trim().slice(0, 80) || "Zoom Link";
+    return { slug, url, label, passcode: String(d?.passcode ?? "").trim().slice(0, 40) };
+  })
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const res = data.url
+      ? await supabaseAdmin.from("class_meetings").upsert({ class_slug: data.slug, label: data.label, url: data.url, passcode: data.passcode || null, updated_by: context.userId, updated_at: new Date().toISOString() })
+      : await supabaseAdmin.from("class_meetings").delete().eq("class_slug", data.slug);
+    if (res.error) { console.error("[ignite] meeting save failed", res.error.message); throw new Error("Couldn't save the meeting link."); }
+    console.info("[ignite] meeting saved", { slug: data.slug, by: context.userId, cleared: !data.url });
+    return { ok: true as const };
+  });

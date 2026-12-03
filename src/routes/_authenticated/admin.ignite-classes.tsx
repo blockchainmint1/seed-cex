@@ -12,6 +12,7 @@ import {
 import { Note, TabTitle, fieldLabel, inputCls } from "@/components/account/ui";
 import { Loading } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
+import { ClassMeetingCard } from "@/components/admin/ClassMeetingCard";
 
 export const Route = createFileRoute("/_authenticated/admin/ignite-classes")({
   staticData: { sitemap: false },
@@ -81,6 +82,7 @@ function ClassesPage() {
         right={editing ? null : <Button size="sm" onClick={() => setEditing("new")}><Plus /> New class</Button>} />
       {notice ? <Note tone="ok">{notice}</Note> : null}
       <MinerCheckStatus />
+      <ClassMeetingCard slugs={(q.data ?? []).map((c) => c.slug)} />
       {editing ? (
         <ClassEditor initial={editing === "new" ? null : editing} onDone={(msg) => { setEditing(null); if (msg) setNotice(msg); }} />
       ) : q.isPending ? <Loading /> : q.error || !q.data ? <p role="alert" className="text-sm text-destructive">{(q.error as Error | null)?.message ?? "Couldn't load classes."}</p> : (

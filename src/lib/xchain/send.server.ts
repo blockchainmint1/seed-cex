@@ -507,6 +507,11 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
   });
   if (error || !id) throw new Error(cleanDbError(error?.message ?? "Could not reserve this swap."));
   const rowId = id as string;
+  // Audit AP5: tie the approval that paid for this swap to its row.
+  if (member?.approvalId && !leg) {
+    const { error: apErr } = await supabaseAdmin.from("swap_sends").update({ approval_id: member.approvalId }).eq("id", rowId);
+    if (apErr) console.error("[swap] approval link failed", apErr.message);
+  }
 
   const update = async (patch: Record<string, unknown>) => {
     const { error: e } = await supabaseAdmin.from("swap_sends").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", rowId);

@@ -1016,6 +1016,20 @@
       "when": 1796261005302,
       "tag": "0144_wrapped_chain_first_hop",
       "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1796261553420,
+      "tag": "0145_class_meetings_and_swap_approval_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1796261593518,
+      "tag": "0146_wrapped_chains_token_out_backfill",
+      "breakpoints": true
     }
   ]
 }

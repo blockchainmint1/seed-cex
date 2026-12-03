@@ -217,15 +217,19 @@ async function requestUnlocked(userId: string, tester: boolean, input: WrappedBu
   if (error || !id) throw new Error(clean(error?.message ?? "Could not start this swap."));
   const chainId = id as string;
   try {
+    // Audit GD1: record the wrapped coin bought; the database refuses a pool step buying anything else.
+    { const { error: e2 } = await supabaseAdmin.from("wrapped_chains").update({ token_out: tokenOf(coin).address.toLowerCase() }).eq("id", chainId); if (e2) throw new Error("Could not start this swap."); }
+    const { tapTokenLabel } = await import("./chain-rules");
+    const symTap = pre || isTsdIn(tokenIn) ? q.symbolIn : tapTokenLabel(q.symbolIn, tokenIn);
     const { requestSendApproval } = await import("@/lib/pocket-send/approvals.server");
     const ap = await requestSendApproval({
       userId, linkId: link.id, purpose: "wrapped_chain", refId: chainId, leg: "wrapped_chain:buy", asset: q.symbolIn, amount: q.amountIn,
       from: pre ? preFrom! : isTsdIn(tokenIn) ? link.addresses.TXC : link.addresses.EVM, to: payout,
       what: pre
-        ? `Swap ${fmt(q.amountIn)} ${q.symbolIn} to about ${fmt(input.shownOut)} ${coin} (at least ${fmt(min)} ${C.wrapped} on Uniswap): ${q.symbolIn} → ETH (${(q as { preProtocol?: string }).preProtocol === "maya" ? "Maya" : "THORChain"}) → ${C.wrapped} on Uniswap → ${coin} at 0% through the ${C.wrapped} bridge. Every step pays your own pocket.`
+        ? `Swap ${fmt(q.amountIn)} ${symTap} to about ${fmt(input.shownOut)} ${coin} (at least ${fmt(min)} ${C.wrapped} on Uniswap): ${symTap} → ETH (${(q as { preProtocol?: string }).preProtocol === "maya" ? "Maya" : "THORChain"}) → ${C.wrapped} on Uniswap → ${coin} at 0% through the ${C.wrapped} bridge. Every step pays your own pocket.`
         : isWrappedIn(coin, tokenIn)
         ? `Unwrap ${fmt(q.amountIn)} ${C.wrapped} to ${coin} at 0% through the ${C.wrapped} bridge, paid to your own ${coin} pocket.`
-        : `Swap ${fmt(q.amountIn)} ${q.symbolIn} to about ${fmt(input.shownOut)} ${coin} (at least ${fmt(min)} ${C.wrapped} on Uniswap): ${q.symbolIn} → ${C.wrapped} on Uniswap → ${coin} at 0% through the ${C.wrapped} bridge. Every step pays your own pocket.`,
+        : `Swap ${fmt(q.amountIn)} ${symTap} to about ${fmt(input.shownOut)} ${coin} (at least ${fmt(min)} ${C.wrapped} on Uniswap): ${symTap} → ${C.wrapped} on Uniswap → ${coin} at 0% through the ${C.wrapped} bridge. Every step pays your own pocket.`,
       meta: { coin },
     });
     await supabaseAdmin.from("wrapped_chains").update({ approval_id: ap.id, updated_at: new Date().toISOString() }).eq("id", chainId);

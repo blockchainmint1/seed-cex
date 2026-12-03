@@ -110,3 +110,19 @@ export function wrappedChainLabel(s: string, coin: WrappedNative = "TXC"): strin
 }
 
 export const WRAPPED_STEPS = ["TSD → USDC (TSD Bridge) → wTXC on Uniswap, into your Ethereum pocket", "wTXC → TXC at 0% through the wTXC bridge, into your TXC pocket"];
+
+const KNOWN_TAP_TOKENS = new Set([
+  "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", // ETH
+  "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", // bridge USDC
+  "0x9fc65df3997073b8551ffd617154b5102facbb88", // wTXC
+  "0xfb38867d064df981f159b886007f1273a346b0bb", // wISK
+  "0x61b1f4d5db2436c089593828c26f21e25c4a9c9d", // wZCU
+]);
+
+/** Audit TK1: a token outside Seeds' known list shows as "SYMBOL (unverified 0x1234…abcd)" in the approval, so a fake "USDC" can't pass as USDC. */
+export function tapTokenLabel(symbol: string, address: string): string {
+  const a = address.toLowerCase();
+  if (KNOWN_TAP_TOKENS.has(a)) return symbol;
+  const clean = symbol.replace(/[^A-Za-z0-9.$_-]/g, "").slice(0, 12) || "token";
+  return `${clean} (unverified ${a.slice(0, 6)}…${a.slice(-4)})`;
+}

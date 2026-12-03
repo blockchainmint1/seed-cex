@@ -101,12 +101,11 @@ export const getMyIgnite = createServerFn({ method: "GET" })
       if (canViewMaterials) recordings = CLASS_RECORDINGS[viewedSlug];
     }
     // Keep meeting credentials inside the authenticated handler, never in public client constants.
-    if (viewedSlug === "ignite" && canViewMaterials) {
-      recordings = [{
-        label: "Friday Zoom Link",
-        url: "https://zoom.us/j/93461164078?pwd=QqQlYzSjiVmieDFVyeW1mDbnWv73jK.1",
-        meeting: { passcode: "696969" },
-      }, ...recordings];
+    if (viewedSlug && canViewMaterials) {
+      // Audit ZM1: meeting link + passcode live only in the server-only class_meetings table, never in source.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: m } = await supabaseAdmin.from("class_meetings").select("label, url, passcode").eq("class_slug", viewedSlug).maybeSingle();
+      if (m) recordings = [{ label: m.label, url: m.url, meeting: { passcode: m.passcode ?? "" } }, ...recordings];
     }
     return {
       peer,
