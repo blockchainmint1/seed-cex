@@ -93,6 +93,9 @@ export function ClassChat({ cls }: { cls: PublicClass }) {
           </Button>
         ) : null}
       </div>
+      {d.moderator && d.tgSkippedToday > 0 ? (
+        <p className="mt-2 text-xs text-warn">Telegram limit reached today: {d.tgSkippedToday.toLocaleString("en-US")} student-message copies were skipped (still in this chat).</p>
+      ) : null}
       {pinned.length ? (
         <ul className="mt-3 space-y-3 rounded-xl border border-primary/30 p-3">{pinned.map((m) => <Row key={`p-${m.id}`} m={m} />)}</ul>
       ) : null}

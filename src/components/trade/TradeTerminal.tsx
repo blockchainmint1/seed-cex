@@ -318,7 +318,7 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
   }, [side, book.data, myOrders.data, amount, slippagePct, PAIR]);
   // In "TSD" mode the base amount follows the typed TSD (limit price, or a walk of the book for market).
   useEffect(() => {
-    if (!inQuote) return;
+    if (!inQuote || confirmOpen) return; // audit TT1: frozen while the confirm box is open
     const q = Number(quoteText);
     const own = (myOrders.data ?? [])
       .filter((o) => o.pair === PAIR && o.side === (side === "buy" ? "sell" : "buy") && (o.status === "open" || o.status === "partial"))
@@ -326,7 +326,7 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
     const levels = withoutOwnOrders(((side === "buy" ? book.data?.asks : book.data?.bids) ?? []), own);
     const b = baseForQuote(orderType, side, q, { price: Number(price), levels, slippagePct });
     setAmount(b > 0 ? String(b) : "");
-  }, [inQuote, quoteText, orderType, side, price, book.data, myOrders.data, slippagePct, PAIR]);
+  }, [inQuote, confirmOpen, quoteText, orderType, side, price, book.data, myOrders.data, slippagePct, PAIR]);
   const marketCheck = useMemo(
     () =>
       marketOrderNotes(marketEstimate, {

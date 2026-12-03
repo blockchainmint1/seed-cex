@@ -1163,6 +1163,22 @@ export type Database = {
         }
         Relationships: []
       }
+      class_chat_tg_skips: {
+        Row: {
+          day: string
+          skipped: number
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          skipped?: number
+        }
+        Update: {
+          day?: string
+          skipped?: number
+        }
+        Relationships: []
+      }
       class_meetings: {
         Row: {
           class_slug: string

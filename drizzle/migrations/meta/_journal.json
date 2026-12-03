@@ -1086,6 +1086,13 @@
       "when": 1796315645990,
       "tag": "0154_class_chat_telegram_budget",
       "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1796320500728,
+      "tag": "0155_class_chat_tg_skip_count",
+      "breakpoints": true
     }
   ]
 }

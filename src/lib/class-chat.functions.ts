@@ -31,9 +31,13 @@ export const getClassChat = createServerFn({ method: "GET" })
     const { data: profs } = ids.length ? await supabaseAdmin.from("profiles").select("id, display_name").in("id", ids) : { data: [] };
     const names = new Map((profs ?? []).map((p) => [p.id, p.display_name as string | null]));
     let mutedIds: string[] = [];
+    let tgSkippedToday = 0;
     if (st.teamBadge) {
       const { data: m } = await supabaseAdmin.from("class_chat_mutes").select("user_id").eq("class_slug", st.slug);
       mutedIds = (m ?? []).map((x) => x.user_id);
+      // Audit TG4: team sees today's skipped Telegram copies (all classes, UTC day).
+      const { data: sk } = await supabaseAdmin.from("class_chat_tg_skips").select("skipped").eq("day", new Date().toISOString().slice(0, 10)).maybeSingle();
+      tgSkippedToday = Number(sk?.skipped ?? 0);
     }
     const adminsOnly = !!room?.admins_only;
     const messages: ChatMessage[] = list.map((r) => ({
@@ -45,7 +49,7 @@ export const getClassChat = createServerFn({ method: "GET" })
     return {
       unchanged: false as const, version,
       messages, adminsOnly, moderator: st.teamBadge, adminLocked: st.isAdmin && !st.teamBadge,
-      muted: !!mute, mutedIds,
+      muted: !!mute, mutedIds, tgSkippedToday,
       telegram: { connected: me?.telegram_verified === true && !!me?.telegram_chat_id, prefs: pref ?? DEFAULT_CHAT_PREFS },
       canPost: canPostChat({ access: true, teamBadge: st.teamBadge, muted: !!mute, adminsOnly }),
     };
