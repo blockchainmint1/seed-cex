@@ -387,7 +387,7 @@ export async function listWrappedChains(userId: string) {
   const legIds = (data ?? []).map((r) => r.leg1_id).filter(Boolean) as string[];
   const legs = legIds.length ? (await supabaseAdmin.from("dex_swaps").select("id, swap_txid, approve_txid, status, updated_at").in("id", legIds)).data ?? [] : [];
   return (data ?? []).map((r) => ({
-    id: r.id, status: r.status, coin: coinOf(r), label: wrappedChainLabel(r.status, coinOf(r)), terminal: isWrappedTerminal(r.status), error: r.error, created_at: r.created_at,
+    id: r.id, status: r.status, coin: coinOf(r), label: wrappedChainLabel(r.status, coinOf(r)).replace(/^TSD →/, `${inSymbol(r.token_in)} →`), terminal: isWrappedTerminal(r.status), error: r.error, created_at: r.created_at,
     symbol_in: inSymbol(r.token_in), amount_in: Number(r.amount_in), shown_out: Number(r.shown_out), amount_out: r.amount_out == null ? null : Number(r.amount_out),
     poolTx: legs.find((l) => l.id === r.leg1_id)?.swap_txid ?? null, approveTx: legs.find((l) => l.id === r.leg1_id)?.approve_txid ?? null, legStatus: legs.find((l) => l.id === r.leg1_id)?.status ?? null, bridgeOrder: r.bridge_order_id, sendTx: r.send_txid, payoutTx: r.payout_txid,
   }));
