@@ -718,12 +718,19 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
               {user && funds.data?.linked ? (() => {
                 const f = side === "buy" ? funds.data.quote : funds.data.base;
                 const sym = side === "buy" ? pair.quote : pair.base;
+                const px = Number(price);
+                const maxBase = f.available == null ? null : side === "sell" ? f.available : px > 0 ? f.available / px : null;
                 return (
                   <p data-qa-mask className="mb-3 flex justify-between gap-3 font-mono text-[11px] text-muted-foreground">
                     <span>Available</span>
                     <span className="text-right tabular-nums">
                       <span className="text-foreground">{f.available == null ? "—" : `${fmtAmount(f.available, 4)} ${sym}`}</span>
                       {f.setAside > 1e-8 ? <span className="block">+ {fmtAmount(f.setAside, 4)} {sym} in orders &amp; trades</span> : null}
+                      {maxBase != null && maxBase > 0 ? (
+                        <button type="button" onClick={() => setAmount(String(Math.floor(maxBase * 1000) / 1000))} className="block w-full text-right text-primary hover:underline">
+                          {side === "buy" ? "Buy" : "Sell"} up to {fmtAmount(Math.floor(maxBase * 1000) / 1000, 3)} {pair.base} · use max
+                        </button>
+                      ) : null}
                     </span>
                   </p>
                 );
