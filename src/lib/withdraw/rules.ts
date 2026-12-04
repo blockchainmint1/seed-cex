@@ -36,9 +36,15 @@ export function withdrawReadiness(i: {
   telegramVerified: boolean;
   telegramSinceMs: number | null;
   linkCreatedMs: number | null;
+  /** False when the member approves with their Seeds PIN only: Telegram is then not part of the withdrawal. */
+  telegramRequired?: boolean;
 }): WithdrawReadiness {
   const ok = (n: number | null): n is number => n != null && Number.isFinite(n);
   if (!ok(i.twoFactorSinceMs)) return "needs_2fa";
+  if (i.telegramRequired === false) {
+    if (!ok(i.linkCreatedMs) || i.linkCreatedMs <= i.twoFactorSinceMs) return "needs_relink";
+    return "ready";
+  }
   if (!i.telegramVerified) return "needs_telegram";
   if (!ok(i.linkCreatedMs) || !ok(i.telegramSinceMs)) return "needs_relink";
   if (i.linkCreatedMs <= i.twoFactorSinceMs || i.linkCreatedMs <= i.telegramSinceMs) return "needs_relink";

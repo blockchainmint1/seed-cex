@@ -137,4 +137,10 @@ describe("coin and wallet members: withdrawal messages say sign in again (Bobby,
   test("ready means no message for anyone", () => {
     expect(readinessProblem("ready", "coin")).toBeNull();
   });
+  test("PIN-only members withdraw without Telegram, but still need 2FA before the link", () => {
+    const pin = { twoFactorSinceMs: Date.parse("2026-11-19T10:00:00Z"), telegramVerified: false, telegramSinceMs: null, telegramRequired: false };
+    expect(withdrawReadiness({ ...pin, linkCreatedMs: Date.parse("2026-11-19T12:00:00Z") })).toBe("ready");
+    expect(withdrawReadiness({ ...pin, linkCreatedMs: Date.parse("2026-11-19T09:00:00Z") })).toBe("needs_relink");
+    expect(withdrawReadiness({ ...pin, twoFactorSinceMs: null, linkCreatedMs: Date.parse("2026-11-19T12:00:00Z") })).toBe("needs_2fa");
+  });
 });

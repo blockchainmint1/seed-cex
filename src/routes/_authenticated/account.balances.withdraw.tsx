@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/account/balances/withdraw"
   head: () => ({
     meta: [
       { title: "Withdraw crypto — Seeds" },
-      { name: "description", content: "Withdraw crypto from your trading pocket through Seeds with an email code, your authenticator code and a Telegram tap. HME Wallet's Move back returns supported native coins to your main wallet." },
+      { name: "description", content: "Withdraw crypto from your trading pocket through Seeds with an email code, your authenticator code and your Seeds PIN or Telegram tap. HME Wallet's Move back returns supported native coins to your main wallet." },
       { property: "og:title", content: "Withdraw crypto — Seeds" },
       { property: "og:description", content: "How to move coins out of your HME trading pocket, coin by coin." },
       { property: "og:type", content: "website" },
@@ -56,7 +56,7 @@ function Withdraw() {
     <div className="space-y-5">
       <TabTitle
         title="Withdraw"
-        desc={`Seeds can send any coin in your trading pocket to an outside address. Every withdrawal needs a code we email you, your authenticator code and your tap in Telegram, then your level's wait.${keyKind ? "" : " HME Wallet's Move back returns supported native coins to your main wallet; it doesn't send a chosen amount to an outside address."}`}
+        desc={`Seeds can send any coin in your trading pocket to an outside address. Every withdrawal needs a code we email you, your authenticator code and your approval (Seeds PIN or Telegram tap, your choice), then your level's wait.${keyKind ? "" : " HME Wallet's Move back returns supported native coins to your main wallet; it doesn't send a chosen amount to an outside address."}`}
       />
       {!link.isPending && !l ? (
         <Note tone="warn">
@@ -130,7 +130,7 @@ function Withdraw() {
                   ? `Add an email, turn on two-factor and connect Telegram, then ${again}. A pocket link made before two-factor and Telegram can't withdraw — so someone who gets into your sign-in can't add their own phone and take your coins.`
                   : "Turn on two-factor and connect Telegram first, then link your HME Wallet. A link made before both can't withdraw — so someone who gets into your sign-in can't add their own phone and take your coins."}
               </li>
-              <li>Every withdrawal: an email code for that exact amount and address, your authenticator code, and your Approve tap in Telegram.</li>
+              <li>Every withdrawal: an email code for that exact amount and address, your authenticator code, and your approval: Seeds PIN or Telegram tap, whichever you chose.</li>
               <li>Then your level's wait (at least 24 hours for members). You get an email straight away and can cancel until it goes out.</li>
               <li>API keys and AI assistants can never withdraw.</li>
             </ul>

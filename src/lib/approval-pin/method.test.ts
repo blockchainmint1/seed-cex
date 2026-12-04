@@ -7,8 +7,9 @@ describe("Trade approval choice (Bobby, Dec 1: PIN, Telegram tap, or both)", () 
     expect(approvalFactors("telegram", "order")).toEqual({ pin: false, tap: true });
     expect(approvalFactors("both", "dex_swap")).toEqual({ pin: true, tap: true });
   });
-  test("withdrawals always keep the Telegram tap", () => {
-    expect(approvalFactors("pin", "withdrawal")).toEqual({ pin: false, tap: true });
+  test("withdrawals follow the member's choice like trades", () => {
+    expect(approvalFactors("pin", "withdrawal")).toEqual({ pin: true, tap: false });
+    expect(approvalFactors("telegram", "withdrawal")).toEqual({ pin: false, tap: true });
     expect(approvalFactors("both", "withdrawal")).toEqual({ pin: true, tap: true });
   });
   test("non-testers and members without a PIN stay on Telegram", () => {

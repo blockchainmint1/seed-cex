@@ -72,12 +72,16 @@ async function signInFor(userId: string): Promise<{ kind: SignInKind; hasEmail: 
 /** Is this link allowed to withdraw (two-factor and Telegram both set up before it was made)? */
 export async function readinessFor(userId: string, linkId: string | null) {
   const { twoFactorSinceMs } = await import("@/lib/two-factor.server");
-  const [since, { data: prof }, { data: link }] = await Promise.all([
+  const { approvalSetup } = await import("@/lib/approval-pin/method.server");
+  const { approvalFactors } = await import("@/lib/approval-pin/rules");
+  const [since, { data: prof }, { data: link }, setup] = await Promise.all([
     twoFactorSinceMs(userId),
     supabaseAdmin.from("profiles").select("telegram_verified, telegram_chat_id, telegram_verified_at").eq("id", userId).maybeSingle(),
     linkId ? supabaseAdmin.from("hme_links").select("created_at").eq("id", linkId).eq("user_id", userId).maybeSingle() : Promise.resolve({ data: null }),
+    approvalSetup(userId).catch(() => null),
   ]);
   return withdrawReadiness({
+    telegramRequired: !setup || approvalFactors(setup.method, "withdrawal").tap,
     twoFactorSinceMs: since,
     telegramVerified: prof?.telegram_verified === true && Boolean(prof?.telegram_chat_id),
     telegramSinceMs: prof?.telegram_verified_at ? Date.parse(prof.telegram_verified_at) : null,
@@ -284,9 +288,9 @@ async function requestWithdrawalUnlocked(userId: string, tester: boolean, input:
     void tell(userId, "", "Withdrawal request", [
       `Withdraw ${p.amountText} ${p.coin.symbol} (about $${p.amountUsd}) from your trading pocket`,
       `To ${p.to}${p.tag != null ? ` (tag ${p.tag})` : ""} on ${p.coin.networkLabel}${p.comment ? ` · note: ${p.comment}` : ""}`,
-      `Waiting for your Approve tap in Telegram, ${hold}. Cancel: ${withdrawUrl(p.coin)}`,
+      `${ap.needs_pin && !ap.needs_tap ? "Waiting for your Seeds PIN on Seeds" : ap.needs_pin ? "Waiting for your Seeds PIN and your Approve tap in Telegram" : "Waiting for your Approve tap in Telegram"}, ${hold}. Cancel: ${withdrawUrl(p.coin)}`,
     ]);
-    return { id: rowId, amount: p.amountText, amountUsd: p.amountUsd, holdHours: p.lim.holdHours, approvalExpiresAt: ap.expires_at };
+    return { needsPin: ap.needs_pin, needsTap: ap.needs_tap, id: rowId, amount: p.amountText, amountUsd: p.amountUsd, holdHours: p.lim.holdHours, approvalExpiresAt: ap.expires_at };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     await supabaseAdmin.from("pocket_withdrawals").update({ status: "cancelled", cancelled_at: new Date().toISOString(), error: msg.slice(0, 500), updated_at: new Date().toISOString() })

@@ -9,9 +9,8 @@ export const PIN_LINK_WINDOW_MS = 15 * 60_000;
 export type TradeApprovalMethod = "telegram" | "pin" | "both";
 export const TRADE_APPROVAL_METHODS: TradeApprovalMethod[] = ["pin", "telegram", "both"];
 
-/** Which checks one send request needs. Withdrawals always keep their Telegram tap. */
-export function approvalFactors(method: TradeApprovalMethod, purpose: string): { pin: boolean; tap: boolean } {
-  if (purpose === "withdrawal") return { pin: method === "both", tap: true };
+/** Which checks one send request needs. Trades and withdrawals follow the same choice (Bobby, Dec 4: PIN or Telegram, either one). */
+export function approvalFactors(method: TradeApprovalMethod, _purpose: string): { pin: boolean; tap: boolean } {
   return { pin: method !== "telegram", tap: method !== "pin" };
 }
 
