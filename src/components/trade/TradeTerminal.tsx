@@ -2,7 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { feeReserveFor } from "@/lib/order-readiness";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getMarketStats, getOrderBook, getPriceSeries, getTape } from "@/lib/market.functions";
 import { TRADE_LABEL, mySide, tradeTone } from "@/lib/activity/activity-rules";
 import { TONE_CLASS } from "@/components/activity/ActivityTable";
@@ -34,6 +34,7 @@ import {
   marketOrderNotes,
   withoutOwnOrders,
 } from "@/lib/market-order";
+import { missingLevels, ownBookMarkers, priceKey, rowsNeeded } from "@/lib/order-book-mine";
 
 function Sparkline({ points }: { points: number[] }) {
   if (points.length < 2) {
@@ -75,6 +76,15 @@ function Panel({ title, right, children }: { title: string; right?: React.ReactN
   );
 }
 
+/** The little "you" marker on a book row that holds one of my orders. */
+function MineTag() {
+  return (
+    <span className="ml-1.5 rounded-[2px] border border-action/60 bg-action/20 px-1 align-middle font-mono text-[9px] tracking-[0.12em] text-foreground uppercase">
+      you
+    </span>
+  );
+}
+
 /**
  * One terminal, driven by the pair definition. TSD/TXC settles entirely on the
  * TEXITcoin chain (Omni #39); USDC/TXC crosses to an EVM chain.
@@ -87,6 +97,10 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
   const queryClient = useQueryClient();
 
   const [depth, setDepth] = useState(12);
+  // Mark's request (Dec 4 2026): light up my own orders in the book.
+  const [showMine, setShowMine] = useState(false);
+  const [mineTarget, setMineTarget] = useState<string | null>(null);
+  const bookRef = useRef<HTMLDivElement | null>(null);
   const book = useQuery({
     queryKey: ["book", PAIR],
     queryFn: () => getOrderBook({ data: { pair: PAIR } }),
@@ -300,6 +314,7 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
     onSuccess: refreshAll,
   });
   const openHere = (myOrders.data ?? []).filter((o) => o.pair === PAIR && (o.status === "open" || o.status === "partial")).length;
+  const mine = useMemo(() => ownBookMarkers(myOrders.data ?? [], PAIR), [myOrders.data, PAIR]);
 
   const notional = useMemo(() => {
     const p = Number(price);
@@ -355,10 +370,35 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
     submit.mutate();
   };
 
-  const shownAsks = (book.data?.asks ?? []).slice(0, depth);
-  const shownBids = (book.data?.bids ?? []).slice(0, depth);
+  // With my orders lit up, widen the book so none of them sit off-screen.
+  const mineOn = showMine && mine.resting > 0;
+  const mineDepth = mineOn
+    ? Math.max(
+        rowsNeeded(book.data?.asks ?? [], mine.sell),
+        rowsNeeded(book.data?.bids ?? [], mine.buy),
+      )
+    : 0;
+  const shownRows = Math.max(depth, mineDepth);
+  const shownAsks = (book.data?.asks ?? []).slice(0, shownRows);
+  const shownBids = (book.data?.bids ?? []).slice(0, shownRows);
   const maxTotal = Math.max(...shownBids.map((b) => b.total), ...shownAsks.map((a) => a.total), 1);
   const totals = book.data?.totals;
+  // My prices the book isn't showing at all (trimmed by the server's cap, or gone).
+  const mineHidden = mineOn
+    ? missingLevels(book.data?.asks ?? [], mine.sell) + missingLevels(book.data?.bids ?? [], mine.buy)
+    : 0;
+
+  useEffect(() => {
+    if (!mineOn) return;
+    const root = bookRef.current;
+    if (!root) return;
+    const row = root.querySelector(
+      mineTarget ? `[data-book-price="${mineTarget}"]` : '[data-book-mine="1"]',
+    );
+    if (!row) return;
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    row.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+  }, [mineOn, mineTarget, shownRows]);
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-8">
@@ -554,12 +594,25 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
                       </td>
                       <td className="px-4 py-2 text-right">
                         {o.status === "open" || o.status === "partial" ? (
-                          <button
-                            onClick={() => cancel.mutate(o.id)}
-                            className="text-muted-foreground hover:text-destructive"
-                          >
-                            cancel
-                          </button>
+                          <span className="flex items-center justify-end gap-3">
+                            {o.order_type !== "market" ? (
+                              <button
+                                onClick={() => {
+                                  setShowMine(true);
+                                  setMineTarget(priceKey(o.price));
+                                }}
+                                className="text-muted-foreground hover:text-primary"
+                              >
+                                find
+                              </button>
+                            ) : null}
+                            <button
+                              onClick={() => cancel.mutate(o.id)}
+                              className="text-muted-foreground hover:text-destructive"
+                            >
+                              cancel
+                            </button>
+                          </span>
                         ) : null}
                       </td>
                     </tr>
@@ -572,10 +625,28 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
         </div>
 
         {/* order book */}
+        <div ref={bookRef}>
         <Panel
           title="Order book"
           right={
             <span className="flex items-center gap-2 font-mono text-[10px] text-muted-foreground">
+              {user && mine.resting > 0 ? (
+                <button
+                  type="button"
+                  aria-pressed={showMine}
+                  onClick={() => {
+                    setShowMine((v) => !v);
+                    setMineTarget(null);
+                  }}
+                  className={`whitespace-nowrap rounded border px-1.5 py-0.5 ${
+                    showMine
+                      ? "border-action bg-action/20 text-foreground"
+                      : "border-border hover:text-foreground"
+                  }`}
+                >
+                  {showMine ? "hide mine" : `my orders (${mine.resting})`}
+                </button>
+              ) : null}
               <span className="flex overflow-hidden rounded border border-border" role="group" aria-label="Rows shown per side">
                 {[12, 25, 50].map((n) => (
                   <button key={n} type="button" aria-pressed={depth === n} onClick={() => setDepth(n)}
@@ -594,36 +665,71 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
           </div>
           {totals ? <BookTotal label="Sellers" size={totals.askSize} value={totals.askValue} levels={totals.askLevels} base={pair.base} quote={pair.quote} tone="text-ask" /> : null}
           <ul>
-            {[...shownAsks].reverse().map((l) => (
-              <li key={`a-${l.price}`} className="relative flex justify-between px-3 py-1 font-mono text-xs">
-                <span
-                  className="absolute inset-y-0 right-0 bg-ask-muted"
-                  style={{ width: `${(l.total / maxTotal) * 100}%` }}
-                  aria-hidden
-                />
-                <span className="relative text-ask tabular-nums">{px(l.price)}</span>
-                <span className="relative text-foreground tabular-nums">{fmtAmount(l.amount, 3)}</span>
-              </li>
-            ))}
+            {[...shownAsks].reverse().map((l) => {
+              const key = priceKey(l.price);
+              const isMine = mineOn && mine.sell.has(key);
+              return (
+                <li
+                  key={`a-${l.price}`}
+                  data-book-price={key}
+                  data-book-mine={isMine ? "1" : undefined}
+                  className={`relative flex justify-between px-3 py-1 font-mono text-xs ${isMine ? "book-mine" : ""}`}
+                >
+                  <span
+                    className="absolute inset-y-0 right-0 bg-ask-muted"
+                    style={{ width: `${(l.total / maxTotal) * 100}%` }}
+                    aria-hidden
+                  />
+                  <span className="relative text-ask tabular-nums">
+                    {px(l.price)}
+                    {isMine ? <MineTag /> : null}
+                  </span>
+                  <span className="relative text-foreground tabular-nums">{fmtAmount(l.amount, 3)}</span>
+                </li>
+              );
+            })}
           </ul>
           <div className="border-y border-border px-3 py-2 text-center num text-sm text-primary">
             {book.data?.mid != null ? px(book.data.mid) : "—"}
           </div>
           <ul>
-            {shownBids.map((l) => (
-              <li key={`b-${l.price}`} className="relative flex justify-between px-3 py-1 font-mono text-xs">
-                <span
-                  className="absolute inset-y-0 right-0 bg-bid-muted"
-                  style={{ width: `${(l.total / maxTotal) * 100}%` }}
-                  aria-hidden
-                />
-                <span className="relative text-bid tabular-nums">{px(l.price)}</span>
-                <span className="relative text-foreground tabular-nums">{fmtAmount(l.amount, 3)}</span>
-              </li>
-            ))}
+            {shownBids.map((l) => {
+              const key = priceKey(l.price);
+              const isMine = mineOn && mine.buy.has(key);
+              return (
+                <li
+                  key={`b-${l.price}`}
+                  data-book-price={key}
+                  data-book-mine={isMine ? "1" : undefined}
+                  className={`relative flex justify-between px-3 py-1 font-mono text-xs ${isMine ? "book-mine" : ""}`}
+                >
+                  <span
+                    className="absolute inset-y-0 right-0 bg-bid-muted"
+                    style={{ width: `${(l.total / maxTotal) * 100}%` }}
+                    aria-hidden
+                  />
+                  <span className="relative text-bid tabular-nums">
+                    {px(l.price)}
+                    {isMine ? <MineTag /> : null}
+                  </span>
+                  <span className="relative text-foreground tabular-nums">{fmtAmount(l.amount, 3)}</span>
+                </li>
+              );
+            })}
           </ul>
           {totals ? <BookTotal label="Buyers" size={totals.bidSize} value={totals.bidValue} levels={totals.bidLevels} base={pair.base} quote={pair.quote} tone="text-bid" /> : null}
+          {mineOn && (mineHidden > 0 || mine.market > 0) ? (
+            <p className="px-3 pb-2 font-mono text-[10px] leading-relaxed text-muted-foreground">
+              {mineHidden > 0
+                ? `${mineHidden} of your order${mineHidden === 1 ? "" : "s"} ${mineHidden === 1 ? "is" : "are"} outside the prices this book shows. `
+                : ""}
+              {mine.market > 0
+                ? `Market order${mine.market === 1 ? "" : "s"} never rest${mine.market === 1 ? "s" : ""} on the book.`
+                : ""}
+            </p>
+          ) : null}
         </Panel>
+        </div>
 
         {/* ticket + tape */}
         <div className="space-y-4">

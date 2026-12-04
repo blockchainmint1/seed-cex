@@ -1,3 +1,7 @@
+## Find my orders in the book (Mark via Bobby, Dec 4)
+- [x] "My orders" toggle in the Order book header lights up every row holding one of my resting orders (flash, then a steady ring + "you" tag), widens the book so none sit off-screen, and says so when an order isn't on the book; each open order in Your orders gets a "find" jump.
+- [x] Pure helpers in src/lib/order-book-mine.ts with tests; preview build OK.
+
 ## Unified admin Trading section (Bobby, Dec 4)
 - [x] Group Orders & trades, Team issues and Lessons under Trading with shared subnav; preserve existing page addresses.
 - [x] Add read-only Resolved issues from the existing 90-day lessons records, separating completed, called-off and refunded trades; no settlement or permission changes.

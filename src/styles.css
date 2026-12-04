@@ -723,3 +723,22 @@
 @keyframes vision-enter { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:translateY(0); } }
 @media (prefers-reduced-motion:reduce) { .vision-slide main { animation:none; }.vision-apply { transition:none; } }
 
+/* Order book: light up the member's own orders (src/lib/order-book-mine.ts).
+   The row flashes a few times when the toggle is switched on, then settles. */
+@keyframes book-mine-flash {
+  0%, 100% {
+    background-color: color-mix(in oklab, var(--action) 14%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--action) 45%, transparent);
+  }
+  50% {
+    background-color: color-mix(in oklab, var(--action) 42%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--action) 95%, transparent);
+  }
+}
+.book-mine {
+  animation: book-mine-flash 0.85s ease-in-out 4;
+  background-color: color-mix(in oklab, var(--action) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--action) 45%, transparent);
+}
+@media (prefers-reduced-motion:reduce) { .book-mine { animation: none; } }
+
