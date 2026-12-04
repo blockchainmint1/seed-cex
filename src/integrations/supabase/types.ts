@@ -4248,6 +4248,28 @@ export type Database = {
           },
         ]
       }
+      platform_balance_published: {
+        Row: {
+          published_at: string
+          snap_date: string
+          usd_total: number
+          wallets: number
+        }
+        ComputedFields: never
+        Insert: {
+          published_at?: string
+          snap_date: string
+          usd_total: number
+          wallets: number
+        }
+        Update: {
+          published_at?: string
+          snap_date?: string
+          usd_total?: number
+          wallets?: number
+        }
+        Relationships: []
+      }
       pocket_addresses: {
         Row: {
           address: string
@@ -7103,6 +7125,10 @@ export type Database = {
           _inputs: Json
           _unsigned: string
         }
+        Returns: boolean
+      }
+      publish_platform_balance_total: {
+        Args: Record<PropertyKey, never>
         Returns: boolean
       }
       purge_expired_delegations: {

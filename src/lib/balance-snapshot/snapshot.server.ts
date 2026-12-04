@@ -39,6 +39,9 @@ export async function takeDueBalanceSnapshots(): Promise<{ taken: number; skippe
     }
     return { taken };
   } finally {
+    // Once a day after 00:30 UTC: publish the rounded homepage total and clear 90-day-old coin lists.
+    const { error: pubErr } = await supabaseAdmin.rpc("publish_platform_balance_total");
+    if (pubErr) console.error("[balance-snapshot] publish failed", pubErr.message);
     await supabaseAdmin.rpc("release_balance_snapshot_lease");
   }
 }
