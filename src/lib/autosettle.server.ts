@@ -362,7 +362,7 @@ export async function autoSettleTrade(tradeId: string): Promise<AutoLegResult[]>
   // Never cancel while any leg is claimed or sent; the minute job carries the trade instead.
   const anotherWorkerSending = async (message: string) => {
     const { data: esc, error } = await supabaseAdmin.from("escrows").select("claimed_at, release_txid").eq("trade_id", tradeId);
-    const busy = !!error || message.includes("already being sent") || (esc ?? []).some((e) => e.claimed_at != null || e.release_txid != null);
+    const busy = !!error || message.includes("already being sent") || message.includes("going out right now") || (esc ?? []).some((e) => e.claimed_at != null || e.release_txid != null);
     if (busy) await supabaseAdmin.from("trade_events").insert({ trade_id: tradeId, actor_id: null, event: "settle_contended", detail: { error: message.slice(0, 300) } });
     return busy;
   };
