@@ -110,7 +110,7 @@ function SpotBalances() {
   /** What this row can really do: only the actions its own screen would accept. */
   const actions = (r: (typeof rows)[number]) =>
     rowActions(r.asset, r.net, Math.max(0, (r.balance ?? 0) - (held.byRow[rowKey(r)] ?? 0)));
-  const tokenPair = (x: Extra) => (x.token ? swapPairForToken(x.token.chain, x.token.contract, x.balance ?? 0) : null);
+  const tokenPair = (x: Extra) => (x.token ? swapPairForToken(x.token.chain, x.token.contract, x.balance ?? 0, x.token.bought ? { symbol: x.token.symbol } : undefined) : null);
   const strandedPair = stranded.length ? swapPairForCoinSymbol(stranded[0]!.coin) : null;
 
   return (

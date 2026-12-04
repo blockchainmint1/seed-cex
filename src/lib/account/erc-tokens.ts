@@ -10,7 +10,7 @@ import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
 export type TokenChain = "ethereum" | "base";
 export type ListedToken = { chain: TokenChain; contract: string; symbol: string; name: string; swappable: boolean };
 export type HeldToken = { chain: TokenChain; contract: string; symbol: string | null; name: string | null; decimals: number | null; raw: string };
-export type TokenRow = ListedToken & { balance: number | null; suspectedSpam?: boolean };
+export type TokenRow = ListedToken & { balance: number | null; suspectedSpam?: boolean; bought?: boolean };
 
 /** Tokens that already have their own row (USDC, USDT, HEX). */
 const MAIN_ROWS = new Set([
@@ -73,7 +73,8 @@ export function tokenUnits(raw: string, decimals: number): number {
  * Rows to show: every listed token (0 when not held, null when the network couldn't be read),
  * then held tokens that aren't listed or junk. `held` null = that network couldn't be read.
  */
-export function tokenRows(held: Partial<Record<TokenChain, HeldToken[] | null>>, includeSuspicious = false): TokenRow[] {
+/** `bought` = "chain:contract" keys the member received from a finished Seeds pool swap; those rows get a Swap action unless they look like spam. */
+export function tokenRows(held: Partial<Record<TokenChain, HeldToken[] | null>>, includeSuspicious = false, bought: ReadonlySet<string> = new Set()): TokenRow[] {
   const byKey = new Map<string, HeldToken>();
   for (const ch of ["ethereum", "base"] as const) for (const h of held[ch] ?? []) byKey.set(key(ch, h.contract), h);
   const out: TokenRow[] = LISTED_TOKENS.map((t) => {
@@ -91,7 +92,8 @@ export function tokenRows(held: Partial<Record<TokenChain, HeldToken[] | null>>,
     const balance = validDecimals && h.decimals != null ? tokenUnits(h.raw, h.decimals) : null;
     if (balance != null && (!(balance > 0) || !Number.isFinite(balance))) continue;
     const symbol = capName(h.symbol || "Unknown token");
-    out.push({ chain: h.chain, contract: h.contract.toLowerCase(), symbol, name: capName(h.name ?? symbol), swappable: false, balance, suspectedSpam });
+    const isBought = bought.has(k) && !suspectedSpam;
+    out.push({ chain: h.chain, contract: h.contract.toLowerCase(), symbol, name: capName(h.name ?? symbol), swappable: isBought, balance, suspectedSpam, ...(isBought ? { bought: true } : {}) });
   }
   return out;
 }

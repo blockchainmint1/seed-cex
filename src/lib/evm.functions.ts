@@ -69,6 +69,11 @@ export const getEvmTokenRows = createServerFn({ method: "POST" })
     const read = (c: "ethereum" | "base") => shared(balanceKey(`erc20-${c}`, data.address), { ...CACHE_TIMES.balance, force: data.fresh, good: (r) => r != null },
       () => fetchHeldTokens(c, data.address));
     const [ethereum, base] = await Promise.all([read("ethereum"), read("base")]);
+    // Tokens this member received from their own finished pool swaps get a Swap action.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: done } = await supabaseAdmin.from("dex_swaps").select("network, token_out")
+      .eq("user_id", context.userId).eq("status", "done").in("network", ["ethereum", "base"]).limit(500);
+    const bought = new Set((done ?? []).filter((r) => typeof r.token_out === "string").map((r) => `${r.network}:${String(r.token_out).toLowerCase()}`));
     // Retain suspicious display-only rows so members can inspect/restore their hidden list.
-    return tokenRows({ ethereum, base }, true);
+    return tokenRows({ ethereum, base }, true, bought);
   });

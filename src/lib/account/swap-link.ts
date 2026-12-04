@@ -20,6 +20,17 @@ export type SwapPair = { from: string; to: string };
 
 const TSD: SwapSide = { kind: "tsd" };
 
+/** URL word for a pool token Seeds has no catalog entry for: "ethereum:0x…:SYMBOL" (audit: symbol is display only). */
+const TOKEN_PARAM = /^(ethereum|base):(0x[0-9a-fA-F]{40}):([A-Za-z0-9.$_-]{1,11})$/;
+export function tokenParam(chain: TokenChain, contract: string, symbol: string): string | null {
+  const v = `${chain}:${contract.toLowerCase()}:${symbol}`;
+  return TOKEN_PARAM.test(v) ? v : null;
+}
+export function sideFromTokenParam(v: string): SwapSide | null {
+  const m = TOKEN_PARAM.exec(v);
+  return m ? { kind: "token", network: m[1] as "ethereum" | "base", address: m[2]!.toLowerCase(), symbol: m[3]! } : null;
+}
+
 /** Every THORChain/Maya coin id, looked up once. */
 const SWAP_IDS: SwapCoinId[] = SWAP_COINS.map((c) => c.id);
 
@@ -93,9 +104,13 @@ export function swapPairForRow(symbol: string, netId: string, held: number): Swa
 }
 
 /** The Swap-link pair for an Ethereum/Base token row, or null when no pair can be planned. */
-export function swapPairForToken(chain: TokenChain, contract: string, held: number): SwapPair | null {
+export function swapPairForToken(chain: TokenChain, contract: string, held: number, bought?: { symbol: string }): SwapPair | null {
   const c = coinForToken(chain, contract);
-  return c ? swapPairFor({ kind: "coin", id: c.id }, c.id, held) : null;
+  if (c) return swapPairFor({ kind: "coin", id: c.id }, c.id, held);
+  // A token the member bought through a Seeds pool swap: open the form on selling it.
+  const p = bought ? tokenParam(chain, contract, bought.symbol) : null;
+  const side = p ? sideFromTokenParam(p) : null;
+  return p && side ? swapPairFor(side, p, held) : null;
 }
 
 /** The pair for a "swap it back to TSD" note: the coin's own route into TSD, when it has one. */

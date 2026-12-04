@@ -65,3 +65,19 @@ dT3("audit T3: token names are capped before rendering", () => {
     eT3(rows.find((r) => r.symbol === "PEPE")!.name.length).toBe(40);
   });
 });
+
+describe("tokens bought through Seeds", () => {
+  const xaut = { chain: "ethereum" as const, contract: "0x68749665FF8D2d112Fa859AA293F07A622782F38", symbol: "XAUt", name: "Tether Gold", decimals: 6, raw: "5000" };
+  test("a held token the member bought gets a Swap action", () => {
+    const r = tokenRows({ ethereum: [xaut], base: [] }, true, new Set(["ethereum:0x68749665ff8d2d112fa859aa293f07a622782f38"])).find((t) => t.symbol === "XAUt")!;
+    expect(r.swappable).toBe(true);
+    expect(r.bought).toBe(true);
+  });
+  test("the same token not bought through Seeds stays display only", () => {
+    expect(tokenRows({ ethereum: [xaut], base: [] }, true).find((t) => t.symbol === "XAUt")!.swappable).toBe(false);
+  });
+  test("a bought token that looks like spam never gets a Swap action", () => {
+    const fake = { ...xaut, contract: "0x" + "4".repeat(40), symbol: "USDC" };
+    expect(tokenRows({ ethereum: [fake], base: [] }, true, new Set([`ethereum:${fake.contract}`])).find((t) => t.contract === fake.contract)!.swappable).toBe(false);
+  });
+});
