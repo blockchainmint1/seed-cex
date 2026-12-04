@@ -1,3 +1,8 @@
+## Wallet-link URL copy button (Bobby, Dec 4)
+- [x] Add Copy beside the shared HME link/update/re-link manifest URL; show Copied only after clipboard success, reset after three seconds, and show manual-copy fallback on failure.
+- [x] Actual shared panel tested in an isolated desktop/phone browser view: exact clipboard contents, success/reset, failure and no phone overflow. No live link created or coins moved.
+- [ ] Independent audit before publication; real signed-in link-panel retest remains outstanding.
+
 ## Optional sticky Markets table header (Bobby, Dec 4)
 - [x] Add unchecked Sticky header control at the far right of the desktop markets table headings; enabled table scrolls inside a 65vh region with pinned headings, off restores ordinary page scrolling. Phones get the same control above the table.
 - [x] Desktop and phone browser checks: headings stayed pinned while the table scrolled 500px, off restored static headings, no horizontal overflow. Preview build OK; no coins, approvals or member records changed.

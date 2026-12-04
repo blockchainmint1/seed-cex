@@ -9,13 +9,31 @@ import { HmePocketBalances } from "./HmePocketBalances";
 import { RevokeSeedsDialog } from "./RevokeSeedsDialog";
 import { HME_WALLET_CANT_HOLD, hmeCantHoldWarning } from "@/lib/pockets/hme-support";
 import { coinNames, coinsToAdd, linkCoins } from "@/lib/hme-link-rules";
-import { Link2, ShieldCheck, ExternalLink, PlusCircle } from "lucide-react";
+import { Link2, ShieldCheck, ExternalLink, PlusCircle, Copy, Check } from "lucide-react";
 import { useMyIdentity } from "@/components/account/use-identity";
 import { SignInAgainButton } from "@/components/account/KeyWithdrawSteps";
 import { keyThing } from "@/lib/account/sign-in-kind";
 import { LinkOptions } from "./LinkOptions";
 
 function LinkQr({ manifest, onCancel, updating }: { manifest: string; onCancel: () => void; updating?: boolean }) {
+  const [copiedManifest, setCopiedManifest] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState(false);
+  const copied = copiedManifest === manifest;
+  useEffect(() => {
+    if (!copiedManifest) return;
+    const timer = setTimeout(() => setCopiedManifest(null), 3000);
+    return () => clearTimeout(timer);
+  }, [copiedManifest]);
+  const copyLink = async () => {
+    setCopyError(false);
+    try {
+      await navigator.clipboard.writeText(manifest);
+      setCopiedManifest(manifest);
+    } catch {
+      setCopiedManifest(null);
+      setCopyError(true);
+    }
+  };
   return (
     <div className="mt-4 flex flex-col items-center gap-3 sm:flex-row sm:items-start">
       <div className="rounded-md bg-accent p-3 ring-1 ring-primary/30">
@@ -28,7 +46,14 @@ function LinkQr({ manifest, onCancel, updating }: { manifest: string; onCancel: 
         ) : (
           <p className="mt-2">It will ask how Seeds should trade for you: instant access, or approve every trade. Code works for 10 minutes.</p>
         )}
-        <p className="mt-2 break-all font-mono text-[10px]">{manifest}</p>
+        <div className="mt-2 flex items-start gap-2">
+          <p className="min-w-0 flex-1 break-all font-mono text-[10px]">{manifest}</p>
+          <Button type="button" variant="outline" size="sm" className="w-24 shrink-0" onClick={() => void copyLink()} disabled={copied} title="Copy wallet-link URL" aria-label={copied ? "Wallet link copied" : "Copy wallet link"}>
+            {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+          </Button>
+        </div>
+        {copyError ? <p role="alert" className="mt-2 text-xs text-destructive">Couldn't copy. Select the URL above and copy it manually.</p> : null}
         <p className="mt-2 text-xs">Waiting for your wallet…</p>
         <Button variant="ghost" size="sm" className="mt-3" onClick={onCancel}>Cancel</Button>
       </div>
