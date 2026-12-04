@@ -17,7 +17,7 @@ import { TSD_DEX } from "@/lib/dex/swap-rules";
 import { quoteTwoStepSwap } from "@/lib/two-step/two-step.functions";
 import { bestIndex, coinForToken, normalizeSide, planSwap, sameSide, type RouteOption, type SwapSide } from "@/lib/swap/plan";
 import { fmtCompact } from "@/lib/format";
-import { ethereumMinimumProblem, routeUsesEthereum } from "@/lib/swap/minimum";
+import { ETHEREUM_SWAP_MIN_USD, ethereumMinimumProblem, routeUsesEthereum } from "@/lib/swap/minimum";
 import { useSession } from "@/hooks/use-session";
 import { TsdRouteResult } from "@/components/swap/TsdRoute";
 import { MySwaps } from "@/components/swap/MySwaps";
@@ -40,6 +40,7 @@ import { WRAPPED_NATIVES } from "@/lib/wrapped-route/chain-rules";
 import { rowKey, useSetAsides } from "@/components/account/use-set-asides";
 import { availableAfterSetAsides } from "@/lib/set-asides";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { quoteFailures } from "@/lib/swap/quote-failures";
 import { quoteAcrossPreview } from "@/lib/across/across.functions";
 
@@ -165,14 +166,14 @@ function optionLabel(o: RouteOption): string {
 }
 
 /** Failed minimums cannot be chosen or reach a money-action panel. Server repeats the check. */
-function withMinimum(r: Result): Result {
+function withMinimum(r: Result, allowUnknownDollarValue = false): Result {
   if (r.kind === "error" || r.out == null) return r;
   const value = r.kind === "xchain" ? r.inputUsd
     : r.kind === "dex" ? r.data.valueInUsd
     : r.kind === "relay" ? r.data.inUsd
     : r.kind === "wrapped_chain" ? r.data.amountIn
     : r.kind === "ston" ? null : r.data.amountUsd;
-  const why = ethereumMinimumProblem(routeUsesEthereum(r.opt), value);
+  const why = ethereumMinimumProblem(routeUsesEthereum(r.opt), value, r.kind === "dex" && allowUnknownDollarValue);
   return why ? { kind: "error", opt: r.opt, out: null, label: r.label, error: why } : r;
 }
 
@@ -196,6 +197,7 @@ function SwapPage() {
   const [destination, setDestination] = useState("");
   const [elsewhere, setElsewhere] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
+  const [allowUnknownDollarValue, setAllowUnknownDollarValue] = useState(false);
 
   const { user } = useSession();
   const fetchSendCtx = useServerFn(getSwapSendContext);
@@ -279,7 +281,7 @@ function SwapPage() {
     },
     onSuccess: () => setChosen(null),
   });
-  const reset = () => { quote.reset(); setChosen(null); };
+  const reset = () => { quote.reset(); setChosen(null); setAllowUnknownDollarValue(false); };
 
   useEffect(() => {
     if (toPocket && ownAddress && destination !== ownAddress) setDestination(ownAddress);
@@ -297,7 +299,8 @@ function SwapPage() {
     else setPair(sameSide(s, from) ? to : from, s);
   }
 
-  const results = (quote.data ?? []).map(withMinimum);
+  const results = (quote.data ?? []).map((r) => withMinimum(r, allowUnknownDollarValue));
+  const missingDexDollarValue = (quote.data ?? []).some((r) => r.kind === "dex" && r.opt.network === "ethereum" && r.data.best && r.data.valueInUsd == null);
   const best = bestIndex(results.map((r) => r.out));
   const pickIdx = chosen ?? best;
   const sel = pickIdx != null ? results[pickIdx] : null;
@@ -379,7 +382,16 @@ function SwapPage() {
               </p>
               {fromHeld != null && fromHeld > 0 ? <p className="font-mono text-[11px] text-muted-foreground">{fmtCoin(fromHeld)} {fromL.symbol} in orders, trades & pending sends — not available to swap.</p> : null}
               {fromRow && setAsides.query.isError ? <p role="alert" className="text-xs text-destructive">Couldn't check your trade commitments. Available balance is unavailable until they can be checked.</p> : null}
-              {plan.options.some(routeUsesEthereum) ? <p className="text-xs text-muted-foreground">Ethereum routes: minimum $10 worth of the coin you send.</p> : null}
+              {plan.options.some(routeUsesEthereum) ? <p className="text-xs text-muted-foreground">Ethereum routes: minimum ${ETHEREUM_SWAP_MIN_USD} worth of the coin you send.</p> : null}
+              {missingDexDollarValue ? (
+                <div className="space-y-2 text-sm">
+                  <label className="flex items-start gap-2">
+                    <Checkbox checked={allowUnknownDollarValue} onCheckedChange={(v) => { setAllowUnknownDollarValue(v === true); setChosen(null); }} />
+                    <span>Continue without a dollar valuation</span>
+                  </label>
+                  <p className="text-xs text-muted-foreground">Dollar value is unknown. The live pool quote, minimum received, approval, network fees and spending limits still apply.</p>
+                </div>
+              ) : null}
             </div>
 
             <div className="flex justify-center">
@@ -551,7 +563,7 @@ function SwapPage() {
             </div>
           ) : null}
 
-          {sel ? <Selected r={sel} from={from} to={to} amount={amount} destination={destination} signedIn={Boolean(user)} sendCtx={sendCtx ?? null} linkCtx={linkCtx} onSent={reset} /> : null}
+          {sel ? <Selected r={sel} from={from} to={to} amount={amount} destination={destination} signedIn={Boolean(user)} sendCtx={sendCtx ?? null} linkCtx={linkCtx} onSent={reset} allowUnknownDollarValue={allowUnknownDollarValue} /> : null}
 
           <div id="my-swaps" className="scroll-mt-24" />
           <MySwaps signedIn={Boolean(user)} sends={sendCtx?.sends ?? []} focus={search.sw} />
@@ -685,7 +697,7 @@ function SideButton({ label, side, onClick }: { label: string; side: SwapSide; o
 }
 
 /** The detail card for the chosen route, with its own send step. */
-function Selected({ r, from, to, amount, destination, signedIn, sendCtx, linkCtx, onSent }: {
+function Selected({ r, from, to, amount, destination, signedIn, sendCtx, linkCtx, onSent, allowUnknownDollarValue }: {
   r: Result;
   from: SwapSide;
   to: SwapSide;
@@ -695,6 +707,7 @@ function Selected({ r, from, to, amount, destination, signedIn, sendCtx, linkCtx
   sendCtx: Awaited<ReturnType<typeof getSwapSendContext>> | null;
   linkCtx: { mode: string; hasKey: boolean; pockets: string[] } | null;
   onSent: () => void;
+  allowUnknownDollarValue: boolean;
 }) {
   if (r.kind === "xchain") {
     return (
@@ -730,7 +743,7 @@ function Selected({ r, from, to, amount, destination, signedIn, sendCtx, linkCtx
     const toC = asDexCoin(to, r.opt.tokenOut);
     return (
       <>
-        <PocketSwap d={r.data} network={net} from={fromC} to={toC} amount={amount} />
+        <PocketSwap d={r.data} network={net} from={fromC} to={toC} amount={amount} allowUnknownDollarValue={allowUnknownDollarValue} />
         <QuoteDetails d={r.data} network={net} from={fromC} to={toC} />
       </>
     );

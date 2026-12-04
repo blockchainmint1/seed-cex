@@ -7,6 +7,7 @@ test("real Ethereum pool request values ten wTXC on the server and refuses befor
     let balanceCalls = 0;
     let price = 0.08;
     let freshRead = false;
+    let hasRoute = true;
     mock.module("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
       from: (table) => {
         if (table !== "profiles") { writes++; throw new Error("Unexpected write"); }
@@ -22,7 +23,7 @@ test("real Ethereum pool request values ten wTXC on the server and refuses befor
     mock.module("@/lib/dex/quote.server", () => ({
       tokenInfo: async (_, address) => ({ address, symbol: "test-token", decimals: 18 }),
       toUnits: (s, d) => BigInt(s) * 10n ** BigInt(d), fromUnits: (n, d) => Number(n) / 10 ** d,
-      quoteRoutes: async () => [{ venueId: "uniswap-v3-eth", amountOut: 10n ** 18n }],
+      quoteRoutes: async () => hasRoute ? [{ venueId: "uniswap-v3-eth", amountOut: 10n ** 18n }] : [],
       quoteExactRoute: async () => { throw new Error("Unexpected execution quote"); },
     }));
     mock.module("@/lib/evm.server", () => ({ evmRpc: async () => { balanceCalls++; throw new Error("Reached balance check"); } }));
@@ -36,25 +37,40 @@ test("real Ethereum pool request values ten wTXC on the server and refuses befor
       price = px;
       let refused = false;
       try { await requestDexSwap("test-user", true, input); }
-      catch(e) { refused = e.message.includes("at least $10"); }
+      catch(e) { refused = e.message.includes("at least $3"); }
       if (!refused || writes || balanceCalls || !freshRead) throw new Error("Minimum guard did not refuse safely");
     }
-    price = 0.08;
+    price = 0.3;
     let passed = false;
-    try { await requestDexSwap("test-user", true, { ...input, amount: "125" }); }
+    try { await requestDexSwap("test-user", true, { ...input, amount: "10" }); }
     catch(e) { passed = e.message === "Reached balance check"; }
-    if (!passed || balanceCalls !== 1 || writes !== 0) throw new Error("Exactly $10 did not pass the minimum");
+    if (!passed || balanceCalls !== 1 || writes !== 0) throw new Error("Exactly $3 did not pass the minimum");
+    price = null;
+    let overridePassed = false;
+    try { await requestDexSwap("test-user", true, { ...input, allowUnknownDollarValue: true }); }
+    catch(e) { overridePassed = e.message === "Reached balance check"; }
+    if (!overridePassed || balanceCalls !== 2 || writes) throw new Error("Explicit missing dollar override did not retain balance check");
+    price = 0.08;
+    let knownLowRefused = false;
+    try { await requestDexSwap("test-user", true, { ...input, allowUnknownDollarValue: true }); }
+    catch(e) { knownLowRefused = e.message.includes("at least $3"); }
+    if (!knownLowRefused || balanceCalls !== 2 || writes) throw new Error("Override bypassed a known low value");
+    price = null; hasRoute = false;
+    let missingRouteRefused = false;
+    try { await requestDexSwap("test-user", true, { ...input, allowUnknownDollarValue: true }); }
+    catch(e) { missingRouteRefused = e.message.includes("No pool"); }
+    if (!missingRouteRefused || balanceCalls !== 2 || writes) throw new Error("Override bypassed the actual pool quote");
   `;
   const r = Bun.spawnSync(["bun", "-e", script], { stdout: "pipe", stderr: "pipe" });
   expect(r.stderr.toString()).toBe("");
   expect(r.exitCode).toBe(0);
 });
 
-test("Relay Ethereum requests below $10 or missing a price stop before balance reads and reservation", () => {
+test("Relay Ethereum requests below $3 or missing a price stop before balance reads and reservation", () => {
   const script = `
     import { mock } from "bun:test";
     let writes = 0;
-    let usd = "9.99";
+    let usd = "2.99";
     globalThis.fetch = async () => new Response(JSON.stringify({ steps: [], details: { currencyIn: { amountUsd: usd }, currencyOut: { amountUsd: "8" } } }), { status: 200 });
     mock.module("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
       from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { telegram_verified: true } }) }) }) }),
@@ -68,11 +84,11 @@ test("Relay Ethereum requests below $10 or missing a price stop before balance r
     mock.module("@/lib/relay/rules", () => ({ ...rules, checkRelayQuote: () => ({ outWei: 1n * 10n ** 18n, seconds: 60 }) }));
     mock.module("@/lib/evm.server", () => ({ evmRpc: async () => { throw new Error("Unexpected balance read"); } }));
     const { requestRelaySwap } = await import("./src/lib/relay/relay.server.ts");
-    for (const value of ["9.99", undefined, "not-a-price"]) {
+    for (const value of ["2.99", undefined, "not-a-price"]) {
       usd = value;
       let refused = false;
       try { await requestRelaySwap("test-user", true, { direction: "to_hype", amount: "0.01", shownOut: 1, slippageBps: 100 }); }
-      catch(e) { refused = e.message.includes("at least $10"); }
+      catch(e) { refused = e.message.includes("at least $3"); }
       if (!refused || writes) throw new Error("Relay minimum failed");
     }
   `;

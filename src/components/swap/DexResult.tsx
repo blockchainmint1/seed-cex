@@ -25,7 +25,7 @@ const usd = (n: number | null | undefined) =>
 const pct = (bps: number) => `${bps / 100}%`;
 
 /** Swap from the member's own pocket: shows what's there, price protection, and the Telegram step. */
-export function PocketSwap({ d, network, from, to, amount }: { d: Awaited<ReturnType<typeof quoteDexSwap>>; network: DexNetwork; from: DexCoin; to: DexCoin; amount: string }) {
+export function PocketSwap({ d, network, from, to, amount, allowUnknownDollarValue = false }: { d: Awaited<ReturnType<typeof quoteDexSwap>>; network: DexNetwork; from: DexCoin; to: DexCoin; amount: string; allowUnknownDollarValue?: boolean }) {
   const { user } = useSession();
   const qc = useQueryClient();
   const [slippage, setSlippage] = useState<number>(DEFAULT_SLIPPAGE_BPS);
@@ -39,7 +39,10 @@ export function PocketSwap({ d, network, from, to, amount }: { d: Awaited<Return
   });
   const start = useServerFn(startDexSwap);
   const go = useMutation({
-    mutationFn: () => start({ data: { network, tokenIn: from.address, tokenOut: to.address, amount, shownOut: d.best!.amountOut, slippageBps: slippage } }),
+    mutationFn: () => {
+      if (!d.best) throw new Error("A live swap quote is required.");
+      return start({ data: { network, tokenIn: from.address, tokenOut: to.address, amount, shownOut: d.best.amountOut, slippageBps: slippage, allowUnknownDollarValue } });
+    },
     onSuccess: () => {
       setConfirming(false);
       void qc.invalidateQueries({ queryKey: ["dex-swaps"] });
@@ -135,6 +138,7 @@ export function PocketSwap({ d, network, from, to, amount }: { d: Awaited<Return
             <Line k="Through" v={`${d.best.venueName} on ${def.name}${d.tsd ? " + TSD Bridge" : ""}`} />
             <Line k="Lands in" v="Your own trading pocket" />
             <Line k="Network fee" v={`Paid in ${def.nativeSymbol} from your pocket`} />
+            {allowUnknownDollarValue && d.valueInUsd == null ? <Line k="Dollar valuation" v="Unknown — accepted without valuation" /> : null}
           </dl>
           <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
             {d.tsd ? (

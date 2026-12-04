@@ -3,26 +3,35 @@ import { ETHEREUM_SWAP_MIN_USD, ethereumMinimumProblem, requireEthereumMinimum, 
 import { planSwap, type RouteOption } from "./plan";
 import { ECOSYSTEM_TOKENS } from "../dex/ecosystem-tokens";
 
-describe("Bobby's $10 Ethereum swap input-value minimum", () => {
-  test("$9.99 is refused; exactly $10 and above are eligible", () => {
-    expect(ETHEREUM_SWAP_MIN_USD).toBe(10);
-    expect(ethereumMinimumProblem(true, 9.99)).not.toBeNull();
-    expect(ethereumMinimumProblem(true, 9.999999)).not.toBeNull();
-    expect(ethereumMinimumProblem(true, 10)).toBeNull();
-    expect(ethereumMinimumProblem(true, 10.01)).toBeNull();
-    expect(() => requireEthereumMinimum(true, 9.99)).toThrow("at least $10");
+describe("Bobby's $3 Ethereum swap input-value minimum", () => {
+  test("$2.99 is refused; exactly $3 and above are eligible", () => {
+    expect(ETHEREUM_SWAP_MIN_USD).toBe(3);
+    expect(ethereumMinimumProblem(true, 2.99)).not.toBeNull();
+    expect(ethereumMinimumProblem(true, 2.999999)).not.toBeNull();
+    expect(ethereumMinimumProblem(true, 3)).toBeNull();
+    expect(ethereumMinimumProblem(true, 3.01)).toBeNull();
+    expect(() => requireEthereumMinimum(true, 2.99)).toThrow("at least $3");
   });
-  test("10 wTXC is refused if its total value is below $10, not accepted as ten coins", () => {
+  test("10 wTXC is refused if its total value is below $3, not accepted as ten coins", () => {
     // Explicit price fixture, not a live price claim.
     const tenWtxcValue = 10 * 0.08;
     expect(tenWtxcValue).toBe(0.8);
     expect(ethereumMinimumProblem(true, tenWtxcValue)).not.toBeNull();
-    expect(ethereumMinimumProblem(true, 125 * 0.08)).toBeNull();
+    expect(ethereumMinimumProblem(true, 37.5 * 0.08)).toBeNull();
   });
   test("missing, zero, negative and non-finite dollar values fail closed, including testers", () => {
     for (const value of [null, undefined, 0, -10, NaN, Infinity, -Infinity]) {
       expect(ethereumMinimumProblem(true, value)).not.toBeNull();
     }
+  });
+  test("explicit missing-dollar override never skips a known minimum or invalid value", () => {
+    expect(ethereumMinimumProblem(true, null, true)).toBeNull();
+    expect(ethereumMinimumProblem(true, undefined, true)).toBeNull();
+    expect(ethereumMinimumProblem(true, null, false)).not.toBeNull();
+    for (const value of [2.99, 0, -1, NaN, Infinity]) {
+      expect(ethereumMinimumProblem(true, value, true)).not.toBeNull();
+    }
+    expect(ethereumMinimumProblem(true, 3, true)).toBeNull();
   });
   test("Ethereum includes pools, cross-chain sends or payouts, TSD, wrapped, Relay and multi-step routes", () => {
     const routes: RouteOption[] = [
@@ -43,7 +52,7 @@ describe("Bobby's $10 Ethereum swap input-value minimum", () => {
     ];
     for (const route of routes) {
       expect(routeUsesEthereum(route)).toBe(true);
-      expect(ethereumMinimumProblem(routeUsesEthereum(route), 9.99)).not.toBeNull();
+      expect(ethereumMinimumProblem(routeUsesEthereum(route), 2.99)).not.toBeNull();
     }
   });
   test("Base ETH, BNB, PulseChain, TON-only and BTC to LTC do not inherit this minimum", () => {

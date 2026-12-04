@@ -179,6 +179,7 @@ export const startDexSwap = createServerFn({ method: "POST" })
       amount: z.string().regex(/^\d+(\.\d+)?$/).max(40),
       shownOut: z.number().positive(),
       slippageBps: z.number().int().min(10).max(MAX_SLIPPAGE_BPS),
+      allowUnknownDollarValue: z.boolean().optional(),
     }).parse(i),
   )
   .handler(async ({ data, context }) => {

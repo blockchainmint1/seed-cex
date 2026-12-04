@@ -1,3 +1,9 @@
+## Ethereum minimum and missing-dollar-value opt-in (Bobby, Dec 4)
+- [x] Lower shared Ethereum input minimum to $3 and update boundary tests and form wording.
+- [x] Add explicit missing-dollar-value checkbox for direct Ethereum pool quotes/requests; never bypass live quote, minimum received, approvals, fees or spending limits.
+- [x] 30 focused tests and preview build pass; live XAUt quote verified signed-in; isolated missing-value checkbox checked/un-checked and amount-reset verified. No coins or approvals sent.
+- [ ] Independent audit and funded approved-swap retest (blocked: auditor and authorized funded test); no publication.
+
 ## Find my orders in the book (Mark via Bobby, Dec 4)
 - [x] "My orders" toggle in the Order book header lights up every row holding one of my resting orders (flash, then a steady ring + "you" tag), widens the book so none sit off-screen, and says so when an order isn't on the book; each open order in Your orders gets a "find" jump.
 - [x] Pure helpers in src/lib/order-book-mine.ts with tests; preview build OK.

@@ -48,3 +48,5 @@
 - Wrapped-coin routing: src/lib/wrapped-route/AGENTS.md.
 - Move-link (HME Wallet move_link): rules in src/lib/move-link-rules.ts (tested). Why: seed signature proves ownership; nothing mid-flight may be stranded.
 - Close account: src/lib/close-account/AGENTS.md.
+
+- Direct pool dollar-valuation opt-ins travel explicitly from the Swap checkbox through the confirmation to the authenticated request; shared minimum helpers may skip missing values only, and capped-member limit checks remain independent. Why: a client display choice must never disable actual pool quotes, fees, approvals or spending caps.

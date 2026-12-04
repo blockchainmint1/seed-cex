@@ -141,6 +141,7 @@ export type DexSwapRequest = {
   /** What the member was shown they'd get (coin, or TSD for a sell to TSD). */
   shownOut: number;
   slippageBps: number;
+  allowUnknownDollarValue?: boolean;
 };
 
 /** Audit C2: the free-coins check and the hold it leads to run one at a time per member. */
@@ -222,7 +223,7 @@ async function requestDexSwapUnlocked(userId: string, tester: boolean, input: De
     // Preserve non-Ethereum legacy limits; Ethereum always checks the INPUT value.
     if (net !== "ethereum" && tsdSide === "sell") amountUsd = fromUnits(best.amountOut, USDC_DECIMALS);
   }
-  if (!opts.wrappedChainId) requireEthereumMinimum(net === "ethereum", amountUsd);
+  if (!opts.wrappedChainId) requireEthereumMinimum(net === "ethereum", amountUsd, input.allowUnknownDollarValue === true);
   if (amountUsd == null && !tester) throw new Error("No live price for this coin, so the limit can't be checked.");
 
   // Coins and the network fee must already be in the pocket.
