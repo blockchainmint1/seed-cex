@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtAgo } from "@/lib/format";
 import { WelcomeGiftWallet } from "@/components/admin/WelcomeGiftWallet";
+import { getBalanceScanStatus, scanBalancesNow } from "@/lib/balance-snapshot/balance-snapshot.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   staticData: { sitemap: false },
@@ -58,6 +59,7 @@ function AdminSettingsPage() {
           <MemberLimits members={d.members} tiers={d.tiers} me={d.me} meTwoFactor={d.meTwoFactor} />
           <WelcomeGiftWallet />
           <GasWallet />
+          <BalanceScan />
           <PocketKeys />
           <Card title="History" desc="Every change to levels or a member's limits, newest first.">
             {d.history.length === 0 ? <p className="text-sm text-muted-foreground">No changes yet.</p> : (
@@ -558,6 +560,69 @@ function PocketKeys() {
             <p className="text-xs text-muted-foreground">The old master password has been retired.</p>
           )}
           {msg ? <p className="text-sm" role="status">{msg}</p> : null}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * On-demand wallet balance scan: read every linked wallet that has no reading yet today,
+ * a batch at a time, then publish the homepage figure. Look-only — public chain data, never a key.
+ */
+function BalanceScan() {
+  const load = useServerFn(getBalanceScanStatus);
+  const scan = useServerFn(scanBalancesNow);
+  const q = useQuery({ queryKey: ["admin-balance-scan"], queryFn: () => load(), retry: false });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const d = q.data;
+
+  async function runAll() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      for (let i = 0; i < 60; i++) {
+        const r = await scan();
+        if (r.skipped) { setMsg("Another scan is already going. Try again in a minute."); break; }
+        if (r.remaining === 0) {
+          setMsg(r.published ? "Done — every wallet is read and the homepage figure is published." : "Done — every wallet is read, but the figure couldn't be published.");
+          break;
+        }
+        setMsg(`Read ${r.taken} wallet${r.taken === 1 ? "" : "s"} so far · ${r.remaining} still waiting.`);
+      }
+    } catch {
+      setMsg("The scan stopped part way. Press the button to carry on from where it left off.");
+    } finally {
+      setBusy(false);
+      void q.refetch();
+    }
+  }
+
+  return (
+    <Card title="Wallet balance scan" desc="Seeds reads every linked wallet's balances once a day, at the hour that wallet was linked, and the homepage shows the rounded total. Scan now to read every wallet that hasn't been read today and put the figure up immediately.">
+      {q.isPending ? <Loading /> : !d ? (
+        <p role="alert" className="text-sm text-destructive">Couldn't load the scan status. Refresh to retry.</p>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm">
+            <b>{d.readToday} of {d.activeLinks}</b> wallets read today · <b>{d.waiting}</b> waiting
+            {d.lastTakenAt ? <> · last reading {fmtAgo(d.lastTakenAt)}</> : null}
+          </p>
+          {d.published ? (
+            <p className="text-sm">Homepage figure now: <b>{usd(d.published.usd)}</b> in {d.published.wallets} wallets · published {fmtAgo(d.published.at)}</p>
+          ) : (
+            <p className="text-sm text-muted-foreground">Nothing published yet, so the homepage shows "—".</p>
+          )}
+          <Note tone="info">
+            Reading is look-only: Seeds reads public blockchain data for each pocket's own addresses. It never opens a stored key and never sends anything.
+          </Note>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" onClick={runAll} disabled={busy || d.waiting === 0}>
+              {busy ? "Scanning…" : d.waiting === 0 ? "Every wallet is read today" : `Scan ${d.waiting} wallet${d.waiting === 1 ? "" : "s"} now`}
+            </Button>
+            {msg ? <p className="text-sm" role="status">{msg}</p> : null}
+          </div>
         </div>
       )}
     </Card>

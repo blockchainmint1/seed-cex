@@ -1,3 +1,8 @@
+## On-demand wallet balance scan and homepage total (Bobby, Dec 4)
+- [x] Let the team force a full balance scan from Admin → Settings: every linked wallet with no reading today, batches of 25 under the existing lease, then publish the homepage figure immediately instead of waiting for the daily window after 00:30 UTC.
+- [x] Verify the figure reaches the homepage tile (it now reads $36,900 from the 22 wallets read so far), the scan listing and publish rules, and 8 snapshot tests pass; the button itself was not pressed because the admin console needs the owner's authenticator code.
+- [ ] Independent audit before publication (blocked: third-party auditor).
+
 ## Live beta banner and full launch (Bobby, Dec 4)
 - [x] Replace the demo notice with Beta Mode, live trading and the January 1, 2027 00:00 UTC countdown; update Coming Soon and its metadata without changing trading access.
 - [x] Verify countdown boundaries and desktop/phone banner, Coming Soon and navigation; update contradictory launch help. Auditor handoff prepared; no trading permissions changed.

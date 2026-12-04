@@ -13,6 +13,15 @@ export function priceFor(symbol: string, quotes: Record<string, number>, ownBook
   return DOLLAR.has(symbol) ? 1 : null;
 }
 
+/**
+ * The homepage figure is republished after a forced scan only when that scan actually ran
+ * (nothing was skipped) and found no wallet left unread. A run that never got the lease
+ * measured nothing, so it must never rewrite the figure people are looking at.
+ */
+export function shouldPublishAfterScan(input: { taken: number; remaining: number; skipped?: string }): boolean {
+  return !input.skipped && input.remaining === 0;
+}
+
 /** Dollar total of priced holdings; unpriced coins add nothing (never guessed). */
 export function holdingsTotal(rows: Holding[]): number {
   let t = 0;

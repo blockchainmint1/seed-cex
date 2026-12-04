@@ -1,49 +1,126 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { holdingsTotal, priceFor, type Holding } from "./rules";
+import { holdingsTotal, priceFor, shouldPublishAfterScan, type Holding } from "./rules";
 
 const PER_RUN = 25;
 const EVM_CHAINS = ["base", "ethereum", "bsc", "zcu", "pulsechain", "hyperevm", "avalanche"] as const;
+
+type DueLink = { link_id: string; user_id: string };
 
 /**
  * Daily read-only balance snapshot of each active wallet link, at the hour of day it was linked.
  * Reads public chain data only (never a key), at most PER_RUN links per run, one run at a time.
  */
 export async function takeDueBalanceSnapshots(): Promise<{ taken: number; skipped?: string }> {
-  const { data: got } = await supabaseAdmin.rpc("take_balance_snapshot_lease", { p_seconds: 600 });
-  if (!got) return { taken: 0, skipped: "another run is going" };
+  if (!(await takeLease())) return { taken: 0, skipped: "another run is going" };
   try {
     const { data: due } = await supabaseAdmin.rpc("links_due_balance_snapshot", { p_limit: PER_RUN });
-    if (!due?.length) return { taken: 0 };
-    const prices = await loadPrices();
-    let taken = 0;
-    for (const link of due) {
-      try {
-        const { data: addrs } = await supabaseAdmin.from("pocket_addresses").select("coin, address").eq("link_id", link.link_id);
-        const a: Record<string, string> = Object.fromEntries((addrs ?? []).map((r) => [r.coin, r.address]));
-        const { rows, complete } = await readHoldings(a);
-        const holdings: Holding[] = rows.map((r) => {
-          const p = priceFor(r.coin, prices.quotes, prices.own);
-          return { ...r, usd: p == null ? null : Math.round(r.amount * p * 100) / 100 };
-        });
-        const { error } = await supabaseAdmin.from("member_balance_snapshots").upsert({
-          link_id: link.link_id, user_id: link.user_id,
-          snap_date: new Date().toISOString().slice(0, 10),
-          taken_at: new Date().toISOString(),
-          holdings, usd_total: holdingsTotal(holdings), complete,
-        }, { onConflict: "link_id,snap_date", ignoreDuplicates: true });
-        if (!error) taken++;
-        else console.error("[balance-snapshot] save failed", error.message);
-      } catch (e) {
-        console.error("[balance-snapshot] link failed", (e as Error).message);
-      }
-    }
+    const taken = await snapshotLinks((due ?? []) as DueLink[], false);
     return { taken };
   } finally {
     // Once a day after 00:30 UTC: publish the rounded homepage total and clear 90-day-old coin lists.
-    const { error: pubErr } = await supabaseAdmin.rpc("publish_platform_balance_total");
+    const { error: pubErr } = await supabaseAdmin.rpc("publish_platform_balance_total", { p_force: false });
     if (pubErr) console.error("[balance-snapshot] publish failed", pubErr.message);
-    await supabaseAdmin.rpc("release_balance_snapshot_lease");
+    await releaseLease();
   }
+}
+
+export type ScanResult = { taken: number; remaining: number; published: boolean; skipped?: string };
+
+/**
+ * Admin-forced scan: every linked wallet with no reading yet today, a batch at a time, so the
+ * homepage figure can be published now instead of waiting for the daily window. Public chain data
+ * only (never a key), one run at a time, and the figure is republished only once nothing is left.
+ */
+export async function scanBalanceSnapshotsNow(input?: { batch?: number }): Promise<ScanResult> {
+  const batch = Math.max(1, Math.min(input?.batch ?? PER_RUN, 100));
+  if (!(await takeLease())) return { taken: 0, remaining: 0, published: false, skipped: "another run is going" };
+  try {
+    const { data: due } = await supabaseAdmin.rpc("links_for_balance_snapshot", { p_limit: batch });
+    const taken = await snapshotLinks((due ?? []) as DueLink[], true);
+    const { data: left } = await supabaseAdmin.rpc("links_for_balance_snapshot", { p_limit: 100 });
+    const remaining = (left ?? []).length;
+    let published = false;
+    if (shouldPublishAfterScan({ taken, remaining })) {
+      const { data, error } = await supabaseAdmin.rpc("publish_platform_balance_total", { p_force: true });
+      if (error) console.error("[balance-snapshot] forced publish failed", error.message);
+      else published = data === true;
+      if (published) await dropHomeCache();
+    }
+    return { taken, remaining, published };
+  } finally {
+    await releaseLease();
+  }
+}
+
+/** What the team sees before pressing scan: coverage today and the figure the homepage shows. */
+export async function fetchBalanceScanStatus(): Promise<{
+  activeLinks: number;
+  readToday: number;
+  waiting: number;
+  lastTakenAt: string | null;
+  published: { usd: number; wallets: number; at: string } | null;
+}> {
+  const today = new Date().toISOString().slice(0, 10);
+  const [active, read, last, pub, waiting] = await Promise.all([
+    supabaseAdmin.from("hme_links").select("id", { count: "exact", head: true }).eq("status", "active"),
+    supabaseAdmin.from("member_balance_snapshots").select("id", { count: "exact", head: true }).eq("snap_date", today),
+    supabaseAdmin.from("member_balance_snapshots").select("taken_at").order("taken_at", { ascending: false }).limit(1).maybeSingle(),
+    supabaseAdmin.from("platform_balance_published").select("usd_total, wallets, published_at").order("snap_date", { ascending: false }).limit(1).maybeSingle(),
+    supabaseAdmin.rpc("links_for_balance_snapshot", { p_limit: 100 }),
+  ]);
+  return {
+    activeLinks: active.count ?? 0,
+    readToday: read.count ?? 0,
+    waiting: (waiting.data ?? []).length,
+    lastTakenAt: last.data?.taken_at ?? null,
+    published: pub.data ? { usd: Number(pub.data.usd_total), wallets: pub.data.wallets, at: pub.data.published_at } : null,
+  };
+}
+
+async function takeLease(): Promise<boolean> {
+  const { data: got } = await supabaseAdmin.rpc("take_balance_snapshot_lease", { p_seconds: 600 });
+  return got === true;
+}
+
+async function releaseLease(): Promise<void> {
+  await supabaseAdmin.rpc("release_balance_snapshot_lease");
+}
+
+/** The homepage reads this figure through the shared cache; drop the copy so the new one shows. */
+async function dropHomeCache(): Promise<void> {
+  try {
+    await supabaseAdmin.from("shared_cache").delete().eq("key", "home:platform-balance-total");
+  } catch {
+    /* the next reader refreshes it */
+  }
+}
+
+async function snapshotLinks(links: DueLink[], forced: boolean): Promise<number> {
+  if (!links.length) return 0;
+  const prices = await loadPrices();
+  let taken = 0;
+  for (const link of links) {
+    try {
+      const { data: addrs } = await supabaseAdmin.from("pocket_addresses").select("coin, address").eq("link_id", link.link_id);
+      const a: Record<string, string> = Object.fromEntries((addrs ?? []).map((r) => [r.coin, r.address]));
+      const { rows, complete } = await readHoldings(a);
+      const holdings: Holding[] = rows.map((r) => {
+        const p = priceFor(r.coin, prices.quotes, prices.own);
+        return { ...r, usd: p == null ? null : Math.round(r.amount * p * 100) / 100 };
+      });
+      const { error } = await supabaseAdmin.from("member_balance_snapshots").upsert({
+        link_id: link.link_id, user_id: link.user_id,
+        snap_date: new Date().toISOString().slice(0, 10),
+        taken_at: new Date().toISOString(),
+        holdings, usd_total: holdingsTotal(holdings), complete,
+      }, { onConflict: "link_id,snap_date", ignoreDuplicates: !forced });
+      if (!error) taken++;
+      else console.error("[balance-snapshot] save failed", error.message);
+    } catch (e) {
+      console.error("[balance-snapshot] link failed", (e as Error).message);
+    }
+  }
+  return taken;
 }
 
 async function loadPrices(): Promise<{ quotes: Record<string, number>; own: Record<string, number> }> {

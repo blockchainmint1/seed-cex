@@ -7022,6 +7022,13 @@ export type Database = {
           user_id: string
         }[]
       }
+      links_for_balance_snapshot: {
+        Args: { p_limit: number }
+        Returns: {
+          link_id: string
+          user_id: string
+        }[]
+      }
       links_missing_addresses: { Args: { _limit: number }; Returns: string[] }
       log_admin_member_message: {
         Args: {
@@ -7127,10 +7134,9 @@ export type Database = {
         }
         Returns: boolean
       }
-      publish_platform_balance_total: {
-        Args: Record<PropertyKey, never>
-        Returns: boolean
-      }
+      publish_platform_balance_total:
+        | { Args: Record<PropertyKey, never>; Returns: boolean }
+        | { Args: { p_force?: boolean }; Returns: boolean }
       purge_expired_delegations: {
         Args: Record<PropertyKey, never>
         Returns: number
