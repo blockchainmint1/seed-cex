@@ -1,3 +1,8 @@
+## Approved TI2 cleanup and restart notices (Bobby, Dec 4)
+- [x] Close unused derived approval on failed trade restart; neutral previous-request message; Telegram restart notice after success, without age or open-order restrictions.
+- [x] 87 focused tests pass (including five new recovery cases), preview build OK; auditor handoff prepared. Ready for controlled retest; no coins or real messages sent.
+- [ ] Independent audit and funded recovery/Telegram verification (blocked: auditor and unlocked-admin funded run); do not publish.
+
 ## Remaining real bugs (Bobby, Dec 4)
 - [x] Reviewed #26, #34, #44, #54, #56, #59, #60, #62 and #64; feature requests untouched. Fixed #56 popup lifecycle; 91 focused tests pass and browser close/retry + callback reproduction verified.
 - [x] Saved one tester-visible reply on all nine reports and checked read-back: #26/#34/#56/#62 ready for retest, #60 verified from tester confirmation; #44/#54/#59/#64 remain investigating with specific member follow-up. No coins moved or sign-in protections changed.

@@ -1,15 +1,15 @@
 /**
  * Team tools for held exchange trades (Admin → Team issues). Rules in diagnose.ts (tested).
- * - askToFinish: sends the owing member ONE fresh approval for exactly the side they still owe.
- *   Nothing moves until that member approves; then resumeFinishRequest hands the trade back to
- *   the settlement watcher, which sends through the usual guards (claim, evidence, approval match).
+ * - askToFinish: first uses the member's still-live order approval for the exact owed side;
+ *   otherwise requests ONE fresh approval. Settlement retains its usual send guards.
  * - callOff: only when no side was ever sent; nothing is owed.
- * Never resets, reuses or clears an old approval, and never sends for a member.
+ * Never resets an ended approval or widens the member's authorized terms.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getLeg, type LegId } from "@/lib/chains";
 import { delivererOf, legAmount, legRole, receiverOf, type TradeShape } from "@/lib/leg-roles";
 import { causeFromError, diagnoseTrade, type CaseEvent, type CaseFile, type CaseLeg } from "./diagnose";
+import { recoverOrderFinish } from "./finish-recovery";
 
 export const FINISH_TTL_MS = 24 * 60 * 60_000;
 
@@ -91,22 +91,47 @@ async function finishFromOrderApproval(
   trade: { id: string; side: string; price: number | string; taker_id: string | null; maker_id: string | null; taker_order_id: string | null; maker_order_id: string | null },
   leg: LegId, payer: string, amount: number, to: string,
 ): Promise<{ ok: boolean; message: string } | null> {
-  // An earlier "Ask to finish" request would be a second live approval for this leg: close it first.
-  const { data: open } = await supabaseAdmin.from("send_approvals").select("id").eq("purpose", "trade_leg").eq("ref_id", tradeId)
-    .in("status", ["pending", "approved"]).eq("meta->>finish_request", "1");
-  if (open?.length) {
-    const { cancelApprovals } = await import("@/lib/pocket-send/approvals.server");
-    await cancelApprovals({ purpose: "trade_leg", refId: tradeId }, "Replaced: the team finished this trade with your original order approval.");
-  }
-  const { fillApprovalFromOrder } = await import("@/lib/order-approval/order-approval.server");
-  const got = await fillApprovalFromOrder(trade, leg, payer, { amount, to });
-  if (got.kind !== "approved") return null;
-  const { data: moved } = await supabaseAdmin.from("trades").update({ status: "both_funded" }).eq("id", tradeId).eq("status", "disputed").not("settle_started_at", "is", null).select(TRADE_COLS);
-  const t = moved?.[0];
-  if (!t) return { ok: false, message: "The trade changed meanwhile. Refresh and look again." };
-  await supabaseAdmin.from("trade_events").insert({ trade_id: tradeId, actor_id: adminId, event: "finish_resumed", detail: { leg, amount, from_order_approval: String(got.row.meta?.["order_approval_id"] ?? "") } });
-  const { advanceOne } = await import("@/lib/settle/confirm.server");
-  await advanceOne(t as never).catch((e) => console.error("[finish]", tradeId, e instanceof Error ? e.message : e));
+  const result = await recoverOrderFinish({
+    closePrevious: async () => {
+      // Keep this before derivation so the old request no longer consumes the order cap.
+      const { data: open, error } = await supabaseAdmin.from("send_approvals").select("id").eq("purpose", "trade_leg").eq("ref_id", tradeId)
+        .in("status", ["pending", "approved"]).eq("meta->>finish_request", "1");
+      if (error) throw new Error("Couldn't check the previous finish request. Refresh and try again.");
+      if (open?.length) {
+        const { cancelApprovals } = await import("@/lib/pocket-send/approvals.server");
+        await cancelApprovals({ purpose: "trade_leg", refId: tradeId }, "The team is checking how to finish this trade. This earlier request is closed; watch for the next update.");
+      }
+    },
+    derive: async () => {
+      const { fillApprovalFromOrder } = await import("@/lib/order-approval/order-approval.server");
+      const got = await fillApprovalFromOrder(trade, leg, payer, { amount, to });
+      return got.kind === "approved" ? got.row : null;
+    },
+    resume: async () => {
+      const { data: moved, error } = await supabaseAdmin.from("trades").update({ status: "both_funded" }).eq("id", tradeId).eq("status", "disputed").not("settle_started_at", "is", null).select(TRADE_COLS);
+      if (error) throw new Error("Couldn't restart the trade. Refresh and check its status.");
+      return moved?.[0] ?? null;
+    },
+    cancelDerived: async (approval) => {
+      // Exact row only: never cancel another admin's approval, a used send, or signed evidence.
+      const { error } = await supabaseAdmin.from("send_approvals").update({ status: "cancelled", decided_at: new Date().toISOString(), error: "The trade could not be restarted; this derived approval was closed." })
+        .eq("id", approval.id).eq("purpose", "trade_leg").eq("ref_id", tradeId).in("status", ["pending", "approved"]).is("txid", null);
+      if (error) throw new Error("Couldn't close the unused approval. The team needs to check this trade before retrying.");
+    },
+    recordResume: async (approval) => {
+      await supabaseAdmin.from("trade_events").insert({ trade_id: tradeId, actor_id: adminId, event: "finish_resumed", detail: { leg, amount, from_order_approval: String(approval.meta?.["order_approval_id"] ?? "") } });
+    },
+    notify: async () => {
+      const { notifyUser } = await import("@/lib/telegram.server");
+      await notifyUser(payer, "notify_settlement", `Seeds' team restarted trade ${tradeId.slice(0, 8)} using your original order approval. Seeds will attempt the ${amount} ${getLeg(leg).symbol} payment you still owe under the same approved terms. This is a restart notice, not confirmation that the payment arrived. Follow its progress: https://seeds.honest.money/activity`);
+    },
+    advance: async (t) => {
+      const { advanceOne } = await import("@/lib/settle/confirm.server");
+      await advanceOne(t as never).catch((e) => console.error("[finish]", tradeId, e instanceof Error ? e.message : e));
+    },
+  });
+  if (result === "unavailable") return null;
+  if (result === "changed") return { ok: false, message: "The trade changed meanwhile. Refresh and look again." };
   return { ok: true, message: "Sending now with the member's original order approval. The trade finishes once the payment confirms." };
 }
 
