@@ -157,3 +157,17 @@ describe("stalledStartRestartDue (QA-0020)", () => {
     expect(stalledStartRestartDue({ ...base, restartsBefore: 1 }, 1e9)).toBe(false);
   });
 });
+
+import { secondSendFailure as ssf } from "./confirm-rules";
+describe("secondSendFailure (Bobby: never give up on a busy pocket)", () => {
+  test("busy pocket retries", () => {
+    expect(ssf("This leg is already being sent", 60_000)).toBe("retry");
+    expect(ssf("Another send from your pocket is going out right now. Nothing was sent yet; retrying.", 60_000)).toBe("retry");
+  });
+  test("clear refusals go to the team", () => {
+    expect(ssf("Insufficient balance on the authorized branch", 60_000)).toBe("dispute");
+  });
+  test("busy for over 6 hours goes to the team", () => {
+    expect(ssf("This leg is already being sent", 7 * 3600_000)).toBe("dispute");
+  });
+});

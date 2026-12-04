@@ -817,3 +817,9 @@
 - [x] Block closed sessions and API callers, preserving the authenticated closure retry.
 - [x] Refuse closed admins through the shared admin guard.
 - [x] Run regression checks and prepare the auditor handoff; do not publish.
+
+## Trades that gave up on a busy pocket (Bobby, Dec 4)
+- [x] Second side retries every minute on passing "pocket busy" errors (up to 6 h) instead of going straight to the team; clear refusals still go to the team. Tested.
+- [ ] Coin splitting for TXC/ISK (ZCU can't be split: it's account-based, so one-at-a-time retry is the fix there). Waiting on Bobby's go-ahead on the design; needs audit.
+- [ ] Clear the 9 trades waiting in Admin → Issues (Bobby to choose).
+- [ ] Independent audit before publication.

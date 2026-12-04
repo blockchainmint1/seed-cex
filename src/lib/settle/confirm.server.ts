@@ -13,7 +13,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getLeg, isOmniLeg, type ChainId, type LegId } from "@/lib/chains";
 import { delivererOf, legAmount, legRole, type TradeShape } from "@/lib/leg-roles";
-import { confirmationsNeeded, lookupVerdict, nextSettleStep, resendDue, resendOutcome, sentLegState, txIndexCacheMs, type SentLegCheck, type SentLegState } from "./confirm-rules";
+import { confirmationsNeeded, lookupVerdict, secondSendFailure, nextSettleStep, resendDue, resendOutcome, sentLegState, txIndexCacheMs, type SentLegCheck, type SentLegState } from "./confirm-rules";
 
 /**
  * Lookup safety switch: "no such transaction" from a TXC/ISK node only means "gone" when the
@@ -194,6 +194,12 @@ async function advanceOne(t: TradeRow): Promise<string> {
       // A saved signature may already be on chain, even if the sender's request was cut off.
       if (readError || saved?.release_txid) return "waiting";
       const message = e instanceof Error ? e.message : "Settlement failed";
+      const firstConfirmed = legs.find((l) => l.sent)?.confirmed_at;
+      const since = firstConfirmed ? Date.now() - Date.parse(firstConfirmed) : 0;
+      if (secondSendFailure(message, since) === "retry") {
+        await supabaseAdmin.from("trade_events").insert({ trade_id: t.id, event: "second_send_retry", detail: { leg: second.leg, error: message } });
+        return "waiting";
+      }
       await hold(t, `${second.leg}_autosettle_failed_disputed`, { leg: second.leg, error: message },
         `the ${getLeg(second.leg).symbol} side couldn't be sent after the other side was paid (${message}). The team will sort it out.`);
       return "second_failed";

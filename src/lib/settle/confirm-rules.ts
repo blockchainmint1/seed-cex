@@ -173,3 +173,15 @@ export function stalledStartRestartDue(
   if (!Number.isFinite(t.startedAtMs)) return false;
   return nowMs - t.startedAtMs >= STALLED_START_RESTART_AFTER_MS;
 }
+
+/**
+ * Bobby, Dec 4 2026: a second-side send that hit a passing "pocket busy" problem (another send
+ * from the same pocket in flight, the leg's claim still held, an RPC hiccup) must not give up —
+ * the approval is already reserved, so the minute job tries again. Only clear refusals (not enough
+ * coins, approval ended, key problems) or a busy streak past STUCK_AFTER_MS go to the team.
+ */
+const PASSING_SEND_PROBLEM = /already being sent|going out right now|retrying|timed? ?out|timeout|ECONNRESET|fetch failed|temporarily|try again|rate limit|429|50[234]|scan is in progress/i;
+export function secondSendFailure(message: string, msSinceFirstConfirmed: number): "retry" | "dispute" {
+  if (msSinceFirstConfirmed > STUCK_AFTER_MS) return "dispute";
+  return PASSING_SEND_PROBLEM.test(message) ? "retry" : "dispute";
+}
