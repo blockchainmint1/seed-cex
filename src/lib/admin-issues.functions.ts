@@ -100,7 +100,7 @@ export const checkAdminIssuePayments = createServerFn({ method: "POST" })
     if (error || !t) throw new Error("Couldn't read this trade.");
     const shape = { ...t, amount: Number(t.amount), price: Number(t.price) } as TradeShape;
     const [esc, approvals] = await Promise.all([
-      supabaseAdmin.from("escrows").select("leg,release_txid,sent_network,sent_at").eq("trade_id", t.id),
+      supabaseAdmin.from("escrows").select("id,leg,release_txid,sent_network,sent_at,confirmed_at").eq("trade_id", t.id),
       supabaseAdmin.from("send_approvals").select("leg,user_id,status,txid,amount,from_address,to_address").eq("purpose", "trade_leg").eq("ref_id", t.id),
     ]);
     if (esc.error || approvals.error) throw new Error("Couldn't read the payment references.");
@@ -113,6 +113,16 @@ export const checkAdminIssuePayments = createServerFn({ method: "POST" })
       const txid = e.release_txid ?? a?.txid;
       if (!txid) return { leg, found: null, confirmations: null, rejected: false, recorded: false };
       const result = await checkSentLeg(leg, txid, e.sent_network ?? getLeg(leg).evmChains?.[0] ?? null, e.sent_at ? Date.now() - Date.parse(e.sent_at) : 0);
+      // A recorded send the network confirms deeply enough is written down like the watcher does
+      // (held trades are skipped by the watcher, so it would otherwise read "still clearing" forever).
+      if (e.release_txid && !e.confirmed_at && result.found === true && !result.rejected) {
+        const { sentLegState, confirmationsNeeded } = await import("@/lib/settle/confirm-rules");
+        const network = e.sent_network ?? getLeg(leg).evmChains?.[0] ?? null;
+        const patch: { confirmations?: number; status: "released"; funded_amount: number; confirmed_at?: string } = { status: "released", funded_amount: amount };
+        if (result.confirmations != null) patch.confirmations = result.confirmations;
+        if (sentLegState(result, confirmationsNeeded(network)) === "confirmed") patch.confirmed_at = new Date().toISOString();
+        await supabaseAdmin.from("escrows").update(patch).eq("id", e.id).is("confirmed_at", null).eq("release_txid", e.release_txid);
+      }
       return { leg, found: result.found, confirmations: result.confirmations, rejected: result.rejected, recorded: true };
     }));
   });
