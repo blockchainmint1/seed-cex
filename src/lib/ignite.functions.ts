@@ -28,6 +28,10 @@ const CLASS_RECORDINGS: Record<string, Recording[]> = {
     label: "Class 3 of 5",
     url: "https://streamtxc.com/v/bafybeiev5yv4wgyabzbc2oktzy4b2ho46ninivxitpwbvurv6jnj7n2ohe",
     embed: "https://streamtxc.com/embed/bafybeiev5yv4wgyabzbc2oktzy4b2ho46ninivxitpwbvurv6jnj7n2ohe?",
+  }, {
+    label: "Class 4 of 5",
+    url: "https://streamtxc.com/v/bafybeih65ljcji7tvepu66i5w2ak5ovjkph3safa67aphitcq6c3enaw2q",
+    embed: "https://streamtxc.com/embed/bafybeih65ljcji7tvepu66i5w2ak5ovjkph3safa67aphitcq6c3enaw2q?",
   }],
 };
 
