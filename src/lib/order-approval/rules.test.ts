@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ORDER_TAP_TTL_MS, fillFromOrderProblem, fillPriceAllowed, orderApprovalCap, orderTapText, type OrderApprovalView } from "./rules";
+import { ORDER_TAP_TTL_MS, approvalEndedNotMemberFault, fillFromOrderProblem, fillPriceAllowed, orderApprovalCap, orderTapText, type OrderApprovalView } from "./rules";
 
 const approval: OrderApprovalView = {
   status: "approved", expiresAtMs: 2_000, userId: "u1", linkId: "l1", fromAddress: "Taddr", leg: "tsd",
@@ -36,7 +36,6 @@ describe("order approval", () => {
     expect(fillFromOrderProblem({ ...approval, status: "pending" }, fill)).toMatch(/ended/);
     expect(fillFromOrderProblem(approval, { ...fill, nowMs: 2_000 })).toMatch(/ended/);
     expect(fillFromOrderProblem(approval, { ...fill, userId: "u2" })).toMatch(/someone else/);
-    expect(fillFromOrderProblem(approval, { ...fill, linkId: "l2" })).toMatch(/pocket changed/);
     expect(fillFromOrderProblem(approval, { ...fill, fromAddress: "Tother" })).toMatch(/pocket changed/);
     expect(fillFromOrderProblem(approval, { ...fill, leg: "txc" })).toMatch(/different coin/);
     expect(fillFromOrderProblem(approval, { ...fill, price: 0.2 })).toMatch(/worse/);
@@ -101,7 +100,19 @@ describe("audit O2: an ended approval is not the member's fault", () => {
     const { approvalEndedNotMemberFault } = await import("./rules");
     expect(approvalEndedNotMemberFault({ ...approval, status: "cancelled" }, fill)).toBe(true);
     expect(approvalEndedNotMemberFault({ ...approval, expiresAtMs: 500 }, fill)).toBe(true);
-    expect(approvalEndedNotMemberFault(approval, { ...fill, linkId: "l2" })).toBe(true);
+    expect(approvalEndedNotMemberFault(approval, { ...fill, fromAddress: "Tother" })).toBe(true);
     expect(approvalEndedNotMemberFault(approval, { ...fill, price: 0.2 })).toBe(false);
+  });
+});
+
+describe("re-linking the same wallet keeps a standing order approval", () => {
+  // justin.honeycutt79, Dec 4 2026: he re-linked his HME wallet (new link row, same pocket
+  // address), and Seeds refused to pay his fill from the approval he gave when placing the order.
+  test("a new link id over the same pocket address still pays the fill", () => {
+    expect(fillFromOrderProblem(approval, { ...fill, linkId: "l2" })).toBeNull();
+    expect(approvalEndedNotMemberFault(approval, { ...fill, linkId: "l2" })).toBe(false);
+  });
+  test("a different pocket address is still refused", () => {
+    expect(fillFromOrderProblem(approval, { ...fill, linkId: "l2", fromAddress: "Tother" })).toMatch(/pocket changed/);
   });
 });

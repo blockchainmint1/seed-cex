@@ -67,7 +67,9 @@ export function fillFromOrderProblem(a: OrderApprovalView | null, f: FillAsk): s
   if (a.status !== "approved") return "This order's Telegram approval has ended.";
   if (a.expiresAtMs <= f.nowMs) return "This order's Telegram approval has ended.";
   if (a.userId !== f.userId) return "This order belongs to someone else.";
-  if (a.linkId !== f.linkId || a.fromAddress !== f.fromAddress) return "Your trading pocket changed since you approved this order.";
+  // The pocket address, not the link row, is what the member approved: re-linking the same
+  // wallet keeps pocket 1106 and its address (same rule as reservedApproval in pocket-send).
+  if (a.fromAddress !== f.fromAddress) return "Your trading pocket changed since you approved this order.";
   if (a.leg !== f.leg) return "This fill pays a different coin than the order approved.";
   if (a.side !== f.side) return "This fill is on the other side of the order.";
   if (!(f.amount > 0)) return "Nothing to pay.";
@@ -183,10 +185,10 @@ export function orderSweepAction(v: OrderSweepView): "place" | "finish_placed" |
 
 /**
  * Audit O2: a fill refused because the order's approval ended (Seeds cancelled it on a revoke or
- * Telegram change, or its time ran out) or the pocket link changed is not the member's fault, so it
+ * Telegram change, or its time ran out) or the pocket address changed is not the member's fault, so it
  * never counts toward the pause. Wrong price, side, coin or cap still do.
  */
 export function approvalEndedNotMemberFault(a: OrderApprovalView | null, f: FillAsk): boolean {
   if (!a) return false;
-  return a.status !== "approved" || a.expiresAtMs <= f.nowMs || a.linkId !== f.linkId || a.fromAddress !== f.fromAddress;
+  return a.status !== "approved" || a.expiresAtMs <= f.nowMs || a.fromAddress !== f.fromAddress;
 }
