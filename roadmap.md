@@ -1,3 +1,8 @@
+## Live beta banner and full launch (Bobby, Dec 4)
+- [x] Replace the demo notice with Beta Mode, live trading and the January 1, 2027 00:00 UTC countdown; update Coming Soon and its metadata without changing trading access.
+- [x] Verify countdown boundaries and desktop/phone banner, Coming Soon and navigation; update contradictory launch help. Auditor handoff prepared; no trading permissions changed.
+- [ ] Independent review before publication (blocked: third-party auditor).
+
 ## Friendly P2P errors (Bobby, Dec 4)
 - [x] Replace raw validation JSON with clear, styled P2P messages and an inline listing-form alert that preserves entries.
 - [x] Cover the reported missing-payment-instructions case, shared P2P pop-ups, tests and signed-in desktop/phone verification; no matching QA report found. Auditor handoff prepared.

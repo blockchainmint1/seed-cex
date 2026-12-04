@@ -5,7 +5,7 @@
  */
 import type { HelpArticle, HelpCategory, HelpCategoryId, HelpFaq, HelpLink } from "./types";
 
-export const HELP_REVIEWED = "December 3, 2026";
+export const HELP_REVIEWED = "December 4, 2026";
 
 export const HELP_CATEGORIES: HelpCategory[] = [
   { id: "start", title: "Getting started", blurb: "What Seeds is, signing in and the setup guide." },
@@ -34,7 +34,7 @@ export const HELP_SUPPORT: { blurb: string; short: string; links: HelpLink[] } =
 };
 
 const DEMO_NOTE =
-  "Seeds is in **demo mode** until trading launches on **November 30, 2026**. Right now you can set up your account, link your wallet and look around; trading, P2P and swaps are not open to members yet.";
+  "Seeds is in **beta mode with live trading**. Full launch is **January 1, 2027 at 00:00 UTC**. Beta trades use real funds; some features remain limited to approved beta testers. Your coins stay in your own wallet.";
 
 export const HELP_ARTICLES: HelpArticle[] = [
   /* ------------------------------ getting started ----------------------------- */
@@ -140,17 +140,17 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "demo-mode",
-    title: "Demo mode and launch day",
-    summary: "The red banner means trading isn't live yet. What works today, and what opens on November 30, 2026.",
+    title: "Beta mode and full launch",
+    summary: "Trading is live during beta. Full launch is January 1, 2027 at midnight UTC.",
     category: "start",
-    keywords: ["demo", "launch", "coming soon", "red banner", "not live", "when"],
+    keywords: ["beta", "demo", "launch", "coming soon", "red banner", "live trading", "when"],
     blocks: [
-      { p: "The red banner at the top of every page reads **DEMO MODE ONLY — ACCOUNT SETUP & WALLET LINK ONLY — TRADING IS NOT LIVE — USE AT YOUR OWN RISK**." },
+      { p: "The banner reads **BETA MODE — TRADING IS LIVE — USE AT YOUR OWN RISK**, with a countdown to the full launch at **00:00 UTC on January 1, 2027**." },
       { h: "Works today" },
       { list: ["Signing in and the setup guide", "Two-factor and Telegram alerts", "Linking your HME Wallet trading pocket and seeing your balances", "Markets, prices and charts", "Seeds AI plan testing", "To the Moon class registration"] },
-      { h: "Opens at launch" },
-      { list: ["Order-book trading", "The P2P marketplace", "Cross-chain swaps (currently a small staff-only test)"] },
-      { note: "Launch is planned for **November 30, 2026**, the first day of the To the Moon class." },
+      { h: "Live beta trading" },
+      { list: ["Order-book trading", "The P2P marketplace", "Supported coin swaps; some features remain limited to approved beta testers"] },
+      { note: "Full launch is **January 1, 2027 at 00:00 UTC**. Beta trades and network fees are real. Start small, check every approval and report problems to the Seeds team." },
     ],
     links: [{ label: "Launch details", to: "/coming-soon" }, { label: "To the Moon classes", to: "/to-the-moon" }],
     related: ["what-is-seeds", "ignite"],

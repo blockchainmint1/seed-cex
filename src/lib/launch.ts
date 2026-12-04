@@ -1,5 +1,6 @@
-// Seeds' public launch (Bobby): November 30, 2026 — the first day of the Ignite class.
-export const LAUNCH_DATE_LABEL = "November 30, 2026";
+// Full public launch is separate from live beta trading and class schedules.
+export const LAUNCH_DATE_LABEL = "January 1, 2027";
+export const LAUNCH_UTC = "2027-01-01T00:00:00Z";
 
 /** Days/hours/minutes left until `targetUtc`, never negative. */
 export function timeLeft(now: number, targetUtc: string) {
