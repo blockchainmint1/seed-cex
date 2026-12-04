@@ -1177,6 +1177,27 @@
       "when": 1796414046062,
       "tag": "0167_trade_issue_causes",
       "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1796421234881,
+      "tag": "0168_trade_issue_action_guard_ti3",
+      "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1796421360724,
+      "tag": "0169_trade_issue_transition_enum_ti3",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1796421541278,
+      "tag": "0170_trade_finish_callback_guard_ti3",
+      "breakpoints": true
     }
   ]
 }

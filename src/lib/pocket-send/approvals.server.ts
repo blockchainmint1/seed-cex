@@ -97,6 +97,8 @@ export async function requestSendApproval(p: {
   text?: string;
   /** How long the member has to tap; defaults to APPROVAL_TTL_MS. */
   ttlMs?: number;
+  /** Team recovery must not replace another worker's live approval, including after a lease overrun. */
+  replaceExisting?: boolean;
 }): Promise<ApprovalRow> {
   const { data: live } = await supabaseAdmin
     .from("send_approvals")
@@ -114,6 +116,7 @@ export async function requestSendApproval(p: {
       // A trade tap is bound to the side and price it showed (audit R1); other purposes keep their own checks.
       && (p.purpose !== "trade_leg" || approvalMetaMatches(row.meta, wantMeta));
     if (same && Date.parse(row.expires_at) > Date.now()) return row;
+    if (p.replaceExisting === false) throw new Error("This trade already has an approval being handled. Refresh and check its progress.");
     await supabaseAdmin.from("send_approvals").update({ status: Date.parse(row.expires_at) > Date.now() ? "cancelled" : "expired", decided_at: new Date().toISOString(), error: "Replaced by a new request" })
       .eq("id", row.id).in("status", ["pending", "approved"]);
   }

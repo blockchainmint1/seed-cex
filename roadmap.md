@@ -1,3 +1,8 @@
+## Approved TI3 simultaneous trade recovery fix (Bobby, Dec 4)
+- [x] Guard Staff Ask to finish and Call off by one durable per-trade token; atomically fence cleanup/transitions; prevent fresh fallback replacing live approvals; atomically check member finish callbacks against staff cleanup. Approved terms and notices unchanged.
+- [x] 74 focused tests and full suite (2,115 pass, six pre-existing skips) pass; rollback-only database guard/callback assertions and server-only grants verified; preview build OK. Auditor handoff and ready-for-retest instructions prepared; no real member records or coins changed.
+- [ ] Independent audit and funded unlocked-admin concurrent recovery retest (blocked: auditor and an authorized funded test); no publication.
+
 ## Approved PV1 privacy and OA1 wallet-disconnect fixes (Bobby, Dec 4)
 - [x] Remove identifying member notes from current order-approval source; end the member's live approvals across replaced links only after an active link is actually revoked. Keep stale Telegram revokes harmless and same-wallet re-link approvals valid.
 - [x] 63 focused tests pass (four new isolated server-path regressions), preview build OK, identifying notes absent from current order-approval source; auditor handoff prepared. Ready for controlled retest; no real wallet or message changes.

@@ -5822,6 +5822,8 @@ export type Database = {
           first_sent_at: string | null
           id: string
           is_demo: boolean
+          issue_action_token: string | null
+          issue_action_until: string | null
           maker_id: string | null
           maker_order_id: string | null
           pair: string
@@ -5842,6 +5844,8 @@ export type Database = {
           first_sent_at?: string | null
           id?: string
           is_demo?: boolean
+          issue_action_token?: string | null
+          issue_action_until?: string | null
           maker_id?: string | null
           maker_order_id?: string | null
           pair?: string
@@ -5861,6 +5865,8 @@ export type Database = {
           first_sent_at?: string | null
           id?: string
           is_demo?: boolean
+          issue_action_token?: string | null
+          issue_action_until?: string | null
           maker_id?: string | null
           maker_order_id?: string | null
           pair?: string
@@ -6959,6 +6965,15 @@ export type Database = {
         Args: { _id: string; _user_id: string }
         Returns: boolean
       }
+      cancel_trade_issue_approval: {
+        Args: {
+          _approval: string
+          _token: string
+          _trade: string
+          _why: string
+        }
+        Returns: boolean
+      }
       claim_class_chat_tg: {
         Args: { _n: number; _student: boolean }
         Returns: number
@@ -6980,6 +6995,10 @@ export type Database = {
         Returns: boolean
       }
       claim_pocket_withdrawal: { Args: { _id: string }; Returns: boolean }
+      claim_trade_issue_action: {
+        Args: { _token: string; _trade: string }
+        Returns: boolean
+      }
       claim_txc_welcome_gift: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -7226,6 +7245,10 @@ export type Database = {
         Args: { _token: string; _user: string }
         Returns: undefined
       }
+      release_trade_issue_action: {
+        Args: { _token: string; _trade: string }
+        Returns: undefined
+      }
       reserve_ai_tsd_route: {
         Args: { _args: Json; _move_id: string }
         Returns: string
@@ -7362,6 +7385,10 @@ export type Database = {
         Args: { _action: string; _actor: string; _id: string; _note: string }
         Returns: boolean
       }
+      resume_trade_finish_request: {
+        Args: { _approval: string; _trade: string }
+        Returns: boolean
+      }
       retry_ai_unstarted_day: {
         Args: { _check: string; _user: string }
         Returns: undefined
@@ -7447,6 +7474,10 @@ export type Database = {
       }
       take_balance_snapshot_lease: {
         Args: { p_seconds: number }
+        Returns: boolean
+      }
+      transition_trade_issue_action: {
+        Args: { _status: string; _token: string; _trade: string }
         Returns: boolean
       }
       use_withdrawal_email_code: {

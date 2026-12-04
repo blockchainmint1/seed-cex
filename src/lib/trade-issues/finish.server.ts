@@ -9,7 +9,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getLeg, type LegId } from "@/lib/chains";
 import { delivererOf, legAmount, legRole, receiverOf, type TradeShape } from "@/lib/leg-roles";
 import { causeFromError, diagnoseTrade, type CaseEvent, type CaseFile, type CaseLeg } from "./diagnose";
-import { recoverOrderFinish } from "./finish-recovery";
+import { guardIssueAction, recoverOrderFinish } from "./finish-recovery";
 
 export const FINISH_TTL_MS = 24 * 60 * 60_000;
 
@@ -52,6 +52,27 @@ export async function recordAutoCause(tradeId: string, cause: string) {
 }
 
 export async function askToFinish(adminId: string, tradeId: string): Promise<{ ok: boolean; message: string }> {
+  return withIssueAction(tradeId, (token) => askToFinishClaimed(adminId, tradeId, token));
+}
+
+async function withIssueAction(tradeId: string, run: (token: string) => Promise<{ ok: boolean; message: string }>) {
+  const token = crypto.randomUUID();
+  const guarded = await guardIssueAction({
+    claim: async () => {
+      const { data, error } = await supabaseAdmin.rpc("claim_trade_issue_action", { _trade: tradeId, _token: token });
+      if (error) throw new Error("Couldn't check whether the team is already handling this trade. Refresh and try again.");
+      return data === true;
+    },
+    release: async () => {
+      const { error } = await supabaseAdmin.rpc("release_trade_issue_action", { _trade: tradeId, _token: token });
+      if (error) console.error("[finish] action release failed");
+    },
+    run: () => run(token),
+  });
+  return guarded.claimed ? guarded.result : { ok: false, message: "Another team action is running, or this trade is no longer on hold. Refresh before trying again." };
+}
+
+async function askToFinishClaimed(adminId: string, tradeId: string, token: string): Promise<{ ok: boolean; message: string }> {
   const c = await caseFor(tradeId);
   if (!c) throw new Error("Trade not found.");
   if (c.trade.status !== "disputed") return { ok: false, message: "Only held trades can be finished this way." };
@@ -69,7 +90,7 @@ export async function askToFinish(adminId: string, tradeId: string): Promise<{ o
   if (!s.ok) return { ok: false, message: `Not sent: ${s.reason}` };
   // Bobby, Dec 4: when the member's own order tap is still live and covers this side, it already
   // authorizes the payment — finish with it, no second tap. Same derivation and checks as autosettle.
-  const viaOrder = await finishFromOrderApproval(adminId, tradeId, c.trade as never, leg, payer, p.amount, p.toAddress);
+  const viaOrder = await finishFromOrderApproval(adminId, tradeId, token, c.trade as never, leg, payer, p.amount, p.toAddress);
   if (viaOrder) return viaOrder;
   const { requestSendApproval } = await import("@/lib/pocket-send/approvals.server");
   try {
@@ -78,6 +99,7 @@ export async function askToFinish(adminId: string, tradeId: string): Promise<{ o
       from: p.fromAddress, to: p.toAddress, ttlMs: FINISH_TTL_MS,
       what: `Finish your exchange trade · ${(c.trade.pair ?? "").replace("_", "/")}. The other side already paid you; this sends the ${getLeg(leg).symbol} you still owe.`,
       meta: { ...tapTermsOf(c.trade, payer), finish_request: "1" },
+      replaceExisting: false,
     });
   } catch (e) {
     return { ok: false, message: `Not sent: ${e instanceof Error ? e.message : "the approval request failed."}` };
@@ -87,19 +109,24 @@ export async function askToFinish(adminId: string, tradeId: string): Promise<{ o
 }
 
 async function finishFromOrderApproval(
-  adminId: string, tradeId: string,
+  adminId: string, tradeId: string, token: string,
   trade: { id: string; side: string; price: number | string; taker_id: string | null; maker_id: string | null; taker_order_id: string | null; maker_order_id: string | null },
   leg: LegId, payer: string, amount: number, to: string,
 ): Promise<{ ok: boolean; message: string } | null> {
   const result = await recoverOrderFinish({
     closePrevious: async () => {
       // Keep this before derivation so the old request no longer consumes the order cap.
-      const { data: open, error } = await supabaseAdmin.from("send_approvals").select("id").eq("purpose", "trade_leg").eq("ref_id", tradeId)
+      const { data: open, error } = await supabaseAdmin.from("send_approvals").select("id, telegram_chat_id, telegram_message_id").eq("purpose", "trade_leg").eq("ref_id", tradeId)
         .in("status", ["pending", "approved"]).eq("meta->>finish_request", "1");
       if (error) throw new Error("Couldn't check the previous finish request. Refresh and try again.");
-      if (open?.length) {
-        const { cancelApprovals } = await import("@/lib/pocket-send/approvals.server");
-        await cancelApprovals({ purpose: "trade_leg", refId: tradeId }, "The team is checking how to finish this trade. This earlier request is closed; watch for the next update.");
+      for (const previous of open ?? []) {
+        const why = "The team is checking how to finish this trade. This earlier request is closed; watch for the next update.";
+        const { data: closed, error: closeError } = await supabaseAdmin.rpc("cancel_trade_issue_approval", { _trade: tradeId, _token: token, _approval: previous.id, _why: why });
+        if (closeError) throw new Error("Couldn't close the previous finish request. Refresh and check this trade.");
+        if (closed && previous.telegram_chat_id && previous.telegram_message_id) {
+          const { telegramCall } = await import("@/lib/telegram.server");
+          await telegramCall("editMessageText", { chat_id: previous.telegram_chat_id, message_id: previous.telegram_message_id, text: why }).catch(() => {});
+        }
       }
     },
     derive: async () => {
@@ -108,14 +135,17 @@ async function finishFromOrderApproval(
       return got.kind === "approved" ? got.row : null;
     },
     resume: async () => {
-      const { data: moved, error } = await supabaseAdmin.from("trades").update({ status: "both_funded" }).eq("id", tradeId).eq("status", "disputed").not("settle_started_at", "is", null).select(TRADE_COLS);
+      const { data: moved, error } = await supabaseAdmin.rpc("transition_trade_issue_action", { _trade: tradeId, _token: token, _status: "both_funded" });
       if (error) throw new Error("Couldn't restart the trade. Refresh and check its status.");
-      return moved?.[0] ?? null;
+      if (!moved) return null;
+      const { data: trade, error: readError } = await supabaseAdmin.from("trades").select(TRADE_COLS).eq("id", tradeId).maybeSingle();
+      if (readError) throw new Error("The trade restarted, but couldn't be read back. Refresh to check its progress.");
+      return trade;
     },
     cancelDerived: async (approval) => {
-      // Exact row only: never cancel another admin's approval, a used send, or signed evidence.
-      const { error } = await supabaseAdmin.from("send_approvals").update({ status: "cancelled", decided_at: new Date().toISOString(), error: "The trade could not be restarted; this derived approval was closed." })
-        .eq("id", approval.id).eq("purpose", "trade_leg").eq("ref_id", tradeId).in("status", ["pending", "approved"]).is("txid", null);
+      // The database atomically checks action ownership and trade state before touching the exact unsent row.
+      const { error } = await supabaseAdmin.rpc("cancel_trade_issue_approval", { _trade: tradeId, _token: token, _approval: approval.id,
+        _why: "The trade could not be restarted; this derived approval was closed." });
       if (error) throw new Error("Couldn't close the unused approval. The team needs to check this trade before retrying.");
     },
     recordResume: async (approval) => {
@@ -139,8 +169,11 @@ async function finishFromOrderApproval(
 export async function resumeFinishRequest(tradeId: string) {
   const { data: ap } = await supabaseAdmin.from("send_approvals").select("id, leg, meta, expires_at").eq("purpose", "trade_leg").eq("ref_id", tradeId).eq("status", "approved").maybeSingle();
   if (!ap || (ap.meta as Record<string, unknown> | null)?.["finish_request"] !== "1" || Date.parse(ap.expires_at) <= Date.now()) return;
-  const { data: moved } = await supabaseAdmin.from("trades").update({ status: "both_funded" }).eq("id", tradeId).eq("status", "disputed").not("settle_started_at", "is", null).select(TRADE_COLS);
-  const t = moved?.[0];
+  // Lock/check the same approval together with the trade transition: cleanup and the callback cannot both win.
+  const { data: moved, error } = await supabaseAdmin.rpc("resume_trade_finish_request", { _trade: tradeId, _approval: ap.id });
+  if (error) throw new Error("Couldn't restart the approved finish request. The team needs to check this trade.");
+  if (!moved) return;
+  const { data: t } = await supabaseAdmin.from("trades").select(TRADE_COLS).eq("id", tradeId).maybeSingle();
   if (!t) return;
   await supabaseAdmin.from("trade_events").insert({ trade_id: tradeId, actor_id: null, event: "finish_resumed", detail: { leg: ap.leg } });
   const { advanceOne } = await import("@/lib/settle/confirm.server");
@@ -149,6 +182,10 @@ export async function resumeFinishRequest(tradeId: string) {
 
 /** Call off a held trade where nothing was ever sent. */
 export async function callOff(adminId: string, tradeId: string): Promise<{ ok: boolean; message: string }> {
+  return withIssueAction(tradeId, (token) => callOffClaimed(adminId, tradeId, token));
+}
+
+async function callOffClaimed(adminId: string, tradeId: string, token: string): Promise<{ ok: boolean; message: string }> {
   const c = await caseFor(tradeId);
   if (!c) throw new Error("Trade not found.");
   if (c.trade.status !== "disputed" || c.file.action.kind !== "call_off") return { ok: false, message: "Only held trades where nothing was sent can be called off." };
@@ -157,8 +194,9 @@ export async function callOff(adminId: string, tradeId: string): Promise<{ ok: b
     supabaseAdmin.from("send_approvals").select("id").eq("purpose", "trade_leg").eq("ref_id", tradeId).not("txid", "is", null),
   ]);
   if (sent?.length || txs?.length) return { ok: false, message: "A payment reference exists for this trade, so it can't be called off. Check payments first." };
-  const { data: moved } = await supabaseAdmin.from("trades").update({ status: "timed_out" }).eq("id", tradeId).eq("status", "disputed").select("id");
-  if (!moved?.length) return { ok: false, message: "The trade changed meanwhile. Refresh and look again." };
+  const { data: moved, error: moveError } = await supabaseAdmin.rpc("transition_trade_issue_action", { _trade: tradeId, _token: token, _status: "timed_out" });
+  if (moveError) throw new Error("Couldn't call this trade off. Refresh and check its status.");
+  if (!moved) return { ok: false, message: "The trade changed meanwhile. Refresh and look again." };
   await supabaseAdmin.from("escrows").update({ claimed_at: null }).eq("trade_id", tradeId).is("release_txid", null);
   // Audit CO1: same cleanup as every other cancel path — give the fill back to both orders, end the trade's approvals.
   const t = c.trade as unknown as { maker_order_id: string | null; taker_order_id: string | null; amount: number | string };

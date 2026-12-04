@@ -1,4 +1,17 @@
 /** Recovery ordering, independent of database, Telegram and coin sending for regression tests. */
+export async function guardIssueAction<T>(steps: {
+  claim: () => Promise<boolean>;
+  release: () => Promise<void>;
+  run: () => Promise<T>;
+}): Promise<{ claimed: false } | { claimed: true; result: T }> {
+  if (!(await steps.claim())) return { claimed: false };
+  try {
+    return { claimed: true, result: await steps.run() };
+  } finally {
+    await steps.release();
+  }
+}
+
 export async function recoverOrderFinish<A, T>(steps: {
   closePrevious: () => Promise<void>;
   derive: () => Promise<A | null>;
