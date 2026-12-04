@@ -946,6 +946,22 @@ export type Database = {
         }
         Relationships: []
       }
+      balance_snapshot_lease: {
+        Row: {
+          held_until: string
+          id: number
+        }
+        ComputedFields: never
+        Insert: {
+          held_until?: string
+          id: number
+        }
+        Update: {
+          held_until?: string
+          id?: number
+        }
+        Relationships: []
+      }
       chain_snapshots: {
         Row: {
           address: string | null
@@ -3453,6 +3469,48 @@ export type Database = {
           volume_24h_avg?: number | null
         }
         Relationships: []
+      }
+      member_balance_snapshots: {
+        Row: {
+          complete: boolean
+          holdings: NonNullable<Json>
+          id: string
+          link_id: string
+          snap_date: string
+          taken_at: string
+          usd_total: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          complete?: boolean
+          holdings?: NonNullable<Json>
+          id?: string
+          link_id: string
+          snap_date: string
+          taken_at?: string
+          usd_total?: number
+          user_id: string
+        }
+        Update: {
+          complete?: boolean
+          holdings?: NonNullable<Json>
+          id?: string
+          link_id?: string
+          snap_date?: string
+          taken_at?: string
+          usd_total?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_balance_snapshots_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "hme_links"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       miner_check_health: {
         Row: {
@@ -6935,6 +6993,13 @@ export type Database = {
         Returns: boolean
       }
       legacy_user_for_email: { Args: { _email: string }; Returns: string }
+      links_due_balance_snapshot: {
+        Args: { p_limit: number }
+        Returns: {
+          link_id: string
+          user_id: string
+        }[]
+      }
       links_missing_addresses: { Args: { _limit: number }; Returns: string[] }
       log_admin_member_message: {
         Args: {
@@ -7012,6 +7077,14 @@ export type Database = {
         Args: { _slug: string; _user: string }
         Returns: undefined
       }
+      platform_balance_total: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          as_of: string
+          usd_total: number
+          wallets: number
+        }[]
+      }
       post_class_chat_message: {
         Args: {
           _body: string
@@ -7062,6 +7135,10 @@ export type Database = {
         Returns: boolean
       }
       redeem_legacy_claim: { Args: { _token_hash: string }; Returns: string }
+      release_balance_snapshot_lease: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       release_delegation_spend: {
         Args: { _amount: number; _id: string }
         Returns: undefined
@@ -7292,6 +7369,10 @@ export type Database = {
       }
       swap_send_parent_live: {
         Args: { _route_id: string; _user_id: string }
+        Returns: boolean
+      }
+      take_balance_snapshot_lease: {
+        Args: { p_seconds: number }
         Returns: boolean
       }
       use_withdrawal_email_code: {

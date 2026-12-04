@@ -145,6 +145,7 @@ import { Route as ApiPublicHmeLinkSubmitRouteImport } from './routes/api/public/
 import { Route as ApiPublicHmeLinkTradesRouteImport } from './routes/api/public/hme-link/trades'
 import { Route as ApiPublicIgnitePhotoIdRouteImport } from './routes/api/public/ignite-photo.$id'
 import { Route as ApiPublicJobsAiDailyRouteImport } from './routes/api/public/jobs/ai-daily'
+import { Route as ApiPublicJobsBalanceSnapshotRouteImport } from './routes/api/public/jobs/balance-snapshot'
 import { Route as ApiPublicJobsLoansRouteImport } from './routes/api/public/jobs/loans'
 import { Route as ApiPublicJobsMarketSnapshotRouteImport } from './routes/api/public/jobs/market-snapshot'
 import { Route as ApiPublicJobsMoneroRouteImport } from './routes/api/public/jobs/monero'
@@ -897,6 +898,12 @@ const ApiPublicJobsAiDailyRoute = ApiPublicJobsAiDailyRouteImport.update({
   path: '/api/public/jobs/ai-daily',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsBalanceSnapshotRoute =
+  ApiPublicJobsBalanceSnapshotRouteImport.update({
+    id: '/api/public/jobs/balance-snapshot',
+    path: '/api/public/jobs/balance-snapshot',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsLoansRoute = ApiPublicJobsLoansRouteImport.update({
   id: '/api/public/jobs/loans',
   path: '/api/public/jobs/loans',
@@ -1213,6 +1220,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hme-link/trades': typeof ApiPublicHmeLinkTradesRouteWithChildren
   '/api/public/ignite-photo/$id': typeof ApiPublicIgnitePhotoIdRoute
   '/api/public/jobs/ai-daily': typeof ApiPublicJobsAiDailyRoute
+  '/api/public/jobs/balance-snapshot': typeof ApiPublicJobsBalanceSnapshotRoute
   '/api/public/jobs/loans': typeof ApiPublicJobsLoansRoute
   '/api/public/jobs/market-snapshot': typeof ApiPublicJobsMarketSnapshotRoute
   '/api/public/jobs/monero': typeof ApiPublicJobsMoneroRoute
@@ -1379,6 +1387,7 @@ export interface FileRoutesByTo {
   '/api/public/hme-link/trades': typeof ApiPublicHmeLinkTradesRouteWithChildren
   '/api/public/ignite-photo/$id': typeof ApiPublicIgnitePhotoIdRoute
   '/api/public/jobs/ai-daily': typeof ApiPublicJobsAiDailyRoute
+  '/api/public/jobs/balance-snapshot': typeof ApiPublicJobsBalanceSnapshotRoute
   '/api/public/jobs/loans': typeof ApiPublicJobsLoansRoute
   '/api/public/jobs/market-snapshot': typeof ApiPublicJobsMarketSnapshotRoute
   '/api/public/jobs/monero': typeof ApiPublicJobsMoneroRoute
@@ -1552,6 +1561,7 @@ export interface FileRoutesById {
   '/api/public/hme-link/trades': typeof ApiPublicHmeLinkTradesRouteWithChildren
   '/api/public/ignite-photo/$id': typeof ApiPublicIgnitePhotoIdRoute
   '/api/public/jobs/ai-daily': typeof ApiPublicJobsAiDailyRoute
+  '/api/public/jobs/balance-snapshot': typeof ApiPublicJobsBalanceSnapshotRoute
   '/api/public/jobs/loans': typeof ApiPublicJobsLoansRoute
   '/api/public/jobs/market-snapshot': typeof ApiPublicJobsMarketSnapshotRoute
   '/api/public/jobs/monero': typeof ApiPublicJobsMoneroRoute
@@ -1725,6 +1735,7 @@ export interface FileRouteTypes {
     | '/api/public/hme-link/trades'
     | '/api/public/ignite-photo/$id'
     | '/api/public/jobs/ai-daily'
+    | '/api/public/jobs/balance-snapshot'
     | '/api/public/jobs/loans'
     | '/api/public/jobs/market-snapshot'
     | '/api/public/jobs/monero'
@@ -1891,6 +1902,7 @@ export interface FileRouteTypes {
     | '/api/public/hme-link/trades'
     | '/api/public/ignite-photo/$id'
     | '/api/public/jobs/ai-daily'
+    | '/api/public/jobs/balance-snapshot'
     | '/api/public/jobs/loans'
     | '/api/public/jobs/market-snapshot'
     | '/api/public/jobs/monero'
@@ -2063,6 +2075,7 @@ export interface FileRouteTypes {
     | '/api/public/hme-link/trades'
     | '/api/public/ignite-photo/$id'
     | '/api/public/jobs/ai-daily'
+    | '/api/public/jobs/balance-snapshot'
     | '/api/public/jobs/loans'
     | '/api/public/jobs/market-snapshot'
     | '/api/public/jobs/monero'
@@ -2186,6 +2199,7 @@ export interface RootRouteChildren {
   ApiPublicHmeLinkTradesRoute: typeof ApiPublicHmeLinkTradesRouteWithChildren
   ApiPublicIgnitePhotoIdRoute: typeof ApiPublicIgnitePhotoIdRoute
   ApiPublicJobsAiDailyRoute: typeof ApiPublicJobsAiDailyRoute
+  ApiPublicJobsBalanceSnapshotRoute: typeof ApiPublicJobsBalanceSnapshotRoute
   ApiPublicJobsLoansRoute: typeof ApiPublicJobsLoansRoute
   ApiPublicJobsMarketSnapshotRoute: typeof ApiPublicJobsMarketSnapshotRoute
   ApiPublicJobsMoneroRoute: typeof ApiPublicJobsMoneroRoute
@@ -3176,6 +3190,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsAiDailyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/balance-snapshot': {
+      id: '/api/public/jobs/balance-snapshot'
+      path: '/api/public/jobs/balance-snapshot'
+      fullPath: '/api/public/jobs/balance-snapshot'
+      preLoaderRoute: typeof ApiPublicJobsBalanceSnapshotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/loans': {
       id: '/api/public/jobs/loans'
       path: '/api/public/jobs/loans'
@@ -3693,6 +3714,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHmeLinkTradesRoute: ApiPublicHmeLinkTradesRouteWithChildren,
   ApiPublicIgnitePhotoIdRoute: ApiPublicIgnitePhotoIdRoute,
   ApiPublicJobsAiDailyRoute: ApiPublicJobsAiDailyRoute,
+  ApiPublicJobsBalanceSnapshotRoute: ApiPublicJobsBalanceSnapshotRoute,
   ApiPublicJobsLoansRoute: ApiPublicJobsLoansRoute,
   ApiPublicJobsMarketSnapshotRoute: ApiPublicJobsMarketSnapshotRoute,
   ApiPublicJobsMoneroRoute: ApiPublicJobsMoneroRoute,

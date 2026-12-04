@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { getMarketStats } from "@/lib/market.functions";
 import { getSettledVolume24h } from "@/lib/cmc.functions";
+import { getPlatformBalanceTotal } from "@/lib/balance-snapshot/balance-snapshot.functions";
 import { fmtPrice } from "@/lib/format";
 import { fmtTsdCompact, THOR_MARKETS, thorMarketForBookBase } from "@/lib/markets/thor-markets";
 import { Change, Price, thorMarketsQuery, marketsErrorText } from "@/components/markets/ThorMarketBits";
@@ -80,6 +81,9 @@ function Index() {
     refetchInterval: 30_000,
   });
   const totalVolume = settledVolume.data ?? 0;
+  // Sum of every linked wallet's latest daily snapshot; coins never leave members' own wallets.
+  const onPlatform = useQuery({ queryKey: ["platform-balance-total"], queryFn: () => getPlatformBalanceTotal(), refetchInterval: 300_000 });
+  const platformUsd = onPlatform.data?.usd ?? 0;
 
   return (
     <>
@@ -99,7 +103,11 @@ function Index() {
             value={stats.data?.last != null ? fmtPrice(stats.data.last) : "—"}
             hint="live order book"
           />
-          <Stat label="Settlement" value="On-chain" hint="direct from your wallet" />
+          <Stat
+            label="On Seeds"
+            value={platformUsd > 0 ? `$${Math.round(platformUsd).toLocaleString("en-US")}` : "—"}
+            hint={onPlatform.data?.wallets ? `in ${onPlatform.data.wallets.toLocaleString("en-US")} members' own wallets` : "in members' own wallets"}
+          />
         </div>
       </section>
 
