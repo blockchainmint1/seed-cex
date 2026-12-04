@@ -106,7 +106,7 @@ function Index() {
           <Stat
             label="On Seeds"
             value={platformUsd > 0 ? `$${Math.round(platformUsd).toLocaleString("en-US")}` : "—"}
-            hint={onPlatform.data?.wallets ? `in ${onPlatform.data.wallets.toLocaleString("en-US")} members' own wallets` : "in members' own wallets"}
+            hint="available to trade"
           />
         </div>
       </section>
