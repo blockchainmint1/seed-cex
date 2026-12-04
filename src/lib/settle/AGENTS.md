@@ -9,3 +9,4 @@
 
 - Exchange senders (pocket and legacy) commit exact signed bytes, txid, network, payer and nonce through saveSignedEscrow before broadcast, fenced by claimLeg.claimedAt. Once committed, preserve approval/cap claims and let the confirmation watcher recover only those bytes; first/second send errors with durable evidence wait instead of voiding the unpaid side. Prepared records do not mark delivery or print on the tape until submission/confirmation. Why: a cut-off request must never lose an on-chain payment or sign a duplicate.
 - Second-side send errors: passing busy/network problems retry each minute (secondSendFailure in confirm-rules.ts, tested) until STUCK_AFTER_MS; only clear refusals dispute. Why: Bobby — an approved trade must not give up on its first try.
+- Held trades (case files, Ask to finish, call off, causes, lessons): src/lib/trade-issues/AGENTS.md.
