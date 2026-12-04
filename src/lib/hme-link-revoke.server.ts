@@ -14,11 +14,12 @@ export async function revokeActiveHmeLinks(userId: string, by: SeedsRevokeSource
   if (error) throw new Error("Could not revoke the link. Try again.");
   for (const l of data ?? []) {
     await supabaseAdmin.from("hme_trade_proposals").update({ status: "expired" }).eq("link_id", l.id).eq("status", "pending");
-    // Any "approve this send?" still waiting on this link can never be used now.
-    const { cancelApprovals } = await import("@/lib/pocket-send/approvals.server");
-    await cancelApprovals({ linkId: l.id }, "Seeds' access to your pocket was revoked.").catch(() => 0);
   }
   if (data?.length) {
+    // OA1: standing order approvals can belong to a replaced link over the same pocket.
+    // Only an actual active-link revoke ends them; a stale Telegram button is a no-op.
+    const { cancelApprovals } = await import("@/lib/pocket-send/approvals.server");
+    await cancelApprovals({ userId }, "Seeds' access to your pocket was revoked.");
     const { pauseAiBuying } = await import("@/lib/move-link.server");
     await pauseAiBuying(userId).catch(() => undefined); // audit ML4
     const { emailAccountChange } = await import("@/lib/email/send.server");

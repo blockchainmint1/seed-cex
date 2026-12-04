@@ -286,12 +286,13 @@ export async function recordApprovalError(id: string, message: string) {
 }
 
 /** Close live approvals (trade cancelled, link revoked…). Edits their Telegram message. */
-export async function cancelApprovals(filter: { purpose?: ApprovalPurpose; refId?: string; linkId?: string }, why: string) {
+export async function cancelApprovals(filter: { purpose?: ApprovalPurpose; refId?: string; linkId?: string; userId?: string }, why: string) {
   let q = supabaseAdmin.from("send_approvals").update({ status: "cancelled", decided_at: new Date().toISOString(), error: why.slice(0, 500) })
     .in("status", ["pending", "approved"]);
   if (filter.purpose) q = q.eq("purpose", filter.purpose);
   if (filter.refId) q = q.eq("ref_id", filter.refId);
   if (filter.linkId) q = q.eq("link_id", filter.linkId);
+  if (filter.userId) q = q.eq("user_id", filter.userId);
   const { data } = await q.select(COLS);
   // Audit O2: an order whose approval ends comes off the book with it.
   const offBook = new Map<string, number>();
@@ -305,7 +306,7 @@ export async function cancelApprovals(filter: { purpose?: ApprovalPurpose; refId
     }
   }
   // A revoke or Telegram change takes every resting order down at once: one note to the member's current chat.
-  if (filter.linkId) {
+  if (filter.linkId || filter.userId) {
     const { notifyUser } = await import("@/lib/telegram.server");
     for (const [userId, n] of offBook) {
       await notifyUser(userId, "notify_settlement_failed",

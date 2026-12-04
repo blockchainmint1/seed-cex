@@ -106,8 +106,7 @@ describe("audit O2: an ended approval is not the member's fault", () => {
 });
 
 describe("re-linking the same wallet keeps a standing order approval", () => {
-  // justin.honeycutt79, Dec 4 2026: he re-linked his HME wallet (new link row, same pocket
-  // address), and Seeds refused to pay his fill from the approval he gave when placing the order.
+  // A member re-linked the same pocket; a replacement link row must not strand an approved fill.
   test("a new link id over the same pocket address still pays the fill", () => {
     expect(fillFromOrderProblem(approval, { ...fill, linkId: "l2" })).toBeNull();
     expect(approvalEndedNotMemberFault(approval, { ...fill, linkId: "l2" })).toBe(false);

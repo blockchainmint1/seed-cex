@@ -1,3 +1,8 @@
+## Approved PV1 privacy and OA1 wallet-disconnect fixes (Bobby, Dec 4)
+- [x] Remove identifying member notes from current order-approval source; end the member's live approvals across replaced links only after an active link is actually revoked. Keep stale Telegram revokes harmless and same-wallet re-link approvals valid.
+- [x] 63 focused tests pass (four new isolated server-path regressions), preview build OK, identifying notes absent from current order-approval source; auditor handoff prepared. Ready for controlled retest; no real wallet or message changes.
+- [ ] Independent audit and controlled real wallet-disconnect retest (blocked: auditor and an authorized disposable wallet); no publication or member wallet changes during preparation.
+
 ## Fee addresses from Team issues (Bobby, Dec 4)
 - [x] Paying-member names open the existing private member-address popup with current trading-pocket addresses and copy controls; Accounts reuses the same popup. No send or settlement changes.
 - [x] Desktop/phone popup copy and ZCU search verified with example data; 28 existing tests pass, preview build OK. Real admin page correctly requires authenticator unlock; auditor handoff prepared.
