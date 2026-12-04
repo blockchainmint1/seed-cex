@@ -11,6 +11,8 @@ import { SellerBadge } from "@/components/p2p/SellerBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { p2pErrorDetails } from "@/lib/p2p-errors";
+import { P2pErrorAlert } from "@/components/p2p/P2pErrorAlert";
 
 export const Route = createFileRoute("/_authenticated/p2p/trade/$id")({
   staticData: { sitemap: false },
@@ -44,7 +46,10 @@ function TradeRoom() {
   const resolve = useServerFn(resolveDispute);
   const q = useQuery({ queryKey: ["p2p-trade", id], queryFn: () => fetch({ data: { id } }), refetchInterval: 8000 });
   const refresh = () => qc.invalidateQueries({ queryKey: ["p2p-trade", id] });
-  const err = (e: unknown) => toast.error((e as Error).message);
+  const err = (e: unknown) => {
+    const details = p2pErrorDetails(e, "trade");
+    toast.error(details.title, { description: details.description });
+  };
   const action = useMutation({
     mutationFn: (v: { action: "paid" | "cancel" | "release" | "dispute"; reason?: string }) => act({ data: { id, ...v } }),
     onSuccess: (r, v) => {
@@ -77,7 +82,7 @@ function TradeRoom() {
   const rule = useMutation({ mutationFn: (outcome: "release" | "refund") => resolve({ data: { id, outcome } }), onSuccess: refresh, onError: err });
   const t = q.data;
   const left = useCountdown(t?.expiresAt ?? new Date().toISOString());
-  if (!t) return <div className="mx-auto max-w-7xl px-5 py-10 text-muted-foreground">{q.error ? (q.error as Error).message : q.isLoading ? "Loading…" : "This trade couldn’t be found. It may have been removed, or the link is incomplete."}</div>;
+  if (!t) return <div className="mx-auto max-w-7xl px-5 py-10 text-muted-foreground">{q.error ? <div className="max-w-lg"><P2pErrorAlert error={p2pErrorDetails(q.error, "trade")} /></div> : q.isLoading ? "Loading…" : "This trade couldn’t be found. It may have been removed, or the link is incomplete."}</div>;
 
   const buyer = t.role === "buyer";
   const seller = t.role === "seller";

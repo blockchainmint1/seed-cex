@@ -1,7 +1,9 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { AwayToggle, liveTrades, TradeList, useMyP2p } from "@/components/p2p/desk";
-import { Card, Note, TabTitle } from "@/components/account/ui";
+import { Card, TabTitle } from "@/components/account/ui";
 import { Button } from "@/components/ui/button";
+import { p2pErrorDetails } from "@/lib/p2p-errors";
+import { P2pErrorAlert } from "@/components/p2p/P2pErrorAlert";
 
 export const Route = createFileRoute("/_authenticated/account/p2p")({
   staticData: { sitemap: false },
@@ -49,7 +51,7 @@ function P2pLayout() {
           </Link>
         ))}
       </nav>
-      {q.error ? <Note tone="error">Could not load your P2P desk: {(q.error as Error).message}</Note> : null}
+      {q.error ? <P2pErrorAlert error={p2pErrorDetails(q.error, "desk")} /> : null}
       {q.isPending ? <p className="text-sm text-muted-foreground">Loading…</p> : <Outlet />}
     </div>
   );

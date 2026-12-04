@@ -10,6 +10,8 @@ import { useSession } from "@/hooks/use-session";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { p2pErrorDetails } from "@/lib/p2p-errors";
+import { P2pErrorAlert } from "@/components/p2p/P2pErrorAlert";
 
 const title = "P2P Marketplace — Buy crypto from real people | Seeds";
 const description =
@@ -220,15 +222,12 @@ function BuyDialog({ offer, onClose }: { offer: Offer; onClose: () => void }) {
               </p>
             ) : null}
             {m.error ? (
-              <p role="alert" className="rounded-sm border border-destructive/60 bg-destructive/10 p-3 text-xs text-foreground">
-                {(m.error as Error).message}
+              <div className="space-y-2">
+                <P2pErrorAlert error={p2pErrorDetails(m.error, "trade")} />
                 {/wallet/i.test((m.error as Error).message) ? (
-                  <>
-                    {" "}
-                    <Link to="/account/security" className="font-semibold text-primary underline">Link it now</Link>
-                  </>
+                  <Link to="/account/security" className="inline-block text-xs font-semibold text-primary underline">Link your wallet in Security settings</Link>
                 ) : null}
-              </p>
+              </div>
             ) : null}
             <Button className="w-full" disabled={m.isPending || n < offer.minFiat || n > offer.maxFiat} onClick={() => m.mutate()}>
               {m.isPending ? "Verifying funds…" : "Open trade"}

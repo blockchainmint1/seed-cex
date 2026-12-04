@@ -13,6 +13,14 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { COUNTRIES, timeZones } from "@/lib/countries";
 import { fmtAgo } from "@/lib/format";
+import { p2pErrorDetails, type P2pErrorAction, type P2pErrorDetails } from "@/lib/p2p-errors";
+import { P2pErrorAlert } from "@/components/p2p/P2pErrorAlert";
+
+function toastP2pError(error: unknown, action: P2pErrorAction): P2pErrorDetails {
+  const details = p2pErrorDetails(error, action);
+  toast.error(details.title, { description: details.description });
+  return details;
+}
 
 /**
  * P2P desk pieces shown inside Account → P2P (trader profile, listings, trades).
@@ -212,7 +220,7 @@ export function ProfileForm({ data }: { data: Data }) {
     mutationFn: () =>
       save({ data: { handle: f.handle, bio: f.bio, country: f.country, hoursFrom: f.hoursFrom === "" ? null : Number(f.hoursFrom), hoursTo: f.hoursTo === "" ? null : Number(f.hoursTo), tz: f.tz, languages: f.languages.split(",").map((s) => s.trim()).filter(Boolean), quickReplies: f.quick.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 10) } }),
     onSuccess: () => { toast.success("Profile saved"); qc.invalidateQueries({ queryKey: P2P_ME_QUERY }); },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toastP2pError(e, "profile"),
   });
   const s = data.stats;
   return (
@@ -288,7 +296,9 @@ function OfferForm({ offer, onDone }: { offer: OfferRow | null; onDone: () => vo
   });
   const toggle = (m: string) =>
     setF({ ...f, methods: f.methods.includes(m) ? f.methods.filter((x) => x !== m) : [...f.methods, m] });
+  const [formError, setFormError] = useState<P2pErrorDetails | null>(null);
   const mut = useMutation({
+    onMutate: () => setFormError(null),
     mutationFn: () =>
       save({
         data: {
@@ -322,7 +332,7 @@ function OfferForm({ offer, onDone }: { offer: OfferRow | null; onDone: () => vo
       qc.invalidateQueries({ queryKey: P2P_ME_QUERY });
       onDone();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => setFormError(p2pErrorDetails(e, "listing")),
   });
   const lbl = "font-mono text-[11px] text-muted-foreground uppercase";
   return (
@@ -386,7 +396,17 @@ function OfferForm({ offer, onDone }: { offer: OfferRow | null; onDone: () => vo
           ) : null}
           {f.side === "sell" ? <>
           <label className="block"><span className={lbl}>Payment instructions (only shown to your buyer)</span>
-            <Textarea rows={6} placeholder={"Zelle: you@email.com (Jane D.)\nPut the trade code in the memo. No crypto words in the memo."} value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} />
+            <Textarea
+              rows={6}
+              placeholder={"Zelle: you@email.com (Jane D.)\nPut the trade code in the memo. No crypto words in the memo."}
+              value={f.instructions}
+              aria-invalid={formError?.field === "instructions"}
+              aria-describedby={formError?.field === "instructions" ? "listing-form-error" : undefined}
+              onChange={(e) => {
+                setF({ ...f, instructions: e.target.value });
+                if (formError?.field === "instructions") setFormError(null);
+              }}
+            />
           </label>
           <label className="block"><span className={lbl}>Auto-reply (sent the moment a trade opens)</span>
             <Textarea rows={2} placeholder="Hi! I'm online — send payment and upload the receipt, I'll release fast." value={f.autoReply} onChange={(e) => setF({ ...f, autoReply: e.target.value })} />
@@ -401,6 +421,7 @@ function OfferForm({ offer, onDone }: { offer: OfferRow | null; onDone: () => vo
           <label className="block"><span className={lbl}>Public terms</span>
             <Textarea rows={3} placeholder="First-time buyers max $200. Same-name accounts only." value={f.terms} onChange={(e) => setF({ ...f, terms: e.target.value })} />
           </label>
+          {formError ? <P2pErrorAlert id="listing-form-error" error={formError} /> : null}
           <Button onClick={() => mut.mutate()} disabled={mut.isPending}>{mut.isPending ? "Verifying funds…" : "Save listing"}</Button>
         </div>
       </div>
@@ -414,7 +435,7 @@ export function AwayToggle({ away }: { away: boolean }) {
   const m = useMutation({
     mutationFn: () => set({ data: { away: !away } }),
     onSuccess: () => { toast.success(away ? "You're online — ads are live" : "Away — your ads are hidden"); qc.invalidateQueries({ queryKey: P2P_ME_QUERY }); },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toastP2pError(e, "availability"),
   });
   return (
     <Button variant={away ? "outline" : "default"} disabled={m.isPending} onClick={() => m.mutate()}>

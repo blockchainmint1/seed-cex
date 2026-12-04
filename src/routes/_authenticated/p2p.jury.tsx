@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { listDisputes, resolveDispute, voteDispute } from "@/lib/p2p.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { p2pErrorDetails } from "@/lib/p2p-errors";
 
 export const Route = createFileRoute("/_authenticated/p2p/jury")({
   staticData: { sitemap: false },
@@ -30,7 +31,10 @@ function Jury() {
   const q = useQuery({ queryKey: ["p2p-jury"], queryFn: () => fetch(), refetchInterval: 30_000 });
   const [notes, setNotes] = useState<Record<string, string>>({});
   const done = () => qc.invalidateQueries({ queryKey: ["p2p-jury"] });
-  const err = (e: unknown) => toast.error((e as Error).message);
+  const err = (e: unknown) => {
+    const details = p2pErrorDetails(e, "trade");
+    toast.error(details.title, { description: details.description });
+  };
   const v = useMutation({ mutationFn: (x: { id: string; vote: "release" | "refund" }) => vote({ data: { ...x, note: notes[x.id] ?? "" } }), onSuccess: done, onError: err });
   const r = useMutation({ mutationFn: (x: { id: string; outcome: "release" | "refund" }) => resolve({ data: x }), onSuccess: done, onError: err });
   const d = q.data;

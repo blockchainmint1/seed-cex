@@ -1,3 +1,8 @@
+## Friendly P2P errors (Bobby, Dec 4)
+- [x] Replace raw validation JSON with clear, styled P2P messages and an inline listing-form alert that preserves entries.
+- [x] Cover the reported missing-payment-instructions case, shared P2P pop-ups, tests and signed-in desktop/phone verification; no matching QA report found. Auditor handoff prepared.
+- [ ] Independent audit before publication (blocked: third-party auditor).
+
 ## Market-order price protection Off (Bobby, Dec 3)
 - [x] Add Off to the Trade market-order ticket with 2% default, explicit warning and server-supported finite book-derived approval terms; preserve funding, fees and one-tap rules. Help guide updated; swaps unchanged.
 - [x] Verify buy/sell, quote-budget conversion, approval caps and signed-in desktop/phone confirmation controls; no real order placed or coins moved. Auditor handoff prepared.
