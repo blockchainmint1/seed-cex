@@ -7256,6 +7256,7 @@ export type Database = {
         }
         Returns: string
       }
+      settled_volume_24h: { Args: Record<PropertyKey, never>; Returns: number }
       shared_cache_claim: {
         Args: { _fresh_ms: number; _key: string; _lease_ms: number }
         Returns: boolean

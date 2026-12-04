@@ -1142,6 +1142,13 @@
       "when": 1796351699559,
       "tag": "0162_p2p_offer_removed_at",
       "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1796352306952,
+      "tag": "0163_settled_volume_24h_fn",
+      "breakpoints": true
     }
   ]
 }
