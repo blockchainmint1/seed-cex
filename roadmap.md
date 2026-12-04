@@ -1,3 +1,8 @@
+## Optional sticky Markets table header (Bobby, Dec 4)
+- [x] Add unchecked Sticky header control at the far right of the desktop markets table headings; enabled table scrolls inside a 65vh region with pinned headings, off restores ordinary page scrolling. Phones get the same control above the table.
+- [x] Desktop and phone browser checks: headings stayed pinned while the table scrolled 500px, off restored static headings, no horizontal overflow. Preview build OK; no coins, approvals or member records changed.
+- [ ] Independent audit before publication.
+
 ## Sortable Balances headings (Bobby, Dec 4)
 - [x] Add reversible Coin, Balance, In trades, Available and Value sorting with direction arrows; preserve sticky header, filters and row actions; sort all filtered rows before pagination.
 - [x] 17 focused tests pass; real linked-member headings checked in both directions, mixed alphabetical order, sticky header and phone layout verified; preview build OK. Auditor handoff prepared; no coins, approvals or member records changed.

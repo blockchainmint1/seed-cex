@@ -14,6 +14,7 @@ import { MarketsSponsoredRow } from "@/components/ads/AdSpots";
 import { liveAdsQuery } from "@/components/ads/live-ads";
 import { adsForSpot } from "@/lib/ads/ad-rules";
 import { CoinSearch } from "@/components/markets/research/CoinSearch";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const title = "Crypto Markets in TSD — TXC, ISK, ZCU, BTC, ETH & more | Seeds";
 const description =
@@ -73,6 +74,7 @@ function MarketsPage() {
   const q = useQuery({ ...thorMarketsQuery, initialData: markets ?? undefined });
   const h = useQuery({ ...homeCoinMarketsQuery, initialData: home ?? undefined });
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
+  const [stickyHeader, setStickyHeader] = useState(false);
   const thorRows = q.data ?? [];
   // Home coins (Seeds' own order books) come first in the unsorted order; the table opens sorted by 24h volume.
   const allRows = useMemo(() => [...(h.data ?? []), ...thorRows.map(fromThor)], [h.data, thorRows]);
@@ -110,11 +112,15 @@ function MarketsPage() {
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <CoinSearch value={find} onChange={setFind} />
         <Link to="/research" className="font-mono text-[11px] tracking-wider text-primary uppercase hover:underline">Research any coin →</Link>
+        <label className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-muted-foreground sm:hidden">
+          <Checkbox checked={stickyHeader} onCheckedChange={(checked) => setStickyHeader(checked === true)} />
+          Sticky header
+        </label>
       </div>
 
-      <div className="mt-4 overflow-x-auto rounded-sm border border-border">
+      <div className={`mt-4 overflow-x-auto rounded-sm border border-border ${stickyHeader ? "max-h-[65vh] overflow-y-auto overscroll-contain" : ""}`}>
         <table className="w-full text-left">
-          <thead className="bg-surface font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
+          <thead className={`bg-surface font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase ${stickyHeader ? "sticky top-0 z-10" : ""}`}>
             <tr>
               <SortTh label="Market" k="market" sort={sort} onSort={setSort} align="left" />
               <SortTh label="Price (TSD)" k="price" sort={sort} onSort={setSort} />
@@ -123,7 +129,12 @@ function MarketsPage() {
               <SortTh label="24h volume" k="volume" sort={sort} onSort={setSort} className="hidden sm:table-cell" />
               <SortTh label="Liquidity" k="liquidity" sort={sort} onSort={setSort} className="hidden lg:table-cell" />
               <th className="hidden px-4 py-3 lg:table-cell">Last 24h</th>
-              <th className="hidden px-4 py-3 sm:table-cell"></th>
+              <th className="hidden px-4 py-3 sm:table-cell">
+                <label className="flex shrink-0 items-center justify-end gap-2 whitespace-nowrap font-sans text-xs font-normal normal-case tracking-normal">
+                  <Checkbox checked={stickyHeader} onCheckedChange={(checked) => setStickyHeader(checked === true)} />
+                  Sticky header
+                </label>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
