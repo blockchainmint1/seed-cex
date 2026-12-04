@@ -615,6 +615,24 @@ export const openTrade = createServerFn({ method: "POST" })
         throw new Error(r.live ? `This seller's pocket covers up to $${r.max.toFixed(2)} right now. Try a smaller amount.` : "This seller doesn't have enough funds in their trading pocket right now. Try another seller.");
       }
 
+      // A buyer must never pay for a sale the seller can't afford to send. Keep the
+      // usual UTXO fee reserve, and run the same live EVM gas check as order fills.
+      const leg = P2P_ASSETS[asset].leg;
+      const [{ getLeg }, { feeReserveFor, orderCoverProblem }] = await Promise.all([
+        import("@/lib/chains"),
+        import("@/lib/order-readiness"),
+      ]);
+      const reserveProblem = orderCoverProblem({ symbol: asset, balance: bal, committed: locked, need: crypto, feeReserve: feeReserveFor(leg) });
+      if (reserveProblem) throw new Error(reserveProblem);
+      if (getLeg(leg).kind === "evm") {
+        const { pocketSender, pocketLegBalance, pocketFeeProblem } = await import("@/lib/pocket-send/pocket.server");
+        const sender = await pocketSender(sellerId, leg);
+        if (!sender.ok) throw new Error(sender.reason);
+        const fullBalance = await pocketLegBalance(sender.address, leg, locked + crypto);
+        const feeProblem = await pocketFeeProblem(leg, sender.address, sender.address, locked + crypto, fullBalance);
+        if (feeProblem) throw new Error(feeProblem);
+      }
+
       const { data: row, error } = await db
         .from("p2p_trades")
         .insert({

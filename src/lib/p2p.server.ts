@@ -318,6 +318,12 @@ export function rankOf(stats: SellerStats, verifiedUsd: number) {
 /** Live USD reference price for a P2P asset. TSD is the platform dollar (1:1). */
 export async function marketPrice(asset: P2pAsset): Promise<number | null> {
   if (asset === "TSD") return 1;
+  // CoinMarketCap doesn't quote ISK or ZCU. Use the same last-print / best-book
+  // reference as their Seeds TSD markets; a missing book stays unavailable.
+  if (asset === "ISK" || asset === "ZCU") {
+    const { pairReference } = await import("./autosettle.server");
+    return (await pairReference(`${asset}_TSD`)).reference?.price ?? null;
+  }
   const { fetchQuotes, TRACKED } = await import("./cmc.server");
   const q = await fetchQuotes(TRACKED);
   const p = q.quotes.find((x) => x.symbol === asset)?.price ?? null;

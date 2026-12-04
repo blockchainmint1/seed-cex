@@ -1,3 +1,8 @@
+## ISK and ZCU P2P sales (Stephanie via Bobby, Dec 4)
+- [x] Add ISK and ZCU to P2P listing and marketplace coin choices, with native-pocket settlement and Seeds' own TSD-market reference prices.
+- [x] Reuse the UTXO fee reserve and live EVM gas preflight before a P2P trade opens; focused tests and signed-in desktop form/public filters verified (live ISK and ZCU prices shown). No listing saved, funded sale or coin movement.
+- [ ] Independent audit before publication (blocked: third-party auditor).
+
 ## On-demand wallet balance scan and homepage total (Bobby, Dec 4)
 - [x] Let the team force a full balance scan from Admin → Settings: every linked wallet with no reading today, batches of 25 under the existing lease, then publish the homepage figure immediately instead of waiting for the daily window after 00:30 UTC.
 - [x] Verify the figure reaches the homepage tile (it now reads $36,900 from the 22 wallets read so far), the scan listing and publish rules, and 8 snapshot tests pass; the button itself was not pressed because the admin console needs the owner's authenticator code.
