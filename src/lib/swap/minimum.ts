@@ -21,10 +21,10 @@ export function routeUsesEthereum(route: RouteOption): boolean {
 export function ethereumMinimumProblem(usesEthereum: boolean, inputUsd: number | null | undefined): string | null {
   if (!usesEthereum) return null;
   if (inputUsd == null || !Number.isFinite(inputUsd) || inputUsd <= 0) {
-    return "Couldn't verify this swap's dollar value. Ethereum swaps require at least $10. Get a fresh quote and try again.";
+    return "Couldn't check this swap's dollar size (Ethereum swaps must send at least $10 worth — not about your ETH balance). Get a fresh quote and try again.";
   }
   return inputUsd < ETHEREUM_SWAP_MIN_USD
-    ? "Ethereum swaps require at least $10 worth of the coin you send. Increase the amount and get a new quote."
+    ? "Ethereum swaps must send at least $10 worth of coins (this is the swap size, not your ETH balance). Increase the amount and get a new quote."
     : null;
 }
 

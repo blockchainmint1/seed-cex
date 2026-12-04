@@ -214,6 +214,7 @@ async function requestDexSwapUnlocked(userId: string, tester: boolean, input: De
   // Dollar size for limits.
   let amountUsd: number | null = null;
   if (tsdSide === "buy") amountUsd = amountIn;
+  else if (input.tokenIn.toLowerCase() === BRIDGE_USDC_ETH.toLowerCase() && net === "ethereum") amountUsd = amountIn;
   else {
     const { tokenMarket } = await import("./market.server");
     const m = await tokenMarket(net, input.tokenIn, { fresh: net === "ethereum" }).catch(() => null);
