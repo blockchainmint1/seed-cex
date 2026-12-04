@@ -67,11 +67,11 @@ describe("Across quote preparation", () => {
     const low = fixture(); low.destination.minAmount = "0";
     expect(() => check(low)).toThrow();
   });
-  test("the $10 Ethereum input-value minimum is enforced server-side on the preview", async () => {
-    const q = fixture(); q.origin.amountUsd = "9.99";
-    await expect(previewAcross(pair, "150", async (path) => path.startsWith("/v1/capabilities") ? caps() : q)).rejects.toThrow("at least $10");
-    q.origin.amountUsd = "10";
-    expect((await previewAcross(pair, "150", async (path) => path.startsWith("/v1/capabilities") ? caps() : q)).inputUsd).toBe(10);
+  test("the $3 Ethereum input-value minimum is enforced server-side on the preview", async () => {
+    const q = fixture(); q.origin.amountUsd = "2.99";
+    await expect(previewAcross(pair, "150", async (path) => path.startsWith("/v1/capabilities") ? caps() : q)).rejects.toThrow("at least $3");
+    q.origin.amountUsd = "3";
+    expect((await previewAcross(pair, "150", async (path) => path.startsWith("/v1/capabilities") ? caps() : q)).inputUsd).toBe(3);
   });
   test("no token actions run: discovery precedes quote and only two read-only calls exist", async () => {
     const paths: string[] = [];
