@@ -1,3 +1,9 @@
+## Remaining real bugs (Bobby, Dec 4)
+- [x] Reviewed #26, #34, #44, #54, #56, #59, #60, #62 and #64; feature requests untouched. Fixed #56 popup lifecycle; 91 focused tests pass and browser close/retry + callback reproduction verified.
+- [x] Saved one tester-visible reply on all nine reports and checked read-back: #26/#34/#56/#62 ready for retest, #60 verified from tester confirmation; #44/#54/#59/#64 remain investigating with specific member follow-up. No coins moved or sign-in protections changed.
+- [x] Prepared the auditor handoff; real HME reauthentication and the reported DuckDuckGo failure remain unverified. No publication.
+- [ ] Independent audit and #56 tester's real HME/PIN-setup retest (blocked: auditor and tester); #44 re-link, #54 completed 2FA setup, #59 correct authenticator retry and #64 native ZCU display confirmation await those members. Other open money/AI/fee reports remain in the bug register for the next batch.
+
 ## Friday Zoom passcode (Bobby, Dec 4)
 - [x] Change the existing private class-meeting record to Bobby's new passcode; keep the meeting URL unchanged and no credential in source.
 - [x] Verify database read-back, no passcode in app source, no signed-out join panel, and the signed-in class panel displays the new code. Data-only change; no application code or access rule changed.

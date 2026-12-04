@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, KeyRound, Mail, Send, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { signInAgainWithHme } from "@/lib/hme-popup";
 import { rememberReturnPath } from "@/lib/return-path";
 import { checkMyStepUp, getMyStepUp, startMyStepUp, verifyMyStepUpEmail } from "@/lib/step-up/step-up.functions";
 import type { StepUpPurpose } from "@/lib/step-up/rules";
@@ -23,22 +24,6 @@ const readStoredIntent = (purpose: StepUpPurpose): string | null => {
 const storeIntent = (purpose: StepUpPurpose, token: string | null) => {
   try { if (token) window.sessionStorage.setItem(`${INTENT_STORE}:${purpose}`, token); } catch { /* private mode */ }
 };
-
-/** Open the Honest.Money sign-in window, forcing the password box. Resolves when this tab has the new session. */
-function signInAgainWithHme(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const url = `https://honest.money/sso-login?popup=1&prompt=login&return_to=${encodeURIComponent(`${window.location.origin}/sso`)}`;
-    const w = window.open(url, "hm-sso", "width=440,height=720");
-    if (!w) { reject(new Error("Your browser blocked the sign-in window. Allow pop-ups for Seeds, then try again.")); return; }
-    const onMsg = async (ev: MessageEvent) => {
-      if (ev.origin !== window.location.origin || ev.data?.type !== "seeds-sso-done") return;
-      window.removeEventListener("message", onMsg);
-      await supabase.auth.getSession();
-      resolve();
-    };
-    window.addEventListener("message", onMsg);
-  });
-}
 
 /**
  * "Confirm it's you" (auditor H1). Offers a fresh sign-in first, then — when the member has them — a tap in a
@@ -120,7 +105,17 @@ export function StepUp({ purpose, subject, onChange, returnTo }: {
       <p className="flex items-center gap-2 font-medium"><ShieldCheck className="h-4 w-4 text-primary" /> First, confirm it's you</p>
       <p className="text-xs text-muted-foreground">This keeps someone who got hold of your open Seeds tab from changing where your coins go. Signing in again counts even if you signed in a few minutes ago — it has to happen after this started.</p>
       {o.signIn === "hme" ? (
-        <Button size="sm" disabled={busy} onClick={() => run(async () => { await signInAgainWithHme(); await refresh(); })}>
+        <Button size="sm" disabled={busy} onClick={() => run(async () => {
+          try {
+            await signInAgainWithHme(async () => {
+              const { error } = await supabase.auth.getSession();
+              if (error) throw new Error("Couldn't refresh your sign-in. Try again, or use another check below.");
+            });
+          } finally {
+            // A missed popup message may still have saved the session. The server decides freshness.
+            await refresh();
+          }
+        })}>
           <KeyRound /> Sign in again with Honest.Money
         </Button>
       ) : (
