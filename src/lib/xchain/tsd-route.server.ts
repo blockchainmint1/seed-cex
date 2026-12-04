@@ -531,7 +531,7 @@ async function step(r: Row): Promise<boolean> {
         } catch (e) {
           if (recorded) return go({ error: `Sent, waiting for the network to confirm (${e instanceof Error ? e.message : e}).` });
           const msg = e instanceof Error ? e.message : String(e);
-          if (/TXC|miner fee/i.test(msg)) return go(move("failed", { error: `Your TXC pocket needs a little TXC (about 0.002) to pay the TSD network fee. Nothing was sent.` }));
+          if (/holds no TXC|Insufficient TXC|miner fee/i.test(msg)) return go(move("failed", { error: `Sending TSD costs a small TXC network fee (about 0.002 TXC), and your Seeds trading pocket ${r.txc_address} doesn't have it. TXC elsewhere in your HME Wallet doesn't count: send about 0.01 TXC to that address (Account → Deposit → TXC), then try again. Nothing was sent.` }));
           throw e;
         }
       }

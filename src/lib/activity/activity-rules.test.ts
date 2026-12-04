@@ -34,7 +34,7 @@ describe("activity rows", () => {
     expect(twoTone("awaiting_approval")).toBe("action");
     expect(withdrawTone("approving")).toBe("action");
     expect(routeTone("needs_ok")).toBe("action");
-    expect(tradeTone("disputed")).toBe("action");
+    expect(tradeTone("disputed")).toBe("pending");
   });
 
   test("stopped swaps never read as done", () => {

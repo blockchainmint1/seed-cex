@@ -253,7 +253,7 @@ export const getMyP2p = createServerFn({ method: "GET" })
     // so the trader profile shows at once instead of waiting on the TEXITcoin node.
     const [{ data: profile }, { data: offers }, { data: trades }, { data: wallet }, { data: acct }, { data: blocks }] = await Promise.all([
       db.from("p2p_profiles").select("*").eq("user_id", me).maybeSingle(),
-      db.from("p2p_offers").select("*, p2p_offer_instructions(instructions)").eq("seller_id", me).order("created_at", { ascending: false }),
+      db.from("p2p_offers").select("*, p2p_offer_instructions(instructions)").eq("seller_id", me).is("removed_at", null).order("created_at", { ascending: false }),
       db
         .from("p2p_trades")
         .select("id, seller_id, buyer_id, asset, crypto_amount, fiat_amount, payment_method, status, flagged_reason, created_at")
@@ -481,8 +481,9 @@ export const saveOffer = createServerFn({ method: "POST" })
     };
     let id = data.id;
     if (id) {
-      const { error } = await db.from("p2p_offers").update(row).eq("id", id).eq("seller_id", context.userId);
+      const { data: upd, error } = await db.from("p2p_offers").update(row).eq("id", id).eq("seller_id", context.userId).is("removed_at", null).select("id");
       if (error) throw new Error(error.message);
+      if (!upd?.length) throw new Error("This listing was removed");
     } else {
       const { data: ins, error } = await db.from("p2p_offers").insert(row).select("id").single();
       if (error) throw new Error(error.message);
@@ -495,6 +496,31 @@ export const saveOffer = createServerFn({ method: "POST" })
     const price = data.side === "sell" ? await effectivePrice(row).catch(() => 0) : 0;
     const shown = data.side === "sell" ? offerRange({ side: "sell", minFiat: data.minFiat, maxFiat: data.maxFiat, available: verified ?? 0, price }) : null;
     return { id, verified, shown };
+  });
+
+/** Take a listing down for good (QA: no way to delete). Kept for trade history; refused while a trade on it is still open. */
+export const removeOffer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const { count } = await db
+      .from("p2p_trades")
+      .select("id", { count: "exact", head: true })
+      .eq("offer_id", data.id)
+      .in("status", ["open", "paid", "disputed"]);
+    if ((count ?? 0) > 0) throw new Error("Finish the open trade on this listing before removing it");
+    const now = new Date().toISOString();
+    const { data: upd, error } = await db
+      .from("p2p_offers")
+      .update({ active: false, removed_at: now, updated_at: now })
+      .eq("id", data.id)
+      .eq("seller_id", context.userId)
+      .is("removed_at", null)
+      .select("id");
+    if (error) throw new Error(error.message);
+    if (!upd?.length) throw new Error("Ad is no longer available");
+    return { ok: true };
   });
 
 /* ---------------------------------- trades --------------------------------- */

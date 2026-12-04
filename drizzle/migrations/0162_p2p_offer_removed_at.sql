@@ -1,0 +1,1 @@
+ALTER TABLE public.p2p_offers ADD COLUMN IF NOT EXISTS removed_at timestamptz;

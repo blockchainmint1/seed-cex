@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { getHomeCoinMarkets } from "@/lib/market.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyHmeLink } from "@/lib/hme-link.functions";
 import { getAddressStats } from "@/lib/txc.functions";
@@ -84,12 +85,17 @@ export function usePocketBalances(addresses: Record<string, string> | undefined,
     },
   });
   const prices = useQuery({ queryKey: ["reference-prices"], queryFn: () => priceRead(), staleTime: 60_000, refetchInterval: 120_000 });
+  // ISK/ZCU (no CoinMarketCap price) are valued at Seeds' own order-book last trade (or book mid).
+  const homeRead = useServerFn(getHomeCoinMarkets);
+  const home = useQuery({ queryKey: ["home-coin-markets"], queryFn: () => homeRead(), staleTime: 60_000, refetchInterval: 120_000 });
 
   const d = balances.data;
   const priceOf = (symbol: string): number | null => {
     if (symbol === "TSD") return 1;
     const q = prices.data?.quotes.find((p) => p.symbol === symbol)?.price;
     if (q != null && Number.isFinite(q)) return q;
+    const own = home.data?.find((m) => m.base === symbol)?.price;
+    if (own != null && Number.isFinite(own) && own > 0) return own;
     return symbol === "USDC" || symbol === "USDT" ? 1 : null;
   };
   const balanceOf = (asset: DepositAsset, net: DepositNetwork): number | null => {

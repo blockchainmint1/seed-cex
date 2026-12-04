@@ -219,7 +219,7 @@ export function coverProblem(leg: LegId, b: PocketBalance, amount: number, keepF
   const reserve = keepFee ? (MAX_SEND_FEE as Record<string, number>)[leg] ?? 0 : 0;
   if (reserve > 0 && b.balance + 1e-8 < amount + reserve) return `Your trading pocket holds ${b.balance} ${sym}; sending ${amount} also needs about ${reserve} ${sym} for the network fee`;
   if (isOmniLeg(leg) && (b.feeBalance ?? 0) < OMNI_CARRIER_FEE_TXC) {
-    return `Your trading pocket needs about ${OMNI_CARRIER_FEE_TXC} TXC to pay the network fee for sending ${sym}`;
+    return `Sending ${sym} costs a small TXC network fee, and your Seeds trading pocket has ${Number((b.feeBalance ?? 0).toFixed(8))} TXC. TXC elsewhere in your HME Wallet doesn't count: send about 0.01 TXC to your pocket's TXC address (Account → Deposit → TXC), then try again`;
   }
   if (getLeg(leg).kind === "evm" && b.feeBalance != null && b.feeBalance <= 0) {
     return `Your trading pocket has no ${b.chain ? getChain(b.chain).nativeSymbol : "gas"} for the network fee`;

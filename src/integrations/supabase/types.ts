@@ -3945,6 +3945,7 @@ export type Database = {
           payment_methods: string[]
           price: number
           price_mode: string
+          removed_at: string | null
           seller_id: string
           side: string
           terms: string
@@ -3969,6 +3970,7 @@ export type Database = {
           payment_methods?: string[]
           price: number
           price_mode?: string
+          removed_at?: string | null
           seller_id: string
           side?: string
           terms?: string
@@ -3992,6 +3994,7 @@ export type Database = {
           payment_methods?: string[]
           price?: number
           price_mode?: string
+          removed_at?: string | null
           seller_id?: string
           side?: string
           terms?: string

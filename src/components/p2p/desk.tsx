@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { BadgeCheck } from "lucide-react";
 import { toast } from "sonner";
-import { blockTrader, checkMyP2pPockets, getMyP2p, getP2pMarketPrices, saveOffer, saveP2pProfile, setP2pAway } from "@/lib/p2p.functions";
+import { blockTrader, checkMyP2pPockets, getMyP2p, getP2pMarketPrices, removeOffer, saveOffer, saveP2pProfile, setP2pAway } from "@/lib/p2p.functions";
 import { fmtCoinPrice, P2P_ASSET_IDS, PAYMENT_METHODS, STATUS_LABEL, type P2pAsset } from "@/lib/p2p-config";
 import { ScorePill, mins } from "@/components/p2p/SellerBadge";
 import { Card } from "@/components/account/ui";
@@ -334,6 +334,17 @@ function OfferForm({ offer, onDone }: { offer: OfferRow | null; onDone: () => vo
     },
     onError: (e) => setFormError(p2pErrorDetails(e, "listing")),
   });
+  const remove = useServerFn(removeOffer);
+  const del = useMutation({
+    onMutate: () => setFormError(null),
+    mutationFn: () => remove({ data: { id: offer!.id } }),
+    onSuccess: () => {
+      toast.success("Listing removed");
+      qc.invalidateQueries({ queryKey: P2P_ME_QUERY });
+      onDone();
+    },
+    onError: (e) => setFormError(p2pErrorDetails(e, "listing")),
+  });
   const lbl = "font-mono text-[11px] text-muted-foreground uppercase";
   return (
     <Card title={offer ? "Edit listing" : "New listing"} right={<button onClick={onDone} className="font-mono text-xs text-muted-foreground">Close</button>}>
@@ -422,7 +433,15 @@ function OfferForm({ offer, onDone }: { offer: OfferRow | null; onDone: () => vo
             <Textarea rows={3} placeholder="First-time buyers max $200. Same-name accounts only." value={f.terms} onChange={(e) => setF({ ...f, terms: e.target.value })} />
           </label>
           {formError ? <P2pErrorAlert id="listing-form-error" error={formError} /> : null}
-          <Button onClick={() => mut.mutate()} disabled={mut.isPending}>{mut.isPending ? "Verifying funds…" : "Save listing"}</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => mut.mutate()} disabled={mut.isPending || del.isPending}>{mut.isPending ? "Verifying funds…" : "Save listing"}</Button>
+            {offer ? (
+              <Button variant="outline" className="text-destructive" disabled={mut.isPending || del.isPending}
+                onClick={() => { if (window.confirm("Remove this listing for good? Buyers won't see it again. Past trades stay in your history.")) del.mutate(); }}>
+                {del.isPending ? "Removing…" : "Remove listing"}
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
     </Card>

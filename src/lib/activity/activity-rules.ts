@@ -54,12 +54,12 @@ export const isOpenOrder = (o: { status: string }) => o.status === "open" || o.s
 /* ---------------------------------- trades ---------------------------------- */
 
 export const TRADE_LABEL: Record<string, string> = {
-  matched: "Settling", both_funded: "Confirming", settled: "Settled", disputed: "On hold · team review", timed_out: "Cancelled", cancelled: "Cancelled",
+  matched: "Settling", both_funded: "Confirming", settled: "Settled", disputed: "On hold · Seeds team checking (nothing for you to do)", timed_out: "Cancelled", cancelled: "Cancelled",
 };
 export function tradeTone(status: string): Tone {
   if (status === "settled") return "done";
-  if (status === "matched" || status === "both_funded") return "pending";
-  if (status === "disputed") return "action";
+  // A held trade waits on the Seeds team, never on the member (QA: "needs action" with nothing to approve).
+  if (status === "matched" || status === "both_funded" || status === "disputed") return "pending";
   return "stopped";
 }
 

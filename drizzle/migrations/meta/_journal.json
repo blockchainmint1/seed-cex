@@ -1135,6 +1135,13 @@
       "when": 1796337975005,
       "tag": "0161_private_admin_issue_notes_ai1",
       "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1796351699559,
+      "tag": "0162_p2p_offer_removed_at",
+      "breakpoints": true
     }
   ]
 }
