@@ -106,6 +106,7 @@ import { Route as AuthenticatedAdminListingsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminMarketingRouteImport } from './routes/_authenticated/admin.marketing'
 import { Route as AuthenticatedAdminMarketsRouteImport } from './routes/_authenticated/admin.markets'
 import { Route as AuthenticatedAdminPlanRouteImport } from './routes/_authenticated/admin.plan'
+import { Route as AuthenticatedAdminResolvedIssuesRouteImport } from './routes/_authenticated/admin.resolved-issues'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin.settings'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as AuthenticatedAdminVideosRouteImport } from './routes/_authenticated/admin.videos'
@@ -685,6 +686,12 @@ const AuthenticatedAdminPlanRoute = AuthenticatedAdminPlanRouteImport.update({
   path: '/plan',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const AuthenticatedAdminResolvedIssuesRoute =
+  AuthenticatedAdminResolvedIssuesRouteImport.update({
+    id: '/resolved-issues',
+    path: '/resolved-issues',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminSettingsRoute =
   AuthenticatedAdminSettingsRouteImport.update({
     id: '/settings',
@@ -1191,6 +1198,7 @@ export interface FileRoutesByFullPath {
   '/admin/marketing': typeof AuthenticatedAdminMarketingRouteWithChildren
   '/admin/markets': typeof AuthenticatedAdminMarketsRoute
   '/admin/plan': typeof AuthenticatedAdminPlanRoute
+  '/admin/resolved-issues': typeof AuthenticatedAdminResolvedIssuesRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/videos': typeof AuthenticatedAdminVideosRoute
@@ -1359,6 +1367,7 @@ export interface FileRoutesByTo {
   '/admin/listings': typeof AuthenticatedAdminListingsRoute
   '/admin/markets': typeof AuthenticatedAdminMarketsRoute
   '/admin/plan': typeof AuthenticatedAdminPlanRoute
+  '/admin/resolved-issues': typeof AuthenticatedAdminResolvedIssuesRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/videos': typeof AuthenticatedAdminVideosRoute
@@ -1534,6 +1543,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/marketing': typeof AuthenticatedAdminMarketingRouteWithChildren
   '/_authenticated/admin/markets': typeof AuthenticatedAdminMarketsRoute
   '/_authenticated/admin/plan': typeof AuthenticatedAdminPlanRoute
+  '/_authenticated/admin/resolved-issues': typeof AuthenticatedAdminResolvedIssuesRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/admin/videos': typeof AuthenticatedAdminVideosRoute
@@ -1709,6 +1719,7 @@ export interface FileRouteTypes {
     | '/admin/marketing'
     | '/admin/markets'
     | '/admin/plan'
+    | '/admin/resolved-issues'
     | '/admin/settings'
     | '/admin/users'
     | '/admin/videos'
@@ -1877,6 +1888,7 @@ export interface FileRouteTypes {
     | '/admin/listings'
     | '/admin/markets'
     | '/admin/plan'
+    | '/admin/resolved-issues'
     | '/admin/settings'
     | '/admin/users'
     | '/admin/videos'
@@ -2051,6 +2063,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/marketing'
     | '/_authenticated/admin/markets'
     | '/_authenticated/admin/plan'
+    | '/_authenticated/admin/resolved-issues'
     | '/_authenticated/admin/settings'
     | '/_authenticated/admin/users'
     | '/_authenticated/admin/videos'
@@ -2930,6 +2943,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPlanRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/resolved-issues': {
+      id: '/_authenticated/admin/resolved-issues'
+      path: '/resolved-issues'
+      fullPath: '/admin/resolved-issues'
+      preLoaderRoute: typeof AuthenticatedAdminResolvedIssuesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/settings': {
       id: '/_authenticated/admin/settings'
       path: '/settings'
@@ -3563,6 +3583,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminMarketingRoute: typeof AuthenticatedAdminMarketingRouteWithChildren
   AuthenticatedAdminMarketsRoute: typeof AuthenticatedAdminMarketsRoute
   AuthenticatedAdminPlanRoute: typeof AuthenticatedAdminPlanRoute
+  AuthenticatedAdminResolvedIssuesRoute: typeof AuthenticatedAdminResolvedIssuesRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminVideosRoute: typeof AuthenticatedAdminVideosRoute
@@ -3589,6 +3610,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
     AuthenticatedAdminMarketingRouteWithChildren,
   AuthenticatedAdminMarketsRoute: AuthenticatedAdminMarketsRoute,
   AuthenticatedAdminPlanRoute: AuthenticatedAdminPlanRoute,
+  AuthenticatedAdminResolvedIssuesRoute: AuthenticatedAdminResolvedIssuesRoute,
   AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAdminVideosRoute: AuthenticatedAdminVideosRoute,

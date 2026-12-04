@@ -2,9 +2,10 @@ import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-r
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, ArrowLeft, Bug, CandlestickChart, Coins, ExternalLink, Rocket, LayoutDashboard, LockKeyhole, Map as MapIcon, Megaphone, Settings, Share2, ShieldCheck, Sparkles, UserCog, Users } from "lucide-react";
+import { ArrowLeft, Bug, CandlestickChart, Coins, ExternalLink, Rocket, LayoutDashboard, LockKeyhole, Map as MapIcon, Megaphone, Settings, Share2, ShieldCheck, Sparkles, UserCog, Users } from "lucide-react";
 import { getAdminGate } from "@/lib/admin.functions";
 import { MOON_ADMIN_PATHS } from "@/components/admin/MoonTabs";
+import { TRADE_ADMIN_PATHS, TradeTabs } from "@/components/admin/TradeTabs";
 import { getMyProfile } from "@/lib/profile.functions";
 import { useSession } from "@/hooks/use-session";
 import { Button } from "@/components/ui/button";
@@ -35,9 +36,7 @@ const NAV = [
   { to: "/admin/ignite", label: "To the Moon", icon: Rocket, also: MOON_ADMIN_PATHS },
   { to: "/admin/accounts", label: "Accounts", icon: Users },
   { to: "/admin/affiliates", label: "Affiliates", icon: Share2 },
-  { to: "/admin/markets", label: "Orders & trades", icon: CandlestickChart },
-  { to: "/admin/issues", label: "Team issues", icon: AlertTriangle },
-  { to: "/admin/lessons", label: "Lessons", icon: Bug },
+  { to: "/admin/markets", label: "Trading", icon: CandlestickChart, also: TRADE_ADMIN_PATHS },
   { to: "/admin/ai", label: "Seeds AI", icon: Sparkles },
   { to: "/admin/listings", label: "Listings", icon: Coins },
   { to: "/admin/bugs", label: "Bugs", icon: Bug },
@@ -110,7 +109,7 @@ function AdminLayout() {
                   to={n.to}
                   activeOptions={{ exact: "exact" in n && n.exact }}
                   className={`flex items-center gap-2.5 whitespace-nowrap rounded-sm px-3 py-2 text-sm transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:font-semibold data-[status=active]:text-primary ${
-                    // One entry covers several sibling pages (To the Moon's three tabs).
+                    // One section entry covers its sibling tab pages.
                     "also" in n && (n.also as readonly string[]).includes(pathname.replace(/\/$/, "")) ? "bg-primary/10 font-semibold text-primary" : "text-muted-foreground"
                   }`}
                 >
@@ -133,6 +132,7 @@ function AdminLayout() {
           </div>
         </nav>
         <div className="min-w-0">
+          {(TRADE_ADMIN_PATHS as readonly string[]).includes(pathname.replace(/\/$/, "")) ? <TradeTabs /> : null}
           <Outlet />
         </div>
       </div>

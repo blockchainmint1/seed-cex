@@ -1,3 +1,9 @@
+## Unified admin Trading section (Bobby, Dec 4)
+- [x] Group Orders & trades, Team issues and Lessons under Trading with shared subnav; preserve existing page addresses.
+- [x] Add read-only Resolved issues from the existing 90-day lessons records, separating completed, called-off and refunded trades; no settlement or permission changes.
+- [x] Four outcome tests pass; preview build OK; actual tabs/filter/search controls verified with isolated examples on desktop and phone; auditor handoff prepared.
+- [ ] Independent audit and real unlocked-admin resolved-record read-back (blocked: auditor and admin authenticator unlock); no publication.
+
 ## Approved TI3 simultaneous trade recovery fix (Bobby, Dec 4)
 - [x] Guard Staff Ask to finish and Call off by one durable per-trade token; atomically fence cleanup/transitions; prevent fresh fallback replacing live approvals; atomically check member finish callbacks against staff cleanup. Approved terms and notices unchanged.
 - [x] 74 focused tests and full suite (2,115 pass, six pre-existing skips) pass; rollback-only database guard/callback assertions and server-only grants verified; preview build OK. Auditor handoff and ready-for-retest instructions prepared; no real member records or coins changed.

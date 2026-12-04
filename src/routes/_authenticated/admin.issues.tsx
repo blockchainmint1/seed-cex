@@ -5,7 +5,6 @@ import { useState } from "react";
 import { AlertTriangle, RefreshCw, Search, Send, Mail, MessageCircle } from "lucide-react";
 import { getAdminIssues, addAdminIssueNote, checkAdminIssuePayments, askToFinishIssue, callOffIssue, setIssueCause } from "@/lib/admin-issues.functions";
 import { CAUSES, type CauseId } from "@/lib/trade-issues/diagnose";
-import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { MemberContactComposer } from "@/components/admin/MemberContactComposer";
 import { MemberAddressesDialog } from "@/components/admin/MemberAddressesDialog";
@@ -31,7 +30,7 @@ function IssuesPage() {
   return <section className="min-w-0 space-y-6">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="font-display text-2xl font-bold">Team issues</h2><p className="mt-1 text-sm text-muted-foreground">{q.data ? `${q.data.total} trades need attention` : "Checking held trades…"}</p></div>
-      <div className="flex gap-2"><Button variant="outline" asChild><Link to="/admin/lessons">Lessons</Link></Button><Button variant="outline" disabled={q.isFetching} onClick={() => void q.refetch()}><RefreshCw className="h-4 w-4" />Refresh</Button></div>
+      <Button variant="outline" disabled={q.isFetching} onClick={() => void q.refetch()}><RefreshCw className="h-4 w-4" />Refresh</Button>
     </header>
     <label className="flex items-center gap-2 border-b border-border pb-3"><Search className="h-4 w-4 text-muted-foreground" /><input aria-label="Search issues" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Trade ID, member or market" className="min-w-0 flex-1 bg-transparent text-sm outline-none" /></label>
     {q.error ? <p role="alert" className="text-sm text-destructive">{q.error.message}</p> : null}
@@ -81,7 +80,8 @@ function CaseFileBox({ issue: r }: { issue: Issue }) {
   const setCause = useServerFn(setIssueCause);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
-  const f = r.caseFile!;
+  const f = r.caseFile;
+  if (!f) return null;
   const current = (r.confirmedCause ?? f.cause) as CauseId;
   const run = async (fn: () => Promise<{ ok: boolean; message: string }>) => {
     setBusy(true); setResult(null);
