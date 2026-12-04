@@ -1,3 +1,11 @@
+## Fee addresses from Team issues (Bobby, Dec 4)
+- [x] Paying-member names open the existing private member-address popup with current trading-pocket addresses and copy controls; Accounts reuses the same popup. No send or settlement changes.
+- [x] Desktop/phone popup copy and ZCU search verified with example data; 28 existing tests pass, preview build OK. Real admin page correctly requires authenticator unlock; auditor handoff prepared.
+- [ ] Independent audit and real unlocked-admin address read-back (blocked: auditor and admin authenticator unlock).
+
+## Paid trading welcome kit — deferred (Bobby, Dec 4)
+- [ ] Plan a credit-card-paid kit supplying a few dollars of TXC, ISK, ZCU, ETH on Base and other trading necessities. Do not build or activate yet; contents, prices, payment provider and fulfillment rules await Bobby's later decisions. Separate from the existing TXC welcome gift.
+
 ## Approved TI2 cleanup and restart notices (Bobby, Dec 4)
 - [x] Close unused derived approval on failed trade restart; neutral previous-request message; Telegram restart notice after success, without age or open-order restrictions.
 - [x] 87 focused tests pass (including five new recovery cases), preview build OK; auditor handoff prepared. Ready for controlled retest; no coins or real messages sent.
