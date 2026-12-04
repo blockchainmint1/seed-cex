@@ -1,3 +1,8 @@
+## Optional sticky Balances header (Bobby, Dec 4)
+- [x] Add unchecked Sticky header control at the far right of the desktop table headings; enabled table scrolls inside a 65vh region with pinned headings, off restores ordinary page scrolling. Phone coin list unchanged.
+- [x] Signed-in disposable-account isolated empty-address view: 400px table scroll leaves headings at the same position; off restores static headings; phone layout inspected. Preview build OK; no member balances or sends changed.
+- [ ] Independent audit before publication; real linked-member balance read-back not exercised.
+
 ## Ethereum minimum and missing-dollar-value opt-in (Bobby, Dec 4)
 - [x] Lower shared Ethereum input minimum to $3 and update boundary tests and form wording.
 - [x] Add explicit missing-dollar-value checkbox for direct Ethereum pool quotes/requests; never bypass live quote, minimum received, approvals, fees or spending limits.

@@ -51,6 +51,7 @@ function SpotBalances() {
   const { rows, total, unpriced, balances, refreshNow } = usePocketBalances(l?.addresses, l?.id);
   const held = useSetAsides(rows, Boolean(l));
   const [hideZero, setHideZero] = useState(false);
+  const [stickyHeader, setStickyHeader] = useState(false);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const tokenRead = useServerFn(getEvmTokenRows);
@@ -224,16 +225,24 @@ function SpotBalances() {
         {!all.length ? <li className="px-4 py-6 text-center text-sm text-muted-foreground">{showHidden ? "No hidden tokens match." : hideZero ? "No visible coins with a balance match." : "No coins match."}</li> : null}
       </ul>
 
-      <div className="hidden overflow-x-auto rounded-md border border-border md:block">
+      <div className={`hidden overflow-x-auto rounded-md border border-border md:block ${stickyHeader ? "max-h-[65vh] overflow-y-auto overscroll-contain" : ""}`}>
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-border bg-muted/40 font-mono text-[11px] text-muted-foreground uppercase">
+          <thead className={`border-b border-border font-mono text-[11px] text-muted-foreground uppercase ${stickyHeader ? "sticky top-0 z-10 bg-surface" : "bg-muted/40"}`}>
             <tr>
               <th className="px-3 py-2.5">Coin</th>
               <th className="px-3 py-2.5 text-right">Balance</th>
               <th className="whitespace-nowrap px-3 py-2.5 text-right">In trades</th>
               <th className="px-3 py-2.5 text-right">Available</th>
               <th className="px-3 py-2.5 text-right">Value</th>
-              <th className="px-3 py-2.5 text-right">Actions</th>
+              <th className="px-3 py-2.5 text-right">
+                <div className="flex items-center justify-end gap-4">
+                  <span>Actions</span>
+                  <label className="flex shrink-0 items-center gap-2 whitespace-nowrap font-sans text-xs font-normal normal-case">
+                    <Checkbox checked={stickyHeader} onCheckedChange={(checked) => setStickyHeader(checked === true)} />
+                    Sticky header
+                  </label>
+                </div>
+              </th>
             </tr>
           </thead>
           <tbody>
