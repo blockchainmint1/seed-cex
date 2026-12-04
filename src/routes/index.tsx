@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { getMarketStats } from "@/lib/market.functions";
-import { getCmcSummary } from "@/lib/cmc.functions";
-import { fmtAmount, fmtPrice } from "@/lib/format";
+import { getSettledVolume24h } from "@/lib/cmc.functions";
+import { fmtPrice } from "@/lib/format";
 import { fmtTsdCompact, THOR_MARKETS, thorMarketForBookBase } from "@/lib/markets/thor-markets";
 import { Change, Price, thorMarketsQuery, marketsErrorText } from "@/components/markets/ThorMarketBits";
 import { PAIRS } from "@/lib/chains";
@@ -64,11 +64,6 @@ function Index() {
   const { ads } = Route.useLoaderData();
   const live = useQuery({ ...liveAdsQuery, initialData: ads ?? undefined });
   const spotlight = adsForSpot(live.data?.ads ?? [], "home_spotlight", { nowMs: live.data?.nowMs ?? ads?.nowMs ?? 0 });
-  const summary = useQuery({
-    queryKey: ["cmc-summary"],
-    queryFn: () => getCmcSummary(),
-    refetchInterval: 30_000,
-  });
 
   const stats = useQuery({
     queryKey: ["market-stats", "TSD_TXC"],
@@ -78,8 +73,13 @@ function Index() {
 
   const thor = useQuery(thorMarketsQuery);
   const markets = (thor.data ?? []).slice(0, 6);
-  // Seeds' own order-book volume (not THORChain's).
-  const totalVolume = (summary.data ?? []).reduce((sum, m) => sum + (m.base_volume ?? 0), 0);
+  // Dollar value of settled trades on Seeds' own order books (not THORChain's).
+  const settledVolume = useQuery({
+    queryKey: ["settled-volume-24h"],
+    queryFn: () => getSettledVolume24h(),
+    refetchInterval: 30_000,
+  });
+  const totalVolume = settledVolume.data ?? 0;
 
   return (
     <>
@@ -91,8 +91,8 @@ function Index() {
           <Stat label="Active markets" value={String(ACTIVE_MARKETS)} hint="THORChain + Seeds order books" />
           <Stat
             label="24h volume"
-            value={totalVolume > 0 ? fmtAmount(totalVolume) : "—"}
-            hint="across all markets"
+            value={totalVolume > 0 ? `$${Math.round(totalVolume).toLocaleString("en-US")}` : "—"}
+            hint="settled trades, all Seeds markets"
           />
           <Stat
             label="USDC/TXC last"

@@ -21,3 +21,16 @@ export function statsFromTape(tape: TapeLike[], now = Date.now()) {
     quoteVolume24h: recent.reduce((s, t) => s + t.amount * t.price, 0),
   };
 }
+
+/** Dollar (TSD/USDC) value of settled trades in the last 24h. Every Seeds pair is quoted in TSD or USDC (both $1), so amount × price is dollars. */
+export function settledDollarVolume(
+  trades: { amount: number; price: number; status: string; createdAt: string }[],
+  now = Date.now(),
+): number {
+  const cutoff = now - 86_400_000;
+  return trades.reduce((s, t) => {
+    if (t.status !== "settled" || new Date(t.createdAt).getTime() < cutoff) return s;
+    const v = t.amount * t.price;
+    return Number.isFinite(v) && v > 0 ? s + v : s;
+  }, 0);
+}
