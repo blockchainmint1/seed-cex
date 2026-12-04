@@ -67,6 +67,10 @@ export async function askToFinish(adminId: string, tradeId: string): Promise<{ o
   const { pocketSender } = await import("@/lib/pocket-send/pocket.server");
   const s = await pocketSender(payer, leg, "trade");
   if (!s.ok) return { ok: false, message: `Not sent: ${s.reason}` };
+  // Bobby, Dec 4: when the member's own order tap is still live and covers this side, it already
+  // authorizes the payment — finish with it, no second tap. Same derivation and checks as autosettle.
+  const viaOrder = await finishFromOrderApproval(adminId, tradeId, c.trade as never, leg, payer, p.amount, p.toAddress);
+  if (viaOrder) return viaOrder;
   const { requestSendApproval } = await import("@/lib/pocket-send/approvals.server");
   try {
     await requestSendApproval({
@@ -80,6 +84,30 @@ export async function askToFinish(adminId: string, tradeId: string): Promise<{ o
   }
   await supabaseAdmin.from("trade_events").insert({ trade_id: tradeId, actor_id: adminId, event: "finish_requested", detail: { leg, amount: p.amount } });
   return { ok: true, message: `Approval request sent. It stays open for 24 hours; the trade finishes on its own once they approve.` };
+}
+
+async function finishFromOrderApproval(
+  adminId: string, tradeId: string,
+  trade: { id: string; side: string; price: number | string; taker_id: string | null; maker_id: string | null; taker_order_id: string | null; maker_order_id: string | null },
+  leg: LegId, payer: string, amount: number, to: string,
+): Promise<{ ok: boolean; message: string } | null> {
+  // An earlier "Ask to finish" request would be a second live approval for this leg: close it first.
+  const { data: open } = await supabaseAdmin.from("send_approvals").select("id").eq("purpose", "trade_leg").eq("ref_id", tradeId)
+    .in("status", ["pending", "approved"]).eq("meta->>finish_request", "1");
+  if (open?.length) {
+    const { cancelApprovals } = await import("@/lib/pocket-send/approvals.server");
+    await cancelApprovals({ purpose: "trade_leg", refId: tradeId }, "Replaced: the team finished this trade with your original order approval.");
+  }
+  const { fillApprovalFromOrder } = await import("@/lib/order-approval/order-approval.server");
+  const got = await fillApprovalFromOrder(trade, leg, payer, { amount, to });
+  if (got.kind !== "approved") return null;
+  const { data: moved } = await supabaseAdmin.from("trades").update({ status: "both_funded" }).eq("id", tradeId).eq("status", "disputed").not("settle_started_at", "is", null).select(TRADE_COLS);
+  const t = moved?.[0];
+  if (!t) return { ok: false, message: "The trade changed meanwhile. Refresh and look again." };
+  await supabaseAdmin.from("trade_events").insert({ trade_id: tradeId, actor_id: adminId, event: "finish_resumed", detail: { leg, amount, from_order_approval: String(got.row.meta?.["order_approval_id"] ?? "") } });
+  const { advanceOne } = await import("@/lib/settle/confirm.server");
+  await advanceOne(t as never).catch((e) => console.error("[finish]", tradeId, e instanceof Error ? e.message : e));
+  return { ok: true, message: "Sending now with the member's original order approval. The trade finishes once the payment confirms." };
 }
 
 /** The member approved a team "Ask to finish": hand the trade back to the settlement watcher. */
