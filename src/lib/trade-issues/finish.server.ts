@@ -107,6 +107,13 @@ export async function callOff(adminId: string, tradeId: string): Promise<{ ok: b
   const { data: moved } = await supabaseAdmin.from("trades").update({ status: "timed_out" }).eq("id", tradeId).eq("status", "disputed").select("id");
   if (!moved?.length) return { ok: false, message: "The trade changed meanwhile. Refresh and look again." };
   await supabaseAdmin.from("escrows").update({ claimed_at: null }).eq("trade_id", tradeId).is("release_txid", null);
+  // Audit CO1: same cleanup as every other cancel path — give the fill back to both orders, end the trade's approvals.
+  const t = c.trade as unknown as { maker_order_id: string | null; taker_order_id: string | null; amount: number | string };
+  const { restoreFills } = await import("@/lib/autosettle.server");
+  await restoreFills([t.maker_order_id, t.taker_order_id], Number(t.amount));
+  const { cancelApprovals, voidReservedApprovals } = await import("@/lib/pocket-send/approvals.server");
+  await cancelApprovals({ purpose: "trade_leg", refId: tradeId }, "The trade was called off by the team: nothing was sent.");
+  await voidReservedApprovals(tradeId, "The trade was called off by the team before this side was sent.");
   await supabaseAdmin.from("trade_events").insert({ trade_id: tradeId, actor_id: adminId, event: "admin_called_off", detail: { body: "Called off by the team: nothing was sent by either side." } });
   return { ok: true, message: "Called off. Both members keep their coins and can place the order again." };
 }

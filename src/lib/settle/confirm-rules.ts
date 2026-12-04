@@ -180,7 +180,7 @@ export function stalledStartRestartDue(
  * the approval is already reserved, so the minute job tries again. Only clear refusals (not enough
  * coins, approval ended, key problems) or a busy streak past STUCK_AFTER_MS go to the team.
  */
-const PASSING_SEND_PROBLEM = /already being sent|going out right now|retrying|timed? ?out|timeout|ECONNRESET|fetch failed|temporarily|try again|rate limit|429|50[234]|scan is in progress/i;
+const PASSING_SEND_PROBLEM = /already being sent|going out right now|retrying|timed? ?out|timeout|ECONNRESET|fetch failed|temporarily|try again|rate limit|(?:HTTP|status|error|code)[ :]*(?:429|50[234])\b|\b(?:429|50[234]) (?:Too Many|Bad Gateway|Service Unavailable|Gateway Time)|scan is in progress/i;
 export function secondSendFailure(message: string, msSinceFirstConfirmed: number): "retry" | "dispute" {
   if (msSinceFirstConfirmed > STUCK_AFTER_MS) return "dispute";
   return PASSING_SEND_PROBLEM.test(message) ? "retry" : "dispute";

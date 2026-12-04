@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { confirmationsNeeded, nextSettleStep, sentLegState, unstartedTradeDue, NOT_FOUND_AFTER_MS, STUCK_AFTER_MS, UNSTARTED_RETRY_AFTER_MS } from "./confirm-rules";
+import { confirmationsNeeded, secondSendFailure, nextSettleStep, sentLegState, unstartedTradeDue, NOT_FOUND_AFTER_MS, STUCK_AFTER_MS, UNSTARTED_RETRY_AFTER_MS } from "./confirm-rules";
 
 const MIN = 60_000;
 
@@ -169,5 +169,15 @@ describe("secondSendFailure (Bobby: never give up on a busy pocket)", () => {
   });
   test("busy for over 6 hours goes to the team", () => {
     expect(ssf("This leg is already being sent", 7 * 3600_000)).toBe("dispute");
+  });
+});
+
+describe("secondSendFailure numbers (audit RT1)", () => {
+  test("an amount like 502 TXC in a refusal disputes", () => {
+    expect(secondSendFailure("not enough coins: need 502 TXC", 1000)).toBe("dispute");
+  });
+  test("a real HTTP 503 still retries", () => {
+    expect(secondSendFailure("RPC error: HTTP 503", 1000)).toBe("retry");
+    expect(secondSendFailure("502 Bad Gateway", 1000)).toBe("retry");
   });
 });
