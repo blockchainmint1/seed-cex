@@ -101,7 +101,7 @@ export async function tradingFrozenReason(userId: string): Promise<string | null
 }
 
 type TradeStatus = "matched" | "both_funded";
-type TradeRow = TradeShape & { id: string; status: TradeStatus; settle_started_at: string; maker_order_id: string | null; taker_order_id: string | null };
+export type TradeRow = TradeShape & { id: string; status: TradeStatus; settle_started_at: string; maker_order_id: string | null; taker_order_id: string | null };
 
 async function hold(t: TradeRow, event: string, detail: Record<string, string | number | boolean | null>, text: string) {
   const { data: moved } = await supabaseAdmin.from("trades").update({ status: "disputed" }).eq("id", t.id).eq("status", t.status).select("id");
@@ -114,7 +114,7 @@ async function hold(t: TradeRow, event: string, detail: Record<string, string | 
   return true;
 }
 
-async function advanceOne(t: TradeRow): Promise<string> {
+export async function advanceOne(t: TradeRow): Promise<string> {
   const { data: rows } = await supabaseAdmin
     .from("escrows")
     .select("id, leg, release_txid, sent_at, sent_network, confirmed_at, updated_at, sent_raw, sent_from, sent_nonce, rebroadcast_at, claimed_at")
@@ -195,7 +195,10 @@ async function advanceOne(t: TradeRow): Promise<string> {
       if (readError || saved?.release_txid) return "waiting";
       const message = e instanceof Error ? e.message : "Settlement failed";
       const firstConfirmed = legs.find((l) => l.sent)?.confirmed_at;
-      const since = firstConfirmed ? Date.now() - Date.parse(firstConfirmed) : 0;
+      // A team "Ask to finish" restarts the retry window from when the member approved.
+      const { data: resumed } = await supabaseAdmin.from("trade_events").select("created_at").eq("trade_id", t.id).eq("event", "finish_resumed").order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const from = Math.max(firstConfirmed ? Date.parse(firstConfirmed) : 0, resumed ? Date.parse(resumed.created_at) : 0);
+      const since = from ? Date.now() - from : 0;
       if (secondSendFailure(message, since) === "retry") {
         await supabaseAdmin.from("trade_events").insert({ trade_id: t.id, event: "second_send_retry", detail: { leg: second.leg, error: message } });
         return "waiting";

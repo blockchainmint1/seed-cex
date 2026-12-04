@@ -37,6 +37,7 @@ const NAV = [
   { to: "/admin/affiliates", label: "Affiliates", icon: Share2 },
   { to: "/admin/markets", label: "Orders & trades", icon: CandlestickChart },
   { to: "/admin/issues", label: "Team issues", icon: AlertTriangle },
+  { to: "/admin/lessons", label: "Lessons", icon: Bug },
   { to: "/admin/ai", label: "Seeds AI", icon: Sparkles },
   { to: "/admin/listings", label: "Listings", icon: Coins },
   { to: "/admin/bugs", label: "Bugs", icon: Bug },

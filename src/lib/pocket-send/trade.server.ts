@@ -42,7 +42,7 @@ async function loadTrade(userId: string, tradeId: string): Promise<TradeShape & 
 }
 
 /** The side and price a trade leg's Telegram tap showed this payer (trade-terms.ts). */
-function tapTermsOf(t: TradeShape & { price?: number | string | null }, payer: string): Record<string, string> {
+export function tapTermsOf(t: TradeShape & { price?: number | string | null }, payer: string): Record<string, string> {
   return { side: memberSideOf(t.side === "sell" ? "sell" : "buy", payer === t.taker_id), price: priceKey(t.price ?? 0) };
 }
 

@@ -36,6 +36,13 @@ export const getAdminIssues = createServerFn({ method: "GET" })
       const contact = id ? contacts.get(id) : null;
       return { id, name: p?.display_name || (id ? id.slice(0, 8) : "Unknown member"), email: contact?.email ?? null, telegram: contact?.telegram ?? false };
     };
+    const { caseFor, recordAutoCause } = await import("@/lib/trade-issues/finish.server");
+    const files = new Map(await Promise.all(ids.map(async (id) => {
+      const c = await caseFor(id);
+      if (c) await recordAutoCause(id, c.file.cause).catch(() => {});
+      return [id, c?.file ?? null] as const;
+    })));
+    const { data: causes } = await supabaseAdmin.from("trade_issue_causes").select("trade_id, cause, lesson").in("trade_id", ids);
     return { total: count ?? ids.length, rows: (trades ?? []).map((t) => {
       const shape = { ...t, amount: Number(t.amount), price: Number(t.price) } as TradeShape;
       const history = (events.data ?? []).filter((e) => e.trade_id === t.id);
@@ -46,6 +53,8 @@ export const getAdminIssues = createServerFn({ method: "GET" })
         : "Settlement is taking too long and needs a payment check.";
       return {
         id: t.id, pair: t.pair ?? "", status: t.status, createdAt: t.created_at, reason,
+        caseFile: files.get(t.id) ?? null,
+        confirmedCause: causes?.find((c) => c.trade_id === t.id)?.cause ?? null,
         maker: person(t.maker_id), taker: person(t.taker_id),
         legs: (esc.data ?? []).filter((e) => e.trade_id === t.id).map((e) => {
           const leg = e.leg as LegId;
@@ -106,4 +115,76 @@ export const checkAdminIssuePayments = createServerFn({ method: "POST" })
       const result = await checkSentLeg(leg, txid, e.sent_network ?? getLeg(leg).evmChains?.[0] ?? null, e.sent_at ? Date.now() - Date.parse(e.sent_at) : 0);
       return { leg, found: result.found, confirmations: result.confirmations, rejected: result.rejected, recorded: true };
     }));
+  });
+export const askToFinishIssue = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ tradeId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context);
+    const { askToFinish } = await import("@/lib/trade-issues/finish.server");
+    return askToFinish(context.userId, data.tradeId);
+  });
+
+export const callOffIssue = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ tradeId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context);
+    const { callOff } = await import("@/lib/trade-issues/finish.server");
+    return callOff(context.userId, data.tradeId);
+  });
+
+const CAUSE_IDS = ["pocket_busy", "approval_ended", "fee_short", "not_enough_coins", "payment_unconfirmed", "payment_vanished", "worker_cut_off", "network_error", "setup_missing", "other"] as const;
+
+export const setIssueCause = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ tradeId: z.string().uuid(), cause: z.enum(CAUSE_IDS), lesson: z.string().trim().max(1000).optional() }).parse(input))
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { caseFor } = await import("@/lib/trade-issues/finish.server");
+    const c = await caseFor(data.tradeId);
+    if (!c) throw new Error("Trade not found.");
+    const { error } = await supabaseAdmin.from("trade_issue_causes").upsert({
+      trade_id: data.tradeId, auto_cause: c.file.cause, cause: data.cause, lesson: data.lesson || null,
+      confirmed_by: context.userId, confirmed_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    }, { onConflict: "trade_id" });
+    if (error) throw new Error("Couldn't save the cause.");
+    await supabaseAdmin.from("trade_events").insert({ trade_id: data.tradeId, actor_id: context.userId, event: "admin_issue_note", detail: { body: `Cause set: ${data.cause}${data.lesson ? ` — ${data.lesson}` : ""}` } });
+    return { ok: true };
+  });
+
+/** Every trade that went wrong in the last 90 days, grouped by cause and week. */
+export const getTradeLessons = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const since = new Date(Date.now() - 90 * 86_400_000).toISOString();
+    const { data: bad, error } = await supabaseAdmin.from("trade_events").select("trade_id")
+      .gte("created_at", since)
+      .or("event.like.%_failed%,event.like.%stuck%,event.like.%unsure%,event.eq.payment_vanished,event.eq.cancelled_preflight")
+      .limit(5000);
+    if (error) throw new Error("Couldn't load the lessons.");
+    const ids = [...new Set((bad ?? []).map((e) => e.trade_id))];
+    if (!ids.length) return { total: 0, causes: [] };
+    const { data: saved } = await supabaseAdmin.from("trade_issue_causes").select("trade_id, auto_cause, cause, lesson").in("trade_id", ids);
+    const { caseFor } = await import("@/lib/trade-issues/finish.server");
+    const { CAUSES } = await import("@/lib/trade-issues/diagnose");
+    const rows = await Promise.all(ids.slice(0, 300).map(async (id) => {
+      const s = saved?.find((r) => r.trade_id === id);
+      const c = await caseFor(id);
+      if (!c) return null;
+      const { data: first } = await supabaseAdmin.from("trades").select("created_at").eq("id", id).maybeSingle();
+      return { id, pair: c.trade.pair ?? "", status: c.trade.status, at: first?.created_at ?? "", cause: (s?.cause ?? s?.auto_cause ?? c.file.cause) as keyof typeof CAUSES, confirmed: !!s?.cause, lesson: s?.lesson ?? null, summary: c.file.summary };
+    }));
+    const list = rows.filter((r): r is NonNullable<typeof r> => !!r);
+    const by = new Map<string, typeof list>();
+    for (const r of list) by.set(r.cause, [...(by.get(r.cause) ?? []), r]);
+    const causes = [...by.entries()].map(([id, trades]) => ({
+      id, label: CAUSES[id as keyof typeof CAUSES]?.label ?? id, explain: CAUSES[id as keyof typeof CAUSES]?.explain ?? "", appFix: CAUSES[id as keyof typeof CAUSES]?.appFix ?? "",
+      count: trades.length, open: trades.filter((t) => t.status === "disputed").length,
+      trades: trades.sort((a, b) => b.at.localeCompare(a.at)),
+    })).sort((a, b) => b.count - a.count);
+    return { total: list.length, causes };
   });

@@ -822,5 +822,6 @@
 - [x] Second side retries every minute on passing "pocket busy" errors (up to 6 h) instead of going straight to the team; clear refusals still go to the team. Tested.
 - [ ] Coin splitting for TXC/ISK (ZCU can't be split: it's account-based, so one-at-a-time retry is the fix there). Waiting on Bobby's go-ahead on the design; needs audit.
 - [x] Called off the 400 ZCU trade (nothing moved).
-- [ ] 8 trades owe one side; each needs the owing member's fresh tap (no tool for that yet). Offer: "Ask to finish" button + plain case summary in Admin → Issues (needs Bobby OK + audit).
+- [x] Built case files, Ask to finish, Call off, cause labels and the Lessons page (Bobby chose all four). Rules tested.
+- [ ] 8 held trades: team presses Ask to finish on each once the change is audited and live (blocked: audit/publish).
 - [ ] Independent audit before publication.

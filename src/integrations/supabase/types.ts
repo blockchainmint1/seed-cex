@@ -5717,6 +5717,48 @@ export type Database = {
           },
         ]
       }
+      trade_issue_causes: {
+        Row: {
+          auto_cause: string
+          cause: string | null
+          confirmed_at: string | null
+          confirmed_by: string | null
+          first_seen_at: string
+          lesson: string | null
+          trade_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          auto_cause: string
+          cause?: string | null
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          first_seen_at?: string
+          lesson?: string | null
+          trade_id: string
+          updated_at?: string
+        }
+        Update: {
+          auto_cause?: string
+          cause?: string | null
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          first_seen_at?: string
+          lesson?: string | null
+          trade_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trade_issue_causes_trade_id_fkey"
+            columns: ["trade_id"]
+            isOneToOne: true
+            referencedRelation: "trades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trade_locks: {
         Row: {
           address: string

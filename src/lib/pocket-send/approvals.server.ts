@@ -385,7 +385,10 @@ async function continueAfter(r: ApprovalRow) {
       await continueOrderRequest(r);
       return;
     }
-    if (r.purpose === "trade_leg") {
+    if (r.purpose === "trade_leg" && (r.meta as Record<string, unknown> | null)?.["finish_request"] === "1") {
+      const { resumeFinishRequest } = await import("@/lib/trade-issues/finish.server");
+      await resumeFinishRequest(r.ref_id);
+    } else if (r.purpose === "trade_leg") {
       const { autoSettleTrade } = await import("@/lib/autosettle.server");
       await autoSettleTrade(r.ref_id);
     } else {

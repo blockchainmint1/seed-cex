@@ -3,7 +3,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { AlertTriangle, RefreshCw, Search, Send, Mail, MessageCircle } from "lucide-react";
-import { getAdminIssues, addAdminIssueNote, checkAdminIssuePayments } from "@/lib/admin-issues.functions";
+import { getAdminIssues, addAdminIssueNote, checkAdminIssuePayments, askToFinishIssue, callOffIssue, setIssueCause } from "@/lib/admin-issues.functions";
+import { CAUSES, type CauseId } from "@/lib/trade-issues/diagnose";
+import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { MemberContactComposer } from "@/components/admin/MemberContactComposer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -28,7 +30,7 @@ function IssuesPage() {
   return <section className="min-w-0 space-y-6">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="font-display text-2xl font-bold">Team issues</h2><p className="mt-1 text-sm text-muted-foreground">{q.data ? `${q.data.total} trades need attention` : "Checking held trades…"}</p></div>
-      <Button variant="outline" disabled={q.isFetching} onClick={() => void q.refetch()}><RefreshCw className="h-4 w-4" />Refresh</Button>
+      <div className="flex gap-2"><Button variant="outline" asChild><Link to="/admin/lessons">Lessons</Link></Button><Button variant="outline" disabled={q.isFetching} onClick={() => void q.refetch()}><RefreshCw className="h-4 w-4" />Refresh</Button></div>
     </header>
     <label className="flex items-center gap-2 border-b border-border pb-3"><Search className="h-4 w-4 text-muted-foreground" /><input aria-label="Search issues" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Trade ID, member or market" className="min-w-0 flex-1 bg-transparent text-sm outline-none" /></label>
     {q.error ? <p role="alert" className="text-sm text-destructive">{q.error.message}</p> : null}
@@ -48,7 +50,7 @@ function IssueRow({ issue: r }: { issue: Issue }) {
   const [contact, setContact] = useState<{ member: Issue["maker"]; channel: "email" | "telegram" } | null>(null);
   return <article className="border-b border-border pb-6">
     <div className="flex flex-wrap items-center gap-2"><AlertTriangle className="h-4 w-4 text-destructive" /><h3 className="font-semibold">{r.pair.replaceAll("_", " / ")}</h3><span className="text-xs text-destructive">{r.status === "disputed" ? "On hold" : "Delayed"}</span><code className="ml-auto break-all text-xs text-muted-foreground">{r.id}</code></div>
-    <p className="mt-2 text-sm">{r.reason}</p>
+    {r.caseFile ? <CaseFileBox issue={r} /> : <p className="mt-2 text-sm">{r.reason}</p>}
     <p className="mt-1 text-xs text-muted-foreground">Matched {new Date(r.createdAt).toLocaleString()}</p>
     <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="text-xs text-muted-foreground"><th className="pb-2 pr-4">Paying member</th><th className="pb-2 pr-4">Payment owed</th><th className="pb-2">Payment evidence</th></tr></thead><tbody>{r.legs.map((l) => {
       const c = checks?.find((x) => x.leg === l.leg);
@@ -67,4 +69,36 @@ function IssueRow({ issue: r }: { issue: Issue }) {
     {error ? <p role="alert" className="mt-2 text-sm text-destructive">{error}</p> : null}
     <Dialog open={!!contact} onOpenChange={(open) => { if (!open) setContact(null); }}><DialogContent><DialogHeader><DialogTitle>Contact {contact?.member.name}</DialogTitle></DialogHeader>{contact?.member.id ? <MemberContactComposer key={`${contact.member.id}-${contact.channel}`} userId={contact.member.id} name={contact.member.name} channel={contact.channel} contact={{ email: contact.member.email, telegram: contact.member.telegram }} onCancel={() => setContact(null)} /> : null}</DialogContent></Dialog>
   </article>;
+}
+
+function CaseFileBox({ issue: r }: { issue: Issue }) {
+  const qc = useQueryClient();
+  const ask = useServerFn(askToFinishIssue);
+  const off = useServerFn(callOffIssue);
+  const setCause = useServerFn(setIssueCause);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const f = r.caseFile!;
+  const current = (r.confirmedCause ?? f.cause) as CauseId;
+  const run = async (fn: () => Promise<{ ok: boolean; message: string }>) => {
+    setBusy(true); setResult(null);
+    try { setResult(await fn()); await qc.invalidateQueries({ queryKey: ["admin-issues"] }); }
+    catch (e) { setResult({ ok: false, message: e instanceof Error ? e.message : "That didn't work. Try again." }); }
+    finally { setBusy(false); }
+  };
+  return <div className="mt-3 rounded-md border border-border bg-muted/40 p-4">
+    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Case file · {CAUSES[current].label}{r.confirmedCause ? " (confirmed by team)" : " (detected)"}</p>
+    <p className="mt-2 text-sm">{f.summary}</p>
+    <p className="mt-2 text-sm"><span className="font-semibold">Next step: </span>{f.nextStep}</p>
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      {f.action.kind === "ask_to_finish" ? <Button size="sm" disabled={busy} onClick={() => void run(() => ask({ data: { tradeId: r.id } }))}><Send className="h-3 w-3" />Ask to finish</Button> : null}
+      {f.action.kind === "call_off" ? <Button size="sm" variant="outline" disabled={busy} onClick={() => { if (window.confirm("Call this trade off? Nothing was sent by either side.")) void run(() => off({ data: { tradeId: r.id } })); }}>Call off</Button> : null}
+      <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">What went wrong
+        <select aria-label="What went wrong" value={current} disabled={busy} className="rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground"
+          onChange={(e) => void run(async () => { await setCause({ data: { tradeId: r.id, cause: e.target.value as CauseId } }); return { ok: true, message: "Cause saved for the lessons report." }; })}>
+          {(Object.keys(CAUSES) as CauseId[]).map((id) => <option key={id} value={id}>{CAUSES[id].label}</option>)}
+        </select></label>
+    </div>
+    {result ? <p role="status" className={`mt-2 text-sm ${result.ok ? "text-primary" : "text-destructive"}`}>{result.message}</p> : null}
+  </div>;
 }
