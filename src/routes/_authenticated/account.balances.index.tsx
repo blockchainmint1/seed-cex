@@ -6,7 +6,7 @@ import { getEvmTokenRows } from "@/lib/evm.functions";
 import { shortContract } from "@/lib/account/erc-tokens";
 import { DEPOSIT_ASSETS } from "@/lib/account/deposit-options";
 import type { TokenRow } from "@/lib/account/erc-tokens";
-import { ArrowDownToLine, ArrowUpFromLine, RefreshCw, Search, Eye, EyeOff, ShieldAlert, X } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, RefreshCw, Search, Eye, EyeOff, ShieldAlert, X, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -21,6 +21,8 @@ import { revokeCheck, listCoins } from "@/lib/pockets/hme-support";
 import { rowKey, useSetAsides } from "@/components/account/use-set-asides";
 import { swapPairForCoinSymbol, swapPairForToken, type SwapPair } from "@/lib/account/swap-link";
 import { rowActions } from "@/lib/account/row-actions";
+
+import { nextBalanceSort, sortBalances, type BalanceSort, type BalanceSortColumn } from "@/lib/account/balance-sort";
 
 const PAGE = 25;
 const CHAIN_LABEL = { ethereum: "Ethereum", base: "Base" } as const;
@@ -52,6 +54,7 @@ function SpotBalances() {
   const held = useSetAsides(rows, Boolean(l));
   const [hideZero, setHideZero] = useState(false);
   const [stickyHeader, setStickyHeader] = useState(false);
+  const [sort, setSort] = useState<BalanceSort | null>(null);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const tokenRead = useServerFn(getEvmTokenRows);
@@ -66,7 +69,7 @@ function SpotBalances() {
       return tokenRead({ data: { address: evm } });
     },
   });
-  useEffect(() => setPage(0), [q, hideZero, showHidden, prefs.hideSpam]);
+  useEffect(() => setPage(0), [q, hideZero, showHidden, prefs.hideSpam, sort]);
 
   if (link.isPending) return <p className="text-sm text-muted-foreground">Checking your trading pocket…</p>;
   if (!l)
@@ -98,12 +101,18 @@ function SpotBalances() {
   });
   const hiddenCount = (tokens.data ?? []).filter((t) => hiddenReason(t, prefs) !== null).length;
   type Item = { main: (typeof shown)[number] } | { extra: Extra };
-  const all: Item[] = [...shown.map((r) => ({ main: r })), ...extrasShown.map((x) => ({ extra: x }))];
+  const all = sortBalances<Item>([...shown.map((r) => ({ main: r })), ...extrasShown.map((x) => ({ extra: x }))], sort, (item) => {
+    if ("main" in item) {
+      const r = item.main;
+      const inTrades = held.byRow[rowKey(r)] ?? 0;
+      return { coin: r.asset.symbol, balance: r.balance, inTrades, available: r.balance == null ? null : Math.max(0, r.balance - inTrades), value: r.usd };
+    }
+    const x = item.extra;
+    return { coin: x.token?.suspectedSpam ? SPAM_ROW_LABEL : x.symbol, balance: x.balance, inTrades: null, available: x.kind === "relink" ? null : x.balance, value: null };
+  });
   const pages = Math.max(1, Math.ceil(all.length / PAGE));
   const cur = Math.min(page, pages - 1);
   const pageItems = all.slice(cur * PAGE, cur * PAGE + PAGE);
-  const pageMain = pageItems.flatMap((i) => ("main" in i ? [i.main] : []));
-  const pageExtra = pageItems.flatMap((i) => ("extra" in i ? [i.extra] : []));
   const extraNote = (x: Extra) => x.kind === "relink" ? "Re-link your wallet to add" : null;
 
   const stranded = revokeCheck(rows.filter((r) => r.net.pocket === r.asset.symbol).map((r) => ({ coin: r.asset.symbol, balance: r.balance }))).stranded;
@@ -175,7 +184,8 @@ function SpotBalances() {
       </div>
 
       <ul className="divide-y divide-border rounded-md border border-border md:hidden">
-        {pageMain.map((r) => {
+        {pageItems.map((item) => "main" in item ? (() => {
+          const r = item.main;
           const a = actions(r);
           return (
           <li key={`${r.asset.symbol}-${r.net.id}`} className="px-4 py-3">
@@ -203,8 +213,7 @@ function SpotBalances() {
             </div>
           </li>
           );
-        })}
-        {pageExtra.map((x) => (
+        })() : (() => { const x = item.extra; return (
           <li key={x.key} className="px-4 py-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -221,7 +230,7 @@ function SpotBalances() {
               {x.token ? <TokenActions token={x.token} hidden={showHidden} choose={choose} /> : null}
             </div>
           </li>
-        ))}
+        ); })())}
         {!all.length ? <li className="px-4 py-6 text-center text-sm text-muted-foreground">{showHidden ? "No hidden tokens match." : hideZero ? "No visible coins with a balance match." : "No coins match."}</li> : null}
       </ul>
 
@@ -229,11 +238,11 @@ function SpotBalances() {
         <table className="w-full text-left text-sm">
           <thead className={`border-b border-border font-mono text-[11px] text-muted-foreground uppercase ${stickyHeader ? "sticky top-0 z-10 bg-surface" : "bg-muted/40"}`}>
             <tr>
-              <th className="px-3 py-2.5">Coin</th>
-              <th className="px-3 py-2.5 text-right">Balance</th>
-              <th className="whitespace-nowrap px-3 py-2.5 text-right">In trades</th>
-              <th className="px-3 py-2.5 text-right">Available</th>
-              <th className="px-3 py-2.5 text-right">Value</th>
+              <BalanceHeader column="coin" label="Coin" sort={sort} onSort={(column) => setSort(nextBalanceSort(sort, column))} />
+              <BalanceHeader column="balance" label="Balance" sort={sort} onSort={(column) => setSort(nextBalanceSort(sort, column))} />
+              <BalanceHeader column="inTrades" label="In trades" sort={sort} onSort={(column) => setSort(nextBalanceSort(sort, column))} />
+              <BalanceHeader column="available" label="Available" sort={sort} onSort={(column) => setSort(nextBalanceSort(sort, column))} />
+              <BalanceHeader column="value" label="Value" sort={sort} onSort={(column) => setSort(nextBalanceSort(sort, column))} />
               <th className="px-3 py-2.5 text-right">
                 <div className="flex items-center justify-end gap-4">
                   <span>Actions</span>
@@ -246,7 +255,8 @@ function SpotBalances() {
             </tr>
           </thead>
           <tbody>
-            {pageMain.map((r) => {
+            {pageItems.map((item) => "main" in item ? (() => {
+          const r = item.main;
               const a = actions(r);
               return (
                 <tr key={`${r.asset.symbol}-${r.net.id}`} className="border-b border-border/60 last:border-0">
@@ -271,8 +281,7 @@ function SpotBalances() {
                   </td>
                 </tr>
               );
-            })}
-            {pageExtra.map((x) => (
+            })() : (() => { const x = item.extra; return (
               <tr key={x.key} className="border-b border-border/60 last:border-0">
                 <td className="px-3 py-2.5">
                   <TokenName token={x.token} symbol={x.symbol} />
@@ -292,7 +301,7 @@ function SpotBalances() {
                   </div>
                 </td>
               </tr>
-            ))}
+            ); })())}
             {!all.length ? (
               <tr><td colSpan={6} className="px-3 py-6 text-center text-sm text-muted-foreground">{showHidden ? "No hidden tokens match." : hideZero ? "No visible coins with a balance match." : "No coins match."}</td></tr>
             ) : null}
@@ -371,4 +380,16 @@ function TokenActions({ token, hidden, choose }: { token: TokenRow; hidden: bool
  */
 function SwapLink({ pair, className, children = "Swap" }: { pair: SwapPair | null; className?: string; children?: ReactNode }) {
   return pair ? <Link to="/swap" search={pair} className={className}>{children}</Link> : null;
+}
+
+function BalanceHeader({ column, label, sort, onSort }: { column: BalanceSortColumn; label: string; sort: BalanceSort | null; onSort: (column: BalanceSortColumn) => void }) {
+  const active = sort?.column === column;
+  const Icon = active ? (sort.direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+  return (
+    <th scope="col" aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"} className={`px-3 py-2.5 ${column === "coin" ? "text-left" : "text-right"}`}>
+      <Button variant="ghost" size="sm" onClick={() => onSort(column)} aria-label={`Sort by ${label}`} className={`h-7 px-0 font-mono text-[11px] uppercase ${active ? "text-primary" : "text-muted-foreground"}`}>
+        {label}<Icon aria-hidden="true" />
+      </Button>
+    </th>
+  );
 }
