@@ -1,3 +1,7 @@
+## Friday Zoom passcode (Bobby, Dec 4)
+- [x] Change the existing private class-meeting record to Bobby's new passcode; keep the meeting URL unchanged and no credential in source.
+- [x] Verify database read-back, no passcode in app source, no signed-out join panel, and the signed-in class panel displays the new code. Data-only change; no application code or access rule changed.
+
 ## ISK and ZCU P2P sales (Stephanie via Bobby, Dec 4)
 - [x] Add ISK and ZCU to P2P listing and marketplace coin choices, with native-pocket settlement and Seeds' own TSD-market reference prices.
 - [x] Reuse the UTXO fee reserve and live EVM gas preflight before a P2P trade opens; focused tests and signed-in desktop form/public filters verified (live ISK and ZCU prices shown). No listing saved, funded sale or coin movement.
