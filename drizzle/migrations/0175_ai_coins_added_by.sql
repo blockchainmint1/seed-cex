@@ -1,0 +1,2 @@
+ALTER TABLE public.ai_coins ADD COLUMN IF NOT EXISTS added_by uuid, ADD COLUMN IF NOT EXISTS added_at timestamptz;
+CREATE INDEX IF NOT EXISTS ai_coins_added_by_at ON public.ai_coins (added_by, added_at);

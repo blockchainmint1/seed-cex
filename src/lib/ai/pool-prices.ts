@@ -65,3 +65,15 @@ export function poolDayRows(coinId: string, list: unknown, nowMs: number) {
   }
   return filled;
 }
+
+/** PS1: each member may add this many coins from Swap per rolling 24 hours. */
+export const ADD_DAILY_CAP = 5;
+export const addCapReached = (addedLast24h: number) => addedLast24h >= ADD_DAILY_CAP;
+
+/** PS1: member-added coins (id swap-<net>-<contract>) are labelled with their short contract so a look-alike symbol can't pass as the real coin. */
+export function memberCoinLabel(id: string): { member: boolean; contract: string | null } {
+  const m = /^swap-[a-z0-9-]+?-(0x[0-9a-f]{40})$/.exec(id);
+  if (!m) return { member: false, contract: null };
+  const a = m[1]!;
+  return { member: true, contract: `${a.slice(0, 6)}…${a.slice(-4)}` };
+}

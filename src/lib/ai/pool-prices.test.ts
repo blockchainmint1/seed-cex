@@ -49,3 +49,16 @@ describe("AC1 paper-only refusal", () => {
   });
   test("ordinary coins are not", () => expect(paperOnlyCoin("bitcoin")).toBe(false));
 });
+
+import { addCapReached, memberCoinLabel } from "./pool-prices";
+describe("PS1 member-added coins", () => {
+  test("5 adds a day, the 6th is refused", () => {
+    expect(addCapReached(4)).toBe(false);
+    expect(addCapReached(5)).toBe(true);
+  });
+  test("member coins show a short contract; starter coins don't", () => {
+    expect(memberCoinLabel("swap-eth-0x1234567890abcdef1234567890abcdef12345678")).toEqual({ member: true, contract: "0x1234…5678" });
+    expect(memberCoinLabel("bitcoin")).toEqual({ member: false, contract: null });
+    expect(memberCoinLabel("seeds-pool-isk").member).toBe(false);
+  });
+});

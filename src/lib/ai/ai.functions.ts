@@ -475,11 +475,11 @@ const addSwapInput = z.object({
 export const addAiSwapCoin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => addSwapInput.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { requireIpAllowance } = await import("@/lib/ip-rate.server");
     const { IP_LIMITS } = await import("@/lib/ip-rate");
     await requireIpAllowance("quote", IP_LIMITS.quote);
-    const { GT_NETWORK, ADD_MIN_DAYS, ADD_MIN_LIQUIDITY_USD, addedCoinId, bestPool } = await import("./pool-prices");
+    const { GT_NETWORK, ADD_MIN_DAYS, ADD_MIN_LIQUIDITY_USD, ADD_DAILY_CAP, addCapReached, addedCoinId, bestPool } = await import("./pool-prices");
     const { syncPoolPrices, tokenPools } = await import("./pool-prices.server");
     const net = GT_NETWORK[data.network];
     const token = data.address.toLowerCase();
@@ -487,12 +487,15 @@ export const addAiSwapCoin = createServerFn({ method: "POST" })
     const admin = await db();
     const { data: had } = await admin.from("ai_coins").select("id, active").eq("id", id).maybeSingle();
     if (had?.active) return { ok: true as const, id };
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    const { count: recent } = await admin.from("ai_coins").select("id", { count: "exact", head: true }).eq("added_by", context.userId).gte("added_at", since);
+    if (addCapReached(recent ?? 0)) return { ok: false as const, error: `You can add up to ${ADD_DAILY_CAP} coins a day. Try again tomorrow.` };
     const pool = bestPool(await tokenPools(net, token));
     if (!pool) return { ok: false as const, error: `No pool holds at least $${ADD_MIN_LIQUIDITY_USD.toLocaleString()} of this coin, so its price can't be trusted for testing.` };
     const symbol = data.symbol.replace(/[^A-Za-z0-9.$_-]/g, "").slice(0, 12) || "COIN";
     const { error } = await admin.from("ai_coins").upsert({
       id, symbol: symbol.toLowerCase(), name: `${data.name.slice(0, 50)} (from Swap)`, swap_coin: `POOL:${net}:${pool.pool}:${token}`,
-      binance_symbol: null, binance_ok: false, active: true, rank: 100000, updated_at: new Date().toISOString(),
+      binance_symbol: null, binance_ok: false, active: true, rank: 100000, updated_at: new Date().toISOString(), added_by: context.userId, added_at: new Date().toISOString(),
     });
     if (error) throw new Error("Couldn't add that coin. Try again.");
     await syncPoolPrices(admin, Date.now(), id);

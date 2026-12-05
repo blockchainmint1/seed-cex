@@ -400,6 +400,8 @@ export type Database = {
       ai_coins: {
         Row: {
           active: boolean
+          added_at: string | null
+          added_by: string | null
           binance_ok: boolean | null
           binance_symbol: string | null
           id: string
@@ -414,6 +416,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          added_at?: string | null
+          added_by?: string | null
           binance_ok?: boolean | null
           binance_symbol?: string | null
           id: string
@@ -427,6 +431,8 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          added_at?: string | null
+          added_by?: string | null
           binance_ok?: boolean | null
           binance_symbol?: string | null
           id?: string

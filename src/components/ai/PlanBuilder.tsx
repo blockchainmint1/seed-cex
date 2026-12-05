@@ -11,6 +11,7 @@ import { LockPanel, type EditingPlan } from "./LockPanel";
 import { DailyPrices, TradeActions } from "./ShowWork";
 import { PlaybookFinder } from "./PlaybookFinder";
 import { AddFromSwap } from "./AddFromSwap";
+import { memberCoinLabel } from "@/lib/ai/pool-prices";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const RANGES = [["3 mo", 3], ["6 mo", 6], ["1 yr", 12], ["2 yr", 24], ["3 yr", 36], ["5 yr", 60]] as const;
@@ -91,9 +92,9 @@ export function PlanBuilder({ coins, settings, onChange, signedIn, editing, onSt
           </p>
         </Field>
 
-        <Field label="Coins" hint="TXC, ISK, ZCU and coins added from Swap can be planned and tested now; Seeds can't buy them for you yet.">
+        <Field label="Coins" hint="TXC, ISK, ZCU and coins added from Swap can be planned and tested now; Seeds can't buy them for you yet. Coins added by members show their contract — check it before trusting the name.">
           <div className="flex flex-wrap gap-1">
-            {pickerCoins(coins, s.coins).map((c) => <Chip key={c.id} on={s.coins.includes(c.id)} onClick={() => toggleCoin(c.id)}>{c.symbol}</Chip>)}
+            {pickerCoins(coins, s.coins).map((c) => { const l = memberCoinLabel(c.id); return <Chip key={c.id} on={s.coins.includes(c.id)} onClick={() => toggleCoin(c.id)}>{c.symbol}{l.member ? <span className="ml-1 font-normal normal-case opacity-70" title={`${c.name} — added by a member, contract ${l.contract}`}>· added by a member · {l.contract}</span> : null}</Chip>; })}
           </div>
         </Field>
         <AddFromSwap signedIn={signedIn} onAdded={(id) => { if (!s.coins.includes(id)) toggleCoin(id); }} />

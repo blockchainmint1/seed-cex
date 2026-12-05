@@ -1226,6 +1226,13 @@
       "when": 1796485600318,
       "tag": "0174_ai_moves_pool_wrapped_links",
       "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1796493468172,
+      "tag": "0175_ai_coins_added_by",
+      "breakpoints": true
     }
   ]
 }
