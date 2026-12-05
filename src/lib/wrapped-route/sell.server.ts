@@ -6,7 +6,7 @@ import { requireEthereumMinimum } from "@/lib/swap/minimum";
 import { agreedMinimum, floorAmount } from "@/lib/swap/plan";
 import { amountToUnits, tokenUnitsFor, unitsToAmount, WRAPPED_NATIVES, type WrappedNative } from "./chain-rules";
 import { bridgeRef } from "./bridge-sign";
-import { confirmedWrappedReceipt, rebroadcastDue, sameWrapOrder, wrapOrderProblem, WRAPPED_SELL_ENABLED } from "./sell-rules";
+import { confirmedWrappedReceipt, rebroadcastDue, sameWrapOrder, sellSendGaveUp, wrapOrderProblem, WRAPPED_SELL_ENABLED } from "./sell-rules";
 
 type Row = Database["public"]["Tables"]["wrapped_chains"]["Row"];
 function token(coin: WrappedNative) {
@@ -132,6 +132,8 @@ export async function nativeSellStep(r: Row): Promise<boolean> {
   }
   if (r.status === "approved" && !r.wrapped_units) {
     if (r.send_txid) return save("unwrapping");
+    // Audit NS3: a send that keeps failing (e.g. too little left for its fee) must end, not retry forever.
+    if (sellSendGaveUp(r.step_at ?? r.created_at, Date.now())) return save("failed", { error: `Seeds couldn't send your ${coin} within 30 minutes (often too little left for the network fee). Nothing was sent.` });
     const units = amountToUnits(String(r.amount_in));
     if (!units) throw new Error("Unreadable sale amount.");
     const { createBridgeOrder, getBridgeOrder } = await import("./bridge-client.server");

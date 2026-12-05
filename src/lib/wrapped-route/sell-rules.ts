@@ -31,3 +31,10 @@ export function rebroadcastDue(lastIso: string | null | undefined, now: number):
   const t = lastIso ? Date.parse(lastIso) : NaN;
   return !Number.isFinite(t) || now - t >= SELL_REBROADCAST_AFTER_MS;
 }
+
+/** Audit NS3: a native send still not made this long after approval (e.g. fee-short dust) stops for good. */
+export const SELL_SEND_GIVE_UP_MS = 30 * 60_000;
+export function sellSendGaveUp(sinceIso: string | null | undefined, now: number): boolean {
+  const t = sinceIso ? Date.parse(sinceIso) : NaN;
+  return Number.isFinite(t) && now - t >= SELL_SEND_GIVE_UP_MS;
+}

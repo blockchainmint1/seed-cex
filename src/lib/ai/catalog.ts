@@ -71,3 +71,8 @@ export const RETIRED_PICKS = new Set(["bitcoin-cash", "aave", "thorswap", "pulse
 export function pickerCoins<T extends { id: string }>(coins: T[], chosen: string[]): T[] {
   return coins.filter((c) => !RETIRED_PICKS.has(c.id) || chosen.includes(c.id));
 }
+
+/** Audit AC1: coins that real buying must refuse on purpose, even if a route to them opens later. */
+export function paperOnlyCoin(id: string): boolean {
+  return PAPER_ONLY.has(id) || id.startsWith("swap-");
+}

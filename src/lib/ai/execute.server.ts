@@ -21,6 +21,7 @@ import {
 import { decisionKind, decisionMessage, type DecisionButton, type DecisionKind, type DecisionRow } from "./decision-message";
 import { buyNowTsd, canBuyNow, coinsWaiting, planWaitingInTsd, realTargets } from "./start-now";
 import type { PlanSettings } from "./plan";
+import { paperOnlyCoin } from "./catalog";
 import { currentAiMessage, interruptedStartDecision, planSwapAmount, runAiStart } from "./start-recovery";
 
 const SITE = "https://seeds.honest.money";
@@ -118,6 +119,7 @@ export async function planRealBlocker(plan: PlanRow): Promise<string | null> {
   const unroutable: string[] = [];
   const needed = new Set<string>();
   for (const c of coins) {
+    if (paperOnlyCoin(c)) { unroutable.push(syms.get(c) ?? c); continue; }
     const sc = ids.get(c) ? swapCoin(ids.get(c)!) : null;
     if (!sc || routeCoinProblem("buy", sc) || routeCoinProblem("sell", sc)) { unroutable.push(syms.get(c) ?? c); continue; }
     for (const p of [...routePockets("buy", sc), ...routePockets("sell", sc)]) needed.add(p);

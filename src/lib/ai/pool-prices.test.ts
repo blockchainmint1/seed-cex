@@ -41,3 +41,11 @@ describe("coins added from Swap", () => {
   });
   test("one id per network + contract", () => { expect(addedCoinId("eth", A.toUpperCase().replace("0X", "0x"))).toBe(`swap-eth-${A}`); });
 });
+
+describe("AC1 paper-only refusal", () => {
+  const { paperOnlyCoin } = require("./catalog");
+  test("TXC/ISK/ZCU and Swap-added coins stay paper-only", () => {
+    for (const id of ["texitcoin", "seeds-pool-isk", "seeds-pool-zcu", "swap-eth-0xabc"]) expect(paperOnlyCoin(id)).toBe(true);
+  });
+  test("ordinary coins are not", () => expect(paperOnlyCoin("bitcoin")).toBe(false));
+});

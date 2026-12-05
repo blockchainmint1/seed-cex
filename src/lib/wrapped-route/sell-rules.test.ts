@@ -29,3 +29,10 @@ describe("NS2 rebroadcast timing", () => {
   test("waits 10 minutes", () => expect(rebroadcastDue("2026-12-05T01:55:00Z", now)).toBe(false));
   test("due after 10 minutes", () => expect(rebroadcastDue("2026-12-05T01:50:00Z", now)).toBe(true));
 });
+
+describe("NS3 send give-up", () => {
+  const { sellSendGaveUp } = require("./sell-rules");
+  const t0 = Date.parse("2026-12-05T12:00:00Z");
+  test("keeps trying for 30 minutes", () => expect(sellSendGaveUp("2026-12-05T12:00:00Z", t0 + 29 * 60_000)).toBe(false));
+  test("gives up after 30 minutes", () => expect(sellSendGaveUp("2026-12-05T12:00:00Z", t0 + 30 * 60_000)).toBe(true));
+});
