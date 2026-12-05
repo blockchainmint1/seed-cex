@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   afterBridgeFeeUnits, approvalSteps, buildSwapCall, dexStepIndex, dexSwapBlocker, feeProblem, isDexTerminal, minOutUnits, receivedFromLogs,
-  requoteUnitsOk, scaledReference, sendMinOut, settleFees, sendFeeWei, TRANSFER_TOPIC, TSD_DEX, tsdPairProblem, WITHDRAWAL_TOPIC, BRIDGE_USDC_ETH,
+  requoteUnitsOk, scaledReference, sendMinOut, settleFees, sendFeeWei, upfrontGasUnits, TRANSFER_TOPIC, TSD_DEX, tsdPairProblem, WITHDRAWAL_TOPIC, BRIDGE_USDC_ETH,
 } from "./swap-rules";
 import { DEX_NETWORKS, NATIVE } from "./venues";
 import { SEL } from "./abi";
@@ -133,5 +133,20 @@ describe("who can swap", () => {
     expect(dexStepIndex(null, "swapping")).toBe(2);
     expect(isDexTerminal("kept_usdc")).toBe(true);
     expect(isDexTerminal("approving")).toBe(false);
+  });
+});
+
+describe("upfront fee check (FE1)", () => {
+  test("ordinary swap needing approval checks only the approval", () => {
+    expect(upfrontGasUnits({ kind: "v3", hops: 1, allowance: 0n, need: 100n, fullRoute: false })).toBe(70_000n);
+  });
+  test("ordinary swap already approved checks only the swap", () => {
+    expect(upfrontGasUnits({ kind: "v3", hops: 1, allowance: 100n, need: 100n, fullRoute: false })).toBe(300_000n);
+  });
+  test("TSD buy budgets approval + swap before TSD leaves", () => {
+    expect(upfrontGasUnits({ kind: "v3", hops: 1, allowance: 0n, need: 100n, fullRoute: true })).toBe(370_000n);
+  });
+  test("full route adds reset and extra sends", () => {
+    expect(upfrontGasUnits({ kind: "v2", hops: 2, allowance: 5n, need: 100n, fullRoute: true, extra: 65_000n })).toBe(260_000n + 90_000n + 70_000n + 50_000n + 65_000n);
   });
 });

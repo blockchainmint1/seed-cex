@@ -23,7 +23,7 @@ import { fromUnits, quoteExactRoute, quoteRoutes, toUnits, tokenInfo, type DexRo
 import {
   afterBridgeFeeUnits, approvalSteps, BRIDGE_USDC_ETH, buildSwapCall, DEADLINE_SECONDS, dexSwapBlocker, DEX_REQUOTE_TOLERANCE_BPS, feeNeedWei, sendFeeWei,
   feeProblem, GAS, isDexTerminal, isTsdDex, LOST_TX_MINUTES, MAX_SLIPPAGE_BPS, minOutUnits, receivedFromLogs, requoteUnitsOk, scaledReference,
-  sendMinOut, settleFees, swapGasUnits, TSD_DEX, TSD_LEG_TOLERANCE_BPS, tsdPairProblem, type DexStatus,
+  sendMinOut, settleFees, swapGasUnits, TSD_DEX, upfrontGasUnits, TSD_LEG_TOLERANCE_BPS, tsdPairProblem, type DexStatus,
 } from "./swap-rules";
 import { DEX_NETWORKS, isNative, sameAddr, venueById, type DexNetwork } from "./venues";
 
@@ -251,14 +251,13 @@ async function requestDexSwapUnlocked(userId: string, tester: boolean, input: De
   // Wrapped-chain parents already approved the full route; include its final transfer
   // again here, before TSD leaves, using fresh fees and the current allowance.
   const unwrapGas = opts.wrappedChainId ? (await import("@/lib/wrapped-route/chain-rules")).WRAPPED_UNWRAP_GAS_UNITS : 0n;
-  // Only the first send's fee is checked up front (Bobby, Dec 5 2026): every later step checks its
-  // own fee before it is signed, and a step that can't pay stops with the coins in the member's pocket.
-  // Wrapped-chain children keep the full-route budget (audit WR3).
-  const units = opts.wrappedChainId
-    ? swapGasUnits(venue.kind, best.path.length - 1, allowance < legInUnits) + (allowance > 0n && allowance < legInUnits ? GAS.reset : 0n) + (tsdSide === "sell" ? GAS_USDC_TRANSFER : 0n) + unwrapGas
-    : allowance < legInUnits
-    ? GAS.approve + (allowance > 0n ? GAS.reset : 0n)
-    : swapGasUnits(venue.kind, best.path.length - 1, false);
+  // Only the first send's fee is checked up front (Bobby, Dec 5 2026); later steps check their own fee
+  // before signing. TSD buys (audit FE1) and wrapped-chain children (audit WR3) keep the full-route budget.
+  const units = upfrontGasUnits({
+    kind: venue.kind, hops: best.path.length - 1, allowance, need: legInUnits,
+    fullRoute: !!opts.wrappedChainId || tsdSide === "buy",
+    extra: (tsdSide === "sell" ? GAS_USDC_TRANSFER : 0n) + unwrapGas,
+  });
   const nat = await balanceOf(net, "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", evm);
   if (nat == null) throw new Error(`Couldn't read your ${DEX_NETWORKS[net].nativeSymbol} balance. Try again in a minute.`);
   const feeWhy = feeProblem(net, { needWei: feeNeedWei(net, units, fees.maxFeePerGas), haveWei: nat, valueWei: isNative(legIn) ? legInUnits : 0n });

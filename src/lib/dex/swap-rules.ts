@@ -91,6 +91,18 @@ export function swapGasUnits(kind: "v2" | "v3", hops: number, needsApproval: boo
   return swap + (needsApproval ? GAS.approve : 0n);
 }
 
+/**
+ * Gas checked when a swap is requested. Normally only the first send (approval, else the swap);
+ * a TSD buy (bridge leg can't be undone) and a wrapped-chain child budget the whole route
+ * (audit FE1/WR3, Bobby Dec 5 2026). `extra` = route-specific sends added only to full budgets.
+ */
+export function upfrontGasUnits(o: { kind: "v2" | "v3"; hops: number; allowance: bigint; need: bigint; fullRoute: boolean; extra?: bigint }): bigint {
+  const approve = o.allowance < o.need;
+  const reset = o.allowance > 0n && approve ? GAS.reset : 0n;
+  if (o.fullRoute) return swapGasUnits(o.kind, o.hops, approve) + reset + (o.extra ?? 0n);
+  return approve ? GAS.approve + reset : swapGasUnits(o.kind, o.hops, false);
+}
+
 /** What the network itself requires a pocket to hold before it accepts a send: gas limit × max fee. */
 export function sendFeeWei(gasLimit: bigint, maxFeePerGas: bigint): bigint {
   return gasLimit * maxFeePerGas;
