@@ -40,7 +40,7 @@ export type RouteOption =
   /** Any coin or TSD <-> HYPE in one tap: THORChain/Maya or the TSD route to ETH, then Relay (src/lib/hype-chain). */
   | { kind: "hype_chain"; direction: "to_hype" | "from_hype" | "to_ton" | "to_ton_usdt"; via: "tsd" | "xchain"; coin: string }
   /** TSD -> wTXC on Uniswap -> TXC through the wTXC bridge at 0%, one tap (src/lib/wrapped-route/chain.server.ts). */
-  | { kind: "wrapped_chain"; direction: "buy"; coin: "TXC" | "ISK" | "ZCU"; /** Ethereum coin it starts from (lowercase address); absent = TSD. */ tokenIn?: string; /** THORChain/Maya coin swapped to ETH first (own pocket), then ETH -> wrapped coin. */ preCoin?: SwapCoinId }
+  | { kind: "wrapped_chain"; direction: "buy" | "sell"; coin: "TXC" | "ISK" | "ZCU"; /** Ethereum coin it starts from (lowercase address); absent = TSD. */ tokenIn?: string; /** THORChain/Maya coin swapped to ETH first (own pocket), then ETH -> wrapped coin. */ preCoin?: SwapCoinId }
   /** TON -> USD₮ on TON through STON.fi, own TON pocket only (src/lib/ston). */
   | { kind: "ston" };
 
@@ -154,7 +154,10 @@ export function planSwap(fromIn: SwapSide, toIn: SwapSide): SwapPlan {
     if (from.kind === "token") return none(`Coins on ${netName(from.network)} can't reach ${c} yet: Seeds can only swap them for other coins on ${netName(from.network)} for now.`);
     return none(`${c} can be bought with TSD, any coin on Ethereum, or any coin THORChain or Maya carries.`);
   }
-  if (from.kind === "txc") return none(`Selling ${from.coin ?? "TXC"} through Uniswap is coming soon. For now, sell it on its order book on Trade.`);
+  if (from.kind === "txc") {
+    if (to.kind === "tsd") return { options: [{ kind: "wrapped_chain", direction: "sell", coin: from.coin ?? "TXC" }], problem: null };
+    return none(`Sell ${from.coin ?? "TXC"} to TSD first, then choose the coin you want. Native sell-back is awaiting security review; the order book remains available.`);
+  }
 
   // USD₮ on TON: only from TON, on STON.fi, in the member's own TON pocket.
   if (from.kind === "ton" && to.kind === "ton_usdt") return { options: [{ kind: "ston" }], problem: null };

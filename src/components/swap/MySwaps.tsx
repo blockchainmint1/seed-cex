@@ -266,12 +266,13 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
 const WRAPPED_AT: Record<string, number> = { awaiting_approval: 0, approved: 1, leg1: 1, wrapped: 2, unwrapping: 2 };
 /** With a first hop (BTC, DASH… → ETH) every later step moves one along. */
 const wrappedAt = (x: WrappedRow) => {
+  if (x.direction === "sell") return x.status === "done" ? 3 : x.status === "leg1" ? 2 : x.status === "approved" || x.status === "unwrapping" ? 1 : 0;
   const at = WRAPPED_AT[x.status];
   if (!x.preCoin || at == null) return at;
   if (x.status === "approved") return x.preStatus === "done" ? 2 : 1;
   return at + 1;
 };
-const wrappedSteps = (x: WrappedRow) => [
+const wrappedSteps = (x: WrappedRow) => x.direction === "sell" ? ["Approved", `${x.coin} → w${x.coin} at 0%`, "Uniswap → USDC → TSD Bridge", "TSD arrives"] : [
   "Approved",
   ...(x.preCoin ? [`${x.preCoin} → ETH on ${x.preProtocol === "maya" ? "Maya" : "THORChain"}`] : []),
   x.symbol_in === `w${x.coin}` ? `w${x.coin} ready` : `${x.preCoin ? "ETH" : x.symbol_in} → w${x.coin} on Uniswap`,
@@ -297,21 +298,21 @@ function WrappedItem({ x, onCancel, cancelling }: { x: WrappedRow; onCancel: () 
     <li data-swap={`wrapped-${x.id}`} className="space-y-2 px-4 py-3 text-xs">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-semibold">
-          {num(x.amount_in)} {x.symbol_in} → {x.coin}
+          {num(x.amount_in)} {x.symbol_in} → {x.symbol_out}
           <span className="ml-2 font-mono text-[10px] font-normal text-muted-foreground">via w{x.coin} on Uniswap + w{x.coin} bridge</span>
         </span>
         <span className={`font-mono text-[11px] ${x.status === "done" ? "text-primary" : stopped ? "text-destructive" : ""}`}>{x.label}</span>
       </div>
       <StepTrack steps={wrappedSteps(x)} status={x.status} stopped={stopped} at={wrappedAt(x)} stoppedAt={wrappedStoppedAt(x)} />
       <p className="font-mono text-[11px] text-muted-foreground">
-        {x.status === "done" && x.amount_out != null ? `Got ${num(x.amount_out)} ${x.coin}` : `Expecting ≈ ${num(x.shown_out)} ${x.coin}`} · {when(x.created_at)}
+        {x.status === "done" && x.amount_out != null ? `Got ${num(x.amount_out)} ${x.symbol_out}` : `Expecting ≈ ${num(x.shown_out)} ${x.symbol_out}`} · {when(x.created_at)}
       </p>
       <p className="flex flex-wrap gap-3 font-mono text-[11px]">
         {x.preTx ? <span className="text-muted-foreground">{x.preCoin} → ETH {x.preStatus === "done" ? "✓" : "(swapping)"} · {x.preTx.slice(0, 10)}…</span> : null}
         {x.approveTx ? link("Token approval", `https://etherscan.io/tx/${x.approveTx}`) : null}
         {x.poolTx ? link(x.legStatus === "done" ? "Uniswap swap ✓" : "Uniswap swap (confirming)", `https://etherscan.io/tx/${x.poolTx}`) : null}
-        {x.sendTx ? link(`w${x.coin} sent to bridge`, `https://etherscan.io/tx/${x.sendTx}`) : null}
-        {x.payoutTx ? (x.coin === "TXC" ? link("TXC payout", `https://mempool.texitcoin.org/tx/${x.payoutTx}`) : <span className="text-muted-foreground">{x.coin} payout {x.payoutTx.slice(0, 10)}…</span>) : null}
+        {x.sendTx ? x.direction === "sell" ? <span className="text-muted-foreground">{x.coin} sent to bridge · {x.sendTx.slice(0, 10)}…</span> : link(`w${x.coin} sent to bridge`, `https://etherscan.io/tx/${x.sendTx}`) : null}
+        {x.payoutTx ? x.direction === "sell" ? link(`w${x.coin} received`, `https://etherscan.io/tx/${x.payoutTx}`) : (x.coin === "TXC" ? link("TXC payout", `https://mempool.texitcoin.org/tx/${x.payoutTx}`) : <span className="text-muted-foreground">{x.coin} payout {x.payoutTx.slice(0, 10)}…</span>) : null}
         {x.bridgeOrder ? <span className="text-muted-foreground">Bridge order {x.bridgeOrder.slice(0, 8)}</span> : null}
       </p>
       {x.error ? <p className="text-[11px] text-muted-foreground">{x.error}</p> : null}

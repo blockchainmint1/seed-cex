@@ -132,9 +132,9 @@ describe("HYPE through Relay", () => {
 });
 
 import { planSwap as planSwapTxc } from "./plan";
-test("TSD -> TXC runs through wTXC and the wTXC bridge; TXC sells don't yet", () => {
+test("native TXC sell-back has its own wrapped sell price path", () => {
   expect(planSwapTxc({ kind: "tsd" }, { kind: "txc" }).options).toEqual([{ kind: "wrapped_chain", direction: "buy", coin: "TXC" }]);
-  expect(planSwapTxc({ kind: "txc" }, { kind: "tsd" }).options).toEqual([]);
+  for (const coin of ["TXC", "ISK", "ZCU"] as const) expect(planSwapTxc({ kind: "txc", coin }, { kind: "tsd" }).options).toEqual([{ kind: "wrapped_chain", direction: "sell", coin }]);
 });
 test("TSD -> ISK and TSD -> ZCU are open", () => {
   for (const coin of ["ISK", "ZCU"] as const) {

@@ -18,7 +18,7 @@ export function MyPlans({ coins, highlight, onLoad }: { coins: AiCoin[]; highlig
     onSuccess: () => qc.invalidateQueries({ queryKey: ["ai-my-plans"] }),
   });
   // Beta testers switch real buying on in Account → AI strategies (it has the confirm step and the day's trades).
-  const canReal = q.data?.tester === true && q.data?.testerExecutionOn === true;
+  const canReal = q.data?.realBuyingAvailable === true;
   const symbol = (id: string) => coins.find((c) => c.id === id)?.symbol.toUpperCase() ?? id;
 
   return (
@@ -48,9 +48,10 @@ export function MyPlans({ coins, highlight, onLoad }: { coins: AiCoin[]; highlig
                     </p>
                   </div>
                   <span className={`rounded-sm px-2 py-0.5 font-mono text-[11px] uppercase ${p.status === "locked" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
-                    {p.status === "locked" ? (q.data.executionEnabled || (p.execute && q.data.tester) ? "live" : "paper") : p.status}
+                    {p.status === "locked" ? (canReal && p.execute ? "live" : "paper") : p.status}
                   </span>
                 </div>
+                {p.competitionQualified ? <p className="mt-2 text-xs font-semibold text-primary">Competition qualified · at least 100 TSD committed</p> : <p className="mt-2 text-xs text-muted-foreground">Competition: a live basket with real buying on and at least 100 TSD committed.</p>}
                 {p.lastCheck ? (
                   <pre className="mt-3 rounded-sm bg-background/60 p-3 font-sans text-sm whitespace-pre-wrap">{plain(p.lastCheck.message)}</pre>
                 ) : (

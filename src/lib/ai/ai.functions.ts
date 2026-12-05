@@ -7,6 +7,7 @@ import { cleanSettings, lockBlocker } from "./lock-rules";
 import type { PlanSettings } from "./plan";
 import { buyNowTsd, canBuyNow, coinsWaiting, planWaitingInTsd } from "./start-now";
 import { canRequestDayRetry } from "./start-recovery";
+import { competitionQualified, realBuyingAvailable } from "./access";
 
 const db = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 
@@ -22,6 +23,7 @@ export type MyAiPlan = {
   history: { day: string; message: string; sentAt: string | null }[];
   /** Real buying switched on for this plan (beta testers). */
   execute: boolean;
+  competitionQualified: boolean;
   /** What the plan owns from its finished real trades (TSD + coin units), when real buying has run. */
   ledger: { tsd: number; units: Record<string, number> } | null;
   /** Position tracker (QA-0008): cost, value and up/down from this plan's own Seeds trades only. */
@@ -90,7 +92,7 @@ export const getMyAiPlans = createServerFn({ method: "GET" })
         id: p.id, name: p.name, status: p.status, commitTsd: Number(p.commit_tsd), lockedAt: p.locked_at,
         telegramDaily: p.telegram_daily, settings: p.settings as unknown as PlanSettings,
         lastCheck: history.get(p.id)?.[0] ?? null, history: history.get(p.id) ?? [],
-        execute: p.execute === true, ledger: ledgers.get(p.id) ?? null, positions: positions.get(p.id) ?? null, realDay: realDays.get(p.id) ?? null,
+        execute: p.execute === true, competitionQualified: competitionQualified({ status: p.status, execute: p.execute === true, commitTsd: Number(p.commit_tsd), mode: (p.settings as unknown as PlanSettings).mode }), ledger: ledgers.get(p.id) ?? null, positions: positions.get(p.id) ?? null, realDay: realDays.get(p.id) ?? null,
         waitingInTsd: latestTargets.has(p.id) && planWaitingInTsd(p.settings as unknown as PlanSettings, latestTargets.get(p.id)),
         canBuyNow: latestTargets.has(p.id) && canBuyNow(p.settings as unknown as PlanSettings, latestTargets.get(p.id)),
         overrideDays: (p.override_days as string[] | null) ?? [],
@@ -98,6 +100,7 @@ export const getMyAiPlans = createServerFn({ method: "GET" })
       })),
       limits: { maxCommitTsd: tester ? null : settings.maxCommitTsd, oneTapLimitUsd: oneTap.limit },
       executionEnabled: settings.executionEnabled,
+      realBuyingAvailable: realBuyingAvailable({ tester, membersOn: settings.executionEnabled, testersOn: settings.adminExecutionEnabled }),
       /** Beta tester (admins included): may switch real buying on, no plan-size/count limits. */
       tester,
       testerExecutionOn: settings.adminExecutionEnabled,
@@ -321,7 +324,11 @@ export const decideAiTrades = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => decideInput.parse(input))
   .handler(async ({ data, context }) => {
     const ex = await import("./execute.server");
-    if (data.choice === "yes" && !(await ex.isTesterUser(context.userId))) throw new Error("Real buying is open to beta testers for now.");
+    if (data.choice === "yes") {
+      const { aiSettings } = await import("./ai.server");
+      const [settings, tester] = await Promise.all([aiSettings(), ex.isTesterUser(context.userId)]);
+      if (!realBuyingAvailable({ tester, membersOn: settings.executionEnabled, testersOn: settings.adminExecutionEnabled })) throw new Error("Real buying is currently switched off for your account group.");
+    }
     if (data.choice === "yes") {
       const { data: check } = await context.supabase.from("ai_plan_checks").select("exec_total_usd").eq("id", data.checkId).eq("user_id", context.userId).maybeSingle();
       const { limit } = await ex.oneTapLimitFor(context.userId);
@@ -422,9 +429,9 @@ export const adminAiRefresh = createServerFn({ method: "POST" })
     return { queued: Number(n ?? 0) };
   });
 
-const settingsInput = z.object({ oneTapLimitUsd: z.number().min(0).max(100000), oneTapMemberMaxUsd: z.number().min(0).max(100000).optional(), maxCommitTsd: z.number().min(10).max(100000), testerExecution: z.boolean().optional() });
+const settingsInput = z.object({ oneTapLimitUsd: z.number().min(0).max(100000), oneTapMemberMaxUsd: z.number().min(0).max(100000).optional(), maxCommitTsd: z.number().min(10).max(100000), testerExecution: z.boolean().optional(), memberExecution: z.boolean().optional() });
 
-/** Admin: one-tap Telegram limit, the per-plan TSD cap (members), and the beta testers' real-buying switch. Members' execution switch stays off. */
+/** Admin: one-tap limits and independent member/tester real-buying switches. Activation requires independent audit. */
 export const adminAiSaveSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => settingsInput.parse(input))
@@ -436,6 +443,7 @@ export const adminAiSaveSettings = createServerFn({ method: "POST" })
       one_tap_limit_usd: data.oneTapLimitUsd, max_commit_tsd: data.maxCommitTsd, updated_at: new Date().toISOString(),
       ...(data.oneTapMemberMaxUsd == null ? {} : { one_tap_member_max_usd: data.oneTapMemberMaxUsd }),
       ...(data.testerExecution === undefined ? {} : { admin_execution_enabled: data.testerExecution }),
+      ...(data.memberExecution === undefined ? {} : { execution_enabled: data.memberExecution }),
     }).eq("id", 1);
     if (error) throw new Error(error.message);
     return { ok: true };

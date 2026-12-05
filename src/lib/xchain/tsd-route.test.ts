@@ -55,6 +55,12 @@ describe("who can start a TSD swap", () => {
   test("approve-every-trade links can't", () => {
     expect(routeBlocker({ ...base, link: { ...all, mode: "approve" } })).toMatch(/instant access/);
   });
+  test("an internally approved member AI move passes the pilot gate but keeps pocket and amount checks", () => {
+    expect(routeBlocker({ ...base, isAdmin: false, approvedAi: true })).toBeNull();
+    expect(routeBlocker({ ...base, isAdmin: false, approvedAi: true, link: { ...all, hasKey: false } })).not.toBeNull();
+    expect(routeBlocker({ ...base, isAdmin: false, approvedAi: true, tsdAmount: 9.99 })).not.toBeNull();
+    expect(routeBlocker({ ...base, isAdmin: false, approvedAi: true, amountUsd: SWAP_LIMITS.perSwapUsd + 1 })).not.toBeNull();
+  });
   test("a pocket missing the EVM key can't", () => {
     expect(routeBlocker({ ...base, link: { ...all, pockets: ["TXC", "BTC"] } })).toMatch(/missing EVM/);
   });

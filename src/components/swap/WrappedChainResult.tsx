@@ -15,7 +15,7 @@ const CHOICES = [50, 100, 200, 300];
 const fmtNum = (n: number) => (n === 0 ? "0" : n >= 1 ? n.toLocaleString("en-US", { maximumFractionDigits: 4 }) : n.toPrecision(6).replace(/0+$/, ""));
 
 /** TSD -> TXC in one Telegram tap: TSD Bridge + Uniswap into wTXC, then the wTXC bridge unwraps at 0%. */
-export function WrappedChainResult({ q, amount, onSent, coin = "TXC", tokenIn, preCoin }: { q: WrappedBuyQuote; amount: string; onSent?: () => void; coin?: WrappedNative; tokenIn?: string; preCoin?: string }) {
+export function WrappedChainResult({ q, amount, onSent, coin = "TXC", direction = "buy", tokenIn, preCoin }: { q: WrappedBuyQuote; amount: string; onSent?: () => void; coin?: WrappedNative; direction?: "buy" | "sell"; tokenIn?: string; preCoin?: string }) {
   const W = WRAPPED_NATIVES[coin].wrapped;
   const S = q.symbolIn || "TSD";
   const path = preCoin ? `${S} → ETH (${(q as { preProtocol?: string }).preProtocol === "maya" ? "Maya" : "THORChain"}) → ${W} (${q.venueName}) → ${coin}` : S === "TSD" ? `TSD → USDC → ${W} (${q.venueName}) → ${coin}` : S === W ? `${W} → ${coin} (0% unwrap)` : `${S} → ${W} (${q.venueName}) → ${coin}`;
@@ -29,6 +29,15 @@ export function WrappedChainResult({ q, amount, onSent, coin = "TXC", tokenIn, p
     onSuccess: () => { setConfirming(false); onSent?.(); void qc.invalidateQueries({ queryKey: ["wrapped-chains"] }); if (typeof window !== "undefined") document.getElementById("my-swaps")?.scrollIntoView({ behavior: "smooth", block: "start" }); },
   });
   if (!q.ok) return <p className="rounded-sm border border-border bg-surface p-5 text-sm text-destructive">{q.error}</p>;
+  if (direction === "sell") return (
+    <div className="space-y-4 border-t border-border py-5">
+      <h2 className="font-display text-lg font-bold">{coin} → TSD</h2>
+      <p className="text-sm text-muted-foreground">{coin} → {W} (0% wrap) → USDC ({q.venueName}) → TSD Bridge → your own TSD pocket.</p>
+      <p className="text-lg font-semibold">About {fmtNum(q.out)} TSD</p>
+      <p className="text-sm text-warn">Price preview only. Native sell-back is awaiting its independent security review and funded test. Nothing can be sent yet; you can still sell on the order book.</p>
+      <Button asChild variant="outline"><Link to="/markets">Open markets</Link></Button>
+    </div>
+  );
   const minOut = agreedMinimum(q.out, slippage);
   return (
     <div className="space-y-4 rounded-sm border border-border bg-surface p-5">

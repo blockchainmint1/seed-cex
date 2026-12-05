@@ -1,0 +1,19 @@
+import { amountToUnits, WRAPPED_NATIVES, type WrappedNative } from "./chain-rules";
+
+/** Enable only after independent review and funded round-trip tests. */
+export const WRAPPED_SELL_ENABLED = false;
+
+export function wrapOrderProblem(coin: WrappedNative, o: { depositAddress?: string; depositChain?: string; expectedOut?: string; status?: string; expiresAt?: string }, units: bigint, now: number): string | null {
+  const address = o.depositAddress ?? "";
+  const valid = coin === "ZCU" ? /^0x[0-9a-fA-F]{40}$/.test(address) && !/^0x0{40}$/i.test(address) : coin === "TXC" ? /^T[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(address) : /^I[1-9A-HJ-NP-Za-km-z]{25,34}$/.test(address);
+  if (!valid) return `The ${WRAPPED_NATIVES[coin].wrapped} bridge did not give a valid ${coin} deposit address.`;
+  if (o.depositChain?.toLowerCase() !== coin.toLowerCase()) return "The bridge requested the wrong deposit network.";
+  if (amountToUnits(o.expectedOut ?? "") !== units) return "The bridge's wrap amount differs from the agreed amount; the fee must be 0%.";
+  if (o.status !== "awaiting_deposit") return "The bridge is not waiting for this deposit.";
+  if (!o.expiresAt || Date.parse(o.expiresAt) <= now + 60_000) return "The bridge deposit window is about to expire.";
+  return null;
+}
+
+export function confirmedWrappedReceipt(p: { status: string | null; confirmations: number; amountsToPocket: bigint[]; expected: bigint }): boolean {
+  return p.status === "0x1" && p.confirmations >= 2 && p.amountsToPocket.reduce((a, b) => a + b, 0n) === p.expected && p.expected > 0n;
+}

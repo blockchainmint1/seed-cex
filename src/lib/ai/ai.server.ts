@@ -67,7 +67,7 @@ async function buildCheck(p: CheckPlan, ctx: { symbol: Map<string, string>; seri
     .map(([id, w]) => ({ symbol: ctx.symbol.get(id) ?? id, pct: w * 100 }));
   const message = dailyMessage({
     planName: p.name, day, moves: named, hold, valueUsd: value, commitTsd: Number(p.commit_tsd),
-    reviewUrl: `${SITE}/account/ai`, executionLive: ctx.executionEnabled || p.execute === true,
+    reviewUrl: `${SITE}/account/ai`, executionLive: p.execute === true,
   });
   return { day, message, suggestion: { moves: named, hold, value, current: run.current ?? {} } };
 }

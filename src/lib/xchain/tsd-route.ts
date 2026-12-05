@@ -146,11 +146,13 @@ export function routeBlocker(p: {
   isAdmin: boolean;
   amountUsd: number | null;
   tsdAmount: number | null;
+  /** Server-only AI starter: still atomically checks the approved move before reserving. */
+  approvedAi?: boolean;
 }): string | null {
   if (p.coin.asset === USDT_TRON_ASSET) { const gate = tronUsdtBlocker(p.isAdmin); if (gate) return gate; }
   const coinProblem = routeCoinProblem(p.direction, p.coin);
   if (coinProblem) return coinProblem;
-  if (SEND_PILOT_ADMIN_ONLY && !p.isAdmin) return "TSD swaps are open to beta testers first. They open to members after that.";
+  if (SEND_PILOT_ADMIN_ONLY && !p.isAdmin && !p.approvedAi) return "TSD swaps are open to beta testers first. They open to members after that.";
   if (!p.link) return "Link your HME Wallet trading pocket first (Profile).";
   if (p.link.mode !== "access" || !p.link.hasKey) return "Your pocket is linked in approve-every-trade mode. TSD swaps need instant access for now.";
   const missing = routePockets(p.direction, p.coin).filter((x) => !p.link!.pockets.includes(x));

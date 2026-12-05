@@ -174,7 +174,8 @@ async function startTsdRouteUnlocked(userId: string, isAdmin: boolean, input: St
   const { loadLink } = await import("./send.server");
   const link = await loadLink(userId);
   const linkLike = link ? { mode: link.mode, hasKey: link.hasKey, pockets: link.pockets as string[] } : null;
-  const early = routeBlocker({ direction: input.direction, coin, link: linkLike, isAdmin, amountUsd: 0, tsdAmount: null });
+  const approvedAi = Boolean(opts.aiMoveId) && (await (await import("@/lib/ai/ai.server")).aiSettings()).executionEnabled;
+  const early = routeBlocker({ direction: input.direction, coin, link: linkLike, isAdmin, approvedAi, amountUsd: 0, tsdAmount: null });
   if (early) throw new Error(early);
 
   const q = await quoteTsdRoute(input.direction, coin, input.amount);
@@ -190,7 +191,7 @@ async function startTsdRouteUnlocked(userId: string, isAdmin: boolean, input: St
     }
   } else if (!opts.parentId) requireEthereumMinimum(true, q.amountUsd);
   const blocker = routeBlocker({
-    direction: input.direction, coin, link: linkLike, isAdmin, amountUsd: q.amountUsd,
+    direction: input.direction, coin, link: linkLike, isAdmin, approvedAi, amountUsd: q.amountUsd,
     tsdAmount: input.direction === "buy" ? q.amountIn : q.out,
   });
   if (blocker) throw new Error(blocker);

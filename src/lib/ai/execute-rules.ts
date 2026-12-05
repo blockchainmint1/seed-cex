@@ -10,6 +10,8 @@
  * the owner says yes.
  */
 
+import { realBuyingAvailable } from "./access";
+
 export type MoveSide = "buy" | "sell";
 /** amount: TSD to spend for a buy, coin units to sell for a sell. */
 export type PlannedMove = { side: MoveSide; coin: string; usd: number; amount: number };
@@ -153,7 +155,7 @@ export function realBuyingBlocker(i: {
   link: { mode: string; hasKey: boolean; pockets: string[] } | null;
   neededPockets: string[];
 }): string | null {
-  if (!(i.membersExecutionOn || (i.isAdmin && i.adminExecutionOn))) {
+  if (!realBuyingAvailable({ tester: i.isAdmin, membersOn: i.membersExecutionOn, testersOn: i.adminExecutionOn })) {
     return i.isAdmin ? "Real buying for beta testers is switched off in Admin → Seeds AI." : "Real buying is open to beta testers for now. Your plan keeps running on paper.";
   }
   if (i.planStatus !== "locked") return "Resume the plan first.";

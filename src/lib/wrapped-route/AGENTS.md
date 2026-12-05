@@ -1,5 +1,7 @@
 # Wrapped-coin routing (TXC/ISK/ZCU via wTXC/wISK/wZCU Uniswap + Honest Money bridges)
 
+- Native sell-back preparation lives in sell.server.ts + sell-rules.ts, uses the existing wrapped_chains record and claim, an immutable TSD destination, recorded native payment and exact two-block wrapped-token payout receipt before one linked pool sale; its send gate remains closed pending independent review and funded tests. Why: a price preview is not permission to send, and wrapping must never spend earlier wrapped balances or pay a different TSD address.
+
 - gap-rules.ts (pure, tested) decides Seeds book vs pool after bridge fees with a 1% minimum edge; gap.server.ts and gap.functions.ts are read-only display (shared cache, IP-capped on miss). Why: show the gap first; nothing moves coins.
 - Real routing waits on each bridge's HMAC-signed, idempotent partner route (0% wrap/unwrap) and an audit; the member's own pocket stays sender and receiver. Why: no custody, no public 5% fee.
 - WR2/WR3: a partial unique dex_swaps.wrapped_chain_id index permits only one linked first step, even after cancellation; request-time live ETH preflight budgets pool approval/reset/swap plus 78,000 gas for unwrap (65,000 + 20%), with the existing 30% Ethereum fee headroom, rechecked when the child starts. Why: duplicate workers cannot approve another child, and a known fee shortfall stops before TSD leaves; later gas changes still use the sender's live checks.

@@ -6739,6 +6739,7 @@ export type Database = {
           step_at: string
           token_in: string
           token_out: string | null
+          tsd_address: string | null
           txc_address: string
           updated_at: string
           user_id: string
@@ -6776,6 +6777,7 @@ export type Database = {
           step_at?: string
           token_in?: string
           token_out?: string | null
+          tsd_address?: string | null
           txc_address: string
           updated_at?: string
           user_id: string
@@ -6812,6 +6814,7 @@ export type Database = {
           step_at?: string
           token_in?: string
           token_out?: string | null
+          tsd_address?: string | null
           txc_address?: string
           updated_at?: string
           user_id?: string
@@ -7381,6 +7384,7 @@ export type Database = {
         Returns: string
       }
       reserve_wrapped_chain: { Args: { _row: Json }; Returns: string }
+      reserve_wrapped_sell: { Args: { _row: Json }; Returns: string }
       resolve_txc_gift_review: {
         Args: { _action: string; _actor: string; _id: string; _note: string }
         Returns: boolean

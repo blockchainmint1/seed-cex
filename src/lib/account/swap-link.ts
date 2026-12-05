@@ -14,6 +14,7 @@ import { SWAP_COINS, swapCoin, type SwapCoinId } from "@/lib/xchain/assets";
 import { coinForToken, planSwap, type SwapSide } from "@/lib/swap/plan";
 import type { TokenChain } from "@/lib/account/erc-tokens";
 import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
+import { WRAPPED_SELL_ENABLED } from "@/lib/wrapped-route/sell-rules";
 
 /** What the swap form's URL carries: a `from` and a `to`, both words it accepts. */
 export type SwapPair = { from: string; to: string };
@@ -88,7 +89,7 @@ export function sideFor(symbol: string, netId: string): { side: SwapSide; token:
  */
 export function swapPairFor(side: SwapSide, token: string, held: number): SwapPair | null {
   if (side.kind === "tsd") return null; // the TSD row has nothing to sell into TSD
-  if (held > 0 && planSwap(side, TSD).options.length) return { from: token, to: "TSD" };
+  if (held > 0 && (side.kind !== "txc" || WRAPPED_SELL_ENABLED) && planSwap(side, TSD).options.length) return { from: token, to: "TSD" };
   // TON's only swap is into USD₮ on TON; it can't be sold for TSD yet.
   if (held > 0 && side.kind === "ton") return { from: "TON", to: "USDT_TON" };
   if (planSwap(TSD, side).options.length) return { from: "TSD", to: token };

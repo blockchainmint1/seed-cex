@@ -299,11 +299,24 @@ async function step(r: Row): Promise<boolean> {
       if (ap.status === "cancelled") return go(move("cancelled", { error: "The approval request was closed. Nothing was sent." }));
       if (ap.status === "expired" || (ap.status === "pending" && Date.parse(ap.expires_at) <= Date.now())) return go(move("expired", { error: "Not approved in time. Nothing was sent." }));
       if (ap.status !== "approved") return go({});
-      if (!(await linkStillSame(r))) return go(move("cancelled", { error: "Your wallet link changed since this request. Nothing was sent." }));
+      if (r.direction !== "sell" && !(await linkStillSame(r))) return go(move("cancelled", { error: "Your wallet link changed since this request. Nothing was sent." }));
       const { spendApproval } = await import("@/lib/pocket-send/approvals.server");
-      await spendApproval({ purpose: "wrapped_chain", id: r.approval_id, leg: "wrapped_chain:buy", userId: r.user_id, linkId: r.link_id, amount: Number(r.amount_in), from: ap.from_address, to: r.txc_address, meta: { coin } });
+      const destination = r.direction === "sell" ? r.tsd_address : r.txc_address;
+      if (!destination) return go(move("cancelled", { error: "This swap has no recorded receiving address. Nothing was sent." }));
+      await spendApproval({ purpose: "wrapped_chain", id: r.approval_id, leg: `wrapped_chain:${r.direction}`, userId: r.user_id, linkId: r.link_id, amount: Number(r.amount_in), from: ap.from_address, to: destination, meta: { coin } });
       return go(move("approved"));
     }
+    case "approved":
+    case "unwrapping":
+    case "leg1":
+      if (r.direction === "sell") {
+        const { nativeSellStep } = await import("./sell.server");
+        return nativeSellStep(r);
+      }
+      break;
+  }
+
+  switch (status) {
 
     case "approved": {
       if (r.leg1_id) return go(move("leg1"));
@@ -529,7 +542,7 @@ export async function listWrappedChains(userId: string) {
   const { data: open } = await supabaseAdmin.from("wrapped_chains").select("id").eq("user_id", userId).not("status", "in", OPEN).limit(3);
   for (const r of open ?? []) await advanceWrappedChain(r.id).catch(() => undefined);
   const { data, error } = await supabaseAdmin.from("wrapped_chains")
-    .select("id, coin, token_in, pre_coin, pre_send_id, leg1_amount, status, amount_in, shown_out, amount_out, error, created_at, leg1_id, bridge_order_id, send_txid, payout_txid")
+    .select("id, direction, coin, token_in, pre_coin, pre_send_id, leg1_amount, status, amount_in, shown_out, amount_out, error, created_at, leg1_id, bridge_order_id, send_txid, payout_txid")
     .eq("user_id", userId).order("created_at", { ascending: false }).limit(20);
   if (error) throw new Error(error.message);
   const legIds = (data ?? []).map((r) => r.leg1_id).filter(Boolean) as string[];
@@ -537,8 +550,8 @@ export async function listWrappedChains(userId: string) {
   const preIds = (data ?? []).map((r) => r.pre_send_id).filter(Boolean) as string[];
   const pres = preIds.length ? (await supabaseAdmin.from("swap_sends").select("id, txid, status, protocol").in("id", preIds)).data ?? [] : [];
   return (data ?? []).map((r) => ({
-    id: r.id, status: r.status, coin: coinOf(r), label: (r.status === "pre" ? `${symIn(r)} → ETH` : wrappedChainLabel(r.status, coinOf(r)).replace(/^TSD →/, `${r.pre_coin ? "ETH" : inSymbol(r.token_in)} →`)), terminal: isWrappedTerminal(r.status), error: r.error, created_at: r.created_at,
-    symbol_in: symIn(r), preCoin: r.pre_coin ? preSymbol(r.pre_coin) : null, preTx: pres.find((p) => p.id === r.pre_send_id)?.txid ?? null, preStatus: pres.find((p) => p.id === r.pre_send_id)?.status ?? null, preProtocol: pres.find((p) => p.id === r.pre_send_id)?.protocol ?? null, amount_in: Number(r.amount_in), shown_out: Number(r.shown_out), amount_out: r.amount_out == null ? null : Number(r.amount_out),
+    id: r.id, direction: r.direction, status: r.status, coin: coinOf(r), label: r.direction === "sell" ? (r.status === "approved" || r.status === "unwrapping" ? "Wrapping native coin" : r.status === "leg1" ? "Selling wrapped coin to TSD" : wrappedChainLabel(r.status, coinOf(r))) : (r.status === "pre" ? `${symIn(r)} → ETH` : wrappedChainLabel(r.status, coinOf(r)).replace(/^TSD →/, `${r.pre_coin ? "ETH" : inSymbol(r.token_in)} →`)), terminal: isWrappedTerminal(r.status), error: r.error, created_at: r.created_at,
+    symbol_in: r.direction === "sell" ? r.coin : symIn(r), symbol_out: r.direction === "sell" ? "TSD" : r.coin, preCoin: r.pre_coin ? preSymbol(r.pre_coin) : null, preTx: pres.find((p) => p.id === r.pre_send_id)?.txid ?? null, preStatus: pres.find((p) => p.id === r.pre_send_id)?.status ?? null, preProtocol: pres.find((p) => p.id === r.pre_send_id)?.protocol ?? null, amount_in: Number(r.amount_in), shown_out: Number(r.shown_out), amount_out: r.amount_out == null ? null : Number(r.amount_out),
     poolTx: legs.find((l) => l.id === r.leg1_id)?.swap_txid ?? null, approveTx: legs.find((l) => l.id === r.leg1_id)?.approve_txid ?? null, legStatus: legs.find((l) => l.id === r.leg1_id)?.status ?? null, bridgeOrder: r.bridge_order_id, sendTx: r.send_txid, payoutTx: r.payout_txid,
   }));
 }

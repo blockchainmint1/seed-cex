@@ -72,7 +72,7 @@ function AiTab() {
     onSuccess: refresh,
   });
   const tester = q.data?.tester === true;
-  const canReal = tester && q.data?.testerExecutionOn === true;
+  const canReal = q.data?.realBuyingAvailable === true;
 
   const plans = q.data?.plans ?? [];
   const current = plans.filter((p) => p.status !== "ended");
@@ -97,9 +97,9 @@ function AiTab() {
 
       {q.data && canReal ? (
         <Note tone="info">
-          <b>Beta tester: real buying is open to you.</b> Switch it on per plan. Each day Seeds works out the trades your plan wants and asks you
+          <b>Real buying is open to you.</b> Switch it on per plan. Each day Seeds works out the trades your plan wants and asks you
           first — one tap in Telegram for days up to ${q.data.limits.oneTapLimitUsd}, a Confirm button here (with your authenticator code) for bigger ones. Trades are ordinary TSD swaps from
-          your own trading pocket, one at a time, with no Seeds size limit. When a plan goes to cash, the TSD stays in your pocket and isn't set aside;
+          your own trading pocket, one at a time{tester ? ", with no Seeds size limit" : ", within your account’s swap limits"}. When a plan goes to cash, the TSD stays in your pocket and isn't set aside;
           if it's gone when the plan buys back in, Seeds tells you to deposit more TSD.
         </Note>
       ) : q.data && !q.data.executionEnabled ? (
@@ -124,7 +124,7 @@ function AiTab() {
           <Button asChild className="mt-3"><Link to="/ai"><Sparkles /> Open Seeds AI</Link></Button>
         </Card>
       ) : (
-        current.map((p) => <PlanCard key={p.id} p={p} paper={!(q.data?.executionEnabled || (canReal && p.execute))} symbol={symbol} busy={status.isPending || real.isPending || answer.isPending || retry.isPending}
+        current.map((p) => <PlanCard key={p.id} p={p} paper={!(canReal && p.execute)} symbol={symbol} busy={status.isPending || real.isPending || answer.isPending || retry.isPending}
           canReal={canReal}
           onReal={() => { setRealNote(null); if (p.execute) real.mutate({ id: p.id, on: false }); else setRealFor({ plan: p, mode: "turn-on" }); }}
           onBuyNow={(mode) => { setRealNote(null); setRealFor({ plan: p, mode }); }}
@@ -139,7 +139,7 @@ function AiTab() {
       {ended.length ? (
         <div>
           <Button variant="ghost" size="sm" onClick={() => setShowEnded((v) => !v)}>{showEnded ? "Hide" : "Show"} ended plans ({ended.length})</Button>
-          {showEnded ? <div className="mt-3 space-y-3">{ended.map((p) => <PlanCard key={p.id} p={p} paper={!(q.data?.executionEnabled || p.execute)} symbol={symbol} busy />)}</div> : null}
+          {showEnded ? <div className="mt-3 space-y-3">{ended.map((p) => <PlanCard key={p.id} p={p} paper={!p.execute} symbol={symbol} busy />)}</div> : null}
         </div>
       ) : null}
 
@@ -210,6 +210,7 @@ function PlanCard({ p, paper, symbol, busy, canReal, oneTapLimitUsd, onReal, onB
       title={<span className="flex flex-wrap items-center gap-2">{p.name}<span className={`rounded-sm px-2 py-0.5 font-mono text-[10px] uppercase ${st.cls}`}>{st.label}</span></span>}
       desc={`${p.commitTsd.toLocaleString("en-US")} TSD · ${p.settings.mode === "momentum" ? "Follow the strongest" : "Basket"} · ${p.settings.coins.map(symbol).join(", ")} · locked ${p.lockedAt.slice(0, 10)}${p.status === "locked" ? ` · daily check ${checkTime(p)}` : ""}`}
     >
+      <p className="mb-3 text-sm text-muted-foreground">{p.competitionQualified ? "Competition qualified · at least 100 TSD committed to this live basket." : "Competition qualification: at least 100 TSD committed to a live basket with real buying on."}</p>
       <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
         {rulesOf(p, symbol).map(([k, v]) => (
           <div key={k} className="flex gap-2"><dt className="w-32 shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0">{v}</dd></div>
