@@ -1,4 +1,5 @@
 ## AI baskets for all members and swap-wide coins (Bobby, Dec 5)
+- [ ] Activate member baskets (Bobby requested 01:34 UTC Dec 5); live switch checked and remains off because independent clearance for f56fc66 is not yet supplied. Existing beta/admin execution remains on; do not enable incomplete native/manual-coin adapters.
 - [x] Prepared member execution switch, member site approval and UI controls using shared availability; preserved account limits and per-plan opt-in. Live member switch remains off pending independent audit.
 - [x] Server-derived competition qualification: live basket with real buying on and at least 100 TSD committed; positions still use finished basket trades only.
 - [ ] Replace starter choices PLS/HEX/PHEX/THOR/AAVE/BCH with TXC/ZCU/ISK, preserving existing plans and settled history.
