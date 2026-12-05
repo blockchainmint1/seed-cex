@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   canRegister, classPrice, classSpan, dateRangeLabel, interestRecipients, minerFromStatus, resolveMiner,
-  sessionLines, sessionsLabel, sharedTimeLabel, upcomingClasses, validateClass, type ClassInput,
+  sessionLines, sessionsLabel, sharedTimeLabel, upcomingClasses, pastClasses, validateClass, type ClassInput,
   zonedToUtc, utcToZoned, priceLine, photoSrc,
 } from "./ignite-classes";
 
@@ -69,6 +69,25 @@ describe("who can register", () => {
       { slug: "done", status: "done", startsAt: "2026-12-20T19:00:00Z", endsAt: "2026-12-20T23:00:00Z" },
     ];
     expect(upcomingClasses(list, now).map((c) => c.slug)).toEqual(["ignite", "spark"]);
+  });
+});
+
+describe("past classrooms remain discoverable", () => {
+  const ended = { slug: "ignite", status: "open", startsAt: "2026-11-30T23:00:00Z", endsAt: "2026-12-05T00:30:00Z" };
+  test("Ignite moves to past classes exactly when its final session ends", () => {
+    const end = Date.parse(ended.endsAt);
+    expect(pastClasses([ended], end - 1)).toEqual([]);
+    expect(pastClasses([ended], end).map((c) => c.slug)).toEqual(["ignite"]);
+    expect(upcomingClasses([ended], end)).toEqual([]);
+  });
+  test("only published finished classes appear, newest first", () => {
+    const list = [ended,
+      { ...ended, slug: "old", endsAt: "2026-10-01T00:00:00Z" },
+      { ...ended, slug: "draft", status: "draft" },
+      { ...ended, slug: "spark", endsAt: "2026-12-13T23:00:00Z" },
+      { ...ended, slug: "done", status: "done", endsAt: null, startsAt: null },
+    ];
+    expect(pastClasses(list, Date.parse("2026-12-05T01:05:00Z")).map((c) => c.slug)).toEqual(["ignite", "old", "done"]);
   });
 });
 

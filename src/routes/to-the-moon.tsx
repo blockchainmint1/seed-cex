@@ -2,8 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getIgniteClasses } from "@/lib/ignite.functions";
-import { DEFAULT_AGENDA, DEFAULT_BENEFITS, upcomingClasses } from "@/lib/ignite-classes";
-import { ClassCard, InterestForm, ParticipationGuide } from "@/components/ignite/ClassBits";
+import { DEFAULT_AGENDA, DEFAULT_BENEFITS, upcomingClasses, pastClasses } from "@/lib/ignite-classes";
+import { ClassCard, PastClassCard, InterestForm, ParticipationGuide } from "@/components/ignite/ClassBits";
 import { MoonRocket } from "@/components/ignite/MoonRocket";
 
 export const Route = createFileRoute("/to-the-moon")({
@@ -35,6 +35,7 @@ function IgniteHome() {
   const initial = Route.useLoaderData();
   const q = useQuery({ queryKey: ["ignite-classes"], queryFn: () => getIgniteClasses(), initialData: initial.classes, refetchInterval: 60_000 });
   const upcoming = upcomingClasses(q.data ?? []);
+  const past = pastClasses(q.data ?? []);
   // Checkouts opened before the confirmation page existed still return to /register?paid=1 (now forwarded here as /to-the-moon?paid=1).
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("paid")) navigate({ to: "/to-the-moon/confirmed", replace: true });
@@ -76,6 +77,14 @@ function IgniteHome() {
             </div>
           )}
         </section>
+
+        {past.length > 0 && (
+          <section id="past-classes" className="mt-16 scroll-mt-20 border-t border-border pt-12">
+            <h2 className="font-display text-4xl">Past classes</h2>
+            <p className="mt-3 text-muted-foreground">Return to your class for student chat and archived videos. Sign in with the Honest.Money account that reserved your seat.</p>
+            <div className="mt-6 grid gap-6 lg:grid-cols-2">{past.map((c) => <PastClassCard key={c.id} c={c} />)}</div>
+          </section>
+        )}
 
         <section className="mt-20 border-t border-border pt-16">
           <div className="grid gap-10 lg:grid-cols-2">

@@ -5,6 +5,23 @@ import { CalendarDays, Clock, MapPin, Users } from "lucide-react";
 import { canRegister, dateRangeLabel, priceLine, sessionsLabel, sharedTimeLabel, usd0 } from "@/lib/ignite-classes";
 import { joinIgniteInterest } from "@/lib/ignite-classes.functions";
 import type { PublicClass } from "@/lib/ignite.functions";
+import { Button } from "@/components/ui/button";
+
+export function PastClassCard({ c }: { c: PublicClass }) {
+  return (
+    <article className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6 sm:p-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-display text-3xl">{c.name}</h3>
+        <span className="text-sm text-muted-foreground">Past class</span>
+      </div>
+      <p className="flex items-start gap-2 text-sm text-muted-foreground"><CalendarDays aria-hidden className="mt-0.5 size-4 shrink-0" />{dateRangeLabel(c.sessions, c.timezone)}</p>
+      <p className="text-sm text-muted-foreground">With {c.instructorName}</p>
+      <Button asChild variant="outline" className="mt-auto w-fit">
+        <Link to="/to-the-moon/$slug" params={{ slug: c.slug }}>Open {c.name} student area</Link>
+      </Button>
+    </article>
+  );
+}
 
 /** One upcoming class on /ignite. */
 export function ClassCard({ c }: { c: PublicClass }) {

@@ -82,6 +82,13 @@ export function upcomingClasses<T extends { status: string; startsAt: string | n
 
 // ---- Schedule wording ----
 
+/** Published classrooms remain discoverable after the last session, newest first. */
+export function pastClasses<T extends { status: string; startsAt: string | null; endsAt: string | null }>(list: T[], now = Date.now()): T[] {
+  return list
+    .filter((c) => c.status !== "draft" && (c.status === "done" || (c.endsAt != null && Date.parse(c.endsAt) <= now)))
+    .sort((a, b) => (Date.parse(b.endsAt ?? b.startsAt ?? "") || 0) - (Date.parse(a.endsAt ?? a.startsAt ?? "") || 0));
+}
+
 function parts(iso: string, tz: string) {
   const d = new Date(iso);
   const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: tz, ...o }).format(d);

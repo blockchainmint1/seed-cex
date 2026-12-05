@@ -1,3 +1,8 @@
+## Past To the Moon classes (Bobby, Dec 5)
+- [x] List published finished classes separately, with links to the existing student area; preserve student-only chat and recordings and existing paid seats.
+- [x] Desktop/phone Ignite link verified; signed-in existing classroom shows four recording embeds and Class chat; signed-out has no recording embeds. 58 focused tests and preview build pass; auditor handoff prepared.
+- [ ] Independent audit before publication (blocked: third-party auditor).
+
 ## TSD / BTC quote refusal display (Bobby, Dec 5)
 - [x] Retain each eligible network's price refusal for TSD buys and sells, and display them separately; no routing, minimum, approval or send changes.
 - [x] Live 10 TSD → BTC check shows THORChain paused and Maya minimum about 13.91 USDC; 42 focused tests and preview build pass; auditor handoff prepared.
