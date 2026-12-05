@@ -460,3 +460,46 @@ export const adminAiRunChecks = createServerFn({ method: "POST" })
     const { runDailyChecks } = await import("./ai.server");
     return runDailyChecks();
   });
+
+const addSwapInput = z.object({
+  network: z.enum(["ethereum", "base", "bsc", "pulsechain"]),
+  address: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
+  symbol: z.string().trim().min(1).max(20),
+  name: z.string().trim().min(1).max(60),
+});
+
+/**
+ * Member: add a coin they found in Swap so it can be planned and tested. Priced from its deepest pool
+ * (needs enough pool money and 30 days of history). Paper-only: POOL: coins have no basket trading route.
+ */
+export const addAiSwapCoin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => addSwapInput.parse(input))
+  .handler(async ({ data }) => {
+    const { requireIpAllowance } = await import("@/lib/ip-rate.server");
+    const { IP_LIMITS } = await import("@/lib/ip-rate");
+    await requireIpAllowance("quote", IP_LIMITS.quote);
+    const { GT_NETWORK, ADD_MIN_DAYS, ADD_MIN_LIQUIDITY_USD, addedCoinId, bestPool } = await import("./pool-prices");
+    const { syncPoolPrices, tokenPools } = await import("./pool-prices.server");
+    const net = GT_NETWORK[data.network];
+    const token = data.address.toLowerCase();
+    const id = addedCoinId(net, token);
+    const admin = await db();
+    const { data: had } = await admin.from("ai_coins").select("id, active").eq("id", id).maybeSingle();
+    if (had?.active) return { ok: true as const, id };
+    const pool = bestPool(await tokenPools(net, token));
+    if (!pool) return { ok: false as const, error: `No pool holds at least $${ADD_MIN_LIQUIDITY_USD.toLocaleString()} of this coin, so its price can't be trusted for testing.` };
+    const symbol = data.symbol.replace(/[^A-Za-z0-9.$_-]/g, "").slice(0, 12) || "COIN";
+    const { error } = await admin.from("ai_coins").upsert({
+      id, symbol: symbol.toLowerCase(), name: `${data.name.slice(0, 50)} (from Swap)`, swap_coin: `POOL:${net}:${pool.pool}:${token}`,
+      binance_symbol: null, binance_ok: false, active: true, rank: 100000, updated_at: new Date().toISOString(),
+    });
+    if (error) throw new Error("Couldn't add that coin. Try again.");
+    await syncPoolPrices(admin, Date.now(), id);
+    const { count } = await admin.from("ai_daily_prices").select("day", { count: "exact", head: true }).eq("coin_id", id);
+    if ((count ?? 0) < ADD_MIN_DAYS) {
+      await admin.from("ai_coins").update({ active: false }).eq("id", id);
+      return { ok: false as const, error: `This coin has only ${count ?? 0} days of price history; Seeds needs at least ${ADD_MIN_DAYS} to test it.` };
+    }
+    return { ok: true as const, id };
+  });

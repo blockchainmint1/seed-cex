@@ -1,10 +1,40 @@
 /** Daily closes for coins priced from their Uniswap pool (GeckoTerminal day candles, USD, base token). */
 export const POOL_PREFIX = "POOL:eth:";
 
+const ADDR = /^0x[0-9a-fA-F]{40}$/;
+/** Swap networks → GeckoTerminal network ids. */
+export const GT_NETWORK = { ethereum: "eth", base: "base", bsc: "bsc", pulsechain: "pulsechain" } as const;
+const GT_IDS = new Set<string>(Object.values(GT_NETWORK));
+
+/** "POOL:<gt net>:<pool>" (priced as the pool's base coin) or "POOL:<gt net>:<pool>:<token>" (priced as that coin). */
+export function poolRef(swapCoin: string | null | undefined): { net: string; pool: string; token: string } | null {
+  const parts = swapCoin?.split(":") ?? [];
+  if (parts[0] !== "POOL" || (parts.length !== 3 && parts.length !== 4)) return null;
+  const [, net, pool, token] = parts as [string, string, string, string | undefined];
+  if (!GT_IDS.has(net) || !ADDR.test(pool) || (token !== undefined && !ADDR.test(token))) return null;
+  return { net, pool, token: token ?? "base" };
+}
+
 export function poolAddressOf(swapCoin: string | null | undefined): string | null {
-  if (!swapCoin?.startsWith(POOL_PREFIX)) return null;
-  const a = swapCoin.slice(POOL_PREFIX.length);
-  return /^0x[0-9a-fA-F]{40}$/.test(a) ? a : null;
+  return poolRef(swapCoin)?.pool ?? null;
+}
+
+/** Coins members add from Swap: this much pool money and price history, or they can't be tested honestly. */
+export const ADD_MIN_LIQUIDITY_USD = 25_000;
+export const ADD_MIN_DAYS = 30;
+export const addedCoinId = (net: string, token: string) => `swap-${net}-${token.toLowerCase()}`;
+
+/** The deepest pool for a coin from GeckoTerminal's token-pools list, if it holds enough money. */
+export function bestPool(list: unknown): { pool: string; liquidityUsd: number } | null {
+  if (!Array.isArray(list)) return null;
+  let best: { pool: string; liquidityUsd: number } | null = null;
+  for (const p of list as { attributes?: { address?: unknown; reserve_in_usd?: unknown } }[]) {
+    const a = String(p?.attributes?.address ?? "");
+    const r = Number(p?.attributes?.reserve_in_usd);
+    if (!ADDR.test(a) || !Number.isFinite(r)) continue;
+    if (!best || r > best.liquidityUsd) best = { pool: a, liquidityUsd: r };
+  }
+  return best && best.liquidityUsd >= ADD_MIN_LIQUIDITY_USD ? best : null;
 }
 
 /** Turns [ts, o, h, l, c, v] candles into finished-day rows; today's open candle is left out. */

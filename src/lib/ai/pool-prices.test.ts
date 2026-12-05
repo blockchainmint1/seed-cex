@@ -24,3 +24,20 @@ describe("picker", () => {
   test("retired coins hidden for new picks", () => expect(pickerCoins(coins, []).map((c) => c.id)).toEqual(["bitcoin", "texitcoin"]));
   test("kept when the plan already holds it", () => expect(pickerCoins(coins, ["hex"]).map((c) => c.id)).toEqual(["bitcoin", "hex", "texitcoin"]));
 });
+
+import { addedCoinId, bestPool, poolRef } from "./pool-prices";
+describe("coins added from Swap", () => {
+  const A = "0x" + "a".repeat(40), B = "0x" + "b".repeat(40);
+  test("old ISK/ZCU ids price the pool's base coin; new ids name the coin", () => {
+    expect(poolRef(`POOL:eth:${A}`)).toEqual({ net: "eth", pool: A, token: "base" });
+    expect(poolRef(`POOL:base:${A}:${B}`)).toEqual({ net: "base", pool: A, token: B });
+    expect(poolRef(`POOL:solana:${A}`)).toBeNull();
+    expect(poolRef(`POOL:eth:${A}:nope`)).toBeNull();
+  });
+  test("picks the deepest pool and refuses one under $25,000", () => {
+    const list = [{ attributes: { address: A, reserve_in_usd: "30000" } }, { attributes: { address: B, reserve_in_usd: "90000" } }];
+    expect(bestPool(list)).toEqual({ pool: B, liquidityUsd: 90000 });
+    expect(bestPool([{ attributes: { address: A, reserve_in_usd: "24999" } }])).toBeNull();
+  });
+  test("one id per network + contract", () => { expect(addedCoinId("eth", A.toUpperCase().replace("0X", "0x"))).toBe(`swap-eth-${A}`); });
+});
