@@ -91,6 +91,11 @@ export function swapGasUnits(kind: "v2" | "v3", hops: number, needsApproval: boo
   return swap + (needsApproval ? GAS.approve : 0n);
 }
 
+/** What the network itself requires a pocket to hold before it accepts a send: gas limit × max fee. */
+export function sendFeeWei(gasLimit: bigint, maxFeePerGas: bigint): bigint {
+  return gasLimit * maxFeePerGas;
+}
+
 export function feeNeedWei(net: DexNetwork, units: bigint, maxFeePerGas: bigint): bigint {
   return (units * maxFeePerGas * HEADROOM_PCT[net]) / 100n;
 }
@@ -107,6 +112,12 @@ export const MIN_TIP_WEI: Record<DexNetwork, bigint> = {
 export function settleFees(net: DexNetwork, s: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }, gasPrice: bigint | null) {
   let tip = s.maxPriorityFeePerGas < MIN_TIP_WEI[net] ? MIN_TIP_WEI[net] : s.maxPriorityFeePerGas;
   let max = s.maxFeePerGas + (tip - s.maxPriorityFeePerGas);
+  // Ethereum: cap at 1.25 × base fee + tip (not 2 ×), so a pocket needs a realistic ETH reserve.
+  // If the base fee jumps past it the send waits in the queue; it is never re-signed higher.
+  if (net === "ethereum") {
+    const base = (s.maxFeePerGas - s.maxPriorityFeePerGas) / 2n;
+    if (base > 0n) max = (base * 5n) / 4n + tip;
+  }
   if (gasPrice != null && max < gasPrice) max = gasPrice;
   if (tip > max) tip = max;
   return { maxFeePerGas: max, maxPriorityFeePerGas: tip };

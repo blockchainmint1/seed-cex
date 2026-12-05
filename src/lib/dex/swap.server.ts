@@ -21,7 +21,7 @@ import type { ChainId } from "@/lib/chains";
 import { encAllowance, encBalanceOf, decUint } from "./abi";
 import { fromUnits, quoteExactRoute, quoteRoutes, toUnits, tokenInfo, type DexRoute, type TokenInfo } from "./quote.server";
 import {
-  afterBridgeFeeUnits, approvalSteps, BRIDGE_USDC_ETH, buildSwapCall, DEADLINE_SECONDS, dexSwapBlocker, DEX_REQUOTE_TOLERANCE_BPS, feeNeedWei,
+  afterBridgeFeeUnits, approvalSteps, BRIDGE_USDC_ETH, buildSwapCall, DEADLINE_SECONDS, dexSwapBlocker, DEX_REQUOTE_TOLERANCE_BPS, feeNeedWei, sendFeeWei,
   feeProblem, GAS, isDexTerminal, isTsdDex, LOST_TX_MINUTES, MAX_SLIPPAGE_BPS, minOutUnits, receivedFromLogs, requoteUnitsOk, scaledReference,
   sendMinOut, settleFees, swapGasUnits, TSD_DEX, TSD_LEG_TOLERANCE_BPS, tsdPairProblem, type DexStatus,
 } from "./swap-rules";
@@ -251,7 +251,14 @@ async function requestDexSwapUnlocked(userId: string, tester: boolean, input: De
   // Wrapped-chain parents already approved the full route; include its final transfer
   // again here, before TSD leaves, using fresh fees and the current allowance.
   const unwrapGas = opts.wrappedChainId ? (await import("@/lib/wrapped-route/chain-rules")).WRAPPED_UNWRAP_GAS_UNITS : 0n;
-  const units = swapGasUnits(venue.kind, best.path.length - 1, allowance < legInUnits) + (allowance > 0n && allowance < legInUnits ? GAS.reset : 0n) + (tsdSide === "sell" ? GAS_USDC_TRANSFER : 0n) + unwrapGas;
+  // Only the first send's fee is checked up front (Bobby, Dec 5 2026): every later step checks its
+  // own fee before it is signed, and a step that can't pay stops with the coins in the member's pocket.
+  // Wrapped-chain children keep the full-route budget (audit WR3).
+  const units = opts.wrappedChainId
+    ? swapGasUnits(venue.kind, best.path.length - 1, allowance < legInUnits) + (allowance > 0n && allowance < legInUnits ? GAS.reset : 0n) + (tsdSide === "sell" ? GAS_USDC_TRANSFER : 0n) + unwrapGas
+    : allowance < legInUnits
+    ? GAS.approve + (allowance > 0n ? GAS.reset : 0n)
+    : swapGasUnits(venue.kind, best.path.length - 1, false);
   const nat = await balanceOf(net, "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", evm);
   if (nat == null) throw new Error(`Couldn't read your ${DEX_NETWORKS[net].nativeSymbol} balance. Try again in a minute.`);
   const feeWhy = feeProblem(net, { needWei: feeNeedWei(net, units, fees.maxFeePerGas), haveWei: nat, valueWei: isNative(legIn) ? legInUnits : 0n });
@@ -549,8 +556,8 @@ async function step(r: Row): Promise<boolean> {
         const steps = approvalSteps(tokenIn, v.router, allowance, amountIn);
         if (steps.length) {
           if (r.approve_txid) return go(move("failed", { error: `The pool permission didn't take. ${stayNote}` }));
-          const units = steps.reduce((s, x) => s + (x.reset ? GAS.reset : GAS.approve), 0n) + swapGasUnits(v.kind, (r.path?.length ?? 2) - 1, false);
-          const why = feeProblem(n, { needWei: feeNeedWei(n, units, fees.maxFeePerGas), haveWei: nat, valueWei: 0n });
+          const units = steps.reduce((s, x) => s + (x.reset ? GAS.reset : GAS.approve), 0n);
+          const why = feeProblem(n, { needWei: sendFeeWei(units, fees.maxFeePerGas), haveWei: nat, valueWei: 0n });
           if (why) return go(move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: why }));
           const { withEvmSignLock, EvmSignBusy } = await import("@/lib/evm/sign-lock.server");
           // Audit LN2: nonce read → broadcast under the pocket's one-send-at-a-time hold.
@@ -594,7 +601,7 @@ async function step(r: Row): Promise<boolean> {
       }
       const est = await estimateGas(chain(n), { from: r.from_address, to: call.to, data: call.data, value: hex(call.value) });
       const gas = est ? (est * 13n) / 10n : swapGasUnits(v.kind, r.path!.length - 1, false);
-      const why = feeProblem(n, { needWei: feeNeedWei(n, gas, fees.maxFeePerGas), haveWei: nat, valueWei: call.value });
+      const why = feeProblem(n, { needWei: sendFeeWei(gas, fees.maxFeePerGas), haveWei: nat, valueWei: call.value });
       if (why) return go(move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: why }));
       const { withEvmSignLock, EvmSignBusy } = await import("@/lib/evm/sign-lock.server");
       try {

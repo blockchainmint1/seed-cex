@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   afterBridgeFeeUnits, approvalSteps, buildSwapCall, dexStepIndex, dexSwapBlocker, feeProblem, isDexTerminal, minOutUnits, receivedFromLogs,
-  requoteUnitsOk, scaledReference, sendMinOut, settleFees, TRANSFER_TOPIC, TSD_DEX, tsdPairProblem, WITHDRAWAL_TOPIC, BRIDGE_USDC_ETH,
+  requoteUnitsOk, scaledReference, sendMinOut, settleFees, sendFeeWei, TRANSFER_TOPIC, TSD_DEX, tsdPairProblem, WITHDRAWAL_TOPIC, BRIDGE_USDC_ETH,
 } from "./swap-rules";
 import { DEX_NETWORKS, NATIVE } from "./venues";
 import { SEL } from "./abi";
@@ -97,7 +97,18 @@ describe("fees", () => {
   test("a node suggesting a ~0 tip is floored (0.05 gwei on Ethereum)", () => {
     const f = settleFees("ethereum", { maxFeePerGas: 400_000_000n, maxPriorityFeePerGas: 20n }, 200_000_000n);
     expect(f.maxPriorityFeePerGas).toBe(50_000_000n);
-    expect(f.maxFeePerGas).toBe(450_000_000n - 20n);
+    // base ≈ 199,999,990 → 1.25 × base + 0.05 gwei tip
+    expect(f.maxFeePerGas).toBe(249_999_987n + 50_000_000n);
+  });
+  test("Ethereum budgets 1.25 × the base fee, not double (Bobby, Dec 5 2026)", () => {
+    const gwei = 1_000_000_000n;
+    // base 17 gwei, tip 1 gwei: suggestion 35 gwei → 22.25 gwei
+    const f = settleFees("ethereum", { maxFeePerGas: 35n * gwei, maxPriorityFeePerGas: gwei }, 18n * gwei);
+    expect(f.maxFeePerGas).toBe(22_250_000_000n);
+    // other networks keep the node's suggestion
+    expect(settleFees("base", { maxFeePerGas: 35n * gwei, maxPriorityFeePerGas: gwei }, null).maxFeePerGas).toBe(35n * gwei);
+    // the network's own requirement: gas limit × max fee, no extra cushion
+    expect(sendFeeWei(300_000n, f.maxFeePerGas)).toBe(6_675_000_000_000_000n);
   });
   test("names the shortfall in the network's own fee coin", () => {
     expect(feeProblem("bsc", { needWei: 10n ** 15n, haveWei: 0n, valueWei: 0n })).toMatch(/0.001 BNB more on BNB Chain/);
