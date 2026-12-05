@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { confirmedWrappedReceipt, wrapOrderProblem, WRAPPED_SELL_ENABLED } from "./sell-rules";
 
 test("native sell-back stays closed until independent review", () => expect(WRAPPED_SELL_ENABLED).toBe(false));
@@ -15,4 +15,17 @@ test("only an exact successful wrapped-token receipt after two blocks can start 
   expect(confirmedWrappedReceipt({ ...p, confirmations: 1 })).toBe(false);
   expect(confirmedWrappedReceipt({ ...p, status: "0x0" })).toBe(false);
   expect(confirmedWrappedReceipt({ ...p, amountsToPocket: [99n] })).toBe(false);
+});
+import { sameWrapOrder, rebroadcastDue } from "./sell-rules";
+describe("NS1 second read", () => {
+  const o = { id: "a", depositAddress: "T111", depositChain: "TXC", expectedOut: "1.0" };
+  test("same order passes", () => expect(sameWrapOrder(o, { ...o, depositChain: "txc" })).toBeNull());
+  test("changed address refused", () => expect(sameWrapOrder(o, { ...o, depositAddress: "T222" })).not.toBeNull());
+  test("changed amount refused", () => expect(sameWrapOrder(o, { ...o, expectedOut: "0.9" })).not.toBeNull());
+  test("no answer refused", () => expect(sameWrapOrder(o, null)).not.toBeNull());
+});
+describe("NS2 rebroadcast timing", () => {
+  const now = Date.parse("2026-12-05T02:00:00Z");
+  test("waits 10 minutes", () => expect(rebroadcastDue("2026-12-05T01:55:00Z", now)).toBe(false));
+  test("due after 10 minutes", () => expect(rebroadcastDue("2026-12-05T01:50:00Z", now)).toBe(true));
 });

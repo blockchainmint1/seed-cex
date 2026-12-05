@@ -17,3 +17,17 @@ export function wrapOrderProblem(coin: WrappedNative, o: { depositAddress?: stri
 export function confirmedWrappedReceipt(p: { status: string | null; confirmations: number; amountsToPocket: bigint[]; expected: bigint }): boolean {
   return p.status === "0x1" && p.confirmations >= 2 && p.amountsToPocket.reduce((a, b) => a + b, 0n) === p.expected && p.expected > 0n;
 }
+/** Audit NS1: a second read of the bridge order must name the same order and deposit terms before signing. */
+export function sameWrapOrder(first: { id: string; depositAddress?: string; depositChain?: string; expectedOut?: string }, again: { id: string; depositAddress?: string; depositChain?: string; expectedOut?: string } | null): string | null {
+  if (!again) return "The bridge didn't confirm this order on a second check. Nothing was sent.";
+  if (again.id !== first.id || again.depositAddress !== first.depositAddress || again.depositChain?.toLowerCase() !== first.depositChain?.toLowerCase() || again.expectedOut !== first.expectedOut) return "The bridge gave different deposit details on a second check. Nothing was sent.";
+  return null;
+}
+
+export const SELL_REBROADCAST_AFTER_MS = 10 * 60_000;
+
+/** Audit NS2: rebroadcast the saved bytes at most every 10 minutes while the bridge still waits. */
+export function rebroadcastDue(lastIso: string | null | undefined, now: number): boolean {
+  const t = lastIso ? Date.parse(lastIso) : NaN;
+  return !Number.isFinite(t) || now - t >= SELL_REBROADCAST_AFTER_MS;
+}

@@ -6,7 +6,7 @@ import { requireEthereumMinimum } from "@/lib/swap/minimum";
 import { agreedMinimum, floorAmount } from "@/lib/swap/plan";
 import { amountToUnits, tokenUnitsFor, unitsToAmount, WRAPPED_NATIVES, type WrappedNative } from "./chain-rules";
 import { bridgeRef } from "./bridge-sign";
-import { confirmedWrappedReceipt, wrapOrderProblem, WRAPPED_SELL_ENABLED } from "./sell-rules";
+import { confirmedWrappedReceipt, rebroadcastDue, sameWrapOrder, wrapOrderProblem, WRAPPED_SELL_ENABLED } from "./sell-rules";
 
 type Row = Database["public"]["Tables"]["wrapped_chains"]["Row"];
 function token(coin: WrappedNative) {
@@ -101,6 +101,23 @@ async function receiptConfirmed(r: Row, txid: string, coin: WrappedNative): Prom
 }
 
 /** Called only under the existing wrapped-chain claim; never broadcasts without the parent's spent approval. */
+/** Re-sends the identical saved bytes (same txid); never signs anything new. */
+async function rebroadcastSell(r: Row, coin: WrappedNative) {
+  const claim = await db.from("wrapped_chains").update({ send_rebroadcast_at: new Date().toISOString() }).eq("id", r.id).eq("status", "unwrapping").select("id");
+  if (claim.error || !claim.data?.length) return;
+  const { withdrawCoin } = await import("@/lib/withdraw/catalog");
+  const c = withdrawCoin(coin, coin.toLowerCase());
+  try {
+    if (c?.kind === "evm" && c.evmChain) {
+      const { sendRawTransaction } = await import("@/lib/evm.server");
+      await sendRawTransaction(c.evmChain, r.send_raw!);
+    } else if (c?.kind === "utxo" && c.utxoChain) {
+      const { broadcastFor } = await import("@/lib/utxo/io.server");
+      await broadcastFor(c.utxoChain, r.send_raw!);
+    }
+  } catch { /* already known or mined: the bridge order status decides, nothing new is signed */ }
+}
+
 export async function nativeSellStep(r: Row): Promise<boolean> {
   const coin = r.coin as WrappedNative;
   const { loadLink } = await import("@/lib/xchain/send.server");
@@ -133,10 +150,16 @@ export async function nativeSellStep(r: Row): Promise<boolean> {
     const { sendWithdrawal, destinationProblem } = await import("@/lib/withdraw/send.server");
     const c = withdrawCoin(coin, coin.toLowerCase());
     if (!c) throw new Error("Native sender missing.");
+    // Audit NS1: never trust one bridge answer — read the order again and require the identical deposit terms.
+    const again = await getBridgeOrder(coin, o.id);
+    const reread = sameWrapOrder(o, again) ?? wrapOrderProblem(coin, again!, units, Date.now());
+    if (reread) return save("failed", { error: reread });
     const destinationWhy = await destinationProblem(c, o.depositAddress, r.txc_address);
     if (destinationWhy) return save("failed", { error: destinationWhy });
-    await sendWithdrawal(c, link, r.txc_address, o.depositAddress, units * 10n ** BigInt(c.decimals - 8), async (hash) => {
-      const result = await db.from("wrapped_chains").update({ send_txid: hash }).eq("id", r.id).eq("status", "approved").is("send_txid", null).select("id");
+    await sendWithdrawal(c, link, r.txc_address, o.depositAddress, units * 10n ** BigInt(c.decimals - 8), async (hash, _meta, raw) => {
+      // Audit NS2: keep the exact signed bytes with the txid so a crash can rebroadcast the same payment.
+      if (!raw) throw new Error("The signed payment couldn't be saved. Nothing was sent.");
+      const result = await db.from("wrapped_chains").update({ send_txid: hash, send_raw: raw }).eq("id", r.id).eq("status", "approved").is("send_txid", null).select("id");
       if (result.error || !result.data?.length) throw new Error("This payment has already been recorded. Nothing else was sent.");
     });
     return save("unwrapping");
@@ -147,6 +170,10 @@ export async function nativeSellStep(r: Row): Promise<boolean> {
     const o = await getBridgeOrder(coin, r.bridge_order_id);
     if (!o) return false;
     if (o.status === "refunded" || o.status === "failed") return save("failed", { error: `The wrap bridge reports ${o.status}; the team must verify the refund. Nothing is re-sent.` });
+    if (o.status === "awaiting_deposit" && r.send_raw && rebroadcastDue(r.send_rebroadcast_at ?? r.step_at, Date.now())) {
+      await rebroadcastSell(r, coin);
+      return false;
+    }
     if (o.status !== "paid" || !o.payoutTxid || !(await receiptConfirmed(r, o.payoutTxid, coin))) return false;
     const u = amountToUnits(r.bridge_amount ?? "");
     if (!u) throw new Error("Wrapped amount missing.");

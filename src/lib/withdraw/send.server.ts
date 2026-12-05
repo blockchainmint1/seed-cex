@@ -180,7 +180,7 @@ function ltcScript(address: string): Uint8Array | undefined {
 }
 
 /** Called with the transaction id before broadcast where the network allows it. */
-export type Recorder = (txid: string, meta?: EdSendMeta) => Promise<void>;
+export type Recorder = (txid: string, meta?: EdSendMeta, raw?: string) => Promise<void>;
 
 /**
  * Sign and broadcast one transfer of `units` from the pocket at `from` to `to`.
@@ -231,7 +231,7 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
         const signed = await withPocketKey(link, "EVM", from, async (priv) =>
           signEip1559({ privateKeyHex: bytesToHex(priv), chainId: chain.evmChainId!, nonce, ...fees, gasLimit, to: target, value, data }));
         if (signed.from.toLowerCase() !== from.toLowerCase()) throw new Error("The stored key doesn't match your pocket address. Nothing was sent.");
-        await record(signed.hash);
+        await record(signed.hash, undefined, signed.raw);
         await sendRawTransaction(id, signed.raw);
         return signed.hash;
       });
@@ -251,7 +251,7 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
         privateKeyHex: bytesToHex(priv), fromAddress: from, toAddress: to, toScript: chain === "ltc" ? ltcScript(to) : undefined,
         amount: coins, utxos, feeRate, p2pkhVersion: p2pkhVersionOf(chain), symbol: c.symbol,
       }));
-      await record(tx.txid);
+      await record(tx.txid, undefined, tx.hex);
       const id = await broadcastFor(chain, tx.hex);
       return id || tx.txid;
     }

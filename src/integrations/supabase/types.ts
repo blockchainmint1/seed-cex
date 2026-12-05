@@ -6732,6 +6732,8 @@ export type Database = {
           pre_coin: string | null
           pre_protocol: string | null
           pre_send_id: string | null
+          send_raw: string | null
+          send_rebroadcast_at: string | null
           send_txid: string | null
           shown_out: number
           slippage_bps: number
@@ -6770,6 +6772,8 @@ export type Database = {
           pre_coin?: string | null
           pre_protocol?: string | null
           pre_send_id?: string | null
+          send_raw?: string | null
+          send_rebroadcast_at?: string | null
           send_txid?: string | null
           shown_out: number
           slippage_bps: number
@@ -6807,6 +6811,8 @@ export type Database = {
           pre_coin?: string | null
           pre_protocol?: string | null
           pre_send_id?: string | null
+          send_raw?: string | null
+          send_rebroadcast_at?: string | null
           send_txid?: string | null
           shown_out?: number
           slippage_bps?: number
