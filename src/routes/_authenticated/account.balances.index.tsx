@@ -191,7 +191,7 @@ function SpotBalances() {
           <li key={`${r.asset.symbol}-${r.net.id}`} className="px-4 py-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <span className="font-semibold">{r.asset.symbol}</span>
+                <AssetActivityLink symbol={r.asset.symbol} />
                 <span className="block text-xs text-muted-foreground">{r.net.label}</span>
               </div>
               <div data-qa-mask className="text-right">
@@ -261,7 +261,7 @@ function SpotBalances() {
               return (
                 <tr key={`${r.asset.symbol}-${r.net.id}`} className="border-b border-border/60 last:border-0">
                   <td className="px-3 py-2.5">
-                    <span className="font-semibold">{r.asset.symbol}</span>
+                    <AssetActivityLink symbol={r.asset.symbol} />
                     <span className="block text-xs text-muted-foreground">
                       {r.net.label}
                     </span>
@@ -345,12 +345,23 @@ function SpotBalances() {
  * ("VISIT-CLAIM-X.COM"), so the row shows a neutral label and the real symbol only
  * after the member clicks for it (audit TS1).
  */
+function AssetActivityLink({ symbol, label = symbol }: { symbol: string; label?: string }) {
+  return <TooltipProvider delayDuration={250}><Tooltip>
+    <TooltipTrigger asChild>
+      <Link to="/activity" search={{ coin: symbol }} aria-label={`See activity for ${label}`} className="break-all font-semibold hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {label}
+      </Link>
+    </TooltipTrigger>
+    <TooltipContent>Click to see activity</TooltipContent>
+  </Tooltip></TooltipProvider>;
+}
+
 function TokenName({ token, symbol }: { token?: TokenRow; symbol: string }) {
   const [revealed, setRevealed] = useState(false);
-  if (!token || showsTokenSymbol(token, revealed)) return <span className="break-all font-semibold">{symbol}</span>;
+  if (!token || showsTokenSymbol(token, revealed)) return <AssetActivityLink symbol={symbol} />;
   return (
     <span className="font-semibold">
-      {SPAM_ROW_LABEL}{" "}
+      <AssetActivityLink symbol={symbol} label={SPAM_ROW_LABEL} />{" "}
       <button type="button" className="text-xs font-normal text-primary underline underline-offset-2" onClick={() => setRevealed(true)}>
         show name
       </button>

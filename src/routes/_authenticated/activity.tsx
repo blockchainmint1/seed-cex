@@ -14,9 +14,11 @@ import { getPair, type PairId } from "@/lib/chains";
 import { LegPanel } from "@/components/trade/LegPanel";
 import { ActivityTable, TONE_CLASS, when } from "@/components/activity/ActivityTable";
 import { fmtAmount, fmtPrice } from "@/lib/format";
+import { ACTIVITY_TABS, activitySearch, activityPairMatches, type ActivityTab } from "@/lib/activity/activity-search";
+import { Button } from "@/components/ui/button";
 
-const TABS = ["all", "open", "orders", "trades", "swaps", "p2p", "deposits", "withdrawals", "ai"] as const;
-type Tab = (typeof TABS)[number];
+const TABS = ACTIVITY_TABS;
+type Tab = ActivityTab;
 const TAB_LABEL: Record<Tab, string> = {
   all: "All activity", open: "Open orders", orders: "Order history", trades: "Trade history", swaps: "Swaps",
   p2p: "P2P", deposits: "Deposits", withdrawals: "Withdrawals", ai: "Seeds AI",
@@ -24,9 +26,7 @@ const TAB_LABEL: Record<Tab, string> = {
 
 export const Route = createFileRoute("/_authenticated/activity")({
   staticData: { sitemap: false },
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab } => ({
-    tab: typeof s.tab === "string" && (TABS as readonly string[]).includes(s.tab) ? (s.tab as Tab) : undefined,
-  }),
+  validateSearch: activitySearch,
   head: () => ({
     meta: [
       { title: "Activity — Orders, Trades, Swaps & Deposits | Seeds" },
@@ -67,7 +67,11 @@ function downloadCsv(rows: ActivityRow[], name: string) {
 }
 
 function ActivityPage() {
-  const tab: Tab = Route.useSearch().tab ?? "all";
+  const search = Route.useSearch();
+  const tab: Tab = search.tab ?? "all";
+  const coin = search.coin ?? "";
+  const navigate = Route.useNavigate();
+  const setCoin = (value: string) => void navigate({ search: (prev) => ({ ...prev, coin: value || undefined }) });
   const qc = useQueryClient();
   const fetchActivity = useServerFn(getMyActivity);
   const activity = useQuery({ queryKey: ["my-activity"], queryFn: () => fetchActivity(), refetchInterval: 30_000 });
@@ -81,9 +85,11 @@ function ActivityPage() {
   // Look for new deposits once per visit (the server reads each chain at most every 2 minutes).
   useEffect(() => { deposits.mutate(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const rows = activity.data?.rows ?? [];
+  const allRows = activity.data?.rows ?? [];
+  const rows = filterRows(allRows, { coin });
+  const coins = [...new Set([...coinsIn(allRows), ...(coin ? [coin] : [])])].sort();
   const by = (k: ActivityKind) => rows.filter((r) => r.kind === k);
-  const open = (orders.data ?? []).filter(isOpenOrder);
+  const open = (orders.data ?? []).filter((order) => isOpenOrder(order) && activityPairMatches(order.pair, coin));
   const action = rows.filter((r) => r.tone === "action");
   const moving = rows.filter((r) => r.tone === "pending" && r.kind !== "order");
 
@@ -119,12 +125,20 @@ function ActivityPage() {
         </div>
       ) : null}
 
+      <div className="mb-4 flex items-center gap-3">
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">Asset
+          <select aria-label="Coin" value={coin} onChange={(e) => setCoin(e.target.value)} className="h-8 rounded-sm border border-input bg-background px-2 font-mono text-xs text-foreground">
+            <option value="">All coins</option>
+            {coins.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+      </div>
       <nav aria-label="Activity sections" className="mb-4 flex gap-1 overflow-x-auto border-b border-border">
         {TABS.map((t) => (
           <Link
             key={t}
             to="/activity"
-            search={{ tab: t === "all" ? undefined : t }}
+            search={{ tab: t === "all" ? undefined : t, coin: coin || undefined }}
             className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm whitespace-nowrap ${t === tab ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
           >
             {TAB_LABEL[t]}
@@ -135,14 +149,14 @@ function ActivityPage() {
 
       {activity.error ? <p role="alert" className="mb-4 font-mono text-xs text-destructive">{(activity.error as Error).message}</p> : null}
 
-      {tab === "all" ? <AllActivity rows={rows} loading={activity.isLoading} /> : null}
-      {tab === "open" ? <OpenOrders orders={open} /> : null}
+      {tab === "all" ? <AllActivity rows={rows} coin={coin} clearCoin={() => setCoin("")} loading={activity.isLoading} /> : null}
+      {tab === "open" ? <OpenOrders orders={open} filtered={Boolean(coin)} /> : null}
       {tab === "orders" ? (
         <Panel title="Order history" right={<CsvButton rows={by("order")} name="seeds-orders.csv" />}>
           <ActivityTable rows={by("order")} showKind={false} empty="No orders yet. Pick a market to place one." />
         </Panel>
       ) : null}
-      {tab === "trades" ? <TradeHistory /> : null}
+      {tab === "trades" ? <TradeHistory coin={coin} /> : null}
       {tab === "swaps" ? (
         <Panel title="Swaps" right={<span className="flex items-center gap-3"><Link to="/swap" className="font-mono text-[11px] text-primary hover:underline">New swap</Link><CsvButton rows={by("swap")} name="seeds-swaps.csv" /></span>}>
           <ActivityTable rows={by("swap")} showKind={false} empty="No swaps yet." />
@@ -169,6 +183,7 @@ function ActivityPage() {
 }
 
 function Stat({ label, value, tone, hint, to }: { label: string; value: number; tone: Tone; hint: string; to?: Tab }) {
+  const { coin } = Route.useSearch();
   const body = (
     <>
       <p className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">{label}</p>
@@ -177,7 +192,7 @@ function Stat({ label, value, tone, hint, to }: { label: string; value: number; 
     </>
   );
   const cls = "block rounded-sm border border-border bg-surface p-4";
-  return to ? <Link to="/activity" search={{ tab: to }} className={`${cls} hover:border-primary`}>{body}</Link> : <div className={cls}>{body}</div>;
+  return to ? <Link to="/activity" search={{ tab: to, coin }} className={`${cls} hover:border-primary`}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
 function CsvButton({ rows, name }: { rows: ActivityRow[]; name: string }) {
@@ -193,13 +208,11 @@ const TONE_FILTERS: Array<{ v: Tone | "any"; l: string }> = [
   { v: "any", l: "Any status" }, { v: "action", l: "Needs action" }, { v: "pending", l: "In progress" }, { v: "done", l: "Done" }, { v: "stopped", l: "Stopped" },
 ];
 
-function AllActivity({ rows, loading }: { rows: ActivityRow[]; loading: boolean }) {
+function AllActivity({ rows, loading, coin, clearCoin }: { rows: ActivityRow[]; loading: boolean; coin: string; clearCoin: () => void }) {
   const [kinds, setKinds] = useState<ActivityKind[]>([]);
-  const [coin, setCoin] = useState("");
   const [tone, setTone] = useState<Tone | "any">("any");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const coins = useMemo(() => coinsIn(rows), [rows]);
   const shown = useMemo(
     () => filterRows(rows, { kinds, coin: coin || undefined, tones: tone === "any" ? undefined : [tone], from: from || undefined, to: to || undefined }),
     [rows, kinds, coin, tone, from, to],
@@ -225,17 +238,13 @@ function AllActivity({ rows, loading }: { rows: ActivityRow[]; loading: boolean 
           })}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Coin" value={coin} onChange={(e) => setCoin(e.target.value)} className={field}>
-            <option value="">All coins</option>
-            {coins.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
           <select aria-label="Status" value={tone} onChange={(e) => setTone(e.target.value as Tone | "any")} className={field}>
             {TONE_FILTERS.map((t) => <option key={t.v} value={t.v}>{t.l}</option>)}
           </select>
           <label className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground">From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={field} /></label>
           <label className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground">To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={field} /></label>
           {kinds.length || coin || tone !== "any" || from || to ? (
-            <button type="button" onClick={() => { setKinds([]); setCoin(""); setTone("any"); setFrom(""); setTo(""); }} className="font-mono text-[11px] text-primary hover:underline">Clear</button>
+            <Button type="button" variant="link" size="sm" onClick={() => { setKinds([]); clearCoin(); setTone("any"); setFrom(""); setTo(""); }}>Clear</Button>
           ) : null}
         </div>
       </div>
@@ -246,7 +255,7 @@ function AllActivity({ rows, loading }: { rows: ActivityRow[]; loading: boolean 
   );
 }
 
-function OpenOrders({ orders }: { orders: Array<{ id: string; pair: string; side: string; price: number | string; amount: number | string; filled: number | string; status: string; order_type?: string | null; created_at: string }> }) {
+function OpenOrders({ orders, filtered }: { orders: Array<{ id: string; pair: string; side: string; price: number | string; amount: number | string; filled: number | string; status: string; order_type?: string | null; created_at: string }>; filtered: boolean }) {
   const qc = useQueryClient();
   const kill = useServerFn(cancelOrder);
   const killAll = useServerFn(cancelAllOrders);
@@ -256,7 +265,7 @@ function OpenOrders({ orders }: { orders: Array<{ id: string; pair: string; side
   return (
     <Panel
       title="Open orders"
-      right={orders.length ? (
+      right={orders.length && !filtered ? (
         <button
           type="button"
           disabled={cancelAll.isPending}
@@ -316,11 +325,11 @@ function OpenOrders({ orders }: { orders: Array<{ id: string; pair: string; side
   );
 }
 
-function TradeHistory() {
+function TradeHistory({ coin }: { coin: string }) {
   const fetchTrades = useServerFn(getMyTrades);
   const trades = useQuery({ queryKey: ["my-trades", "all"], queryFn: () => fetchTrades(), refetchInterval: 15_000 });
   const [openId, setOpenId] = useState<string | null>(null);
-  const list = trades.data ?? [];
+  const list = (trades.data ?? []).filter((trade) => activityPairMatches(trade.pair, coin));
   return (
     <Panel title="Trade history" right={<span className="font-mono text-[10px] text-muted-foreground">{list.length} fill{list.length === 1 ? "" : "s"}</span>}>
       {list.length === 0 ? (

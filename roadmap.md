@@ -1,3 +1,9 @@
+## Balances asset links to filtered Activity (Bobby, Dec 4)
+- [x] Desktop/phone asset names open /activity with the existing coin filter; mouse/keyboard hint says Click to see activity. Hidden spam labels remain neutral until revealed.
+- [x] URL filter persists across Activity sections, counts, CSVs, reload/back; matches sent/received coins and either side of order/trade pairs. Hide account-wide Cancel all while filtered.
+- [x] Real linked-member desktop/phone flow checked, nine TXC trade-history rows verified; empty-asset result, Clear/back and no console errors. 2,135 full-suite tests passed, six skipped, zero failures; preview build OK.
+- [ ] Independent audit before publication.
+
 ## Approved TQ1 Ethereum-minimum test correction (Bobby, Dec 4)
 - [x] Correct Across preview test and matching guidance to the existing shared $3 rule: $2.99 refused, $3 accepted. No swap behavior or settled records changed.
 - [x] Full suite: 2,132 passed, six skipped, zero failures; 2,138 tests across 203 files. Read shared guard usage in Swap, Across, direct pools, Relay, two-step, wrapped, HYPE-chain, xchain and TSD routes; no other stale minimum guidance found in app code. Gas-funding recommendations remain separate.
