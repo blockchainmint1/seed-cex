@@ -8,6 +8,7 @@ import { type Stats, scenarioKey, describeRules, findPlaybooks, GOALS, playbookC
 import { explainPlaybooks } from "@/lib/ai/playbook.functions";
 import { fmtPct, fmtUsd, type Series } from "@/lib/ai/series";
 import { Chip, tone } from "./ui";
+import { PlaybookGuide } from "./PlaybookGuide";
 
 /** What the finder keeps fixed: if any of these change, the old results no longer apply. */
 const baseKey = (s: PlanSettings) => JSON.stringify([s.coins.filter((c) => c !== "tsd").sort(), s.start, s.end, s.amount, s.feeBps, s.weights, s.holdout]);
@@ -90,6 +91,7 @@ export function PlaybookFinder({ settings, series, loading, symbol, signedIn, on
       </header>
 
       <div className="space-y-4 p-4">
+        <PlaybookGuide total={total} />
         <div>
           <div className="label-caps mb-1">What matters most to you?</div>
           <div className="flex flex-wrap gap-1">
@@ -181,6 +183,9 @@ function Row({ r, total, symbol, yours, onUse }: { r: Ranked; total: number; sym
             <span className="text-muted-foreground">Fresh: <Growth s={r.fresh} /></span>
             <span className="text-muted-foreground">worst drop {fmtPct(r.fresh.dd)}</span>
           </div>
+          {r.older.ret === 0 && r.older.dd === 0 ? (
+            <p className="mt-1 text-xs text-ask">Sat in TSD the whole earlier stretch — it ranks high because buying lost money then, not because this rule made money.</p>
+          ) : null}
           <div className="num mt-1 text-xs text-muted-foreground">{r.trades} trades · {fmtUsd(r.fees)} costs · {r.daysInCash} days all in TSD</div>
         </div>
         <div className="flex flex-row-reverse items-center justify-between gap-1.5 sm:flex-col sm:items-end">
