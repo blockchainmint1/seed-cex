@@ -14,6 +14,7 @@
  */
 import { maybeBroadcast } from "@/lib/broadcast-rules";
 import { requireEthereumMinimum } from "@/lib/swap/minimum";
+import { quoteFailures } from "@/lib/swap/quote-failures";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { PROTOCOL_LABEL, swapCoin, type Protocol, type SwapCoin } from "./assets";
@@ -61,6 +62,8 @@ export type TsdRouteQuote = {
   coin: string;
   ok: boolean;
   error: string | null;
+  /** Display-only refusals from every eligible swap network; no vault or send details. */
+  networkErrors: string[];
   amountIn: number;
   /** USDC that passes through the member's EVM pocket. */
   usdc: number;
@@ -92,13 +95,16 @@ async function legQuotes(direction: RouteDirection, coin: SwapCoin, units: bigin
   const all = await Promise.all(ps.map(async (p) => ({ p, ...(await protocolQuote(p, from, to, units, null)) })));
   const best = pickLeg(all.map((x) => ({ protocol: x.p, ok: x.route.ok, expectedOut: x.route.expectedOut, x })));
   const alt = best ? all.find((x) => x.p !== best.protocol && x.route.ok) : undefined;
-  return { best: best?.x ?? null, alt: alt ? { protocol: alt.p, out: alt.route.expectedOut } : null, first: all[0] ?? null };
+  const networkErrors = quoteFailures({ routes: all.filter((x) => !x.route.ok).map((x) => ({
+    error: `${PROTOCOL_LABEL[x.p]}: ${x.route.error ?? x.route.blockedReason ?? "No price returned for this pair."}`,
+  })) });
+  return { best: best?.x ?? null, alt: alt ? { protocol: alt.p, out: alt.route.expectedOut } : null, networkErrors };
 }
 
 export async function quoteTsdRoute(direction: RouteDirection, coin: SwapCoin, amountStr: string): Promise<TsdRouteQuote> {
   const amount = Number(amountStr);
   const base: TsdRouteQuote = {
-    direction, coin: coin.id, ok: false, error: null, amountIn: amount, usdc: 0, out: 0, outUsd: null, minOut: null,
+    direction, coin: coin.id, ok: false, error: null, networkErrors: [], amountIn: amount, usdc: 0, out: 0, outUsd: null, minOut: null,
     amountUsd: null, bridgeFeeBps: 0, swapFeeUsd: null, seconds: null, gasCovered: false, gasEth: null, gasUsd: null,
     protocol: null, alt: null,
   };
@@ -119,8 +125,8 @@ export async function quoteTsdRoute(direction: RouteDirection, coin: SwapCoin, a
     const q = { ...base, bridgeFeeBps: s.redeemFeeBps, usdc: usdcOut, amountUsd: amount };
     if (coin.id === BRIDGE_USDC_ID) return { ...q, ok: true, out: usdcOut, outUsd: usdcOut, minOut: usdcOut, swapFeeUsd: 0, seconds: BRIDGE_SECONDS };
     const units = toBaseUnits(fmt(usdcOut));
-    const { best, alt, first } = await legQuotes("buy", coin, units!);
-    if (!best) return { ...q, error: first?.route.error ?? "No swap network has a route right now." };
+    const { best, alt, networkErrors } = await legQuotes("buy", coin, units!);
+    if (!best) return { ...q, networkErrors, error: networkErrors.join(" ") || "No swap network has a route right now." };
     const route = best.route;
     return {
       ...q, ok: true, out: route.expectedOut, outUsd: route.expectedOutUsd, minOut: route.minOut, swapFeeUsd: route.fees.totalUsd,
@@ -138,7 +144,7 @@ export async function quoteTsdRoute(direction: RouteDirection, coin: SwapCoin, a
   let alt: TsdRouteQuote["alt"] = null;
   if (coin.id !== BRIDGE_USDC_ID) {
     const legs = await legQuotes("sell", coin, toBaseUnits(amountStr)!);
-    if (!legs.best) return { ...q, error: legs.first?.route.error ?? "No swap network has a route right now." };
+    if (!legs.best) return { ...q, networkErrors: legs.networkErrors, error: legs.networkErrors.join(" ") || "No swap network has a route right now." };
     const { route, inputUsd } = legs.best;
     usdcIn = route.expectedOut;
     swapFeeUsd = route.fees.totalUsd;

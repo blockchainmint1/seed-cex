@@ -148,6 +148,7 @@ function failedReasons(r: Result): string[] {
   if (r.kind === "across") return [`Price preview: ${fmtNum(r.data.expectedOut)} received, minimum ${fmtNum(r.data.minimumOut)}; estimated ${r.data.seconds} seconds. ${r.data.blocker}`];
   if (r.kind === "error") return quoteFailures({ error: r.error });
   if (r.kind === "xchain") return quoteFailures({ routes: r.routes });
+  if (r.kind === "tsd" && r.data.networkErrors?.length) return r.data.networkErrors;
   if (r.kind === "dex") return ["No supported pool returned a price for this pair on this network."];
   return "error" in r.data && typeof r.data.error === "string"
     ? quoteFailures({ error: r.data.error }) : [];
@@ -552,11 +553,17 @@ function SwapPage() {
                 {failed.map((r, i) => (
                   <li key={`${r.opt.kind}-${i}`}>
                     <span className="font-semibold text-foreground">{r.label}: </span>
-                    {failedReasons(r).join(" ") || "The route did not return a price or a reason."}
+                    {failedReasons(r).length ? (
+                      <ul className="mt-1 space-y-1">
+                        {failedReasons(r).map((reason) => <li key={reason}>{reason}</li>)}
+                      </ul>
+                    ) : "The route did not return a price or a reason."}
                   </li>
                 ))}
               </ul>
-              <p>{failed.some((r) => failedReasons(r).some((why) => /paused|halted/i.test(why)))
+              <p>{failed.some((r) => r.kind === "tsd" && r.data.networkErrors?.length)
+                ? "Each network has its own reason. If one is paused but another mentions a minimum, try an amount above that minimum and get a fresh price. Nothing moves until you approve a swap."
+                : failed.some((r) => failedReasons(r).some((why) => /paused|halted/i.test(why)))
                 ? "A required network is paused. Try again when trading resumes, or choose a different receiving network. Swapping to ETH on Ethereum alone will not move it to Base."
                 : "Check the reasons above. If a minimum or fee is mentioned, adjust the amount or fee balance; otherwise try Get price again shortly or choose another pair."}</p>
               <Button type="button" variant="outline" disabled={quote.isPending || !validAmount} onClick={() => quote.mutate()}>Try Get price again</Button>

@@ -1,3 +1,8 @@
+## TSD / BTC quote refusal display (Bobby, Dec 5)
+- [x] Retain each eligible network's price refusal for TSD buys and sells, and display them separately; no routing, minimum, approval or send changes.
+- [x] Live 10 TSD → BTC check shows THORChain paused and Maya minimum about 13.91 USDC; 42 focused tests and preview build pass; auditor handoff prepared.
+- [ ] Independent audit before publication (blocked: third-party auditor).
+
 ## Plain-English Seeds AI setting explanations (Bobby, Dec 4)
 - [x] Add mouseover, keyboard and tap help to Rebalance band, Trading cost and Fresh-data slice, using concrete 5%, 0.25%/$1,000 and 70%/30% examples.
 - [x] Verified all visible popups on the public plan builder, keyboard Enter/Escape, persistent phone tap/outside dismissal and no phone overflow or console errors; 43 plan/playbook tests pass and preview build OK. No plan rules, calculations, member records or coin movement changed.
