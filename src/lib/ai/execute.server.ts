@@ -22,6 +22,7 @@ import { decisionKind, decisionMessage, type DecisionButton, type DecisionKind, 
 import { buyNowTsd, canBuyNow, coinsWaiting, planWaitingInTsd, realTargets } from "./start-now";
 import type { PlanSettings } from "./plan";
 import { paperOnlyCoin } from "./catalog";
+import { linkedFailText, linkedOutcome } from "./basket-routes";
 import { currentAiMessage, interruptedStartDecision, planSwapAmount, runAiStart } from "./start-recovery";
 
 const SITE = "https://seeds.honest.money";
@@ -408,10 +409,26 @@ export async function advanceAiMoves(opts: { userId?: string } = {}): Promise<{ 
   }
 
   // 2. Running trades: read their swap.
-  let rq = db.from("ai_plan_moves").select("id, check_id, user_id, side, route_id, started_at, swap_coin, amount").in("status", ["running", "starting"]);
+  let rq = db.from("ai_plan_moves").select("id, check_id, user_id, side, route_id, dex_swap_id, wrapped_chain_id, started_at, swap_coin, amount").in("status", ["running", "starting"]);
   if (opts.userId) rq = rq.eq("user_id", opts.userId);
   const { data: active } = await rq.limit(50);
   for (const m of active ?? []) {
+    if (m.dex_swap_id || m.wrapped_chain_id) {
+      // Pool / wrapped-coin basket trades: the linked swap's own status decides, never a guess.
+      const kind = m.dex_swap_id ? "pool" as const : "wrapped" as const;
+      const { data: sw } = kind === "pool"
+        ? await db.from("dex_swaps").select("status, amount_in, amount_out, error").eq("id", m.dex_swap_id!).eq("user_id", m.user_id).maybeSingle()
+        : await db.from("wrapped_chains").select("status, amount_in, amount_out, error").eq("id", m.wrapped_chain_id!).eq("user_id", m.user_id).maybeSingle();
+      if (!sw) continue;
+      const outcome = linkedOutcome(kind, sw.status);
+      if (outcome === "running") continue;
+      if (outcome === "done") {
+        await db.from("ai_plan_moves").update({ status: "done", amount_in: sw.amount_in, amount_out: sw.amount_out, finished_at: now, updated_at: now }).eq("id", m.id).in("status", ["running", "starting"]);
+        await finishCheckIfDone(m.check_id);
+      } else await failMove(m, linkedFailText(kind, sw.status, sw.error));
+      out.finished++;
+      continue;
+    }
     if (!m.route_id) {
       // New starts link atomically. Legacy starts may have an untracked swap; a
       // similar-looking manual swap is not proof it belongs to this basket.

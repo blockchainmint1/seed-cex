@@ -6,7 +6,7 @@
 - [x] Starter choices: PLS/HEX/PHEX/THOR/AAVE/BCH hidden for new picks (live plans keep them); TXC (CoinGecko) and ISK/ZCU (Uniswap pool prices) added, plan-and-test only.
 - [ ] Add manual coin selection from Swap, using network/contract identities and verified available price history.
 - [x] Prepared gated native TXC/ISK/ZCU → wrap → pool → TSD sell-back with immutable destination, recorded native payment and exact wrapped-token receipt. Real TXC price preview verified; sending stays disabled pending bridge verification/audit.
-- [ ] Connect AI move approval/linkage/recovery to pool and wrapped swaps. NOT COMPLETE: only existing TSD-route basket execution works; broad coin choices cannot be honestly enabled yet.
+- [ ] Connect AI move approval/linkage/recovery to pool and wrapped swaps. DONE: route chooser, write-once swap links, progress reading (8b19a43+). NEXT: start pool/wrapped swaps from an approved basket move (approved-parent pass-through like wrapped_chain_id, atomic link), then lift paperOnlyCoin per coin after funded test + audit. NOT COMPLETE: only existing TSD-route basket execution works; broad coin choices cannot be honestly enabled yet.
 - [x] Full suite 2,149 pass, six pre-existing skips; 115 focused tests after final shared-gate alignment pass; preview build OK. Real 200 TXC → TSD price preview = about 17.09 TSD; no native payment sent.
 - [ ] Verify funded create → approval → swap completion → basket read-back for ordinary members/manual tokens after adapters and independent audit.
 - [ ] Independent audit and authorized funded tests before public activation (blocked: third-party auditor and funded test authorization).

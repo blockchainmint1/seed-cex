@@ -553,6 +553,7 @@ export type Database = {
           check_id: string
           coin_id: string
           created_at: string
+          dex_swap_id: string | null
           error: string | null
           finished_at: string | null
           id: string
@@ -566,6 +567,7 @@ export type Database = {
           updated_at: string
           usd: number
           user_id: string
+          wrapped_chain_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -575,6 +577,7 @@ export type Database = {
           check_id: string
           coin_id: string
           created_at?: string
+          dex_swap_id?: string | null
           error?: string | null
           finished_at?: string | null
           id?: string
@@ -588,6 +591,7 @@ export type Database = {
           updated_at?: string
           usd: number
           user_id: string
+          wrapped_chain_id?: string | null
         }
         Update: {
           amount?: number
@@ -596,6 +600,7 @@ export type Database = {
           check_id?: string
           coin_id?: string
           created_at?: string
+          dex_swap_id?: string | null
           error?: string | null
           finished_at?: string | null
           id?: string
@@ -609,6 +614,7 @@ export type Database = {
           updated_at?: string
           usd?: number
           user_id?: string
+          wrapped_chain_id?: string | null
         }
         Relationships: [
           {
