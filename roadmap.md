@@ -1,3 +1,8 @@
+## Lance’s view-only swap warning (Bobby, Dec 5)
+- [x] Distinguish no wallet, view-only link, missing sending access and missing addresses for wrapped-coin swaps; give the Account → Security next step. No wallet or money rules changed.
+- [x] View-only request verified with isolated inputs: correct message, no swap/approval reads or writes. 12 focused tests and preview build pass; existing form/dialog display the returned error; auditor handoff prepared.
+- [ ] Independent audit before publication (blocked: third-party auditor).
+
 ## Past To the Moon classes (Bobby, Dec 5)
 - [x] List published finished classes separately, with links to the existing student area; preserve student-only chat and recordings and existing paid seats.
 - [x] Desktop/phone Ignite link verified; signed-in existing classroom shows four recording embeds and Class chat; signed-out has no recording embeds. 58 focused tests and preview build pass; auditor handoff prepared.

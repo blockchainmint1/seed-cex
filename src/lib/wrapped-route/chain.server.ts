@@ -140,7 +140,10 @@ async function requestUnlocked(userId: string, tester: boolean, input: WrappedBu
   if (!process.env[BRIDGES[coin].secretEnv]) throw new Error(`The ${C.wrapped} bridge isn't connected right now.`);
   const { loadLink } = await import("@/lib/xchain/send.server");
   const link = await loadLink(userId);
-  if (!link || link.mode !== "access" || !link.hasKey || !link.addresses.EVM || !link.addresses.TXC || !link.addresses[C.pocket]) throw new Error("Link a trading pocket that Seeds can send from first.");
+  if (!link) throw new Error("No trading pocket is linked. Open Account → Security to link your wallet before swapping. Nothing was sent.");
+  if (link.mode !== "access") throw new Error('Your wallet is linked in “Approve every trade” mode (view-only). Seeds can see your balances but cannot send this swap. Open Account → Security and re-link your wallet with instant access. Nothing was sent.');
+  if (!link.hasKey) throw new Error("Your wallet is linked, but Seeds does not have the sending access needed for this swap. Open Account → Security and re-link your wallet with instant access. Nothing was sent.");
+  if (!link.addresses.EVM || !link.addresses.TXC || !link.addresses[C.pocket]) throw new Error(`Your wallet is linked, but this swap needs readable Ethereum, TEXITcoin and ${coin} pocket addresses. Open Account → Security to check your linked coins. Nothing was sent.`);
   const { data: prof } = await supabaseAdmin.from("profiles").select("telegram_verified").eq("id", userId).maybeSingle();
   if (prof?.telegram_verified !== true && !(await (await import("@/lib/approval-pin/method.server")).canApproveSends(userId))) throw new Error("Connect Telegram first: every swap waits for your Approve tap there.");
 

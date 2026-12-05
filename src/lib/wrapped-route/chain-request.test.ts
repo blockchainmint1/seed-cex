@@ -1,5 +1,26 @@
 import { expect, test } from "bun:test";
 
+test("a view-only linked wallet cannot create a swap or request approval", () => {
+  const script = `
+    import { mock } from "bun:test";
+    process.env["WTXC_SECRET"] = "unit-test-only";
+    let readsOrWrites = 0;
+    const forbidden = () => { readsOrWrites++; throw new Error("Unexpected access"); };
+    mock.module("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: forbidden, rpc: forbidden } }));
+    mock.module("@/lib/set-asides.server", () => ({ withPocketSpendLock: async (_, run) => run() }));
+    mock.module("@/lib/xchain/send.server", () => ({ loadLink: async () => ({ mode: "approve", hasKey: false,
+      addresses: { EVM: "0x" + "12".repeat(20), TXC: "unit-test-pocket" } }) }));
+    const { requestWrappedBuy } = await import("./src/lib/wrapped-route/chain.server.ts");
+    let refused = false;
+    try { await requestWrappedBuy("unit-test-member", true, { amount: "10", shownOut: 100, slippageBps: 100 }); }
+    catch (e) { refused = true; console.log(e.message); }
+    if (!refused || readsOrWrites !== 0) throw new Error("View-only pocket must stop before any swap or approval access");
+  `;
+  const result = Bun.spawnSync(["bun", "-e", script], { stdout: "pipe", stderr: "pipe" });
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr.toString()).toBe("");
+});
+
 test("full request rejects an ETH shortfall or unreadable balance before reserving a swap or requesting a tap", () => {
   // Isolate mocks from other suites and never use real credentials or networking.
   const script = `
