@@ -415,6 +415,7 @@ export const adminAiSetCoin = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
     if (data.active) await admin.rpc("ai_sync_request", { _with_markets: true });
+    if (data.active && cat.swapCoin.startsWith("POOL:")) { const { syncPoolPrices } = await import("./pool-prices.server"); await syncPoolPrices(admin); }
     return { ok: true };
   });
 
@@ -425,6 +426,8 @@ export const adminAiRefresh = createServerFn({ method: "POST" })
     await requireAdmin(context as never);
     const admin = await db();
     await admin.rpc("ai_sync_ingest");
+    const { syncPoolPrices } = await import("./pool-prices.server");
+    await syncPoolPrices(admin);
     const { data: n } = await admin.rpc("ai_sync_request", { _with_markets: true });
     return { queued: Number(n ?? 0) };
   });

@@ -1,3 +1,4 @@
+import { pickerCoins } from "@/lib/ai/catalog";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueries } from "@tanstack/react-query";
@@ -89,9 +90,9 @@ export function PlanBuilder({ coins, settings, onChange, signedIn, editing, onSt
           </p>
         </Field>
 
-        <Field label="Coins" hint="Only coins Seeds can buy for you.">
+        <Field label="Coins" hint="TXC, ISK and ZCU can be planned and tested now; Seeds can't buy them for you yet.">
           <div className="flex flex-wrap gap-1">
-            {coins.map((c) => <Chip key={c.id} on={s.coins.includes(c.id)} onClick={() => toggleCoin(c.id)}>{c.symbol}</Chip>)}
+            {pickerCoins(coins, s.coins).map((c) => <Chip key={c.id} on={s.coins.includes(c.id)} onClick={() => toggleCoin(c.id)}>{c.symbol}</Chip>)}
           </div>
         </Field>
 

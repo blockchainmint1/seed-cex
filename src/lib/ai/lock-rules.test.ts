@@ -47,7 +47,7 @@ describe("HEX and PulseChain in AI plans", () => {
 
 describe("catalog", () => {
   it("every catalog coin is one Seeds can actually buy and sell back", async () => {
-    const { AI_CATALOG } = await import("./catalog");
-    expect(AI_CATALOG.filter((c) => !aiBuyable(c.swapCoin)).map((c) => c.swapCoin)).toEqual([]);
+    const { AI_CATALOG, PAPER_ONLY } = await import("./catalog");
+    expect(AI_CATALOG.filter((c) => !PAPER_ONLY.has(c.geckoId) && !aiBuyable(c.swapCoin)).map((c) => c.swapCoin)).toEqual([]);
   });
 });

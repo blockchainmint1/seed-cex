@@ -2,7 +2,7 @@
 - [ ] Activate member baskets (Bobby requested 01:34 UTC Dec 5); live switch checked and remains off because independent clearance for f56fc66 is not yet supplied. Existing beta/admin execution remains on; do not enable incomplete native/manual-coin adapters.
 - [x] Prepared member execution switch, member site approval and UI controls using shared availability; preserved account limits and per-plan opt-in. Live member switch remains off pending independent audit.
 - [x] Server-derived competition qualification: live basket with real buying on and at least 100 TSD committed; positions still use finished basket trades only.
-- [ ] Replace starter choices PLS/HEX/PHEX/THOR/AAVE/BCH with TXC/ZCU/ISK, preserving existing plans and settled history.
+- [x] Starter choices: PLS/HEX/PHEX/THOR/AAVE/BCH hidden for new picks (live plans keep them); TXC (CoinGecko) and ISK/ZCU (Uniswap pool prices) added, plan-and-test only.
 - [ ] Add manual coin selection from Swap, using network/contract identities and verified available price history.
 - [x] Prepared gated native TXC/ISK/ZCU → wrap → pool → TSD sell-back with immutable destination, recorded native payment and exact wrapped-token receipt. Real TXC price preview verified; sending stays disabled pending bridge verification/audit.
 - [ ] Connect AI move approval/linkage/recovery to pool and wrapped swaps. NOT COMPLETE: only existing TSD-route basket execution works; broad coin choices cannot be honestly enabled yet.

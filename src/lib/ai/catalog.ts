@@ -28,6 +28,11 @@ export const AI_CATALOG: CatalogCoin[] = [
   { geckoId: "aave", swapCoin: "AAVE", symbol: "aave", name: "Aave", binance: "AAVEUSDT" },
   { geckoId: "wrapped-bitcoin", swapCoin: "WBTC", symbol: "wbtc", name: "Wrapped Bitcoin (Ethereum)", binance: "WBTCUSDT" },
   { geckoId: "thorswap", swapCoin: "THOR", symbol: "thor", name: "THORSwap", binance: "THORUSDT" },
+  // Honest Money coins. TXC history from CoinGecko; ISK/ZCU from their Uniswap pools (POOL:eth:<pool>, Bobby Dec 5 2026).
+  // Paper-only until baskets can buy and sell them back (POOL:/non-THORChain ids are unroutable, so real buying refuses the plan).
+  { geckoId: "texitcoin", swapCoin: "TXC", symbol: "txc", name: "TEXITcoin", binance: null },
+  { geckoId: "seeds-pool-isk", swapCoin: "POOL:eth:0xF364A7EA901569B4eA3d0e5bFE2cCDDFB1063142", symbol: "isk", name: "Iskander Coin", binance: null },
+  { geckoId: "seeds-pool-zcu", swapCoin: "POOL:eth:0xc70ccfBD7686a840F7274aF4bcd72A63B4Cc3EF6", symbol: "zcu", name: "ZeroChill", binance: null },
   { geckoId: "pulsechain", swapCoin: "SEEDS:PLS_TSD", symbol: "pls", name: "PulseChain", binance: null },
   { geckoId: "hex", swapCoin: "SEEDS:HEX_TSD", symbol: "hex", name: "HEX (Ethereum)", binance: null },
   { geckoId: "hex-pulsechain", swapCoin: "SEEDS:PHEX_TSD", symbol: "phex", name: "HEX (PulseChain)", binance: null },
@@ -54,4 +59,15 @@ export function aiPocketFor(swapId: string | null | undefined): PocketCoin | nul
   if (swapId?.startsWith(SEEDS_MARKET)) return seedsMarket(swapId) ? "EVM" : null;
   const c = swapId ? swapCoin(swapId) : null;
   return c ? receivePocket(c) : null;
+}
+
+/** Plan-and-test only: real buying refuses a plan holding one until baskets can buy and sell them back. */
+export const PAPER_ONLY = new Set(["texitcoin", "seeds-pool-isk", "seeds-pool-zcu"]);
+
+/** No longer offered as new picks (Bobby, Dec 5 2026); stay active so plans already holding them keep their prices. */
+export const RETIRED_PICKS = new Set(["bitcoin-cash", "aave", "thorswap", "pulsechain", "hex", "hex-pulsechain"]);
+
+/** Coins the plan builder shows: everything active except retired picks, unless this plan already holds one. */
+export function pickerCoins<T extends { id: string }>(coins: T[], chosen: string[]): T[] {
+  return coins.filter((c) => !RETIRED_PICKS.has(c.id) || chosen.includes(c.id));
 }

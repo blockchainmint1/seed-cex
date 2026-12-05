@@ -26,6 +26,7 @@ export const Route = createFileRoute("/api/public/jobs/ai-daily")({
           try {
             if (steps.ingest) await supabaseAdmin.rpc("ai_sync_ingest");
             if (steps.request) await supabaseAdmin.rpc("ai_sync_request", { _with_markets: false });
+            if (steps.request) { const { syncPoolPrices } = await import("@/lib/ai/pool-prices.server"); await syncPoolPrices(supabaseAdmin); }
             if (steps.fill) {
               const { fillClosesFromSnapshots } = await import("@/lib/ai/price-catchup.server");
               await fillClosesFromSnapshots(supabaseAdmin);
@@ -40,6 +41,7 @@ export const Route = createFileRoute("/api/public/jobs/ai-daily")({
           return Response.json({ success: true, saved: data });
         }
         await supabaseAdmin.rpc("ai_sync_ingest");
+        try { const { syncPoolPrices } = await import("@/lib/ai/pool-prices.server"); await syncPoolPrices(supabaseAdmin); } catch (e) { console.error("[ai-daily] pool prices failed", e); }
         const { data, error } = await supabaseAdmin.rpc("ai_sync_request", { _with_markets: true });
         if (error) return Response.json({ success: false, error: error.message }, { status: 500 });
         return Response.json({ success: true, requestsQueued: data });
