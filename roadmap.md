@@ -1,3 +1,8 @@
+## Plain-English Seeds AI setting explanations (Bobby, Dec 4)
+- [x] Add mouseover, keyboard and tap help to Rebalance band, Trading cost and Fresh-data slice, using concrete 5%, 0.25%/$1,000 and 70%/30% examples.
+- [x] Verified all visible popups on the public plan builder, keyboard Enter/Escape, persistent phone tap/outside dismissal and no phone overflow or console errors; 43 plan/playbook tests pass and preview build OK. No plan rules, calculations, member records or coin movement changed.
+- [ ] Independent audit before publication.
+
 ## Balances asset links to filtered Activity (Bobby, Dec 4)
 - [x] Desktop/phone asset names open /activity with the existing coin filter; mouse/keyboard hint says Click to see activity. Hidden spam labels remain neutral until revealed.
 - [x] URL filter persists across Activity sections, counts, CSVs, reload/back; matches sent/received coins and either side of order/trade pairs. Hide account-wide Cancel all while filtered.

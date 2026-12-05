@@ -125,7 +125,14 @@ export function PlanBuilder({ coins, settings, onChange, signedIn, editing, onSt
 
         <div className="grid grid-cols-2 gap-3">
           {s.mode === "basket" ? (
-            <Field label="Rebalance band %" hint="Only trade when a coin is this far off (0 = always)"><input type="number" min={0} max={50} className={inputCls} value={s.drift} onChange={num("drift")} /></Field>
+            <Field
+              label="Rebalance band %"
+              hint="Only trade when a coin is this far off (0 = always)"
+              explanation={<>
+                <p>Only trade when a coin is at least this many percentage points away from its target share.</p>
+                <p>At 5: if TXC should be 40% of your basket but falls to 34%, Seeds rebalances. At 36% (4 points off), it leaves it alone. Higher means fewer, bigger trades; 0 means rebalance at every check.</p>
+              </>}
+            ><input type="number" min={0} max={50} className={inputCls} value={s.drift} onChange={num("drift")} /></Field>
           ) : (
             <>
               <Field label="Momentum days" hint="Rank by gain over this many days"><input type="number" min={1} className={inputCls} value={s.lookback} onChange={num("lookback")} /></Field>
@@ -133,8 +140,22 @@ export function PlanBuilder({ coins, settings, onChange, signedIn, editing, onSt
               <Field label="Max per coin %"><input type="number" min={1} max={100} className={inputCls} value={s.cap} onChange={num("cap")} /></Field>
             </>
           )}
-          <Field label="Trading cost %" hint="Per trade, swap fees included"><input type="number" min={0} step={0.01} className={inputCls} value={s.feeBps / 100} onChange={(e) => set("feeBps", Number(e.target.value) * 100)} /></Field>
-          <Field label="Fresh-data slice %" hint="Recent part kept as a fresh test"><input type="number" min={0} max={80} className={inputCls} value={s.holdout} onChange={num("holdout")} /></Field>
+          <Field
+            label="Trading cost %"
+            hint="Per trade, swap fees included"
+            explanation={<>
+              <p>A test assumption for network and swap costs — never a Seeds trade fee.</p>
+              <p>At 0.25%, the test charges $2.50 for every $1,000 moved. Each buy and sell is charged separately. Raise it for a more cautious result.</p>
+            </>}
+          ><input type="number" min={0} step={0.01} className={inputCls} value={s.feeBps / 100} onChange={(e) => set("feeBps", Number(e.target.value) * 100)} /></Field>
+          <Field
+            label="Fresh-data slice %"
+            hint="Recent part kept as a fresh test"
+            explanation={<>
+              <p>Keeps the newest part of the price history aside for a fresh check.</p>
+              <p>At 30%, Find my playbook compares rules on the older 70%, then grades them on the newest 30%. A good plan should hold up on prices it wasn't chosen for.</p>
+            </>}
+          ><input type="number" min={0} max={80} className={inputCls} value={s.holdout} onChange={num("holdout")} /></Field>
         </div>
         <div className="space-y-3 rounded-sm border border-border p-3">
           <div>
