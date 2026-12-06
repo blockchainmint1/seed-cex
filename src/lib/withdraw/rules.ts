@@ -105,9 +105,28 @@ export function sendBlocker(p: { link: LinkLike; tester: boolean; frozen: boolea
   return null;
 }
 
+/** Typed amount tidied the way phones type it: spaces dropped, "0,5" (comma decimal, no dot) → "0.5", ".5" → "0.5". */
+export function cleanAmountText(amount: string): string {
+  let t = amount.replace(/\s+/g, "");
+  if (!t.includes(".") && /^\d*,\d+$/.test(t)) t = t.replace(",", ".");
+  if (t.startsWith(".")) t = `0${t}`;
+  return t;
+}
+
+/** Plain reason a typed amount can't be read, or null when parseUnits will accept it. */
+export function amountTextProblem(amount: string, decimals: number): string | null {
+  const t = cleanAmountText(amount);
+  if (!t) return "Enter an amount.";
+  if (!/^\d+(\.\d+)?$/.test(t)) return "Enter the amount as a plain number, like 0.0015 (no commas, letters or symbols).";
+  const frac = t.split(".")[1] ?? "";
+  if (frac.length > decimals) return `Enter an amount with at most ${decimals} decimal places (you typed ${frac.length}).`;
+  if (parseUnits(t, decimals) == null) return "Enter an amount above zero.";
+  return null;
+}
+
 /** Exact base units from a typed amount, or null when it isn't a clean positive number. */
 export function parseUnits(amount: string, decimals: number): bigint | null {
-  const m = /^(\d{1,30})(?:\.(\d+))?$/.exec(amount.trim());
+  const m = /^(\d{1,30})(?:\.(\d+))?$/.exec(cleanAmountText(amount));
   if (!m) return null;
   const frac = m[2] ?? "";
   if (frac.length > decimals) return null;

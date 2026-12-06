@@ -21,7 +21,7 @@ import { freshTwoFactor, type SessionClaims } from "@/lib/two-factor";
 import { WITHDRAW_COINS, withdrawCoin, withdrawCoinByKey, type WithdrawCoin } from "./catalog";
 import {
   amountProblem, codeDigest, detailsDigest, detailsText, EMAIL_CODE_TTL_MS, EMAIL_CODES_PER_HOUR, emailCodeProblem, maskEmail,
-  MAX_WAITING, maybeBroadcast, newEmailCode, NEEDS_EMAIL_TO_WITHDRAW, parseDestinationTag, parseUnits, readinessProblem, sendBlocker,
+  MAX_WAITING, maybeBroadcast, newEmailCode, NEEDS_EMAIL_TO_WITHDRAW, parseDestinationTag, parseUnits, amountTextProblem, readinessProblem, sendBlocker,
   unitsToNumber, unitsToText, withdrawReadiness, WITHDRAW_PILOT_TESTERS_ONLY,
 } from "./rules";
 import { isKeyKind, pocketSource, type PocketSource, type SignInKind } from "@/lib/account/sign-in-kind";
@@ -185,6 +185,8 @@ async function prepare(userId: string, tester: boolean, input: WithdrawInput) {
   if (bad) throw new Error(bad);
   const tag = coin.kind === "xrp" ? parseDestinationTag(input.tag) : { ok: true as const, tag: null };
   if (!tag.ok) throw new Error("A destination tag is a whole number (up to 10 digits).");
+  const typed = amountTextProblem(input.amount, coin.decimals);
+  if (typed) throw new Error(typed);
   const units = parseUnits(input.amount, coin.decimals);
   const [bal, price] = await Promise.all([readBalance(coin, from), usdPrice(coin.symbol)]);
   const problem = amountProblem({ symbol: coin.symbol, decimals: coin.decimals, units, balance: bal.units, feeBalance: bal.feeUnits, feeCoin: coin.feeCoin });

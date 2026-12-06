@@ -52,6 +52,7 @@ export function PinApprovalPrompt() {
         </DialogHeader>
         <div className="space-y-2 text-sm">
           <p>Up to <b>{fmt(r.amount)} {r.asset}</b> from your trading pocket.</p>
+          {r.to ? <p className="break-all text-muted-foreground">To: <span className="font-mono text-xs">{r.to}</span></p> : null}
           {r.warning ? <p className="font-semibold text-warn">⚠ {r.warning}</p> : null}
           {r.needsTap ? <p className="text-muted-foreground">{r.tapped ? "Telegram tap received. Enter your PIN to finish." : "You'll also need to tap Approve in Telegram."}</p> : null}
           <p className="text-xs text-muted-foreground">Ends at {new Date(r.expiresAt).toLocaleTimeString()}. If you didn't start this, tap Decline.</p>

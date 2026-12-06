@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  amountProblem, codeDigest, detailsDigest, detailsText, emailCodeProblem, maskEmail, newEmailCode, parseDestinationTag,
+  amountProblem, amountTextProblem, cleanAmountText, codeDigest, detailsDigest, detailsText, emailCodeProblem, maskEmail, newEmailCode, parseDestinationTag,
   parseUnits, readinessProblem, sendBlocker, unitsToText, withdrawReadiness, EMAIL_CODE_TTL_MS, EMAIL_CODE_MAX_TRIES,
 } from "./rules";
 import { WITHDRAW_COINS, withdrawCoin } from "./catalog";
@@ -142,5 +142,21 @@ describe("coin and wallet members: withdrawal messages say sign in again (Bobby,
     expect(withdrawReadiness({ ...pin, linkCreatedMs: Date.parse("2026-11-19T12:00:00Z") })).toBe("ready");
     expect(withdrawReadiness({ ...pin, linkCreatedMs: Date.parse("2026-11-19T09:00:00Z") })).toBe("needs_relink");
     expect(withdrawReadiness({ ...pin, twoFactorSinceMs: null, linkCreatedMs: Date.parse("2026-11-19T12:00:00Z") })).toBe("needs_2fa");
+  });
+});
+
+
+describe("typed withdrawal amounts (QA 726a284d)", () => {
+  test("phone-style amounts are read, not refused as 'too many decimals'", () => {
+    expect(cleanAmountText("0,0015")).toBe("0.0015");
+    expect(cleanAmountText(" .0015 ")).toBe("0.0015");
+    expect(parseUnits("0,0015", 8)).toBe(150000n);
+    expect(amountTextProblem("0.00150000", 8)).toBeNull();
+  });
+  test("each bad amount gets its own reason", () => {
+    expect(amountTextProblem("", 8)).toBe("Enter an amount.");
+    expect(amountTextProblem("1,000.5", 8)).toContain("plain number");
+    expect(amountTextProblem("0.000000001", 8)).toContain("you typed 9");
+    expect(amountTextProblem("0", 8)).toBe("Enter an amount above zero.");
   });
 });

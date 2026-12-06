@@ -557,13 +557,27 @@ export async function expireDueApprovals() {
 /* ------------------------------ Seeds PIN approvals ------------------------------ */
 
 /** The member's own requests waiting for their PIN (shown in the Seeds PIN box). */
+/** Plain words for a PIN request with no stored prompt, so a PIN-only member knows what they're approving (QA 7e79124d). */
+const PIN_PURPOSE_TEXT: Record<string, string> = {
+  trade: "Pay your side of an exchange trade that's still waiting to settle",
+  trade_leg: "Pay your side of an exchange trade that's still waiting to settle",
+  order: "Place an exchange order",
+  withdrawal: "Withdraw coins to an outside address",
+  swap_out: "Send coins from your pocket for a swap",
+  dex_swap: "Swap coins in a pool",
+  two_step: "Two-step swap",
+  wrapped_chain: "Swap into TXC, ISK or ZCU",
+  relay_swap: "Swap ETH and HYPE",
+  hype_chain: "Swap into HYPE",
+};
+
 export async function myPinRequests(userId: string) {
   const { data } = await supabaseAdmin.from("send_approvals").select(COLS)
     .eq("user_id", userId).eq("status", "pending").eq("needs_pin", true).is("pin_verified_at", null)
     .gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(5);
   return (data ?? []).map(norm).map((r) => ({
     id: r.id, purpose: r.purpose, amount: r.amount, asset: r.asset, to: r.to_address,
-    what: typeof r.meta["prompt"] === "string" ? (r.meta["prompt"] as string) : typeof r.meta["line"] === "string" ? (r.meta["line"] as string) : "Send from your pocket",
+    what: typeof r.meta["prompt"] === "string" ? (r.meta["prompt"] as string) : typeof r.meta["line"] === "string" ? (r.meta["line"] as string) : (PIN_PURPOSE_TEXT[r.purpose] ?? "Send from your pocket"),
     warning: typeof r.meta["prompt_warning"] === "string" ? (r.meta["prompt_warning"] as string) : null,
     needsTap: r.needs_tap, tapped: r.tap_verified_at != null, expiresAt: r.expires_at,
   }));

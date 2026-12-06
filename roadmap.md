@@ -929,3 +929,8 @@
 - [x] Built case files, Ask to finish, Call off, cause labels and the Lessons page (Bobby chose all four). Rules tested.
 - [ ] 8 held trades: team presses Ask to finish on each once the change is audited and live (blocked: audit/publish).
 - [ ] Independent audit before publication.
+
+## Bug list (Dec 6)
+- DONE: withdraw amount refused as "8 decimals" (comma/leading dot/zero) — retest needed
+- DONE: PIN box now says what it's for + destination (stuck 2 TXC report) — retest needed
+- OPEN: held 4th TSD/USDC fill (BIG KAHUNA), AI buys on THORChain ETH pause / Base-BSC routes, Telegram group, quick page fixes
