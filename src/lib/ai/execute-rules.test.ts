@@ -144,3 +144,22 @@ describe("confirming a trade day on the website (audit #3 A6, Bobby: code above 
   test("above the limit with two-factor off: turn it on first", () =>
     expect(siteConfirmProblem({ totalUsd: 500, limitUsd: 50, twoFactorOn: false, fresh: false })).toContain("Turn on two-factor"));
 });
+
+import { pauseDecision, pauseRetryDue, PAUSE_NOTE, PAUSE_WAIT_MS, PAUSE_RETRY_MS } from "./execute-rules";
+describe("paused swap routes", () => { const it = test;
+  const t0 = Date.parse("2026-12-06T13:00:00Z");
+  it("waits on a THORChain pause within 24 hours", () => {
+    expect(pauseDecision("THORChain: THORChain has paused Ethereum trading right now.", t0, t0 + 60_000)).toBe("wait");
+  });
+  it("fails once the pause outlasts 24 hours", () => {
+    expect(pauseDecision("THORChain has paused this route.", t0, t0 + PAUSE_WAIT_MS)).toBe("fail");
+  });
+  it("fails other errors straight away", () => {
+    expect(pauseDecision("Not enough TSD.", t0, t0 + 60_000)).toBe("fail");
+  });
+  it("retries a paused trade only every 10 minutes", () => {
+    expect(pauseRetryDue(PAUSE_NOTE, t0, t0 + PAUSE_RETRY_MS - 1)).toBe(false);
+    expect(pauseRetryDue(PAUSE_NOTE, t0, t0 + PAUSE_RETRY_MS)).toBe(true);
+    expect(pauseRetryDue(null, t0, t0)).toBe(true);
+  });
+});

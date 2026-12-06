@@ -247,3 +247,27 @@ export function oneTapChangeProblem(i: { next: number | null; current: number; a
   if (!i.fresh) return "Enter the 6-digit code from your authenticator app to raise your one-tap limit.";
   return null;
 }
+
+/* ---- THORChain / Maya pauses (QA: baskets stuck on the Ethereum pause) ---- */
+/** A paused route waits instead of failing the day, for at most this long after the day's trades were made. */
+export const PAUSE_WAIT_MS = 24 * 60 * 60_000;
+/** While paused, a waiting trade is tried again this often. */
+export const PAUSE_RETRY_MS = 10 * 60_000;
+export const PAUSE_NOTE = "Waiting: the swap network has paused this route. Seeds tries again every 10 minutes for up to 24 hours. Nothing was sent.";
+
+/** True when a start failed only because the swap network has the route paused or halted. */
+export function routePausedReason(reason: string): boolean {
+  return /paused|halted|trading.*halt/i.test(reason);
+}
+
+/** What to do with an unstarted trade whose start just failed: wait for the pause to lift, or fail it. */
+export function pauseDecision(reason: string, createdAtMs: number, nowMs: number): "wait" | "fail" {
+  if (!routePausedReason(reason)) return "fail";
+  return Number.isFinite(createdAtMs) && nowMs - createdAtMs < PAUSE_WAIT_MS ? "wait" : "fail";
+}
+
+/** A waiting (paused) trade is tried again only after PAUSE_RETRY_MS. */
+export function pauseRetryDue(error: string | null, updatedAtMs: number, nowMs: number): boolean {
+  if (error !== PAUSE_NOTE) return true;
+  return nowMs - updatedAtMs >= PAUSE_RETRY_MS;
+}

@@ -17,6 +17,7 @@ import { routeCoinProblem, routePockets } from "@/lib/xchain/tsd-route";
 import {
   aiButtonData, aiButtonOk, aiTapDecision, effectiveOneTapLimit, EXEC_TTL_MS, ledgerFrom, ledgerValue, moveAmountNow, oneTapAllowed,
   parseAiButton, planRealMoves, realBuyingBlocker, type DoneMove, type Ledger, type MoveSide,
+  pauseDecision, pauseRetryDue, PAUSE_NOTE,
 } from "./execute-rules";
 import { decisionKind, decisionMessage, type DecisionButton, type DecisionKind, type DecisionRow } from "./decision-message";
 import { buyNowTsd, canBuyNow, coinsWaiting, planWaitingInTsd, realTargets } from "./start-now";
@@ -452,13 +453,15 @@ export async function advanceAiMoves(opts: { userId?: string } = {}): Promise<{ 
   }
 
   // 3. Next approved trade, one per member, oldest first.
-  let nq = db.from("ai_plan_moves").select("id, check_id, plan_id, user_id, seq, side, coin_id, swap_coin, amount, created_at").eq("status", "queued").order("created_at").order("seq");
+  let nq = db.from("ai_plan_moves").select("id, check_id, plan_id, user_id, seq, side, coin_id, swap_coin, amount, created_at, error, updated_at").eq("status", "queued").order("created_at").order("seq");
   if (opts.userId) nq = nq.eq("user_id", opts.userId);
   const { data: queued } = await nq.limit(50);
   const seen = new Set<string>();
   for (const m of queued ?? []) {
     if (seen.has(m.user_id)) continue;
     seen.add(m.user_id);
+    // Paused by THORChain/Maya: try again only every 10 minutes.
+    if (!pauseRetryDue(m.error ?? null, Date.parse(m.updated_at), Date.now())) continue;
     const { data: check } = await db.from("ai_plan_checks").select("exec_status").eq("id", m.check_id).maybeSingle();
     if (!check || !["approved", "running"].includes(check.exec_status)) continue;
     // Earlier trade in the same day still queued? Keep order.
@@ -473,7 +476,17 @@ export async function advanceAiMoves(opts: { userId?: string } = {}): Promise<{ 
   return out;
 }
 
-async function startMove(m: { id: string; check_id: string; plan_id: string; user_id: string; side: string; coin_id: string; swap_coin: string; amount: number }): Promise<boolean> {
+/** An unstarted trade (no swap linked) whose start hit a network pause goes back to the queue instead of failing the day. */
+async function waitOrFail(m: { id: string; check_id: string; user_id: string; created_at: string; error?: string | null }, reason: string) {
+  if (pauseDecision(reason, Date.parse(m.created_at), Date.now()) === "fail") return failMove(m, reason, true);
+  const now = new Date().toISOString();
+  const { data: back } = await db.from("ai_plan_moves").update({ status: "queued", started_at: null, error: PAUSE_NOTE, updated_at: now })
+    .eq("id", m.id).eq("status", "starting").is("route_id", null).is("dex_swap_id", null).is("wrapped_chain_id", null).select("id");
+  if (!back?.length) return;
+  if (m.error !== PAUSE_NOTE) await notify(m.user_id, `⏸ <b>Seeds AI</b> · ${esc(reason)}\nYour plan trade is waiting, not cancelled. Seeds tries again every 10 minutes for up to 24 hours. Nothing was sent. ${SITE}/account/ai`);
+}
+
+async function startMove(m: { id: string; check_id: string; plan_id: string; user_id: string; side: string; coin_id: string; swap_coin: string; amount: number; created_at: string; error?: string | null }): Promise<boolean> {
   const now = new Date().toISOString();
   const { data: plan } = await db.from("ai_plans").select("id, user_id, name, status, commit_tsd, settings, execute").eq("id", m.plan_id).maybeSingle();
   if (!plan?.execute || plan.status !== "locked") {
@@ -510,5 +523,5 @@ async function startMove(m: { id: string; check_id: string; plan_id: string; use
   }, readLink: async () => {
     const { data, error } = await db.from("ai_plan_moves").select("route_id").eq("id", m.id).eq("user_id", m.user_id).maybeSingle();
     return { ok: !error && Boolean(data), routeId: data?.route_id ?? null };
-  }, fail: (reason) => failMove(m, reason, true) });
+  }, fail: (reason) => waitOrFail(m, reason) });
 }
