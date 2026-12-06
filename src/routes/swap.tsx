@@ -1,4 +1,5 @@
 import { LocalTime } from "@/components/site/LocalTime";
+import { cleanAmountText } from "@/lib/withdraw/rules";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -365,7 +366,7 @@ function SwapPage() {
                   id="swap-amount"
                   inputMode="decimal"
                   value={amount}
-                  onChange={(e) => { setAmount(e.target.value.replace(/[^0-9.]/g, "")); reset(); }}
+                  onChange={(e) => { setAmount(cleanAmountText(e.target.value).replace(/[^0-9.]/g, "")); reset(); }}
                   className="h-12 min-w-0 flex-1 rounded-sm border border-input bg-background px-3 num text-lg outline-none focus:border-primary"
                 />
                 <SideButton label="Coin you send" side={from} onClick={() => setPicking("from")} />

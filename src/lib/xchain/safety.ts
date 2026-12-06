@@ -1,3 +1,4 @@
+import { cleanAmountText } from "@/lib/withdraw/rules";
 /**
  * Pure, browser-safe safety rules for THORChain / Maya swaps. Ported from the
  * auditor-reviewed TSD Bridge rules (thorMemoSafe, thorLimitOk, vaultMembership)
@@ -25,7 +26,7 @@ export function toleranceBps(slippageBps: number | null | undefined): number {
 
 /** Decimal string -> 1e8 base units, without floating-point rounding. Null if invalid. */
 export function toBaseUnits(amount: string): bigint | null {
-  const m = /^(\d{1,15})(?:\.(\d{1,8}))?$/.exec(amount.trim());
+  const m = /^(\d{1,15})(?:\.(\d{1,8}))?$/.exec(cleanAmountText(amount));
   if (!m) return null;
   const units = BigInt(m[1]!) * 100_000_000n + BigInt((m[2] ?? "").padEnd(8, "0") || "0");
   return units > 0n ? units : null;
