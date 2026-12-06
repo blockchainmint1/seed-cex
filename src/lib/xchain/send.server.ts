@@ -69,14 +69,14 @@ export async function swapSendContext(userId: string) {
 
 const hexQty = (n: bigint) => `0x${n.toString(16)}`;
 
-async function ethCall(network: "ethereum" | "bsc", to: string, data: string): Promise<bigint> {
+async function ethCall(network: "ethereum" | "bsc" | "base", to: string, data: string): Promise<bigint> {
   const { evmRpc } = await import("@/lib/evm.server");
   const r = await evmRpc<string>(network, "eth_call", [{ to, data }, "latest"]);
   if (!r || r === "0x") throw new Error(`${network} node gave no answer`);
   return BigInt(r);
 }
 
-async function tokenDecimals(network: "ethereum" | "bsc", token: string): Promise<number> {
+async function tokenDecimals(network: "ethereum" | "bsc" | "base" | "base", token: string): Promise<number> {
   const d = Number(await ethCall(network, token, DECIMALS_CALL));
   if (!Number.isInteger(d) || d < 0 || d > 36) throw new Error("Token decimals unreadable");
   return d;
@@ -201,7 +201,9 @@ async function signAndBroadcast(
       const chainId = chain.evmChainId;
       if (chainId === null) throw new Error("No signing chain id");
       const { estimateGas, fetchNonce, sendRawTransaction, suggestFees, evmRpc, evmCallDetailed } = await import("@/lib/evm.server");
-      if (network === "bsc") {
+      // Every network but Ethereum: the node must prove which chain it is before anything is signed.
+      const strict = network !== "ethereum";
+      if (strict) {
         const reportedChain = await evmRpc<string>(network, "eth_chainId", []);
         if (!reportedChain || BigInt(reportedChain) !== BigInt(chainId)) throw new Error("The swap node answered for a different network. Nothing was sent.");
       }
@@ -224,7 +226,7 @@ async function signAndBroadcast(
         const value = amount * 10n ** 10n;
         const data = depositWithExpiryData(plan.vault, NATIVE_ASSET, value, plan.memo, expiry);
         const est = await estimateGas(network, { from: fromAddress, to: router, data, value: hexQty(value) });
-        if (network === "bsc" && !est) throw new Error("BNB Chain refused the router deposit test. Nothing was sent.");
+        if (strict && !est) throw new Error(`${chain.name} refused the router deposit test. Nothing was sent.`);
         const gas = est ? (est * 12n) / 10n : 120_000n;
         if (ethBal < value + gas * fees.maxFeePerGas) throw new Error(`Not enough ${chain.nativeSymbol} for the amount plus the ${chain.name} network fee.`);
         const tx = sign(nonce0, router, value, data, gas);
@@ -255,27 +257,27 @@ async function signAndBroadcast(
       let approveTxid: string | undefined;
       let nonce = nonce0;
       for (const st of steps) {
-        if (network === "bsc" && !st.approve) {
-          if (plan.expiry - Date.now() / 1000 < MIN_SEND_QUOTE_SECONDS) throw new Error("The swap quote expired while approving USDT. No swap deposit was sent.");
-          if (await ethCall(network, token, allowanceData(fromAddress, router)) < units) throw new Error("USDT permission is not confirmed. No swap deposit was sent.");
+        if (strict && !st.approve) {
+          if (plan.expiry - Date.now() / 1000 < MIN_SEND_QUOTE_SECONDS) throw new Error("The swap quote expired while approving the token. No swap deposit was sent.");
+          if (await ethCall(network, token, allowanceData(fromAddress, router)) < units) throw new Error("Token permission is not confirmed. No swap deposit was sent.");
           const simulated = await evmCallDetailed(network, { from: fromAddress, to: router, data: st.data });
-          if (!simulated?.ok) throw new Error("BNB Chain refused the USDT router deposit test. No swap deposit was sent.");
+          if (!simulated?.ok) throw new Error(`${chain.name} refused the router deposit test. No swap deposit was sent.`);
         }
         const tx = sign(nonce++, st.to, 0n, st.data, st.gas);
         await record(st.approve ? "approve_txid" : "txid", tx.hash);
         await sendRawTransaction(network, tx.raw);
-        if (network === "bsc" && st.approve) {
+        if (strict && st.approve) {
           let confirmed = false;
           for (let attempt = 0; attempt < 10; attempt++) {
             const receipt = await evmRpc<{ status: string; blockNumber: string | null }>(network, "eth_getTransactionReceipt", [tx.hash]);
             if (receipt?.blockNumber) {
-              if (receipt.status !== "0x1") throw new Error("USDT permission failed. No swap deposit was sent.");
+              if (receipt.status !== "0x1") throw new Error("Token permission failed. No swap deposit was sent.");
               confirmed = true;
               break;
             }
             await new Promise((resolve) => setTimeout(resolve, 1500));
           }
-          if (!confirmed) throw new Error("USDT permission is still confirming. No swap deposit was sent; wait before trying again.");
+          if (!confirmed) throw new Error("Token permission is still confirming. No swap deposit was sent; wait before trying again.");
         }
         if (st.approve) approveTxid = tx.hash;
         else return { txid: tx.hash, approveTxid };

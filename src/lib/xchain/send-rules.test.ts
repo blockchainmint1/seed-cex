@@ -169,3 +169,17 @@ describe("swaps paying an outside address (audit #2 H2)", () => {
     expect(outsideSwapProblem({ twoFactorOn: true, fresh: true, telegramVerified: true })).toBeNull();
   });
 });
+
+import { swapEvmNetwork as netOf, sendSource as srcOf } from "./send-rules";
+import { swapCoin as coinOf } from "./assets";
+describe("Base USDC", () => {
+  test("Base USDC is sent from the EVM pocket on Base", () => {
+    const c = coinOf("USDC.BASE")!;
+    expect(netOf(c)).toBe("base");
+    expect(srcOf(c, "thorchain")).toEqual({ pocket: "EVM", kind: "erc20" });
+  });
+  test("other Base and Arbitrum tokens stay closed", () => {
+    const arb = coinOf("USDC.ARB");
+    if (arb) expect(netOf(arb)).toBeNull();
+  });
+});

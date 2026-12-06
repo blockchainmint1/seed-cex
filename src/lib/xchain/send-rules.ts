@@ -57,9 +57,11 @@ const NATIVE: Record<string, { pocket: PocketCoin; kind: SendKind }> = {
   "BSC.BNB": { pocket: "EVM", kind: "evm" },
 };
 
-/** Only the requested BNB assets are enabled; other EVM networks remain closed. */
-export function swapEvmNetwork(c: SwapCoin): "ethereum" | "bsc" | null {
+export const BASE_USDC_ASSET = "BASE.USDC-0X833589FCD6EDB6E08F4C7C32D4F71B54BDA02913";
+/** Only the requested BNB assets and Base USDC are enabled; other EVM networks remain closed. */
+export function swapEvmNetwork(c: SwapCoin): "ethereum" | "bsc" | "base" | null {
   if (c.chain === "ETH") return "ethereum";
+  if (c.asset === BASE_USDC_ASSET) return "base";
   if (c.asset === "BSC.BNB" || c.asset === "BSC.USDT-0X55D398326F99059FF775485246999027B3197955") return "bsc";
   return null;
 }
