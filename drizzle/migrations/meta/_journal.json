@@ -1240,6 +1240,13 @@
       "when": 1796573055841,
       "tag": "0176_ai_coins_hide_added_by",
       "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1796592531132,
+      "tag": "0177_tsd_routes_drop_one_open",
+      "breakpoints": true
     }
   ]
 }

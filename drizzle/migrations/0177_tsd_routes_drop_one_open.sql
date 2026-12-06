@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS public.tsd_routes_one_open;
