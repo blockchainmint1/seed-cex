@@ -1233,6 +1233,13 @@
       "when": 1796493468172,
       "tag": "0175_ai_coins_added_by",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1796573055841,
+      "tag": "0176_ai_coins_hide_added_by",
+      "breakpoints": true
     }
   ]
 }

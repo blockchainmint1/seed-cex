@@ -253,7 +253,7 @@ export function oneTapChangeProblem(i: { next: number | null; current: number; a
 export const PAUSE_WAIT_MS = 24 * 60 * 60_000;
 /** While paused, a waiting trade is tried again this often. */
 export const PAUSE_RETRY_MS = 10 * 60_000;
-export const PAUSE_NOTE = "Waiting: the swap network has paused this route. Seeds tries again every 10 minutes for up to 24 hours. Nothing was sent.";
+export const PAUSE_NOTE = "Waiting: the swap network has paused this route. Seeds tries again every 10 minutes for up to 24 hours, at the price when it goes through, which may differ from today's. Nothing was sent.";
 
 /** True when a start failed only because the swap network has the route paused or halted. */
 export function routePausedReason(reason: string): boolean {

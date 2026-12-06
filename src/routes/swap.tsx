@@ -195,7 +195,9 @@ function SwapPage() {
   const initPair = search.from && search.to && search.from !== search.to;
   const [from, setFrom] = useState<SwapSide>(initPair ? toSide(search.from!) : { kind: "tsd" });
   const [to, setTo] = useState<SwapSide>(initPair ? toSide(search.to!) : { kind: "coin", id: "BTC" as SwapCoinId });
-  const [amount, setAmount] = useState(search.amount ?? "50");
+  const [amountText, setAmount] = useState(search.amount ?? "50");
+  // Keep what the member typed (a comma included) and clean it only for use.
+  const amount = cleanAmountText(amountText).replace(/[^0-9.]/g, "");
   const [picking, setPicking] = useState<null | "from" | "to">(null);
   const [destination, setDestination] = useState("");
   const [elsewhere, setElsewhere] = useState(false);
@@ -367,8 +369,8 @@ function SwapPage() {
                 <input
                   id="swap-amount"
                   inputMode="decimal"
-                  value={amount}
-                  onChange={(e) => { setAmount(cleanAmountText(e.target.value).replace(/[^0-9.]/g, "")); reset(); }}
+                  value={amountText}
+                  onChange={(e) => { setAmount(e.target.value.replace(/[^0-9.,\s]/g, "")); reset(); }}
                   className="h-12 min-w-0 flex-1 rounded-sm border border-input bg-background px-3 num text-lg outline-none focus:border-primary"
                 />
                 <SideButton label="Coin you send" side={from} onClick={() => setPicking("from")} />
