@@ -62,7 +62,7 @@ function Sparkline({ points }: { points: number[] }) {
   );
 }
 
-function Panel({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
+function Panel({ title, right, children }: { title: React.ReactNode; right?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="rounded-sm border border-border bg-surface">
       <header className="flex items-center justify-between border-b border-border px-4 py-2.5">
@@ -313,6 +313,8 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
     mutationFn: () => killAllOrders({ data: { pair: PAIR } }),
     onSuccess: refreshAll,
   });
+  const [ordersTab, setOrdersTab] = useState<"open" | "history">("open");
+  const ordersShown = (myOrders.data ?? []).filter((o) => o.pair === PAIR && ((o.status === "open" || o.status === "partial") === (ordersTab === "open")));
   const openHere = (myOrders.data ?? []).filter((o) => o.pair === PAIR && (o.status === "open" || o.status === "partial")).length;
   const mine = useMemo(() => ownBookMarkers(myOrders.data ?? [], PAIR), [myOrders.data, PAIR]);
 
@@ -541,8 +543,17 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
           </Panel>
 
           <Panel
-            title="Your orders"
-            right={user && openHere > 0 ? (
+            title={
+              <span className="flex items-center gap-3">
+                {(["open", "history"] as const).map((t) => (
+                  <button key={t} type="button" onClick={() => setOrdersTab(t)} aria-pressed={ordersTab === t}
+                    className={ordersTab === t ? "text-foreground" : "text-muted-foreground hover:text-foreground"}>
+                    {t === "open" ? `Open orders${openHere ? ` (${openHere})` : ""}` : "Order history"}
+                  </button>
+                ))}
+              </span>
+            }
+            right={user && openHere > 0 && ordersTab === "open" ? (
               <button
                 type="button"
                 disabled={cancelAll.isPending}
@@ -555,8 +566,8 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
           >
             {!user ? (
               <p className="p-4 font-mono text-xs text-muted-foreground">Sign in to place orders.</p>
-            ) : (myOrders.data ?? []).filter((o) => o.pair === PAIR).length === 0 ? (
-              <p className="p-4 font-mono text-xs text-muted-foreground">No orders yet.</p>
+            ) : ordersShown.length === 0 ? (
+              <p className="p-4 font-mono text-xs text-muted-foreground">{ordersTab === "open" ? "No open orders on this market." : "No past orders yet."}</p>
             ) : (
               <div className="overflow-x-auto">
               <table className="w-full font-mono text-xs">
@@ -571,7 +582,7 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {(myOrders.data ?? []).filter((o) => o.pair === PAIR).map((o) => (
+                  {ordersShown.map((o) => (
                     <tr key={o.id} className="border-b border-border/50">
                       <td className={`px-4 py-2 ${o.side === "buy" ? "text-bid" : "text-ask"}`}>
                         {o.side.toUpperCase()}

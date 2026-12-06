@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { NumberInput } from "@/components/ui/number-input";
 import { MoonTabs } from "@/components/admin/MoonTabs";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -205,9 +206,9 @@ function ClassEditor({ initial, onDone }: { initial: AdminClass | null; onDone: 
 
       <fieldset className="grid gap-4 md:grid-cols-4">
         <legend className={`${fieldLabel} md:col-span-4`}>Seats and price</legend>
-        <label className="block"><span className={fieldLabel}>Seats</span><input type="number" min={1} max={5000} className={`${inputCls} mt-1`} value={f.capacity} onChange={(e) => set("capacity", Number(e.target.value))} /><E k="capacity" /></label>
-        <label className="block"><span className={fieldLabel}>Class fee (USD)</span><input type="number" min={0} step="0.01" className={`${inputCls} mt-1`} value={f.feeUsd} onChange={(e) => set("feeUsd", Number(e.target.value))} /><E k="feeUsd" /></label>
-        <label className="block"><span className={fieldLabel}>Trade deposit (USD)</span><input type="number" min={0} step="0.01" className={`${inputCls} mt-1`} value={f.depositUsd} onChange={(e) => set("depositUsd", Number(e.target.value))} /><E k="depositUsd" /></label>
+        <label className="block"><span className={fieldLabel}>Seats</span><NumberInput min={1} max={5000} className={`${inputCls} mt-1`} value={f.capacity} onValue={(n) => set("capacity", n)} /><E k="capacity" /></label>
+        <label className="block"><span className={fieldLabel}>Class fee (USD)</span><NumberInput min={0} step="0.01" className={`${inputCls} mt-1`} value={f.feeUsd} onValue={(n) => set("feeUsd", n)} /><E k="feeUsd" /></label>
+        <label className="block"><span className={fieldLabel}>Trade deposit (USD)</span><NumberInput min={0} step="0.01" className={`${inputCls} mt-1`} value={f.depositUsd} onValue={(n) => set("depositUsd", n)} /><E k="depositUsd" /></label>
         <label className="flex items-center gap-2 pt-5 text-sm"><input type="checkbox" className="size-4 accent-[var(--primary)]" checked={f.minersFree} onChange={(e) => set("minersFree", e.target.checked)} /> Free for HME miners</label>
         <p className="text-sm md:col-span-4">
           Total to register: <strong>{usd0(price.totalUsd)}</strong>{f.minersFree && price.feeUsd > 0 ? <> · HME miners pay <strong>{usd0(minerPrice.totalUsd)}</strong> (class fee waived, deposit still applies)</> : null}

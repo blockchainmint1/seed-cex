@@ -933,4 +933,5 @@
 ## Bug list (Dec 6)
 - DONE: withdraw amount refused as "8 decimals" (comma/leading dot/zero) — retest needed
 - DONE: PIN box now says what it's for + destination (stuck 2 TXC report) — retest needed
-- OPEN: held 4th TSD/USDC fill (BIG KAHUNA), AI buys on THORChain ETH pause / Base-BSC routes, Telegram group, quick page fixes
+- DONE: deposit Telegram alerts for pocket deposits (mining TXC/ISK/ZCU); clearable number boxes (AI "500"); Open orders / Order history split on Trade; Back to balances on Swap/P2P/Markets
+- OPEN: held 4th TSD/USDC fill b5d0253b (nothing sent; admin can call off), member's stuck 2 TXC trade, Telegram connect/2FA code + missing buttons, AI buys on THORChain ETH pause / Base-BSC routes

@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { BackToBalances } from "@/components/site/BackToBalances";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -51,6 +52,7 @@ function Market() {
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-10">
+      <BackToBalances />
       <section className="mb-8 grid gap-6 md:grid-cols-[1.4fr_1fr] md:items-end">
         <div>
           <p className="font-mono text-xs tracking-widest text-primary uppercase">Peer to peer</p>

@@ -12,7 +12,7 @@ import { nodeEndpoints, type NodeNetwork } from "@/lib/nodes.server";
 import { EXPLORER_BASE } from "@/lib/utxo/explorer-rules";
 import { EVM_NATIVE, WITHDRAW_COINS, type WithdrawCoin } from "@/lib/withdraw/catalog";
 import {
-  FIRST_PAGES, HISTORY_NETWORKS, SYNC_EVERY_MS, alchemyDeposits, esploraDeposit, isOmniCarrier, omniDepositBatch, seedsLabel, watchedDeposit,
+  FIRST_PAGES, HISTORY_NETWORKS, depositsToAlert, SYNC_EVERY_MS, alchemyDeposits, esploraDeposit, isOmniCarrier, omniDepositBatch, seedsLabel, watchedDeposit,
   type AlchemyTransfer, type EsploraTx, type FoundDeposit, type OmniTx, type SeedsTx,
 } from "./deposit-rules";
 
@@ -202,6 +202,7 @@ export async function syncDeposits(userId: string): Promise<{ added: number; ski
     .maybeSingle();
   if (!claimed) return { added: 0, skipped: true };
   const backfilled = { ...((claimed.backfilled ?? {}) as Record<string, boolean>) };
+  const backfilledBefore = { ...backfilled };
   let added = 0;
   try {
     const { loadLink } = await import("@/lib/xchain/send.server");
@@ -236,13 +237,14 @@ export async function syncDeposits(userId: string): Promise<{ added: number; ski
           block_time: r.d.blockTime, source: r.source,
         };
       });
-      const { data, error } = await supabaseAdmin.from("pocket_deposits").upsert(insert, { onConflict: "user_id,network,txid,coin", ignoreDuplicates: true }).select("id");
+      const { data, error } = await supabaseAdmin.from("pocket_deposits").upsert(insert, { onConflict: "user_id,network,txid,coin", ignoreDuplicates: true }).select("id, network, coin, amount, from_seeds, block_time, source");
       if (error) {
         backfilled["txc_omni_wallet"] = false;
         console.error("[deposits] save failed", error.message);
         throw new Error("Deposit history could not be saved. Try checking again later.");
       }
       added = data?.length ?? 0;
+      await alertNewDeposits(userId, depositsToAlert(data ?? [], backfilledBefore, Date.now()));
     }
     for (const r of results) if (r.key && r.complete) {
       backfilled[r.key] = true;
@@ -251,6 +253,21 @@ export async function syncDeposits(userId: string): Promise<{ added: number; ski
     return { added };
   } finally {
     await supabaseAdmin.from("pocket_deposit_sync").update({ synced_at: new Date().toISOString(), working_until: null, backfilled }).eq("user_id", userId);
+  }
+}
+
+/** One Telegram note per sync for newly seen deposits (member's notify_deposit choice applies). Best-effort. */
+async function alertNewDeposits(userId: string, rows: Array<{ coin: string; amount: number | string }>) {
+  if (!rows.length) return;
+  try {
+    const { notifyUser } = await import("@/lib/telegram.server");
+    const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 8 });
+    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const lines = rows.slice(0, 10).map((r) => `<b>+${fmt(Number(r.amount))} ${esc(r.coin)}</b>`);
+    if (rows.length > 10) lines.push(`…and ${rows.length - 10} more`);
+    await notifyUser(userId, "notify_deposit", `🌱 <b>Seeds</b>\nDeposit received in your trading pocket:\n${lines.join("\n")}\n\n<a href="https://seeds.honest.money/activity">See Activity</a>`);
+  } catch (e) {
+    console.error("[deposits] alert failed", e instanceof Error ? e.message : e);
   }
 }
 

@@ -1,4 +1,5 @@
 import { LocalTime } from "@/components/site/LocalTime";
+import { BackToBalances } from "@/components/site/BackToBalances";
 import { cleanAmountText } from "@/lib/withdraw/rules";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -337,6 +338,7 @@ function SwapPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-12 px-5 py-14">
+      <BackToBalances />
       <header className="space-y-3">
         <p className="font-mono text-[11px] tracking-[0.28em] text-primary uppercase">Swap</p>
         <h1 className="font-display text-3xl font-extrabold tracking-tight md:text-5xl">Any coin, one form.</h1>

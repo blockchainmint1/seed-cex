@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { BackToBalances } from "@/components/site/BackToBalances";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useWebMCP } from "use-webmcp-tool";
 import { runWebMCPTool } from "@/lib/webmcp-telemetry";
@@ -102,6 +103,7 @@ function MarketsPage() {
   });
   return (
     <div className="mx-auto max-w-7xl px-5 py-10">
+      <BackToBalances />
       <p className="font-mono text-[11px] tracking-[0.3em] text-primary uppercase">Markets</p>
       <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight md:text-4xl">Primary markets</h1>
       <p className="mt-2 max-w-3xl text-sm text-muted-foreground">

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { alchemyDeposits, esploraDeposit, isOmniCarrier, omniDeposit, omniDepositBatch, seedsLabel, watchedDeposit, type EsploraTx } from "./deposit-rules";
+import { depositsToAlert, alchemyDeposits, esploraDeposit, isOmniCarrier, omniDeposit, omniDepositBatch, seedsLabel, watchedDeposit, type EsploraTx } from "./deposit-rules";
 
 const ME = "TMeAddress1";
 
@@ -84,5 +84,20 @@ describe("lookalike senders (QA-0012)", () => {
 describe("shortAddr (AP2)", () => {
   test("keeps only first 6 and last 4", () => {
     expect(shortAddr("0x8197c46695c33577bff563d8d66ed421ed3b530c")).toBe("0x8197…530c");
+  });
+});
+
+describe("deposit Telegram alerts (QA 4650402c)", () => {
+  const now = Date.parse("2026-12-06T12:00:00Z");
+  const row = (o: Partial<{ network: string; from_seeds: string | null; block_time: string | null; source: string }>) =>
+    ({ network: "txc", from_seeds: null, block_time: "2026-12-06T11:00:00Z", source: "chain", ...o });
+  test("a fresh mining deposit to an already-synced pocket alerts", () => {
+    expect(depositsToAlert([row({})], { txc: true }, now)).toHaveLength(1);
+    expect(depositsToAlert([row({ network: "isk" })], { isk: true }, now)).toHaveLength(1);
+  });
+  test("history backfill, Seeds' own payouts and old rows stay quiet", () => {
+    expect(depositsToAlert([row({})], {}, now)).toHaveLength(0);
+    expect(depositsToAlert([row({ from_seeds: "Swap payout" })], { txc: true }, now)).toHaveLength(0);
+    expect(depositsToAlert([row({ block_time: "2026-12-04T11:00:00Z" })], { txc: true }, now)).toHaveLength(0);
   });
 });

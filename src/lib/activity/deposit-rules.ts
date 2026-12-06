@@ -166,3 +166,17 @@ export function shortAddr(a: string): string {
   const t = a.trim();
   return t.length <= 12 ? t : `${t.slice(0, 6)}…${t.slice(-4)}`;
 }
+
+/** Deposits worth a Telegram note: not Seeds' own deliveries, not first-time history backfill, and seen in the last day (QA 4650402c). */
+export const DEPOSIT_ALERT_MAX_AGE_MS = 24 * 3600_000;
+export function depositsToAlert<T extends { network: string; from_seeds: string | null; block_time: string | null; source: string }>(
+  rows: T[], backfilledBefore: Record<string, boolean>, nowMs: number,
+): T[] {
+  return rows.filter((r) => {
+    if (r.from_seeds) return false;
+    const key = r.network === "txc-omni" ? "txc" : r.network;
+    if (r.source === "chain" && !backfilledBefore[key]) return false;
+    if (r.block_time && nowMs - Date.parse(r.block_time) > DEPOSIT_ALERT_MAX_AGE_MS) return false;
+    return true;
+  });
+}

@@ -1,4 +1,5 @@
 import { pickerCoins } from "@/lib/ai/catalog";
+import { NumberInput } from "@/components/ui/number-input";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueries } from "@tanstack/react-query";
@@ -42,7 +43,6 @@ export function PlanBuilder({ coins, settings, onChange, signedIn, editing, onSt
 }) {
   const s = settings;
   const set = <K extends keyof PlanSettings>(k: K, v: PlanSettings[K]) => onChange({ ...s, [k]: v });
-  const num = (k: keyof PlanSettings) => (e: React.ChangeEvent<HTMLInputElement>) => set(k, Number(e.target.value) as never);
   const symbol = (id: string) => (id === "tsd" ? "TSD" : coins.find((c) => c.id === id)?.symbol.toUpperCase() ?? id);
 
   /** The cash-rule field the current kind of plan uses, so a preset can light up correctly either way. */
@@ -104,8 +104,8 @@ export function PlanBuilder({ coins, settings, onChange, signedIn, editing, onSt
         ) : null}
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Starting amount (TSD)"><input type="number" min={1} className={inputCls} value={s.amount} onChange={num("amount")} /></Field>
-          <Field label="Weekly top-up (TSD)"><input type="number" min={0} className={inputCls} value={s.weeklyAdd} onChange={num("weeklyAdd")} /></Field>
+          <Field label="Starting amount (TSD)"><NumberInput min={1} className={inputCls} value={s.amount} onValue={(n) => set("amount", n as never)} /></Field>
+          <Field label="Weekly top-up (TSD)"><NumberInput min={0} className={inputCls} value={s.weeklyAdd} onValue={(n) => set("weeklyAdd", n as never)} /></Field>
         </div>
 
         <Field label="Going back">
@@ -136,12 +136,12 @@ export function PlanBuilder({ coins, settings, onChange, signedIn, editing, onSt
                 <p>Only trade when a coin is at least this many percentage points away from its target share.</p>
                 <p>At 5: if TXC should be 40% of your basket but falls to 34%, Seeds rebalances. At 36% (4 points off), it leaves it alone. Higher means fewer, bigger trades; 0 means rebalance at every check.</p>
               </>}
-            ><input type="number" min={0} max={50} className={inputCls} value={s.drift} onChange={num("drift")} /></Field>
+            ><NumberInput min={0} max={50} className={inputCls} value={s.drift} onValue={(n) => set("drift", n as never)} /></Field>
           ) : (
             <>
-              <Field label="Momentum days" hint="Rank by gain over this many days"><input type="number" min={1} className={inputCls} value={s.lookback} onChange={num("lookback")} /></Field>
-              <Field label="Hold top" hint="Number of coins"><input type="number" min={1} className={inputCls} value={s.topK} onChange={num("topK")} /></Field>
-              <Field label="Max per coin %"><input type="number" min={1} max={100} className={inputCls} value={s.cap} onChange={num("cap")} /></Field>
+              <Field label="Momentum days" hint="Rank by gain over this many days"><NumberInput min={1} className={inputCls} value={s.lookback} onValue={(n) => set("lookback", n as never)} /></Field>
+              <Field label="Hold top" hint="Number of coins"><NumberInput min={1} className={inputCls} value={s.topK} onValue={(n) => set("topK", n as never)} /></Field>
+              <Field label="Max per coin %"><NumberInput min={1} max={100} className={inputCls} value={s.cap} onValue={(n) => set("cap", n as never)} /></Field>
             </>
           )}
           <Field
@@ -151,7 +151,7 @@ export function PlanBuilder({ coins, settings, onChange, signedIn, editing, onSt
               <p>A test assumption for network and swap costs — never a Seeds trade fee.</p>
               <p>At 0.25%, the test charges $2.50 for every $1,000 moved. Each buy and sell is charged separately. Raise it for a more cautious result.</p>
             </>}
-          ><input type="number" min={0} step={0.01} className={inputCls} value={s.feeBps / 100} onChange={(e) => set("feeBps", Number(e.target.value) * 100)} /></Field>
+          ><NumberInput min={0} step={0.01} className={inputCls} value={s.feeBps / 100} onValue={(n) => set("feeBps", n * 100)} /></Field>
           <Field
             label="Fresh-data slice %"
             hint="Recent part kept as a fresh test"
@@ -159,7 +159,7 @@ export function PlanBuilder({ coins, settings, onChange, signedIn, editing, onSt
               <p>Keeps the newest part of the price history aside for a fresh check.</p>
               <p>At 30%, Find my playbook compares rules on the older 70%, then grades them on the newest 30%. A good plan should hold up on prices it wasn't chosen for.</p>
             </>}
-          ><input type="number" min={0} max={80} className={inputCls} value={s.holdout} onChange={num("holdout")} /></Field>
+          ><NumberInput min={0} max={80} className={inputCls} value={s.holdout} onValue={(n) => set("holdout", n as never)} /></Field>
         </div>
         <div className="space-y-3 rounded-sm border border-border p-3">
           <div>
@@ -307,7 +307,7 @@ function NumField({ label, hint, value, max, choices, offLabel, onChange }: {
 }) {
   return (
     <Field label={label} hint={hint}>
-      <input type="number" min={0} max={max} className={inputCls} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <NumberInput min={0} max={max} className={inputCls} value={value} onValue={onChange} />
       <div className="mt-1 flex flex-wrap gap-1">
         {choices.map((c) => <Chip key={c} small on={value === c} onClick={() => onChange(c)}>{c}</Chip>)}
         {offLabel ? <Chip small on={value === 0} onClick={() => onChange(0)}>{offLabel}</Chip> : null}

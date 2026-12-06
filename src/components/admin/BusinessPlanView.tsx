@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { NumberInput } from "@/components/ui/number-input";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { coinGiveawayBudget, listingRevenue, LISTING_FINDER_RATE, type BusinessPlan, type PlanBlock, type PlanItem, type PlanLive, type PlanStatus } from "@/lib/business-plan";
@@ -78,8 +79,8 @@ function Num({ label, value, onChange, step = 1, prefix }: { label: string; valu
       <span className={fieldLabel}>{label}</span>
       <div className="relative mt-1">
         {prefix ? <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">{prefix}</span> : null}
-        <input type="number" inputMode="decimal" min={0} step={step} value={Number.isFinite(value) ? value : 0}
-          onChange={(e) => onChange(Number(e.target.value))} className={`${inputCls} ${prefix ? "pl-7" : ""}`} />
+        <NumberInput inputMode="decimal" min={0} step={step} value={Number.isFinite(value) ? value : 0}
+          onValue={onChange} className={`${inputCls} ${prefix ? "pl-7" : ""}`} />
       </div>
     </label>
   );
