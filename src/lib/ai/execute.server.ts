@@ -483,7 +483,7 @@ async function waitOrFail(m: { id: string; check_id: string; user_id: string; cr
   const { data: back } = await db.from("ai_plan_moves").update({ status: "queued", started_at: null, error: PAUSE_NOTE, updated_at: now })
     .eq("id", m.id).eq("status", "starting").is("route_id", null).is("dex_swap_id", null).is("wrapped_chain_id", null).select("id");
   if (!back?.length) return;
-  if (m.error !== PAUSE_NOTE) await notify(m.user_id, `⏸ <b>Seeds AI</b> · ${esc(reason)}\nYour plan trade is waiting, not cancelled. Seeds tries again every 10 minutes for up to 24 hours. Nothing was sent. ${SITE}/account/ai`);
+  if (m.error !== PAUSE_NOTE) await notify(m.user_id, `⏸ <b>Seeds AI</b> · ${esc(reason)}\nYour plan trade is waiting, not cancelled. Seeds tries again every 10 minutes for up to 24 hours, at the price when it goes through, which may differ from today's. Nothing was sent. ${SITE}/account/ai`);
 }
 
 async function startMove(m: { id: string; check_id: string; plan_id: string; user_id: string; side: string; coin_id: string; swap_coin: string; amount: number; created_at: string; error?: string | null }): Promise<boolean> {
