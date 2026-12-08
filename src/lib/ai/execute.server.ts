@@ -24,7 +24,7 @@ import { buyNowTsd, canBuyNow, coinsWaiting, planWaitingInTsd, realTargets } fro
 import type { PlanSettings } from "./plan";
 import { paperOnlyCoin } from "./catalog";
 import { linkedFailText, linkedOutcome } from "./basket-routes";
-import { currentAiMessage, interruptedStartDecision, planSwapAmount, runAiStart } from "./start-recovery";
+import { currentAiMessage, INTERRUPT_NOTE, interruptedStartDecision, planSwapAmount, runAiStart } from "./start-recovery";
 
 const SITE = "https://seeds.honest.money";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -410,7 +410,7 @@ export async function advanceAiMoves(opts: { userId?: string } = {}): Promise<{ 
   }
 
   // 2. Running trades: read their swap.
-  let rq = db.from("ai_plan_moves").select("id, check_id, user_id, side, route_id, dex_swap_id, wrapped_chain_id, started_at, swap_coin, amount").in("status", ["running", "starting"]);
+  let rq = db.from("ai_plan_moves").select("id, check_id, user_id, side, route_id, dex_swap_id, wrapped_chain_id, started_at, swap_coin, amount, created_at, error").in("status", ["running", "starting"]);
   if (opts.userId) rq = rq.eq("user_id", opts.userId);
   const { data: active } = await rq.limit(50);
   for (const m of active ?? []) {
@@ -435,7 +435,15 @@ export async function advanceAiMoves(opts: { userId?: string } = {}): Promise<{ 
       // similar-looking manual swap is not proof it belongs to this basket.
       const since = new Date(Date.parse(m.started_at ?? now) - 10_000).toISOString();
       const { data: candidates, error } = await db.from("tsd_routes").select("id").eq("user_id", m.user_id).eq("coin", m.swap_coin).eq("direction", m.side).gte("created_at", since).limit(1);
-      const decision = interruptedStartDecision({ lookupOk: !error, matchingRoutes: candidates?.length ?? 0, ageMs: Date.now() - Date.parse(m.started_at ?? now) });
+      const decision = interruptedStartDecision({
+        lookupOk: !error,
+        matchingRoutes: candidates?.length ?? 0,
+        ageMs: Date.now() - Date.parse(m.started_at ?? now),
+        sinceCreatedMs: Date.now() - Date.parse(m.created_at ?? now),
+      });
+      // Nothing was recorded, so nothing was sent: try the start again rather than
+      // stopping this member's whole day and making them ask for a retry.
+      if (decision === "retry") await retryUnstartedMove(m);
       if (decision === "stop") await failMove(m, "The start was interrupted before a swap was recorded. Nothing was sent for this trade. Request a retry on Account → AI strategies, then confirm again.", true);
       if (decision === "review") await db.from("ai_plan_moves").update({ error: "A matching swap exists but its basket link is uncertain. Review required; Seeds will not start another swap.", updated_at: now }).eq("id", m.id).is("route_id", null).eq("status", "starting");
       continue;
@@ -474,6 +482,20 @@ export async function advanceAiMoves(opts: { userId?: string } = {}): Promise<{ 
     if (await startMove(m)) out.started++;
   }
   return out;
+}
+
+/**
+ * A start whose request died before the route row existed. The row and the move's
+ * link are written together by reserve_ai_tsd_route and a send only ever happens
+ * from that row, so an unrecorded start is proof nothing left the pocket: put the
+ * trade back in the queue instead of failing it and stopping the rest of the day.
+ */
+async function retryUnstartedMove(m: { id: string; check_id: string; user_id: string; created_at: string; error?: string | null }) {
+  const now = new Date().toISOString();
+  const { data: back } = await db.from("ai_plan_moves").update({ status: "queued", started_at: null, error: INTERRUPT_NOTE, updated_at: now })
+    .eq("id", m.id).eq("status", "starting").is("route_id", null).is("dex_swap_id", null).is("wrapped_chain_id", null).select("id");
+  if (!back?.length) return;
+  if (m.error !== INTERRUPT_NOTE) await notify(m.user_id, `⏳ <b>Seeds AI</b> · a plan trade's start was interrupted before any swap was recorded. Nothing was sent, so Seeds will try again on its own for up to 24 hours — you don't need to do anything. ${SITE}/account/ai`);
 }
 
 /** An unstarted trade (no swap linked) whose start hit a network pause goes back to the queue instead of failing the day. */

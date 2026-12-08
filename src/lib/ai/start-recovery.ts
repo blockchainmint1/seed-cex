@@ -10,10 +10,28 @@ export function planSwapAmount(side: "buy" | "sell", amount: number): string {
   return (Math.floor(amount * scale) / scale).toFixed(decimals);
 }
 
-export function interruptedStartDecision(input: { lookupOk: boolean; matchingRoutes: number; ageMs: number }): "wait" | "review" | "stop" {
+/**
+ * A start whose request died before the route row existed sent nothing:
+ * reserve_ai_tsd_route writes the tsd_routes row and the move's link in one
+ * transaction, and a send only ever happens from that row. So an unrecorded
+ * start is safe to try again instead of stopping the member's whole day.
+ */
+export const INTERRUPT_RETRY_AFTER_MS = 3 * 60_000;
+export const INTERRUPT_GIVE_UP_AFTER_MS = 24 * 60 * 60_000;
+export const INTERRUPT_NOTE = "Waiting: the last start was interrupted before any swap was recorded. Nothing was sent; Seeds tries again on its own for up to 24 hours.";
+
+export type InterruptedStartDecision = "wait" | "review" | "retry" | "stop";
+
+export function interruptedStartDecision(input: {
+  lookupOk: boolean;
+  matchingRoutes: number;
+  ageMs: number;
+  sinceCreatedMs: number;
+}): InterruptedStartDecision {
   if (!input.lookupOk) return "wait";
   if (input.matchingRoutes > 0) return "review";
-  return input.ageMs > 3 * 60_000 ? "stop" : "wait";
+  if (input.ageMs <= INTERRUPT_RETRY_AFTER_MS) return "wait";
+  return input.sinceCreatedMs < INTERRUPT_GIVE_UP_AFTER_MS ? "retry" : "stop";
 }
 
 /** Visibility only; the server repeats all checks and also excludes untracked swaps. */

@@ -12,13 +12,17 @@ describe("QA-0018 interrupted basket starts", () => {
     expect(planSwapAmount("buy", 10.009)).toBe("10.00");
     expect(planSwapAmount("sell", 0.123456789)).toBe("0.12345678");
   });
-  test("a three-minute unrecorded start stops only after a successful absence check", () => {
-    expect(interruptedStartDecision({ lookupOk: true, matchingRoutes: 0, ageMs: 180_000 })).toBe("wait");
-    expect(interruptedStartDecision({ lookupOk: true, matchingRoutes: 0, ageMs: 180_001 })).toBe("stop");
-    expect(interruptedStartDecision({ lookupOk: false, matchingRoutes: 0, ageMs: 900_000 })).toBe("wait");
+  test("a three-minute unrecorded start waits only after a successful absence check", () => {
+    expect(interruptedStartDecision({ lookupOk: true, matchingRoutes: 0, ageMs: 180_000, sinceCreatedMs: 600_000 })).toBe("wait");
+    expect(interruptedStartDecision({ lookupOk: true, matchingRoutes: 0, ageMs: 180_001, sinceCreatedMs: 600_000 })).toBe("retry");
+    expect(interruptedStartDecision({ lookupOk: false, matchingRoutes: 0, ageMs: 900_000, sinceCreatedMs: 600_000 })).toBe("wait");
+  });
+  test("an unrecorded start is tried again for 24 hours, then stops the day", () => {
+    expect(interruptedStartDecision({ lookupOk: true, matchingRoutes: 0, ageMs: 3_600_000, sinceCreatedMs: 24 * 60 * 60_000 - 1 })).toBe("retry");
+    expect(interruptedStartDecision({ lookupOk: true, matchingRoutes: 0, ageMs: 3_600_000, sinceCreatedMs: 24 * 60 * 60_000 })).toBe("stop");
   });
   test("a possibly untracked swap requires review, never a second start", () => {
-    expect(interruptedStartDecision({ lookupOk: true, matchingRoutes: 1, ageMs: 900_000 })).toBe("review");
+    expect(interruptedStartDecision({ lookupOk: true, matchingRoutes: 1, ageMs: 900_000, sinceCreatedMs: 600_000 })).toBe("review");
   });
   test("the reported five stopped buys offer a retry; any linked or completed buy refuses it", () => {
     const moves = Array.from({ length: 5 }, (_, i) => ({ status: i === 0 ? "failed" : "cancelled", routeId: null as string | null }));
