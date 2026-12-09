@@ -34,8 +34,8 @@ export function WrappedChainResult({ q, amount, onSent, coin = "TXC", direction 
       <h2 className="font-display text-lg font-bold">{coin} → TSD</h2>
       <p className="text-sm text-muted-foreground">{coin} → {W} (0% wrap) → USDC ({q.venueName}) → TSD Bridge → your own TSD pocket.</p>
       <p className="text-lg font-semibold">About {fmtNum(q.out)} TSD</p>
-      <p className="text-sm text-warn">Price preview only. Native sell-back is awaiting its independent security review and funded test. Nothing can be sent yet; you can still sell on the order book.</p>
-      <Button asChild variant="outline"><Link to="/markets">Open markets</Link></Button>
+      <p className="text-sm text-warn">Selling {coin} for TSD here isn't switched on yet. It's waiting on its security review, so there's no Swap button. You can sell {coin} for TSD right now on the {coin}/TSD market instead.</p>
+      <Button asChild >{coin === "ISK" ? <Link to="/trade/isk-tsd">Sell {coin} on the {coin}/TSD market</Link> : coin === "ZCU" ? <Link to="/trade/zcu-tsd">Sell {coin} on the {coin}/TSD market</Link> : <Link to="/trade/tsd-txc">Sell {coin} on the {coin}/TSD market</Link>}</Button>
     </div>
   );
   const minOut = agreedMinimum(q.out, slippage);

@@ -131,7 +131,7 @@ function SpotBalances() {
             <p className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">Estimated value</p>
             <p data-qa-mask className="num mt-1 font-display text-3xl font-extrabold">{balances.isPending ? "…" : fmtUsd(total)}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Pocket #{l.account} · confirmed on-chain balances · live market prices, TSD at $1{unpriced ? " · coins without a price aren't counted" : ""}
+              Pocket #{l.account} · confirmed on-chain balances · live market prices, TSD at $1{unpriced || (tokens.data ?? []).some((t) => (t.balance ?? 0) > 0) ? " · coins without a price (like tokens bought in a pool swap) aren't counted" : ""}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -293,7 +293,7 @@ function SpotBalances() {
                 </td>
                 <td className="num px-3 py-2.5 text-right text-muted-foreground">—</td>
                 <td data-qa-mask className="num px-3 py-2.5 text-right">{extraNote(x) || x.balance == null ? "—" : fmtCoin(x.balance)}</td>
-                <td className="num px-3 py-2.5 text-right text-muted-foreground">—</td>
+                <td className="num px-3 py-2.5 text-right text-xs text-muted-foreground">{x.kind === "token" && (x.balance ?? 0) > 0 ? "No price yet" : "—"}</td>
                 <td className="px-3 py-2 text-right whitespace-nowrap">
                   <div className="flex items-center justify-end gap-1">
                     {!showHidden && x.token?.swappable ? <SwapLink pair={tokenPair(x)} className="px-1 text-xs font-semibold text-primary hover:underline" /> : null}
