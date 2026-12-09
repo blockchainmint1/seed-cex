@@ -26,10 +26,12 @@ export async function fenceUnsignedRestart(steps: {
 /** Derive both original-order approvals before restarting; never resurrect ended rows. */
 export async function recoverUnsignedTrade<A>(steps: {
   fence: () => Promise<boolean>; derive: (side: number) => Promise<A | null>;
+  prepare?: () => Promise<void>;
   cancel: (approval: A) => Promise<void>; transition: () => Promise<boolean>;
   record: () => Promise<void>; send: () => Promise<void>;
 }): Promise<"unsafe" | "approval_unavailable" | "changed" | "restarted"> {
   if (!(await steps.fence())) return "unsafe";
+  await steps.prepare?.();
   const approvals: A[] = [];
   let moved = false;
   try {

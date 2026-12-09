@@ -45,3 +45,13 @@ test("lost action ownership cancels derived rows and never sends", async () => {
 test("unsafe proof never derives approvals or sends", async () => {
   const s = setup(); s.steps.fence = async () => false; expect(await recoverUnsignedTrade(s.steps)).toBe("unsafe"); expect(s.calls).toEqual([]);
 });
+test("unfinished previous derived approvals close before recalculating both order caps", async () => {
+  const s = setup();
+  expect(await recoverUnsignedTrade({ ...s.steps, prepare: async () => { s.calls.push("closePrevious"); } })).toBe("restarted");
+  expect(s.calls).toEqual(["fence", "closePrevious", "derive0", "derive1", "transition", "record", "send"]);
+});
+test("a changed prior approval stops recovery before derivation or sending", async () => {
+  const s = setup();
+  await expect(recoverUnsignedTrade({ ...s.steps, prepare: async () => { throw Error("prior changed"); } })).rejects.toThrow("prior changed");
+  expect(s.calls).toEqual(["fence"]);
+});

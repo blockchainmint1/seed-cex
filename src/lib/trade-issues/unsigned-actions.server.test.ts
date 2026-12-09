@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-for (const scenario of ["success", "missing_second", "contended", "unsafe", "frozen", "profile_error"] as const) {
+for (const scenario of ["success", "missing_second", "contended", "unsafe", "frozen", "profile_error", "unfinished_previous"] as const) {
   test(`unsigned staff restart real entry point: ${scenario}`, () => {
     const script = `
       import {mock} from "bun:test";
@@ -17,7 +17,7 @@ for (const scenario of ["success", "missing_second", "contended", "unsafe", "fro
           throw Error("unexpected RPC "+name);
         },
         from(table){
-          let rows=table==="trades"?[trade]:table==="escrows"?escrows:table==="trade_events"?events:table==="send_approvals"?[]:table==="profiles"?[{id:"seller",display_name:"Seller"},{id:"buyer",display_name:"Buyer"}]:null;
+          let rows=table==="trades"?[trade]:table==="escrows"?escrows:table==="trade_events"?events:table==="send_approvals"?(scenario==="unfinished_previous"?[{id:"prior-derived",meta:{order_approval_id:"original-tsd"}}]:[]):table==="profiles"?[{id:"seller",display_name:"Seller"},{id:"buyer",display_name:"Buyer"}]:null;
           if(!rows)throw Error("unexpected table "+table);
           if(table==="profiles"&&scenario==="frozen")rows[0].trading_frozen_at="2026-12-07T00:00:00Z";
           let patch=null,filters=[];
@@ -46,7 +46,7 @@ for (const scenario of ["success", "missing_second", "contended", "unsafe", "fro
       const {askToFinish}=await import("./src/lib/trade-issues/finish.server.ts");
       let result;
       try{result=await askToFinish("admin","trade");}catch(e){if(scenario!=="profile_error")throw e;result={ok:false};}
-      if(scenario==="success"){if(!result.ok||sends!==1||cancelled!==0||fences!==2||!events.some(e=>e.event==="unsigned_trade_restarted"))throw Error("restart missing");}
+      if(scenario==="success"||scenario==="unfinished_previous"){if(!result.ok||sends!==1||cancelled!==(scenario==="unfinished_previous"?1:0)||fences!==2||!events.some(e=>e.event==="unsigned_trade_restarted"))throw Error("restart missing");}
       else{if(result.ok||sends!==0||trade.status!=="disputed")throw Error("unsafe restart");if(scenario==="missing_second"&&cancelled!==1)throw Error("first new row not closed");if(scenario==="contended"&&cancelled!==2)throw Error("unused rows not closed");if(["unsafe","frozen","profile_error"].includes(scenario)&&derived!==0)throw Error("unsafe derivation");}
       if(token!==null)throw Error("action token leaked");
     `;

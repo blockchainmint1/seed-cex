@@ -939,7 +939,7 @@
 ## Unsigned held-trade restart (Bobby, Dec 9)
 - [x] Verify six Dec 7–8 held trades: neither escrow funded/signed; both original order approvals live. Exclude older b6fda058, which has a TSD payment.
 - [x] Fence abandoned unsigned claims, fail closed on evidence/read errors, and add team restart using both original approvals; preserve normal two-step settlement and old approval history.
-- [x] Regression: 126 focused tests; full suite 2,215 passed, six existing skips, zero failures; preview build OK. Bobby's real admin page still requires authenticator unlock; live restart was not exercised.
+- [x] Regression: 129 focused tests; full suite 2,218 passed, six existing skips, zero failures; preview build OK. Bobby's real admin page still requires authenticator unlock; live restart was not exercised. Interrupted approval derivation is safely retriable.
 - [x] Prepare independent auditor handoff with full source patch and six-trade recovery checklist.
 - [ ] Independent clearance before publication and live restart (blocked: third-party security audit).
 - [ ] Finish and verify both confirmed payments for fb4bf539, 297ea777, 84528f00, 0a5fb909, 871f97a5, cc7c3708 (authorized by Bobby; blocked: cleared published restart).

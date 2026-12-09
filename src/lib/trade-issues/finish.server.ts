@@ -125,6 +125,18 @@ async function restartUnsignedHeldTrade(adminId: string, tradeId: string, token:
   let problem = "One of the original order approvals is no longer available.";
   const result = await recoverUnsignedTrade({
     fence: () => fenceUnsignedTrade(tradeId),
+    prepare: async () => {
+      // A cut-off prior recovery may have derived only one side. Close only its live
+      // order-derived rows before recalculating caps, never old used/error history.
+      const { data: previous, error } = await supabaseAdmin.from("send_approvals").select("id, meta")
+        .eq("purpose", "trade_leg").eq("ref_id", tradeId).in("status", ["pending", "approved"]);
+      if (error || !previous) throw new Error("Couldn't check earlier recovery approvals. Nothing was restarted.");
+      if (previous.some(a => typeof (a.meta as Record<string, unknown> | null)?.["order_approval_id"] !== "string")) throw new Error("Another approval request needs a team check before this trade can restart.");
+      for (const a of previous) {
+        const { data: closed, error } = await supabaseAdmin.rpc("cancel_trade_issue_approval", { _trade: tradeId, _token: token, _approval: a.id, _why: "An unfinished unsigned recovery is being retried under the original order approval." });
+        if (error || closed !== true) throw new Error("An earlier approval changed. Refresh before retrying this trade.");
+      }
+    },
     derive: async side => {
       const leg = esc[side]!.leg as LegId;
       const payer = delivererOf(trade, legRole(trade.pair, leg));
