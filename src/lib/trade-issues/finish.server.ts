@@ -76,6 +76,7 @@ async function askToFinishClaimed(adminId: string, tradeId: string, token: strin
   const c = await caseFor(tradeId);
   if (!c) throw new Error("Trade not found.");
   if (c.trade.status !== "disputed") return { ok: false, message: "Only held trades can be finished this way." };
+  if (c.file.action.kind === "call_off") return restartUnsignedHeldTrade(adminId, tradeId, token, c.trade);
   if (c.file.action.kind !== "ask_to_finish") return { ok: false, message: "This trade isn't ready for Ask to finish: " + c.file.nextStep };
   const leg = c.file.action.leg as LegId;
   const payer = delivererOf(c.trade, legRole(c.trade.pair, leg));
@@ -106,6 +107,58 @@ async function askToFinishClaimed(adminId: string, tradeId: string, token: strin
   }
   await supabaseAdmin.from("trade_events").insert({ trade_id: tradeId, actor_id: adminId, event: "finish_requested", detail: { leg, amount: p.amount } });
   return { ok: true, message: `Approval request sent. It stays open for 24 hours; the trade finishes on its own once they approve.` };
+}
+
+/** Both sides unpaid: fence the abandoned worker, derive BOTH taps, then restart normally. */
+async function restartUnsignedHeldTrade(adminId: string, tradeId: string, token: string, trade: TradeShape & { id: string }) {
+  const { data: full, error } = await supabaseAdmin.from("trades").select(TRADE_COLS).eq("id", tradeId).maybeSingle();
+  if (error || !full) throw new Error("Couldn't read this trade. Nothing was restarted.");
+  const { data: esc, error: escrowError } = await supabaseAdmin.from("escrows").select("leg").eq("trade_id", tradeId);
+  if (escrowError || esc?.length !== 2) throw new Error("Couldn't verify both trade sides. Nothing was restarted.");
+  const { recoverUnsignedTrade } = await import("@/lib/settle/unsigned-restart");
+  const { fenceUnsignedTrade } = await import("@/lib/settle/unsigned-restart.server");
+  const { previewPocketLeg } = await import("@/lib/pocket-send/trade.server");
+  const members = [trade.maker_id, trade.taker_id].filter((id): id is string => !!id);
+  const { data: profiles, error: profileError } = await supabaseAdmin.from("profiles").select("id, trading_frozen_at").in("id", members);
+  if (profileError || members.length !== 2 || profiles?.length !== 2) throw new Error("Couldn't verify both paying members. Nothing was restarted.");
+  const { fillApprovalFromOrder } = await import("@/lib/order-approval/order-approval.server");
+  let problem = "One of the original order approvals is no longer available.";
+  const result = await recoverUnsignedTrade({
+    fence: () => fenceUnsignedTrade(tradeId),
+    derive: async side => {
+      const leg = esc[side]!.leg as LegId;
+      const payer = delivererOf(trade, legRole(trade.pair, leg));
+      if (!payer || profiles.some(p => p.trading_frozen_at != null)) { problem = "A paying member needs a team review."; return null; }
+      const p = await previewPocketLeg(payer, tradeId, leg);
+      if (!p.ready || !p.toAddress) { problem = p.reason ?? "The pocket isn't ready to pay."; return null; }
+      const got = await fillApprovalFromOrder(full, leg, payer, { amount: p.amount, to: p.toAddress });
+      if (got.kind !== "approved") { if (got.kind === "problem") problem = got.reason; return null; }
+      return got.row;
+    },
+    cancel: async approval => {
+      const { error } = await supabaseAdmin.rpc("cancel_trade_issue_approval", { _trade: tradeId, _token: token, _approval: approval.id, _why: "The unsigned trade could not restart; this new derived approval is closed." });
+      if (error) throw new Error("Couldn't close an unused approval. The trade needs a team check.");
+    },
+    transition: async () => {
+      // Re-check after live balances/approval derivation; only our still-live staff lease may restart.
+      if (!(await fenceUnsignedTrade(tradeId))) return false;
+      const { data, error } = await supabaseAdmin.from("trades").update({ status: "matched", settle_started_at: null })
+        .eq("id", tradeId).eq("status", "disputed").eq("issue_action_token", token).gt("issue_action_until", new Date().toISOString()).select("id");
+      if (error) throw new Error("Couldn't restart the trade. Refresh to check its status.");
+      return data?.length === 1;
+    },
+    record: async () => {
+      const { error } = await supabaseAdmin.from("trade_events").insert({ trade_id: tradeId, actor_id: adminId, event: "unsigned_trade_restarted", detail: { original_order_approvals: true, same_terms: true } });
+      if (error) throw new Error("The trade restarted, but its team note couldn't be saved. Check its progress before retrying.");
+      const { notifyUser } = await import("@/lib/telegram.server");
+      for (const member of [trade.maker_id, trade.taker_id]) if (member) await notifyUser(member, "notify_settlement", `Seeds' team restarted trade ${tradeId.slice(0, 8)} under your original approved terms. This is a restart notice, not confirmation of payment. Follow its progress: https://seeds.honest.money/activity`).catch(() => console.error("[unsigned-restart] notice delivery failed"));
+    },
+    send: async () => {
+      const { autoSettleTrades } = await import("@/lib/autosettle.server");
+      await autoSettleTrades([tradeId]);
+    },
+  });
+  return { ok: result === "restarted", message: result === "restarted" ? "Restarted using both members' original order approvals. The trade finishes only after both payments confirm." : result === "approval_unavailable" ? `Not restarted: ${problem}` : "Not restarted: the trade changed, a worker is still active, or payment evidence needs checking." };
 }
 
 async function finishFromOrderApproval(

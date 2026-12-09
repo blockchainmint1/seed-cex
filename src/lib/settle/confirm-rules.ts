@@ -157,18 +157,18 @@ export function unstartedTradeDue(
 
 /**
  * QA-0020: a settlement that claimed the trade but stopped before any send step began
- * (no leg claimed, no txid recorded anywhere) may be handed back to autosettle once, after
- * STALLED_START_RESTART_AFTER_MS — well inside the 15-minute fill-approval life. A claimed leg
- * or a recorded txid means coins may have gone out, so it is never restarted (30-min hold path).
+ * may be handed back once after STALLED_START_RESTART_AFTER_MS. This timing rule is only
+ * permission to check: unsigned-restart must also fence every stale claim and prove no
+ * signed/funded evidence exists. Active claims and signed payments keep the hold path.
  */
 export const STALLED_START_RESTART_AFTER_MS = 5 * 60_000; // audit ST1: a slow worker may still be alive at 2 min
 export const STALLED_START_MAX_RESTARTS = 1;
 
 export function stalledStartRestartDue(
-  t: { startedAtMs: number; anyLegClaimed: boolean; anyTxid: boolean; restartsBefore: number },
+  t: { startedAtMs: number; anyTxid: boolean; restartsBefore: number },
   nowMs: number,
 ): boolean {
-  if (t.anyLegClaimed || t.anyTxid) return false;
+  if (t.anyTxid) return false;
   if (t.restartsBefore >= STALLED_START_MAX_RESTARTS) return false;
   if (!Number.isFinite(t.startedAtMs)) return false;
   return nowMs - t.startedAtMs >= STALLED_START_RESTART_AFTER_MS;

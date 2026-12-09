@@ -129,7 +129,7 @@ export async function advanceOne(t: TradeRow): Promise<string> {
   legs.sort((a, b) => Number(b.payer === t.taker_id) - Number(a.payer === t.taker_id));
 
   if (!legs.some((l) => l.sent)) {
-    if (await restartStalledStart(t, legs.some((l) => l.claimed_at != null))) return "restarted";
+    if (await restartStalledStart(t)) return "restarted";
     if (Date.now() - Date.parse(t.settle_started_at) > NOTHING_SENT_AFTER_MS) {
       await hold(t, "settlement_stuck", { why: "nothing_sent" }, "settlement started but no payment went out. The team will check it.");
       return "stuck";
@@ -217,22 +217,24 @@ export async function advanceOne(t: TradeRow): Promise<string> {
 }
 
 /**
- * QA-0020: the worker stopped after claiming the trade but before any send step began.
- * Release the claim (CAS on the same settle_started_at) and run autosettle again; reserved
- * approvals are reused, so nothing is tapped or counted twice.
+ * QA-0020: the worker stopped before saving any signature. Fence abandoned leg claims
+ * before releasing the trade claim; reserved approvals are reused, never revived.
  */
-async function restartStalledStart(t: TradeRow, anyLegClaimed: boolean): Promise<boolean> {
+async function restartStalledStart(t: TradeRow): Promise<boolean> {
   const { stalledStartRestartDue } = await import("./confirm-rules");
-  const [{ count: txids }, { count: restarts }] = await Promise.all([
+  const [txResult, restartResult] = await Promise.all([
     supabaseAdmin.from("send_approvals").select("id", { count: "exact", head: true })
       .eq("purpose", "trade_leg").eq("ref_id", t.id).not("txid", "is", null),
     supabaseAdmin.from("trade_events").select("id", { count: "exact", head: true })
       .eq("trade_id", t.id).eq("event", "settle_restarted"),
   ]);
+  if (txResult.error || restartResult.error || txResult.count == null || restartResult.count == null) return false;
   const due = stalledStartRestartDue({
-    startedAtMs: Date.parse(t.settle_started_at), anyLegClaimed, anyTxid: (txids ?? 0) > 0, restartsBefore: restarts ?? 0,
+    startedAtMs: Date.parse(t.settle_started_at), anyTxid: txResult.count > 0, restartsBefore: restartResult.count,
   }, Date.now());
   if (!due) return false;
+  const { fenceUnsignedTrade } = await import("./unsigned-restart.server");
+  if (!(await fenceUnsignedTrade(t.id))) return false;
   const { data: released } = await supabaseAdmin.from("trades").update({ settle_started_at: null })
     .eq("id", t.id).eq("status", "matched").eq("settle_started_at", t.settle_started_at).select("id");
   if (!released?.length) return false;

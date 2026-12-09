@@ -95,6 +95,7 @@ function CaseFileBox({ issue: r }: { issue: Issue }) {
     <p className="mt-2 text-sm"><span className="font-semibold">Next step: </span>{f.nextStep}</p>
     <div className="mt-3 flex flex-wrap items-center gap-2">
       {f.action.kind === "ask_to_finish" ? <Button size="sm" disabled={busy} onClick={() => void run(() => ask({ data: { tradeId: r.id } }))}><Send className="h-3 w-3" />Ask to finish</Button> : null}
+      {f.action.kind === "call_off" ? <Button size="sm" disabled={busy} onClick={() => { if (window.confirm("Restart this trade under both members' original approved terms? Seeds will first verify that nothing was signed and both pockets can still pay.")) void run(() => ask({ data: { tradeId: r.id } })); }}><Send className="h-3 w-3" />Restart with original approvals</Button> : null}
       {f.action.kind === "call_off" ? <Button size="sm" variant="outline" disabled={busy} onClick={() => { if (window.confirm("Call this trade off? Nothing was sent by either side.")) void run(() => off({ data: { tradeId: r.id } })); }}>Call off</Button> : null}
       <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">What went wrong
         <select aria-label="What went wrong" value={current} disabled={busy} className="rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground"
