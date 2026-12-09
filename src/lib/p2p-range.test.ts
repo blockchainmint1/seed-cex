@@ -14,10 +14,20 @@ describe("P2P sell-ad range follows the seller's trading pocket", () => {
     expect(r.live).toBe(true);
     expect(r.shortCoins).toBeCloseTo(50, 6);
   });
-  test("the reduced max rounds down to the cent, never up", () => {
+  test("the reduced max rounds down to a $10 step, never up", () => {
     // 9,999.999145 TXC at $0.0882 covers $881.99992… → $881.99.
     const r = offerRange({ side: "sell", minFiat: 20, maxFiat: 5000, available: 9999.999145, price: 0.0882 });
-    expect(r.max).toBe(881.99);
+    expect(r.max).toBe(880);
+  });
+  test("PL1: a reduced max hides the exact balance ($1,236.47 shows as $1,230)", () => {
+    expect(offerRange({ side: "sell", minFiat: 20, maxFiat: 5000, available: 1236.47, price: 1 }).max).toBe(1230);
+    expect(offerRange({ side: "sell", minFiat: 20, maxFiat: 5000, available: 1240, price: 1 }).max).toBe(1240);
+  });
+  test("a seller's own full max is never rounded", () => {
+    expect(offerRange({ side: "sell", minFiat: 20, maxFiat: 1234.56, available: 5000, price: 1 }).max).toBe(1234.56);
+  });
+  test("an ad whose rounded max falls below its min is hidden", () => {
+    expect(offerRange({ side: "sell", minFiat: 25, maxFiat: 500, available: 28, price: 1 }).live).toBe(false);
   });
   test("a pocket that can't cover the min hides the ad", () => {
     const r = offerRange({ side: "sell", minFiat: 20, maxFiat: 500, available: 15, price: 1 });
