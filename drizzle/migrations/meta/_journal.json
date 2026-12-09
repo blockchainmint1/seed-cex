@@ -1247,6 +1247,20 @@
       "when": 1796592531132,
       "tag": "0177_tsd_routes_drop_one_open",
       "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1796852491847,
+      "tag": "0178_hide_p2p_verified_balance",
+      "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1796852520577,
+      "tag": "0179_p2p_offers_public_columns",
+      "breakpoints": true
     }
   ]
 }

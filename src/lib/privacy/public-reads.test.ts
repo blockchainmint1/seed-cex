@@ -32,6 +32,14 @@ describe.skipIf(!enabled)("public database privacy (live read-only)", () => {
     }
     expect((await read("p2p_profiles", "select=user_id,handle,bio,country,away&limit=1")).status).toBe(200);
   });
+  test("PR1b: a listing's verified pocket balance is refused", async () => {
+    for (const column of ["verified_balance", "verified_at"]) {
+      const res = await read("p2p_offers", `select=${column}&limit=1`);
+      expect(res.status).toBe(401);
+      expect((await res.json()).code).toBe("42501");
+    }
+    expect((await read("p2p_offers", "select=id,asset,price,min_fiat,max_fiat&limit=1")).status).toBe(200);
+  });
   test("PR2: order owner and cancellation reason are refused", async () => {
     for (const column of ["user_id", "cancel_reason"]) {
       const res = await read("orders", `select=${column}&limit=1`);

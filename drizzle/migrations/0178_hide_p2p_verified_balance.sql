@@ -1,0 +1,1 @@
+REVOKE SELECT (verified_balance, verified_at) ON public.p2p_offers FROM anon, authenticated;

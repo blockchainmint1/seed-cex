@@ -1,0 +1,2 @@
+REVOKE SELECT ON public.p2p_offers FROM anon, authenticated;
+GRANT SELECT (id, seller_id, asset, price, fee_pct, min_fiat, max_fiat, payment_methods, terms, window_minutes, active, created_at, updated_at, price_mode, margin_pct, side, auto_reply, new_buyer_max_fiat, min_counterparty_trades, removed_at) ON public.p2p_offers TO anon, authenticated;
