@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { searchCoins, seedsPlace, type CoinEntry } from "./coin-search";
+import { searchCoins, searchHomeMarkets, seedsPlace, type CoinEntry } from "./coin-search";
 
 const list: CoinEntry[] = [
   [1, "Bitcoin", "BTC", 1],
@@ -10,6 +10,16 @@ const list: CoinEntry[] = [
 ];
 
 describe("coin research search", () => {
+  test("ISK finds Seeds' own ISK/TSD without any outside catalog", () => {
+    expect(searchHomeMarkets("ISK")[0]).toMatchObject({ symbol: "ISK", to: "/trade/isk-tsd" });
+  });
+  test("Iskander finds Seeds' own ISK/TSD, ignoring case and surrounding spaces", () => {
+    expect(searchHomeMarkets(" IsKaNdEr ")[0]).toMatchObject({ symbol: "ISK", name: "Iskandercoin", to: "/trade/isk-tsd" });
+  });
+  test("unrelated and blank searches do not add ISK", () => {
+    expect(searchHomeMarkets("bitcoin")).toEqual([]);
+    expect(searchHomeMarkets("  ")).toEqual([]);
+  });
   test("hyperliquid finds Hyperliquid first", () => {
     expect(searchCoins(list, "hyperliquid")[0]?.[0]).toBe(32196);
   });

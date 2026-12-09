@@ -16,6 +16,20 @@ const HOME: Record<string, { to: string; label: string }> = {
   ZCU: { to: "/trade/zcu-tsd", label: "Trade ZCU/TSD on Seeds" },
 };
 
+const HOME_NAMES: Record<string, string> = { TXC: "TEXITcoin", ISK: "Iskandercoin", ZCU: "ZeroChill" };
+
+/** Local order books must remain discoverable even when absent from the outside coin catalog. */
+export function searchHomeMarkets(query: string) {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  return Object.entries(HOME).flatMap(([symbol, place]) => {
+    const name = HOME_NAMES[symbol] ?? symbol;
+    return symbol.toLowerCase().includes(q) || name.toLowerCase().includes(q) || `${symbol}/TSD`.toLowerCase() === q
+      ? [{ symbol, name, ...place }]
+      : [];
+  });
+}
+
 /** Where this coin trades on Seeds. Matched by symbol AND name so a copycat token sharing a ticker doesn't link. */
 export function seedsPlace(symbol: string, name: string): SeedsPlace | null {
   const s = symbol.toUpperCase();

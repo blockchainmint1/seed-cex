@@ -112,7 +112,7 @@ function MarketsPage() {
       </p>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <CoinSearch value={find} onChange={setFind} />
+        <CoinSearch value={find} onChange={setFind} seedsMarketsFirst />
         <Link to="/research" className="font-mono text-[11px] tracking-wider text-primary uppercase hover:underline">Research any coin →</Link>
         <label className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-muted-foreground sm:hidden">
           <Checkbox checked={stickyHeader} onCheckedChange={(checked) => setStickyHeader(checked === true)} />
