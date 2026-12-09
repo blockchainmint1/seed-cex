@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { searchCoins, searchHomeMarkets, seedsPlace, type CoinEntry } from "./coin-search";
+import { matchesMarketSearch, searchCoins, searchHomeMarkets, seedsPlace, type CoinEntry } from "./coin-search";
 
 const list: CoinEntry[] = [
   [1, "Bitcoin", "BTC", 1],
@@ -10,6 +10,16 @@ const list: CoinEntry[] = [
 ];
 
 describe("coin research search", () => {
+  test("zero chill finds ZCU/TSD in both suggestions and table filtering", () => {
+    expect(searchHomeMarkets("zero chill")[0]).toMatchObject({ symbol: "ZCU", to: "/trade/zcu-tsd" });
+    expect(matchesMarketSearch("ZCU", "ZeroChill", "zero chill")).toBe(true);
+    expect(matchesMarketSearch("ISK", "Iskandercoin", "zero chill")).toBe(false);
+  });
+  test("spaced home coin names match without changing destinations", () => {
+    expect(searchHomeMarkets("TEXIT coin")[0]?.to).toBe("/trade/tsd-txc");
+    expect(searchHomeMarkets("Iskander coin")[0]?.to).toBe("/trade/isk-tsd");
+    expect(searchHomeMarkets(" Zero   Chill ")[0]?.to).toBe("/trade/zcu-tsd");
+  });
   test("ISK finds Seeds' own ISK/TSD without any outside catalog", () => {
     expect(searchHomeMarkets("ISK")[0]).toMatchObject({ symbol: "ISK", to: "/trade/isk-tsd" });
   });

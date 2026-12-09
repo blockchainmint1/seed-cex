@@ -18,13 +18,20 @@ const HOME: Record<string, { to: string; label: string }> = {
 
 const HOME_NAMES: Record<string, string> = { TXC: "TEXITcoin", ISK: "Iskandercoin", ZCU: "ZeroChill" };
 
+/** Search spelling only: spaces must not hide compound coin names such as ZeroChill. */
+export function matchesMarketSearch(symbol: string, name: string, query: string): boolean {
+  const compact = (s: string) => s.toLowerCase().replace(/\s+/g, "");
+  const q = compact(query);
+  return !!q && (compact(symbol).includes(q) || compact(name).includes(q) || compact(`${symbol}/TSD`) === q);
+}
+
 /** Local order books must remain discoverable even when absent from the outside coin catalog. */
 export function searchHomeMarkets(query: string) {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   return Object.entries(HOME).flatMap(([symbol, place]) => {
     const name = HOME_NAMES[symbol] ?? symbol;
-    return symbol.toLowerCase().includes(q) || name.toLowerCase().includes(q) || `${symbol}/TSD`.toLowerCase() === q
+    return matchesMarketSearch(symbol, name, q)
       ? [{ symbol, name, ...place }]
       : [];
   });

@@ -15,6 +15,7 @@ import { MarketsSponsoredRow } from "@/components/ads/AdSpots";
 import { liveAdsQuery } from "@/components/ads/live-ads";
 import { adsForSpot } from "@/lib/ads/ad-rules";
 import { CoinSearch } from "@/components/markets/research/CoinSearch";
+import { matchesMarketSearch } from "@/lib/markets/coin-search";
 import { Checkbox } from "@/components/ui/checkbox";
 
 const title = "Crypto Markets in TSD — TXC, ISK, ZCU, BTC, ETH & more | Seeds";
@@ -83,7 +84,7 @@ function MarketsPage() {
   const rows = useMemo(() => {
     const f = find.trim().toLowerCase();
     const sorted = sortRows(allRows, sort);
-    return f ? sorted.filter((m) => m.base.toLowerCase().includes(f) || m.name.toLowerCase().includes(f)) : sorted;
+    return f ? sorted.filter((m) => matchesMarketSearch(m.base, m.name, f)) : sorted;
   }, [allRows, sort, find]);
   const live = useQuery({ ...liveAdsQuery, initialData: ads ?? undefined });
   const sponsored = adsForSpot(live.data?.ads ?? [], "markets_row", { nowMs: live.data?.nowMs ?? 0 })[0];
