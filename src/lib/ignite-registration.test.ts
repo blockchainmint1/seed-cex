@@ -1,5 +1,5 @@
 import { describe, expect, test as it } from "bun:test";
-import { validateDetails, normalizeEmail, SEAT_CAPACITY, DEPOSIT_USD, canCancelSeat, canConfirmSeat, confirmedClassSeat, classMaterialsAccess } from "./ignite-registration";
+import { validateDetails, normalizeEmail, SEAT_CAPACITY, DEPOSIT_USD, canCancelSeat, canConfirmSeat, confirmedClassSeat, classMaterialsAccess, sharedMaterialsSeat } from "./ignite-registration";
 
 const ok = { fullName: "Ada Lovelace", email: "Ada@Example.com ", countryCode: "+1", phone: "555 123 4567", marketingOptIn: false };
 
@@ -59,5 +59,17 @@ describe("payment on an earlier checkout", () => {
     expect(registrationIdFromOrderId("ignite-peer-f873f02c-cb43-4bd4-b18a-471f6cee4fef")).toBeNull();
     expect(registrationIdFromOrderId("list-1c0055db-f485-4607-a279-331afa03e0cb")).toBeNull();
     expect(registrationIdFromOrderId(null)).toBeNull();
+  });
+});
+
+describe("shared class materials", () => {
+  it("a paid Spark seat opens Ignite materials", () => {
+    expect(sharedMaterialsSeat({ status: "confirmed" }, "spark", "ignite")).toBe(true);
+  });
+  it("an unpaid Spark seat does not", () => {
+    expect(sharedMaterialsSeat({ status: "pending" }, "spark", "ignite")).toBe(false);
+  });
+  it("an Ignite seat does not open Spark materials", () => {
+    expect(sharedMaterialsSeat({ status: "confirmed" }, "ignite", "spark")).toBe(false);
   });
 });

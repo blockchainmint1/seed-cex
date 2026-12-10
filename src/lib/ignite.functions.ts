@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { safeOrigin } from "./safe-origin";
-import { classMaterialsAccess, confirmedClassSeat, inviteUrl, validateDetails, type Details } from "./ignite-registration";
+import { classMaterialsAccess, confirmedClassSeat, sharedMaterialsSeat, inviteUrl, validateDetails, type Details } from "./ignite-registration";
 import { emailsLeft, peerLinkState, peerToken, selfCheckoutBlock } from "./ignite-peer";
 import type { ClassPrice, IgniteClassPublic, MinerStatus } from "./ignite-classes";
 
@@ -106,14 +106,17 @@ export const getMyIgnite = createServerFn({ method: "GET" })
     const seatUrl = reg?.status === "confirmed" && !!prof?.hm_member_id && regClass ? SEAT_LINKS[regClass.slug] ?? null : null;
     let recordings: Recording[] = [];
     let canViewMaterials = false;
+    let ownOrAdmin = false;
     if (viewedSlug && CLASS_RECORDINGS[viewedSlug]) {
       const registered = confirmedClassSeat(reg, data.classId);
       const { hasAdminRole } = await import("./admin-guard");
-      canViewMaterials = classMaterialsAccess(registered, registered ? false : await hasAdminRole({ supabase: context.supabase, userId: context.userId }));
+      ownOrAdmin = classMaterialsAccess(registered, registered ? false : await hasAdminRole({ supabase: context.supabase, userId: context.userId }));
+      canViewMaterials = classMaterialsAccess(ownOrAdmin, false, sharedMaterialsSeat(reg, regClass?.slug, viewedSlug));
       if (canViewMaterials) recordings = CLASS_RECORDINGS[viewedSlug];
     }
     // Keep meeting credentials inside the authenticated handler, never in public client constants.
-    if (viewedSlug && canViewMaterials) {
+    // Shared-materials seats get recordings only, never another class's live meeting link.
+    if (viewedSlug && ownOrAdmin) {
       // Audit ZM1: meeting link + passcode live only in the server-only class_meetings table, never in source.
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: m } = await supabaseAdmin.from("class_meetings").select("label, url, passcode").eq("class_slug", viewedSlug).maybeSingle();

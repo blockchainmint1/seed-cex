@@ -15,7 +15,7 @@ const COUNTRY_CODES = ["+1", "+44", "+61", "+64", "+353", "+49", "+33", "+34", "
 
 type Step = "details" | "review";
 
-/** Class recordings: the server returns them only to confirmed registrants of this class and admins. */
+/** Class recordings: the server returns them only to confirmed registrants of this class (or a class sharing its materials) and admins. */
 export function IgniteRecordings({ cls }: { cls: PublicClass }) {
   const { user } = useSession();
   const fetchMine = useServerFn(getMyIgnite);

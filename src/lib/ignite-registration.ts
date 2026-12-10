@@ -14,8 +14,18 @@ export function confirmedClassSeat(reg: { status: string; class_id: string | nul
 }
 
 /** Private class materials allow a matching confirmed seat or a server-verified admin. */
-export function classMaterialsAccess(registered: boolean, isAdmin: boolean): boolean {
-  return registered || isAdmin;
+export function classMaterialsAccess(registered: boolean, isAdmin: boolean, sharedSeat = false): boolean {
+  return registered || isAdmin || sharedSeat;
+}
+
+/**
+ * Recordings and handouts a confirmed seat in one class may also open (Bobby, Dec 9 2026:
+ * Spark students get Ignite's resources). Never class chat or the live meeting link.
+ */
+export const SHARED_MATERIALS: Readonly<Record<string, readonly string[]>> = { spark: ["ignite"] };
+
+export function sharedMaterialsSeat(reg: { status: string } | null | undefined, seatSlug: string | null | undefined, viewedSlug: string | null): boolean {
+  return reg?.status === "confirmed" && !!seatSlug && !!viewedSlug && (SHARED_MATERIALS[seatSlug] ?? []).includes(viewedSlug);
 }
 
 export function validateDetails(d: Details): Errors {
