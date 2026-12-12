@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Link, Section, Text } from "@react-email/components";
+import { SHARED_MATERIALS } from "../../ignite-registration";
 import { C, Cta, Details, Layout, Note, P, SITE, usd, when } from "../components";
 
 export type IgniteSeatConfirmedProps = {
@@ -40,6 +41,9 @@ export function IgniteSeatConfirmedEmail(p: IgniteSeatConfirmedProps) {
         ["Confirmed", when(p.confirmedAt, p.timezone)],
       ]} />
       <Note>We'll email you the connection details for the live sessions before the first class. Your trade deposit comes back to you during class to trade with. Sessions are recorded, so you can watch them any time.</Note>
+      {(SHARED_MATERIALS[p.classSlug ?? ""] ?? []).includes("ignite") && (
+        <P>While you wait for class, you can already watch all five Ignite class recordings and download the training deck. Sign in to Seeds and open <Link href={`${SITE}/to-the-moon/ignite`} style={{ color: C.greenDeep, fontWeight: 600 }}>seeds.honest.money/to-the-moon/ignite</Link>, then scroll to Class recordings.</P>
+      )}
       {p.referralUrl && (
         <>
           <P>Know another Honest.Money miner who should be in the room? Share your personal invite link:</P>
