@@ -970,6 +970,7 @@
 - [x] QA-0113: enforce published minimums on browser/API orders, fills and resting remainders; share self-excluding opposing-book lookup before 25-row cutoff.
 - [x] QA-0114/0115 prevention: nonce evidence guard, fail-closed receipt reads, non-blaming dust/Seeds-collision review, and stopped-payment case guidance.
 - [ ] Recover held trades 76701a15, 406b9c91, 996912dd and 0a10a808; review/lift the QA-0115/0117 freeze only through the admin process (blocked: independent review/publish + Bobby's authenticator).
-- [x] QA-0116 code/schedule preparation: separate every-minute deposit route, 12 oldest pockets per run in batches of four; trigger held until release so the live site gets no 404s, then verify a real deposit/Telegram alert.
+- [x] QA-0116 published and activated: every-minute deposit schedule (deposits-1min) is live and catching the backlog up at about six pockets a minute, down from the two-hour cycle.
+- [ ] Verify a real deposit reaches Activity and Telegram inside a minute or two of landing (blocked: a member's next actual deposit).
 - [x] Full suite: 2,249 pass, six existing skips, zero failures; TSD pause verified in the browser; deposit route refuses unauthenticated callers; tester notes saved on QA-0112 through QA-0118.
 - [ ] Independent auditor handoff/review and publication; then activate and verify the deposit schedule and recover the four held trades/freeze through admin.
