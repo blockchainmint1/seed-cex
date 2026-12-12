@@ -1352,6 +1352,90 @@
       "when": 1797110874539,
       "tag": "0192_tsd_gas_lifecycle_regression",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1797111453586,
+      "tag": "0193_tsd_consumed_consent_errors",
+      "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1797111551387,
+      "tag": "0194_tsd_predicate_error_regression",
+      "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1797111631857,
+      "tag": "0195_tsd_signed_payment_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1797111797819,
+      "tag": "0196_swap_signed_payment_evidence",
+      "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1797111891769,
+      "tag": "0197_swap_atomic_owner_reservation",
+      "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1797111940400,
+      "tag": "0198_tsd_payment_evidence_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 199,
+      "version": "7",
+      "when": 1797112214187,
+      "tag": "0199_tsd_swap_nonce_race_fence",
+      "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1797112339638,
+      "tag": "0200_swap_atomic_terms_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1797112606408,
+      "tag": "0201_tsd_exact_hold_evidence",
+      "breakpoints": true
+    },
+    {
+      "idx": 202,
+      "version": "7",
+      "when": 1797112761092,
+      "tag": "0202_tsd_atomic_fee_hold_snapshot",
+      "breakpoints": true
+    },
+    {
+      "idx": 203,
+      "version": "7",
+      "when": 1797113336032,
+      "tag": "0203_swap_signed_worker_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1797114644742,
+      "tag": "0204_tsd_fee_snapshot_creation_only",
+      "breakpoints": true
     }
   ]
 }

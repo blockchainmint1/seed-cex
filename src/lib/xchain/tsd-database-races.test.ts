@@ -1,0 +1,248 @@
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import postgres from "postgres";
+
+// Explicit opt-in to a disposable LOCAL database. Never use the Cloud connection.
+const url = process.env["TP1_LOCAL_TEST_URL"];
+if (url && !url.startsWith("postgres://nobody@127.0.0.1:55432/")) throw new Error("TP1 races require the isolated local test database");
+const suite = url ? describe : describe.skip;
+const control = url ? postgres(url, { max: 1, connection: { application_name: "tp1-control" } }) : null;
+const a = url ? postgres(url, { max: 1, connection: { application_name: "tp1-a" } }) : null;
+const b = url ? postgres(url, { max: 1, connection: { application_name: "tp1-b" } }) : null;
+
+function productionFunction(name: string) {
+  let result = "";
+  for (const file of readdirSync("drizzle/migrations").filter(f => f.endsWith(".sql")).sort()) {
+    const source = readFileSync(`drizzle/migrations/${file}`, "utf8");
+    const pattern = new RegExp(`CREATE(?: OR REPLACE)? FUNCTION public\\.${name}\\([\\s\\S]*?AS (\\$[a-zA-Z_]*\\$)[\\s\\S]*?\\1;`, "g");
+    for (const match of source.matchAll(pattern)) result = match[0];
+  }
+  if (!result) throw new Error(`Missing production function ${name}`);
+  return result.replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION");
+}
+
+async function blockedByRowLock() {
+  for (let i = 0; i < 200; i++) {
+    const rows = await control!.unsafe("SELECT 1 FROM pg_stat_activity WHERE application_name='tp1-b' AND wait_event_type='Lock'");
+    if (rows.length) return;
+  }
+  throw new Error("Second PostgreSQL connection never reached the explicit lock barrier");
+}
+
+const user = "33333333-3333-3333-3333-333333333333";
+const link = "44444444-4444-4444-4444-444444444444";
+async function fixture(sell = false) {
+  const rid = crypto.randomUUID(), approval = crypto.randomUUID();
+  await control!.unsafe(`INSERT INTO public.tsd_routes(id,user_id,link_id,approval_origin,stage,direction,coin,coin_asset,amount_in,amount_usd,shown_usdc,shown_out,bridge_fee_bps,txc_address,evm_address,coin_address,created_at,updated_at)
+    VALUES($1,$2,$3,'standalone','reserved',$4,$5,$6,350,350,350,0.0076,0,'txc-pocket','evm-pocket',$7,now(),now())`, [rid,user,link,sell ? "sell" : "buy",sell ? "USDC" : "BTC",sell ? "ETH.USDC" : "BTC.BTC",sell ? "evm-pocket" : "coin-pocket"]);
+  await control!.unsafe(`INSERT INTO public.send_approvals(id,user_id,link_id,purpose,ref_id,leg,asset,amount,from_address,to_address,status,meta,needs_pin,needs_tap,tap_verified_at,expires_at,created_at)
+    SELECT $1,$2,$3,'swap_out',id,'tsd_route:'||direction,CASE WHEN direction='buy' THEN 'TSD' ELSE coin END,350,CASE WHEN direction='buy' THEN txc_address ELSE coin_address END,CASE WHEN direction='buy' THEN coin_address ELSE txc_address END,'approved',public.tsd_approval_terms(r),false,true,now(),now()+interval '15 minutes',now() FROM public.tsd_routes r WHERE id=$4`, [approval,user,link,rid]);
+  await control!.unsafe("UPDATE public.tsd_routes SET approval_id=$1 WHERE id=$2",[approval,rid]);
+  return { rid, approval };
+}
+
+suite("TP1 real two-connection PostgreSQL races (isolated schema, exact production functions)", () => {
+  beforeAll(async () => {
+    await control!.unsafe("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
+    await control!.unsafe(readFileSync("scripts/tsd-race-schema.sql", "utf8"));
+    await control!.unsafe("ALTER TABLE public.swap_sends ADD COLUMN signing_token uuid, ADD COLUMN signing_until timestamptz, ADD COLUMN parent_working_until timestamptz");
+    await control!.unsafe("ALTER TABLE public.tsd_routes ADD COLUMN input_final_at timestamptz, ADD COLUMN usdc_final_at timestamptz, ADD COLUMN child_final_at timestamptz, ADD COLUMN fee_eth_hold numeric DEFAULT 0, ADD COLUMN fee_txc_hold numeric DEFAULT 0, ADD COLUMN fee_hold_initialized_at timestamptz");
+    for (const name of ["tsd_approval_terms","tsd_approval_matches","tsd_revision_terms","tsd_revision_matches","tsd_initial_consent","tsd_payment_consent","tsd_route_authorized","tsd_route_payment_allowed","tsd_route_approval_guard","tsd_approval_meta_guard","send_approvals_guard","authorize_tsd_route","tsd_signed_evidence_guard","record_tsd_signed_payment","swap_send_parent_live","reserve_swap_send","reserve_approved_swap","swap_payment_evidence_guard","record_swap_payment_core","record_swap_payment","record_swap_payment_owned","assign_swap_signer","reserve_approved_swap_owned","reserve_swap_send_owned","swap_signing_owner_guard"]) {
+      await control!.unsafe(productionFunction(name));
+    }
+    await control!.unsafe(productionFunction("tsd_hold_evidence_guard"));
+    await control!.unsafe(`CREATE TRIGGER tsd_route_approval_guard BEFORE INSERT OR UPDATE ON public.tsd_routes FOR EACH ROW EXECUTE FUNCTION public.tsd_route_approval_guard();
+      CREATE TRIGGER tsd_signed_evidence_guard BEFORE INSERT OR UPDATE ON public.tsd_routes FOR EACH ROW EXECUTE FUNCTION public.tsd_signed_evidence_guard();
+      CREATE TRIGGER send_approvals_guard BEFORE UPDATE OR DELETE ON public.send_approvals FOR EACH ROW EXECUTE FUNCTION public.send_approvals_guard();
+      CREATE TRIGGER swap_payment_evidence_guard BEFORE UPDATE OR DELETE ON public.swap_payment_evidence FOR EACH ROW EXECUTE FUNCTION public.swap_payment_evidence_guard();
+      CREATE TRIGGER swap_signing_owner_guard BEFORE UPDATE ON public.swap_sends FOR EACH ROW EXECUTE FUNCTION public.swap_signing_owner_guard();
+      CREATE TRIGGER tsd_hold_evidence_guard BEFORE UPDATE ON public.tsd_routes FOR EACH ROW EXECUTE FUNCTION public.tsd_hold_evidence_guard();
+      CREATE UNIQUE INDEX swap_nonce_once ON public.swap_payment_evidence(network,lower(source_address),nonce) WHERE nonce IS NOT NULL;
+      CREATE UNIQUE INDEX approval_once ON public.swap_sends(approval_id) WHERE approval_id IS NOT NULL;
+      INSERT INTO public.hme_links(id,user_id,status) VALUES('${link}','${user}','active');`);
+  });
+  afterAll(async () => { await Promise.all([control?.end(),a?.end(),b?.end()]); });
+  afterEach(async () => { await Promise.all([a!.unsafe("ROLLBACK"),b!.unsafe("ROLLBACK")]); });
+
+  test("duplicate owner callbacks serialize and consume exactly one approval", async () => {
+    const f = await fixture();
+    await a!.unsafe("BEGIN");
+    await a!.unsafe("SELECT id FROM public.tsd_routes WHERE id=$1 FOR UPDATE",[f.rid]);
+    const second = b!.unsafe("SELECT public.authorize_tsd_route($1,$2) AS ok",[f.rid,user]).execute();
+    await blockedByRowLock();
+    const first = await a!.unsafe("SELECT public.authorize_tsd_route($1,$2) AS ok",[f.rid,user]);
+    await a!.unsafe("COMMIT");
+    expect(first[0]?.ok).toBe(true);
+    expect((await second)[0]?.ok).toBe(true);
+    const approvals = await control!.unsafe("SELECT status,used_at FROM public.send_approvals WHERE id=$1",[f.approval]);
+    expect(approvals[0]?.status).toBe("used");
+    expect(approvals[0]?.used_at).not.toBeNull();
+  });
+
+  test("cancellation wins before consumption and cannot authorize a payment", async () => {
+    const f = await fixture();
+    await a!.unsafe("BEGIN");
+    await a!.unsafe("SELECT id FROM public.send_approvals WHERE id=$1 FOR UPDATE",[f.approval]);
+    const second = b!.unsafe("SELECT public.authorize_tsd_route($1,$2) AS ok",[f.rid,user]).execute();
+    await blockedByRowLock();
+    await a!.unsafe("UPDATE public.send_approvals SET status='cancelled' WHERE id=$1",[f.approval]);
+    await a!.unsafe("COMMIT");
+    expect((await second)[0]?.ok).toBe(false);
+    expect((await control!.unsafe("SELECT authorized_at FROM public.tsd_routes WHERE id=$1",[f.rid]))[0]?.authorized_at).toBeNull();
+  });
+
+  test("consumption wins and a late cancellation cannot erase approval", async () => {
+    const f = await fixture();
+    await a!.unsafe("BEGIN");
+    await a!.unsafe("SELECT public.authorize_tsd_route($1,$2)",[f.rid,user]);
+    const second = b!.unsafe("UPDATE public.send_approvals SET status='cancelled' WHERE id=$1",[f.approval]).then(()=>false,()=>true);
+    await blockedByRowLock();
+    await a!.unsafe("COMMIT");
+    expect(await second).toBe(true);
+    await control!.unsafe("UPDATE public.send_approvals SET error='later network error' WHERE id=$1",[f.approval]);
+    expect((await control!.unsafe("SELECT public.tsd_route_authorized($1,$2) AS ok",[f.rid,user]))[0]?.ok).toBe(true);
+    await control!.unsafe("UPDATE public.tsd_routes SET stage='failed' WHERE id=$1",[f.rid]);
+    expect((await control!.unsafe("SELECT stage FROM public.tsd_routes WHERE id=$1",[f.rid]))[0]?.stage).toBe("failed");
+  });
+
+  test("crash after evidence commit adopts identical bytes and rejects replacement", async () => {
+    const f = await fixture();
+    await control!.unsafe("SELECT public.authorize_tsd_route($1,$2)",[f.rid,user]);
+    const lease = new Date(Date.now()+90_000).toISOString();
+    await control!.unsafe("UPDATE public.tsd_routes SET stage='sending_tsd',working_until=$1 WHERE id=$2",[lease,f.rid]);
+    await a!.unsafe("BEGIN");
+    await a!.unsafe("SELECT id FROM public.tsd_routes WHERE id=$1 FOR UPDATE",[f.rid]);
+    const second = b!.unsafe("SELECT public.record_tsd_signed_payment($1,$2,$3,'tsd','hash','same-bytes',NULL) AS ok",[f.rid,user,lease]).execute();
+    await blockedByRowLock();
+    expect((await a!.unsafe("SELECT public.record_tsd_signed_payment($1,$2,$3,'tsd','hash','same-bytes',NULL) AS ok",[f.rid,user,lease]))[0]?.ok).toBe(true);
+    await a!.unsafe("COMMIT");
+    expect((await second)[0]?.ok).toBe(true);
+    expect((await control!.unsafe("SELECT public.record_tsd_signed_payment($1,$2,$3,'tsd','another-hash','other-bytes',NULL) AS ok",[f.rid,user,lease]))[0]?.ok).toBe(false);
+    expect((await control!.unsafe("SELECT tsd_raw FROM public.tsd_routes WHERE id=$1",[f.rid]))[0]?.tsd_raw).toBe("same-bytes");
+  });
+
+  test("a replaced or expired worker cannot persist or clear its successor claim", async () => {
+    const f = await fixture();
+    await control!.unsafe("SELECT public.authorize_tsd_route($1,$2)",[f.rid,user]);
+    const old = new Date(Date.now()-1000).toISOString(), next = new Date(Date.now()+90_000).toISOString();
+    await control!.unsafe("UPDATE public.tsd_routes SET stage='sending_tsd',working_until=$1 WHERE id=$2",[next,f.rid]);
+    await expect(a!.unsafe("SELECT public.record_tsd_signed_payment($1,$2,$3,'tsd','hash','stale-bytes',NULL)",[f.rid,user,old])).rejects.toThrow("lease ended");
+    const cleared = await a!.unsafe("UPDATE public.tsd_routes SET working_until=NULL WHERE id=$1 AND working_until=$2 RETURNING id",[f.rid,old]);
+    expect(cleared.length).toBe(0);
+    expect((await control!.unsafe("SELECT tsd_txid FROM public.tsd_routes WHERE id=$1",[f.rid]))[0]?.tsd_txid).toBeNull();
+  });
+
+  test("two owner starts atomically adopt one swap and a failed reserve never consumes approval", async () => {
+    const approval = crypto.randomUUID();
+    const meta = { from: "BTC", to: "ETH", protocol: "thorchain", shownOut: 1 };
+    await control!.unsafe(`INSERT INTO public.send_approvals(id,user_id,link_id,purpose,ref_id,leg,asset,amount,from_address,to_address,status,meta,needs_pin,needs_tap,tap_verified_at,expires_at,created_at)
+      VALUES($1,$2,$3,'swap_out',$1,'BTC','BTC',1,'btc-pocket','evm-pocket','approved',$4,false,true,now(),now()+interval '15 minutes',now())`,[approval,user,link,meta]);
+    const args = { _user_id:user,_link_id:link,_protocol:"thorchain",_pocket:"BTC",_from_asset:"BTC.BTC",_to_asset:"ETH.ETH",_amount_in:1,_amount_usd:100,_expected_out:1,_min_out:0.98,_from_address:"btc-pocket",_destination:"evm-pocket",_vault:"vault",_router:"",_memo:"memo",_per_swap_max_usd:1000,_daily_max_usd:10000 };
+    await expect(control!.unsafe("SELECT public.reserve_approved_swap_owned($1,$2,$3)",[approval,{...args,_per_swap_max_usd:1},meta])).rejects.toThrow("per-swap limit");
+    expect((await control!.unsafe("SELECT status FROM public.send_approvals WHERE id=$1",[approval]))[0]?.status).toBe("approved");
+    await a!.unsafe("BEGIN");
+    const first = await a!.unsafe("SELECT public.reserve_approved_swap_owned($1,$2,$3) AS result",[approval,args,meta]);
+    const second = b!.unsafe("SELECT public.reserve_approved_swap_owned($1,$2,$3) AS result",[approval,args,meta]).execute();
+    await blockedByRowLock();
+    await a!.unsafe("COMMIT");
+    const other = (await second)[0]?.result;
+    expect(first[0]?.result.created).toBe(true);
+    expect(other.created).toBe(false);
+    expect(other.id).toBe(first[0]?.result.id);
+    expect(typeof first[0]?.result.token).toBe("string");
+    expect(other.token).toBeUndefined();
+    expect((await control!.unsafe("SELECT count(*)::integer AS n FROM public.swap_sends WHERE approval_id=$1",[approval]))[0]?.n).toBe(1);
+  });
+
+  test("reset, permission and deposit keep three immutable signed artifacts", async () => {
+    const id = crypto.randomUUID();
+    await control!.unsafe("INSERT INTO public.swap_sends(id,user_id,status,from_asset,from_address) VALUES($1,$2,'signing','ETH.USDC','step-pocket')",[id,user]);
+    const expires = new Date(Date.now()+900_000).toISOString();
+    for (const [i,step] of ["reset_txid","approve_txid","txid"].entries()) {
+      expect((await control!.unsafe("SELECT public.record_swap_payment($1,$2,$3,$4,'ethereum','step-pocket',$5,$6) AS ok",[id,step,`hash-${i}`,`bytes-${i}`,expires,100+i]))[0]?.ok).toBe(true);
+    }
+    const rows = await control!.unsafe("SELECT step,raw FROM public.swap_payment_evidence WHERE swap_id=$1 ORDER BY nonce",[id]);
+    expect(rows.map(r => r.raw)).toEqual(["bytes-0","bytes-1","bytes-2"]);
+    expect((await control!.unsafe("SELECT public.record_swap_payment($1,'txid','new-hash','new-bytes','ethereum','step-pocket',$2,102) AS ok",[id,expires]))[0]?.ok).toBe(false);
+    await expect(control!.unsafe("UPDATE public.swap_payment_evidence SET raw='replacement' WHERE swap_id=$1",[id])).rejects.toThrow("cannot change");
+  });
+
+  for (const tsdFirst of [true,false]) test(`TSD/swap competing nonce: ${tsdFirst ? "TSD" : "swap"} wins, the other cannot broadcast`, async () => {
+    const f = await fixture(true), id = crypto.randomUUID();
+    const lease = new Date(Date.now()+90_000).toISOString(), expires = new Date(Date.now()+900_000).toISOString();
+    await control!.unsafe("SELECT public.authorize_tsd_route($1,$2)",[f.rid,user]);
+    await control!.unsafe("UPDATE public.tsd_routes SET stage='minting',working_until=$1,usdc_amount=350 WHERE id=$2",[lease,f.rid]);
+    await control!.unsafe("INSERT INTO public.swap_sends(id,user_id,status,from_asset,from_address) VALUES($1,$2,'signing','ETH.USDC','evm-pocket')",[id,user]);
+    const nonce = tsdFirst ? 1001 : 1002;
+    const tsdSql = "SELECT public.record_tsd_signed_payment($1,$2,$3,'usdc','usdc-hash','usdc-bytes',$4) AS ok";
+    const swapSql = "SELECT public.record_swap_payment($1,'txid','swap-hash','swap-bytes','ethereum','evm-pocket',$2,$3) AS ok";
+    const tsdArgs = [f.rid,user,lease,nonce], swapArgs = [id,expires,nonce];
+    await a!.unsafe("BEGIN");
+    expect((await a!.unsafe(tsdFirst ? tsdSql : swapSql,tsdFirst ? tsdArgs : swapArgs))[0]?.ok).toBe(true);
+    const second = b!.unsafe(tsdFirst ? swapSql : tsdSql,tsdFirst ? swapArgs : tsdArgs).then(()=>false,()=>true);
+    await blockedByRowLock();
+    await a!.unsafe("COMMIT");
+    expect(await second).toBe(true);
+  });
+
+  test("expired or stolen swap signer cannot add a new payment, but identical saved bytes remain adoptable", async () => {
+    const id=crypto.randomUUID(), token=crypto.randomUUID(), expires=new Date(Date.now()+900_000).toISOString();
+    await control!.unsafe("INSERT INTO public.swap_sends(id,user_id,status,from_asset,from_address,signing_token,signing_until) VALUES($1,$2,'signing','ETH.USDC','owned-pocket',$3,now()-interval '1 second')",[id,user,token]);
+    await expect(control!.unsafe("SELECT public.record_swap_payment_owned($1,$2,'txid','hash','bytes','ethereum','owned-pocket',$3,NULL)",[id,token,expires])).rejects.toThrow("ownership ended");
+    expect((await control!.unsafe("SELECT count(*)::integer n FROM public.swap_payment_evidence WHERE swap_id=$1",[id]))[0]?.n).toBe(0);
+    const live=crypto.randomUUID(), liveToken=crypto.randomUUID();
+    await control!.unsafe("INSERT INTO public.swap_sends(id,user_id,status,from_asset,from_address,signing_token,signing_until) VALUES($1,$2,'signing','ETH.USDC','live-pocket',$3,now()+interval '1 minute')",[live,user,liveToken]);
+    await expect(control!.unsafe("SELECT public.record_swap_payment_owned($1,$2,'txid','hash','bytes','ethereum','live-pocket',$3,NULL)",[live,token,expires])).rejects.toThrow("ownership ended");
+    expect((await control!.unsafe("SELECT public.record_swap_payment_owned($1,$2,'approve_txid','hash','bytes','ethereum','live-pocket',$3,NULL) ok",[live,liveToken,expires]))[0]?.ok).toBe(true);
+    await control!.unsafe("UPDATE public.swap_sends SET status='unknown' WHERE id=$1",[live]);
+    expect((await control!.unsafe("SELECT public.record_swap_payment_owned($1,$2,'approve_txid','hash','bytes','ethereum','live-pocket',$3,NULL) ok",[live,token,expires]))[0]?.ok).toBe(true);
+    await expect(control!.unsafe("UPDATE public.swap_sends SET signing_token=$1 WHERE id=$2",[token,live])).rejects.toThrow("cannot be replaced");
+  });
+
+  test("timeout cleanup keeps reset-only and approval-only evidence unknown, not failed", async () => {
+    for (const step of ["reset_txid","approve_txid"]) {
+      const id=crypto.randomUUID();
+      await control!.unsafe(`INSERT INTO public.swap_sends(id,user_id,status,pocket,from_asset,from_address,created_at,${step}) VALUES($1,$2,'signing','EVM','ETH.USDC','timeout-pocket',now()-interval '11 minutes','permission-hash')`,[id,user]);
+      await control!.unsafe("SELECT public.reserve_swap_send($1,$2,'thorchain',$3,'BTC.BTC','ETH.ETH',1,1,1,1,'btc','evm','vault','','memo',1000,100000,NULL)",[user,link,`different-${step}`]);
+      expect((await control!.unsafe("SELECT status FROM public.swap_sends WHERE id=$1",[id]))[0]?.status).toBe("unknown");
+    }
+  });
+
+  test("fresh fee-snapshot guard includes inherited approvals and never permits replacement", async () => {
+    for (const origin of ["standalone","ai","dex","hype"]) {
+      const id=crypto.randomUUID(), parent=crypto.randomUUID(), inherited=crypto.randomUUID();
+      await control!.begin(async tx => {
+        await tx.unsafe(`INSERT INTO public.tsd_routes(id,user_id,link_id,approval_origin,stage,direction,coin,coin_asset,amount_in,amount_usd,shown_usdc,shown_out,txc_address,evm_address,coin_address,parent_id,approval_id,created_at)
+          VALUES($1,$2,$3,$4,'reserved','buy','BTC','BTC.BTC',350,350,350,0.0076,'txc-pocket','evm-pocket','coin-pocket',$5,$6,transaction_timestamp())`,[id,user,link,origin==="ai" ? "standalone" : origin,["dex","hype"].includes(origin) ? parent : null,["dex","hype"].includes(origin) ? inherited : null]);
+        if (origin==="ai") await tx.unsafe("UPDATE public.tsd_routes SET approval_origin='ai',ai_move_id=$1 WHERE id=$2",[crypto.randomUUID(),id]);
+        const rows=await tx.unsafe("UPDATE public.tsd_routes SET fee_eth_hold=0.001,fee_txc_hold=0.01,fee_hold_initialized_at=transaction_timestamp() WHERE id=$1 RETURNING fee_eth_hold,fee_txc_hold",[id]);
+        expect(Number(rows[0]?.fee_eth_hold)).toBe(0.001);
+        expect(Number(rows[0]?.fee_txc_hold)).toBe(0.01);
+      });
+      await expect(control!.unsafe("UPDATE public.tsd_routes SET fee_eth_hold=0.002 WHERE id=$1",[id])).rejects.toThrow("already fixed");
+    }
+  });
+
+  for (const cancelWins of [true,false]) test(`changed-price cancellation race: ${cancelWins ? "cancel" : "approval"} wins`, async () => {
+    const f=await fixture(), rev=crypto.randomUUID();
+    await control!.unsafe("SELECT public.authorize_tsd_route($1,$2)",[f.rid,user]);
+    await control!.unsafe("UPDATE public.tsd_routes SET stage='needs_ok',fresh_out=0.007,resume_stage='swapping',usdc_amount=350 WHERE id=$1",[f.rid]);
+    await control!.unsafe(`INSERT INTO public.send_approvals(id,user_id,link_id,purpose,ref_id,leg,asset,amount,from_address,to_address,status,expires_at,needs_pin,needs_tap,tap_verified_at,meta)
+      SELECT $1,user_id,link_id,'swap_out',id,'tsd_route:revision','USDC',350,evm_address,coin_address,'approved',now()+interval '15 minutes',false,true,now(),public.tsd_revision_terms(jsonb_populate_record(NULL::public.tsd_routes,to_jsonb(r)||jsonb_build_object('approved_fresh_out',0.007))) FROM public.tsd_routes r WHERE id=$2`,[rev,f.rid]);
+    await control!.unsafe("UPDATE public.tsd_routes SET revision_approval_id=$1,approved_fresh_out=0.007 WHERE id=$2",[rev,f.rid]);
+    const stop="UPDATE public.tsd_routes SET stage='kept_usdc' WHERE id=$1 AND stage='needs_ok' RETURNING id";
+    const approve="SELECT public.authorize_tsd_route($1,$2) ok";
+    await a!.unsafe("BEGIN");
+    await a!.unsafe("SELECT id FROM public.tsd_routes WHERE id=$1 FOR UPDATE",[f.rid]);
+    const second=b!.unsafe(cancelWins ? approve : stop,cancelWins ? [f.rid,user] : [f.rid]).execute().then(rows=>({rows,error:null}),error=>({rows:null,error:String(error.message)}));
+    await blockedByRowLock();
+    const first=await a!.unsafe(cancelWins ? stop : approve,cancelWins ? [f.rid] : [f.rid,user]);
+    await a!.unsafe("COMMIT");
+    const other=await second;
+    if (cancelWins) {
+      expect(first.length).toBe(1);
+      expect(other.error).toBe("TSD authorization evidence is invalid");
+      expect((await control!.unsafe("SELECT status FROM public.send_approvals WHERE id=$1",[rev]))[0]?.status).toBe("approved");
+    } else { expect(first[0]?.ok).toBe(true); expect(other.error).toBeNull(); expect(other.rows?.length).toBe(0); }
+  });
+});

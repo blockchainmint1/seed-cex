@@ -992,3 +992,15 @@
 - [x] Rollback-only database suites cover valid/refused direct, AI, pool, wrapped and HYPE consent, revised-price completion, AI shutoff after broadcast, immutable evidence and quote boundaries. Independent internal review findings incorporated and second review requested.
 - [ ] Independent audit and owner-approved funded test of the complete TP1 repair before any TSD reopening (blocked: third-party clearance + owner tap; legacy three-route reconciliation remains an admin recovery decision).
 - [ ] Recover the four held trades through the admin process (blocked: Bobby's authenticator).
+
+## Complete TSD reopening items (Bobby, Dec 12 21:36 UTC)
+- [x] TA1/TA2: preserve used approval across operational errors; remove unusable legacy Continue action.
+- [x] Execute all 51 predicate cases through privileged checks, plus consumed-error regressions.
+- [x] Persist immutable direct TSD/USDC and swap-child signed bytes, separate reset/permission/deposit evidence, fence stale TSD workers and shared TSD/swap nonces; atomic swap approval/reservation.
+- [x] Real two-connection PostgreSQL tests: duplicate/cancel/consume callbacks, crash-after-evidence adoption, stale lease, atomic reservation, immutable steps and both nonce-race orderings (isolated schema; not full production migration rehearsal).
+- [x] Narrow hold projection: exact affected assets/networks and fee phases, no wallet-wide freeze, no pre-existing USDC held for future quotes (Bobby, 21:52 UTC). This is not yet atomic capacity accounting.
+- [x] Preserve permission-only and missing-backlink evidence; owned signing deadlines; confirmed-failure requirement; cancellation CAS; one-time inherited fee initialization. Fourteen isolated PostgreSQL tests pass, including two cancellation interleavings and fee guards.
+- [ ] Reopening blocker: shared exact-asset capacity acquisition across roots and competing signed/pending sends. Needs a reviewed capacity protocol plus real integration/race coverage; quantity checks and nonce uniqueness alone are insufficient. Keep TSD paused.
+- [x] Read-only historical inventory: 163 legacy routes, no consent references; 133 marked done, 24 unsigned failed, three kept-USDC, one BTC needs_ok, two XRP swap_sent with signing/hashless children. No historical row was changed or retroactively authorized.
+- [ ] Complete authoritative historical outcomes and decide the three legacy recoveries (blocked: owner/admin authenticator and recovery decision; inventory alone is not on-chain reconciliation).
+- [ ] Final independent review and owner-approved funded tests before unpausing; no publishing without clearance.

@@ -53,6 +53,11 @@ export function observedTsdNextStage(authorizedAt: string | null, next: "swappin
   return authorizedAt ? next : "needs_ok";
 }
 
+/** Historical or already-revised routes cannot request another price approval. */
+export function canReviseTsdRoute(r: { approval_origin: string; authorized_at: string | null; fresh_out: number | string | null; revision_approval_id: string | null }) {
+  return r.approval_origin !== "legacy" && r.authorized_at !== null && Number(r.fresh_out) > 0 && r.revision_approval_id === null;
+}
+
 /** An already-recorded payment can be monitored without authorizing any new payment. */
 export function tsdStepNeedsAuthorization(r: {
   direction: string;

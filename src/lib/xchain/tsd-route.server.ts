@@ -216,10 +216,16 @@ async function startTsdRouteUnlocked(userId: string, isAdmin: boolean, input: St
   // The Ethereum fee is paid from the member's own pocket unless Seeds' gas wallet covers it:
   // say so before any coin leaves, instead of after the TSD is already with TSD Bridge.
   const gasUnits = routeGasUnits(input.direction, coin);
+  let feeEthHold = 0;
   if (gasUnits > 0n) {
     const g = await gasState(evm, gasUnits);
-    const reason = gasPreflight({ needWei: g.needWei, haveWei: g.haveWei, coveredBySeeds: await gasWalletConfigured() });
+    const covered = await gasWalletConfigured();
+    const nativeInput = input.direction === "sell" && coin.asset === "ETH.ETH" ? BigInt(Math.round(q.amountIn*1e8))*10n**10n : 0n;
+    const reason = gasPreflight({ needWei: g.needWei+nativeInput, haveWei: g.haveWei, coveredBySeeds: covered });
     if (reason) throw new Error(reason);
+    feeEthHold = covered ? 0 : Number(g.needWei) / 1e18;
+    const { assertTsdCoinAvailable } = await import("./tsd-holds.server");
+    await assertTsdCoinAvailable(userId,"ETH.ETH",g.haveWei===null ? null : Number(g.haveWei)/1e18,Number(g.needWei+nativeInput)/1e18);
   }
 
   {
@@ -239,6 +245,8 @@ async function startTsdRouteUnlocked(userId: string, isAdmin: boolean, input: St
   }
 
   if (input.direction === "sell") {
+    const { assertTsdSwapInput } = await import("./send.server");
+    await assertTsdSwapInput(userId,coin,coinAddress,q.amountIn);
     const { legForSwapAsset } = await import("@/lib/set-asides");
     const held = legForSwapAsset(coin.asset);
     if (held) {
@@ -256,9 +264,11 @@ async function startTsdRouteUnlocked(userId: string, isAdmin: boolean, input: St
     _per_swap_max_usd: swapLimitsFor(isAdmin).perSwapUsd, _daily_max_usd: swapLimitsFor(isAdmin).dailyUsd, _protocol: q.protocol ?? "thorchain",
     ...((opts.parentId ?? opts.dexSwapId) ? { _parent_id: opts.parentId ?? opts.dexSwapId! } : {}),
   };
-  const { data: id, error } = opts.aiMoveId
-    ? await supabaseAdmin.rpc("reserve_ai_tsd_route", { _move_id: opts.aiMoveId, _args: args as never })
-    : await supabaseAdmin.rpc("reserve_tsd_route", args);
+  const { MAX_SEND_FEE } = await import("@/lib/utxo/fee-cap");
+  const { data: id, error } = await supabaseAdmin.rpc("reserve_tsd_with_holds", {
+    _args: args, _fee_eth: feeEthHold, _fee_txc: input.direction === "buy" ? MAX_SEND_FEE.txc : 0,
+    ...(opts.aiMoveId ? { _ai_move: opts.aiMoveId } : {}),
+  });
   if (error || !id) throw new Error(clean(error?.message ?? "Could not start this swap."));
   if (!opts.parentId && !opts.aiMoveId && !opts.dexSwapId) {
     const { requestTsdOwnerApproval } = await import("./tsd-approval.server");
@@ -300,16 +310,16 @@ export async function gasCheck(userId: string, direction: RouteDirection, coin: 
 }
 
 /** TSD free to spend in the member's TXC pocket (balance minus P2P set-asides), or null when unreadable. */
-export async function freeTsdFor(userId: string, txcAddress: string): Promise<number | null> {
-  const [bal, locked] = await freeTsd(userId, txcAddress);
+export async function freeTsdFor(userId: string, txcAddress: string, exceptTsdRouteId?: string): Promise<number | null> {
+  const [bal, locked] = await freeTsd(userId, txcAddress, exceptTsdRouteId);
   return bal == null ? null : Math.max(0, bal - locked);
 }
 
 /** TSD in the member's TXC pocket and how much of it is set aside (P2P sales, open orders, trades being paid). */
-async function freeTsd(userId: string, txcAddress: string): Promise<[number | null, number]> {
+async function freeTsd(userId: string, txcAddress: string, exceptTsdRouteId?: string): Promise<[number | null, number]> {
   const { fetchOmniBalance } = await import("@/lib/omni.server");
   const { setAsideFor } = await import("@/lib/set-asides.server");
-  const [b, held] = await Promise.all([fetchOmniBalance(txcAddress), setAsideFor(userId, "tsd").catch(() => null)]);
+  const [b, held] = await Promise.all([fetchOmniBalance(txcAddress), setAsideFor(userId, "tsd", { exceptTsdRouteId }).catch(() => null)]);
   // Unreadable set-asides: report the balance as unreadable so nothing is sent.
   if (!b.online || !held) return [null, 0];
   const inFlight = await tsdInFlight(userId);
@@ -319,7 +329,7 @@ async function freeTsd(userId: string, txcAddress: string): Promise<[number | nu
 /** QA-0009: TSD another open swap already sent whose transfer isn't in a block yet still shows in the balance. */
 async function tsdInFlight(userId: string): Promise<number | null> {
   const { data, error } = await supabaseAdmin.from("tsd_routes").select("amount_in, tsd_txid")
-    .eq("user_id", userId).eq("direction", "buy").not("tsd_txid", "is", null)
+    .eq("user_id", userId).eq("approval_origin", "legacy").eq("direction", "buy").not("tsd_txid", "is", null)
     // Audit LN5: any open stage once the TSD txid is recorded (closes the gap before "bridging" is written).
     .not("stage", "in", "(done,refunded,kept_usdc,failed)");
   if (error) return null;
@@ -366,12 +376,15 @@ async function claim(id: string): Promise<Row | null> {
   return row;
 }
 
-async function save(id: string, patch: Patch) {
-  const { error } = await supabaseAdmin
+async function save(id: string, patch: Patch, lease?: string | null) {
+  let query = supabaseAdmin
     .from("tsd_routes")
     .update({ ...patch, updated_at: new Date().toISOString(), checked_at: new Date().toISOString() })
     .eq("id", id);
+  if (lease) query = query.eq("working_until", lease).gt("working_until", new Date().toISOString());
+  const { data, error } = await query.select("id");
   if (error) throw new Error(`Could not record the swap: ${error.message}`);
+  if (!data?.length) throw new Error("This TSD step is now owned by another worker. Nothing more will be sent.");
 }
 
 const move = (stage: RouteStage, extra: Patch = {}): Patch => ({ stage, step_at: new Date().toISOString(), error: null, ...extra });
@@ -467,7 +480,7 @@ async function sendLeg(r: Row, coin: SwapCoin): Promise<Patch> {
         continue;
       }
       // Might have reached the network: follow it if it was recorded, never send again.
-      const after = await legSent(r).catch(() => null);
+      const after = await legSent(r);
       if (after) return move("swap_sent", { swap_send_id: after.id, protocol: after.protocol });
       throw e;
     }
@@ -482,7 +495,7 @@ async function step(r: Row): Promise<boolean> {
   const direct = coin.id === BRIDGE_USDC_ID;
   const stage = r.stage as RouteStage;
   const go = async (patch: Patch) => {
-    await save(r.id, patch);
+    await save(r.id, patch, r.working_until);
     const changed = patch.stage !== undefined && patch.stage !== stage;
     if (changed && !r.parent_id && STOP.has(String(patch.stage))) void import("@/lib/swap/stop-alert.server").then((m) => m.alertSwapStopped({ userId: r.user_id, id: r.id, what: `${r.amount_in} TSD ${r.direction === "buy" ? "→" : "←"} ${coin.symbol}`, was: String(stage), now: String(patch.stage), why: patch.error }));
     return changed;
@@ -547,7 +560,10 @@ async function step(r: Row): Promise<boolean> {
     const units = routeGasUnits(r.direction as RouteDirection, coin);
     if (units === 0n) return null;
     const g = await gasState(r.evm_address, units);
-    const reason = gasPreflight({ needWei: g.needWei, haveWei: g.haveWei, coveredBySeeds: await gasWalletConfigured() });
+    const nativeInput = r.direction === "sell" && coin.asset === "ETH.ETH" ? BigInt(Math.round(Number(r.amount_in)*1e8))*10n**10n : 0n;
+    const reason = gasPreflight({ needWei: g.needWei+nativeInput, haveWei: g.haveWei, coveredBySeeds: await gasWalletConfigured() });
+    const { assertTsdCoinAvailable } = await import("./tsd-holds.server");
+    await assertTsdCoinAvailable(r.user_id,"ETH.ETH",g.haveWei===null ? null : Number(g.haveWei)/1e18,Number(g.needWei+nativeInput)/1e18,r.id);
     return reason ? move("failed", { error: reason }) : null;
   };
 
@@ -567,13 +583,19 @@ async function step(r: Row): Promise<boolean> {
           // Recorded before broadcast: only check it, never sign again.
           const { fetchOmniTx } = await import("@/lib/omni.server");
           const t = await fetchOmniTx(r.tsd_txid);
-          if (t.confirmations != null || t.valid != null) return go(move("bridging"));
-          if (minutesSince(r.step_at) > TSD_ROUTE.lostTxMinutes) return go(move("failed", { error: "The TSD send never reached the network. Nothing left your pocket; the team will double-check." }));
+          if ((t.confirmations ?? 0) >= 1) return go(move("bridging", { input_final_at: r.input_final_at ?? new Date().toISOString() }));
+          const { recoverTsdPayment } = await import("./tsd-recovery.server");
+          await recoverTsdPayment(r, "tsd");
+          if (minutesSince(r.step_at) > TSD_ROUTE.lostTxMinutes) return go({ error: "The signed TSD payment is not yet confirmed. Its original evidence is retained; the team must check before anything is released." });
           return go({});
         }
-        const [bal, locked] = await freeTsd(r.user_id, r.txc_address);
+        const [bal, locked] = await freeTsd(r.user_id, r.txc_address, r.id);
         if (bal == null) return go({ error: "Couldn't read your TSD balance; retrying." });
         if (bal - locked < Number(r.amount_in)) return go(move("failed", { error: "Your free TSD balance dropped below the swap amount. Nothing was sent." }));
+        const { pocketSpendProblem } = await import("@/lib/set-asides.server");
+        const { MAX_SEND_FEE } = await import("@/lib/utxo/fee-cap");
+        const feeProblem = await pocketSpendProblem(r.user_id,"txc",MAX_SEND_FEE.txc,{address:r.txc_address},{exceptTsdRouteId:r.id});
+        if (feeProblem) return go({error:feeProblem});
         // The bridge order must still be open well past the time the TSD needs to confirm.
         {
           const { getBridgeOrder } = await import("./tsd-bridge.server");
@@ -589,7 +611,10 @@ async function step(r: Row): Promise<boolean> {
         try {
           const sent = await withPocketKey(cipher, "TXC", r.txc_address, (priv) => omniSimpleSend({
             privateKeyHex: bytesToHex(priv), fromAddress: r.txc_address, toAddress: r.bridge_deposit!, amount: Number(r.amount_in),
-            beforeBroadcast: async (txid) => { await save(r.id, { tsd_txid: txid }); recorded = true; },
+            beforeSignedBroadcast: async (txid, raw) => {
+              const { recordTsdPayment } = await import("./tsd-recovery.server");
+              await recordTsdPayment(r, "tsd", txid, raw); recorded = true;
+            },
           }));
           void tellMember(r.user_id, `TSD swap started: sent ${r.amount_in} TSD to TSD Bridge for ${coin.symbol}. Tx ${sent.txid}`, [
             `Sent ${r.amount_in} TSD from your trading pocket to TSD Bridge (order ${r.bridge_order_id})`,
@@ -617,8 +642,8 @@ async function step(r: Row): Promise<boolean> {
             const { fetchOmniTx } = await import("@/lib/omni.server");
             const t = await fetchOmniTx(r.tsd_txid);
             // Our own node answered clearly: the TSD transfer is gone (double-spent from the wallet) or was rejected.
-            if (t.found === false || (t.found && (t.confirmations ?? 0) >= 1 && t.valid === false)) {
-              return go(move("failed", { error: "Your TSD transfer to TSD Bridge was cancelled by another send from your wallet. TSD Bridge received nothing, so this swap is over and nothing more will be sent." }));
+            if (t.found && (t.confirmations ?? 0) >= 1 && t.valid === false) {
+              return go(move("failed", { input_final_at: r.input_final_at ?? new Date().toISOString(), error: "The network rejected this TSD payment in a final block. Nothing further will be sent." }));
             }
           }
           return go(move("failed", { error: `TSD Bridge reports this order ${o.status}${o.error ? ` (${o.error})` : ""}. Your TSD is with TSD Bridge; the team will sort it out with them.` }));
@@ -628,7 +653,7 @@ async function step(r: Row): Promise<boolean> {
             const { fetchOmniTx } = await import("@/lib/omni.server");
             const t = await fetchOmniTx(r.tsd_txid);
             if ((t.confirmations ?? 0) >= 1 && t.valid === false) {
-              return go(move("failed", { error: `The TEXITcoin network rejected the TSD transfer (${t.invalidReason ?? "invalid"}). Your TSD didn't move.` }));
+              return go(move("failed", { input_final_at: r.input_final_at ?? new Date().toISOString(), error: `The TEXITcoin network rejected the TSD transfer (${t.invalidReason ?? "invalid"}). Your TSD didn't move.` }));
             }
           }
           return go({});
@@ -649,7 +674,7 @@ async function step(r: Row): Promise<boolean> {
           }
         }
         return go(move(nextStage, {
-          usdc_amount: paid, bridge_out_txid: o.releaseTxHash ?? null,
+          input_final_at: r.input_final_at ?? new Date().toISOString(), usdc_amount: paid, bridge_out_txid: o.releaseTxHash ?? null,
           ...(!r.authorized_at ? { error: "USDC arrived in your pocket. This historical route needs owner-approval review before another payment." } : {}),
         }));
       }
@@ -657,14 +682,12 @@ async function step(r: Row): Promise<boolean> {
         const wait = await gas(GAS_SWAP_LEG);
         if (wait) {
           if (wait.stage) return go(wait);
-          if (minutesSince(r.step_at) > 60) return go(move("kept_usdc", { error: `Stopped after an hour: ${wait.error} Your USDC is in your EVM pocket.` }));
           return go(wait);
         }
         try {
           return go(await sendLeg(r, coin));
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
-          if (minutesSince(r.step_at) > 60) return go(move("kept_usdc", { error: `Stopped after an hour: ${msg} Your USDC is in your EVM pocket.` }));
           return go({ error: msg.slice(0, 300) });
         }
       }
@@ -690,8 +713,8 @@ async function step(r: Row): Promise<boolean> {
       try {
         return go(await sendLeg(r, coin));
       } catch (e) {
-        // The leg throws before reserving when it can't send: nothing has moved yet.
-        return go(move("failed", { error: `${e instanceof Error ? e.message : e} Nothing was sent.` }));
+        // A failed child lookup is indeterminate, never proof that no artifact exists.
+        return go({ error: `${e instanceof Error ? e.message : e} The team must check the earlier child before any replacement or release.`.slice(0,500) });
       }
     }
     case "swap_sent":
@@ -701,8 +724,11 @@ async function step(r: Row): Promise<boolean> {
       if (r.usdc_txid) {
         const { fetchEvmTxStatus } = await import("@/lib/evm.server");
         const s = await fetchEvmTxStatus(ETH, r.usdc_txid);
-        if (s.success === false) return go(move("failed", { error: "The USDC transfer to TSD Bridge failed on Ethereum. Your USDC is still in your EVM pocket." }));
-        if ((s.confirmations ?? 0) >= 1) return go(move("bridging"));
+        const { tsdFinalPaymentFailure } = await import("./tsd-holds");
+        if (tsdFinalPaymentFailure(s.success,s.confirmations)) return go(move("failed", { usdc_final_at: r.usdc_final_at ?? new Date().toISOString(), error: "The USDC transfer to TSD Bridge failed on Ethereum. Your USDC is still in your EVM pocket." }));
+        if ((s.confirmations ?? 0) >= 1 && s.success === true) return go(move("bridging", { usdc_final_at: r.usdc_final_at ?? new Date().toISOString() }));
+        const { recoverTsdPayment } = await import("./tsd-recovery.server");
+        await recoverTsdPayment(r, "usdc");
         if (minutesSince(r.step_at) > TSD_ROUTE.lostTxMinutes && s.confirmations === 0) return go({ error: "Waiting for Ethereum to pick up the USDC transfer." });
         return go({});
       }
@@ -726,11 +752,14 @@ async function step(r: Row): Promise<boolean> {
         if (problem) return go(move("failed", { error: `${problem} Your USDC is still in your EVM pocket.`, bridge_order_id: o.id ?? null }));
         orderId = o.id!;
         deposit = o.depositAddress ?? o.sendTo!;
-        await save(r.id, { bridge_order_id: orderId, bridge_deposit: deposit });
+        await save(r.id, { bridge_order_id: orderId, bridge_deposit: deposit }, r.working_until);
       }
       const bal0 = await usdcBalance(r.evm_address);
       const bal = bal0 == null ? null : bal0 - usdcOwedToOthers(await openRoutesOf(r.user_id), r.id);
       if (bal == null || bal + 1e-6 < amount) return go({ error: "Waiting for the USDC to show in your EVM pocket." });
+      const { pocketSpendProblem } = await import("@/lib/set-asides.server");
+      const usdcProblem = await pocketSpendProblem(r.user_id,"usdc",amount,{address:r.evm_address,network:ETH},{exceptTsdRouteId:r.id});
+      if (usdcProblem) return go({error:usdcProblem});
       const { withPocketKey, tellMember } = await import("./send.server");
       const { erc20TransferData, signEip1559 } = await import("@/lib/evm/tx.server");
       const { sendRawTransaction, suggestFees } = await import("@/lib/evm.server");
@@ -744,17 +773,21 @@ async function step(r: Row): Promise<boolean> {
         tx = await withEvmSignLock(ETH, r.evm_address, async ({ nextNonce }) => {
           const [nonce, fees] = await Promise.all([nextNonce(), suggestFees(ETH)]);
           if (!fees) throw new EvmSignBusy();
+          const { fetchTokenBalance } = await import("@/lib/evm.server");
+          const { assertTsdCoinAvailable } = await import("./tsd-holds.server");
+          await assertTsdCoinAvailable(r.user_id,"ETH.ETH",await fetchTokenBalance(ETH,null,r.evm_address,18),Number(GAS_USDC_TRANSFER*fees.maxFeePerGas)/1e18,r.id);
           const units = BigInt(Math.round(amount * 1e6));
           const t = await withPocketKey(cipher, "EVM", r.evm_address, async (priv) =>
             signEip1559({ privateKeyHex: bytesToHex(priv), chainId: 1, nonce, ...fees, gasLimit: GAS_USDC_TRANSFER, to: BRIDGE_USDC_CONTRACT, value: 0n, data: erc20TransferData(deposit!, units) }));
-          await save(r.id, { usdc_txid: t.hash, usdc_amount: amount });
+          const { recordTsdPayment } = await import("./tsd-recovery.server");
+          await recordTsdPayment(r, "usdc", t.hash, t.raw, nonce);
           try {
             await sendRawTransaction(ETH, t.raw);
           } catch (e) {
             const msg = e instanceof Error ? e.message : String(e);
             if (!maybeBroadcast(msg)) {
               // Keep signed evidence even on a definite refusal: never turn a retry into a new payment.
-              await save(r.id, { error: `USDC payment needs review: ${msg.slice(0, 250)}` });
+              await save(r.id, { error: `USDC payment needs review: ${msg.slice(0, 250)}` }, r.working_until);
               early = false;
             } else early = { sentMsg: msg };
           }
@@ -796,13 +829,25 @@ async function followLeg(r: Row, coin: SwapCoin, go: (p: Patch) => Promise<boole
   if (!s) return go({ error: "Lost track of the swap step; the team will check." });
   const buy = r.direction === "buy";
   const label = PROTOCOL_LABEL[legProtocol(r)];
+  if (s.txid && (buy ? !r.child_final_at : !r.input_final_at)) {
+    const { WITHDRAW_COINS } = await import("@/lib/withdraw/catalog");
+    const { txStatus, withdrawalTsdAsset } = await import("@/lib/withdraw/send.server");
+    const asset = buy ? usdc().asset : coin.asset;
+    const source = WITHDRAW_COINS.find(c=>withdrawalTsdAsset(c)?.toLowerCase()===asset.toLowerCase());
+    const proof = source ? await txStatus(source,s.txid).catch(()=>null) : null;
+    if (proof && (proof.confirmations ?? 0)>=1 && proof.success !== null) {
+      const final = buy ? {child_final_at:new Date().toISOString()} : {input_final_at:new Date().toISOString()};
+      if (proof.success === false) return go(move("failed",{...final,child_final_at:new Date().toISOString(),error:"The input transaction was rejected in a final block. No replacement will be sent."}));
+      return go(final);
+    }
+  }
   if (s.status === "done") {
     if (buy) {
       const hmeNote = landsOutsideHmeWallet(coin) ? ` HME Wallet can't hold ${coin.symbol} — swap it back to TSD on Seeds before you revoke Seeds' access.` : "";
       void notify(r, `Done: your ${coin.symbol} is in your trading pocket. Tx ${s.out_txid ?? s.txid}.${hmeNote}`);
       // QA-0023: record what the swap network actually paid out, not the quote.
       const paid = s.txid ? await legOutputAsset(legProtocol(r), s.txid, coin.asset) : null;
-      return go(move("done", { amount_out: paid ?? s.expected_out }));
+      return go(move("done", { child_final_at: r.child_final_at ?? new Date().toISOString(), amount_out: paid ?? s.expected_out }));
     }
     const out = await legOutputUsdc(legProtocol(r), s.txid!);
     const nextStage = observedTsdNextStage(r.authorized_at, "minting");
@@ -813,7 +858,7 @@ async function followLeg(r: Row, coin: SwapCoin, go: (p: Patch) => Promise<boole
       }
     }
     return go(move(nextStage, {
-      usdc_amount: out ?? Number(s.expected_out),
+      input_final_at: r.input_final_at ?? new Date().toISOString(), usdc_amount: out ?? Number(s.expected_out),
       ...(!r.authorized_at ? { error: "USDC arrived in your pocket. This historical route needs owner-approval review before another payment." } : {}),
     }));
   }
@@ -821,7 +866,7 @@ async function followLeg(r: Row, coin: SwapCoin, go: (p: Patch) => Promise<boole
     void notify(r, buy ? `${label} refunded the USDC to your EVM pocket (price protection). Nothing was lost.` : `${label} refunded your ${coin.symbol} to your pocket. Nothing was lost.`);
     return go(move(buy ? "kept_usdc" : "refunded", { error: buy ? `${label} refunded the USDC to your EVM pocket.` : null }));
   }
-  if (s.status === "failed") return go(move(buy ? "kept_usdc" : "failed", { error: buy ? `The ${label} step didn't go out. Your USDC is in your EVM pocket.` : `The ${label} step didn't go out. Nothing was sent.` }));
+  if (s.status === "failed") return go({ error: `The ${label} child needs an authoritative outcome check. Signed evidence stays protected; no replacement was sent.` });
   return go({});
 }
 
@@ -850,9 +895,9 @@ export async function advanceRoute(id: string, stopWhen?: (stage: string) => boo
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error("tsd route step failed", id, r.stage, msg);
-      await save(id, { error: msg.slice(0, 300) }).catch(() => undefined);
+      await save(id, { error: msg.slice(0, 300) }, r.working_until).catch(() => undefined);
     } finally {
-      await supabaseAdmin.from("tsd_routes").update({ working_until: null }).eq("id", id);
+      await supabaseAdmin.from("tsd_routes").update({ working_until: null }).eq("id", id).eq("working_until", r.working_until!);
     }
     if (!changed) return;
     if (stopWhen) {
@@ -885,10 +930,11 @@ export async function answerRoute(userId: string, id: string, choice: "continue"
   if (r.stage !== "needs_ok") throw new Error("This swap isn't waiting for you.");
   const buy = r.direction === "buy";
   if (choice === "stop") {
-    const { error } = await supabaseAdmin.from("tsd_routes").update(move(buy ? "kept_usdc" : "failed", {
+    const { data: stopped, error } = await supabaseAdmin.from("tsd_routes").update(move(buy ? "kept_usdc" : "failed", {
       error: buy ? "You kept the USDC in your EVM pocket." : "You cancelled. Nothing was sent.", updated_at: new Date().toISOString(),
-    })).eq("id", id).eq("stage", "needs_ok");
+    })).eq("id", id).eq("stage", "needs_ok").select("id");
     if (error) throw new Error(error.message);
+    if (stopped?.length !== 1) throw new Error("Approval resumed this swap before cancellation. It was not cancelled; check its current progress.");
     return;
   }
   const fresh = Number(r.fresh_out);
@@ -902,7 +948,7 @@ export async function answerRoute(userId: string, id: string, choice: "continue"
 export async function listTsdRoutes(userId: string) {
   const { data, error } = await supabaseAdmin
     .from("tsd_routes")
-    .select("id, protocol, direction, coin, amount_in, amount_usd, shown_usdc, shown_out, fresh_out, usdc_amount, amount_out, stage, resume_stage, error, tsd_txid, usdc_txid, bridge_out_txid, bridge_order_id, swap_send_id, created_at, updated_at")
+    .select("id, protocol, direction, coin, amount_in, amount_usd, shown_usdc, shown_out, fresh_out, usdc_amount, amount_out, stage, resume_stage, error, tsd_txid, usdc_txid, bridge_out_txid, bridge_order_id, swap_send_id, approval_origin, authorized_at, revision_approval_id, created_at, updated_at")
     .eq("user_id", userId)
     .is("parent_id", null)
     .order("created_at", { ascending: false })

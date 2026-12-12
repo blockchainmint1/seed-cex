@@ -5740,6 +5740,57 @@ export type Database = {
         }
         Relationships: []
       }
+      swap_payment_evidence: {
+        Row: {
+          created_at: string
+          network: string
+          nonce: number | null
+          quote_expires_at: string
+          raw: string
+          rebroadcast_at: string | null
+          source_address: string
+          step: string
+          swap_id: string
+          txid: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          network: string
+          nonce?: number | null
+          quote_expires_at: string
+          raw: string
+          rebroadcast_at?: string | null
+          source_address: string
+          step: string
+          swap_id: string
+          txid: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          network?: string
+          nonce?: number | null
+          quote_expires_at?: string
+          raw?: string
+          rebroadcast_at?: string | null
+          source_address?: string
+          step?: string
+          swap_id?: string
+          txid?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "swap_payment_evidence_swap_id_fkey"
+            columns: ["swap_id"]
+            isOneToOne: false
+            referencedRelation: "swap_sends"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       swap_sends: {
         Row: {
           amount_in: number
@@ -5759,9 +5810,13 @@ export type Database = {
           min_out: number | null
           out_txid: string | null
           parent_id: string | null
+          parent_working_until: string | null
           pocket: string
           protocol: string
+          reset_txid: string | null
           router: string | null
+          signing_token: string | null
+          signing_until: string | null
           status: string
           to_asset: string
           txid: string | null
@@ -5788,9 +5843,13 @@ export type Database = {
           min_out?: number | null
           out_txid?: string | null
           parent_id?: string | null
+          parent_working_until?: string | null
           pocket: string
           protocol: string
+          reset_txid?: string | null
           router?: string | null
+          signing_token?: string | null
+          signing_until?: string | null
           status?: string
           to_asset: string
           txid?: string | null
@@ -5816,9 +5875,13 @@ export type Database = {
           min_out?: number | null
           out_txid?: string | null
           parent_id?: string | null
+          parent_working_until?: string | null
           pocket?: string
           protocol?: string
+          reset_txid?: string | null
           router?: string | null
+          signing_token?: string | null
+          signing_until?: string | null
           status?: string
           to_asset?: string
           txid?: string | null
@@ -6122,6 +6185,7 @@ export type Database = {
           bridge_order_id: string | null
           bridge_out_txid: string | null
           checked_at: string | null
+          child_final_at: string | null
           coin: string
           coin_address: string
           coin_asset: string
@@ -6129,12 +6193,17 @@ export type Database = {
           direction: string
           error: string | null
           evm_address: string
+          fee_eth_hold: number
+          fee_hold_initialized_at: string | null
+          fee_txc_hold: number
           fresh_out: number | null
           gas_confirmed_at: string | null
           gas_txid: string | null
           id: string
+          input_final_at: string | null
           link_id: string | null
           parent_id: string | null
+          payment_rebroadcast_at: string | null
           protocol: string
           resume_stage: string | null
           revision_approval_id: string | null
@@ -6144,10 +6213,14 @@ export type Database = {
           stage: string
           step_at: string
           swap_send_id: string | null
+          tsd_raw: string | null
           tsd_txid: string | null
           txc_address: string
           updated_at: string
           usdc_amount: number | null
+          usdc_final_at: string | null
+          usdc_nonce: number | null
+          usdc_raw: string | null
           usdc_txid: string | null
           user_id: string
           working_until: string | null
@@ -6175,6 +6248,7 @@ export type Database = {
           bridge_order_id?: string | null
           bridge_out_txid?: string | null
           checked_at?: string | null
+          child_final_at?: string | null
           coin: string
           coin_address: string
           coin_asset: string
@@ -6182,12 +6256,17 @@ export type Database = {
           direction: string
           error?: string | null
           evm_address: string
+          fee_eth_hold?: number
+          fee_hold_initialized_at?: string | null
+          fee_txc_hold?: number
           fresh_out?: number | null
           gas_confirmed_at?: string | null
           gas_txid?: string | null
           id?: string
+          input_final_at?: string | null
           link_id?: string | null
           parent_id?: string | null
+          payment_rebroadcast_at?: string | null
           protocol?: string
           resume_stage?: string | null
           revision_approval_id?: string | null
@@ -6197,10 +6276,14 @@ export type Database = {
           stage?: string
           step_at?: string
           swap_send_id?: string | null
+          tsd_raw?: string | null
           tsd_txid?: string | null
           txc_address: string
           updated_at?: string
           usdc_amount?: number | null
+          usdc_final_at?: string | null
+          usdc_nonce?: number | null
+          usdc_raw?: string | null
           usdc_txid?: string | null
           user_id: string
           working_until?: string | null
@@ -6219,6 +6302,7 @@ export type Database = {
           bridge_order_id?: string | null
           bridge_out_txid?: string | null
           checked_at?: string | null
+          child_final_at?: string | null
           coin?: string
           coin_address?: string
           coin_asset?: string
@@ -6226,12 +6310,17 @@ export type Database = {
           direction?: string
           error?: string | null
           evm_address?: string
+          fee_eth_hold?: number
+          fee_hold_initialized_at?: string | null
+          fee_txc_hold?: number
           fresh_out?: number | null
           gas_confirmed_at?: string | null
           gas_txid?: string | null
           id?: string
+          input_final_at?: string | null
           link_id?: string | null
           parent_id?: string | null
+          payment_rebroadcast_at?: string | null
           protocol?: string
           resume_stage?: string | null
           revision_approval_id?: string | null
@@ -6241,10 +6330,14 @@ export type Database = {
           stage?: string
           step_at?: string
           swap_send_id?: string | null
+          tsd_raw?: string | null
           tsd_txid?: string | null
           txc_address?: string
           updated_at?: string
           usdc_amount?: number | null
+          usdc_final_at?: string | null
+          usdc_nonce?: number | null
+          usdc_raw?: string | null
           usdc_txid?: string | null
           user_id?: string
           working_until?: string | null
@@ -7223,6 +7316,7 @@ export type Database = {
         Args: { _approval_id: string; _id: string }
         Returns: boolean
       }
+      assign_swap_signer: { Args: { _id: string }; Returns: Json }
       authorize_tsd_route: {
         Args: { _id: string; _user_id: string }
         Returns: boolean
@@ -7522,6 +7616,59 @@ export type Database = {
         }
         Returns: string
       }
+      record_swap_payment: {
+        Args: {
+          _expires: string
+          _from: string
+          _id: string
+          _network: string
+          _nonce?: number
+          _raw: string
+          _step: string
+          _txid: string
+        }
+        Returns: boolean
+      }
+      record_swap_payment_core: {
+        Args: {
+          _expires: string
+          _from: string
+          _id: string
+          _network: string
+          _nonce?: number
+          _owner?: string
+          _raw: string
+          _step: string
+          _txid: string
+        }
+        Returns: boolean
+      }
+      record_swap_payment_owned: {
+        Args: {
+          _expires: string
+          _from: string
+          _id: string
+          _network: string
+          _nonce?: number
+          _owner: string
+          _raw: string
+          _step: string
+          _txid: string
+        }
+        Returns: boolean
+      }
+      record_tsd_signed_payment: {
+        Args: {
+          _id: string
+          _lease: string
+          _nonce?: number
+          _raw: string
+          _step: string
+          _txid: string
+          _user: string
+        }
+        Returns: boolean
+      }
       record_txc_gift_send: {
         Args: { _claim: string; _id: string; _raw: string; _txid: string }
         Returns: boolean
@@ -7551,6 +7698,14 @@ export type Database = {
       reserve_ai_tsd_route: {
         Args: { _args: Json; _move_id: string }
         Returns: string
+      }
+      reserve_approved_swap: {
+        Args: { _approval: string; _args: Json; _meta: Json }
+        Returns: Json
+      }
+      reserve_approved_swap_owned: {
+        Args: { _approval: string; _args: Json; _meta: Json }
+        Returns: Json
       }
       reserve_delegation_spend: {
         Args: {
@@ -7631,6 +7786,7 @@ export type Database = {
         }
         Returns: string
       }
+      reserve_swap_send_owned: { Args: { _args: Json }; Returns: Json }
       reserve_ton_swap: {
         Args: { _daily_max_usd: number; _per_swap_max_usd: number; _row: Json }
         Returns: string
@@ -7654,6 +7810,15 @@ export type Database = {
           _shown_usdc: number
           _txc_address: string
           _user_id: string
+        }
+        Returns: string
+      }
+      reserve_tsd_with_holds: {
+        Args: {
+          _ai_move?: string
+          _args: Json
+          _fee_eth: number
+          _fee_txc: number
         }
         Returns: string
       }

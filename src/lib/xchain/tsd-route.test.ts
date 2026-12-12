@@ -17,6 +17,10 @@ const goodRedeem = {
 };
 
 describe("which coins a TSD swap can reach", () => {
+  test("native Ethereum sells budget the native deposit as well as the USDC transfer", () => {
+    expect(routeGasUnits("sell",c("ETH"))).toBe(200_000n);
+    expect(routeGasUnits("sell",c("USDC"))).toBe(80_000n);
+  });
   test("BNB and BNB Chain USDT can be bought and sold through TSD Bridge", () => {
     for (const id of ["BNB", "USDT.BSC"]) {
       const coin = swapCoin(id);
@@ -24,7 +28,7 @@ describe("which coins a TSD swap can reach", () => {
       expect(routeCoinProblem("buy", coin)).toBeNull();
       expect(routeCoinProblem("sell", coin)).toBeNull();
       expect(routeGasUnits("sell", coin)).toBe(80_000n);
-      expect(routeGasUnits("buy", coin)).toBe(280_000n);
+      expect(routeGasUnits("buy", coin)).toBe(360_000n);
     }
   });
   test("buy: any THORChain coin the pocket can hold", () => {
@@ -130,7 +134,7 @@ describe("Seeds gas wallet", () => {
   });
   test("a pocket's ETH need is the gas times today's max fee, with 25% headroom", () => {
     const gwei = 20_000_000_000n; // 20 gwei
-    expect(gasNeedWei(GAS_SWAP_LEG, gwei)).toBe(7_000_000_000_000_000n); // 0.007 ETH
+    expect(gasNeedWei(GAS_SWAP_LEG, gwei)).toBe(9_000_000_000_000_000n); // 0.009 ETH including reset
     expect(gasNeedWei(0n, gwei)).toBe(0n);
   });
   test("TSD -> USDC needs no Ethereum gas; TSD -> BTC pays for the THORChain leg", () => {
@@ -146,7 +150,7 @@ describe("Seeds gas wallet", () => {
     const need = gasNeedWei(GAS_SWAP_LEG, 20_000_000_000n);
     expect(gasPreflight({ needWei: need, haveWei: need, coveredBySeeds: false })).toBeNull();
     expect(gasPreflight({ needWei: need, haveWei: need + 1n, coveredBySeeds: false })).toBeNull();
-    expect(gasPreflight({ needWei: need, haveWei: 0n, coveredBySeeds: false })).toContain("0.007 ETH");
+    expect(gasPreflight({ needWei: need, haveWei: 0n, coveredBySeeds: false })).toContain("0.009 ETH");
     expect(gasPreflight({ needWei: need, haveWei: 0n, coveredBySeeds: true })).toBeNull();
     expect(gasPreflight({ needWei: 0n, haveWei: 0n, coveredBySeeds: false })).toBeNull();
     expect(gasPreflight({ needWei: need, haveWei: null, coveredBySeeds: false })).toBeNull();

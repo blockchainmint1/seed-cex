@@ -19,6 +19,7 @@ import { getTonSwaps } from "@/lib/ston/ston.functions";
 import { RELAY_STATUS_LABEL, type RelayStatus } from "@/lib/relay/rules";
 import { getChain } from "@/lib/chains";
 import { TWO_STEP_LABEL, twoStepIndex, twoStepSteps, type TwoStepStatus } from "@/lib/two-step/rules";
+import { canReviseTsdRoute } from "@/lib/xchain/tsd-approval";
 
 type SendRow = Awaited<ReturnType<typeof getSwapSendContext>>["sends"][number];
 type RouteRow = Awaited<ReturnType<typeof getTsdRoutes>>["routes"][number];
@@ -240,11 +241,13 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
                 <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
                   <span className="flex-1 text-[11px]">
                     <Coins className="mr-1 inline h-3.5 w-3.5 text-primary" />
-                    New price: ≈ {num(Number(r.fresh_out), 8)} {buy ? sym : "USDC"}
+                    {r.approval_origin === "legacy" ? "Historical swap — keep the USDC or ask the team to review it. No further payment is authorized." : r.revision_approval_id ? "Waiting for your revised-price approval." : `New price: ≈ ${num(Number(r.fresh_out), 8)} ${buy ? sym : "USDC"}`}
                   </span>
+                  {canReviseTsdRoute(r) ? (
                   <button type="button" disabled={act.isPending} onClick={() => act.mutate({ id: r.id, choice: "continue" })} className="h-8 rounded-md bg-action px-3 font-semibold text-action-foreground disabled:opacity-50">
                     Approve new price
                   </button>
+                  ) : null}
                   <button type="button" disabled={act.isPending} onClick={() => act.mutate({ id: r.id, choice: "stop" })} className="h-8 rounded-md border border-border px-3 disabled:opacity-50">
                     {buy ? "Keep the USDC" : "Cancel"}
                   </button>

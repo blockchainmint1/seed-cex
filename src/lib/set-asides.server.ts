@@ -4,7 +4,7 @@
  * swaps, loans, new P2P sales, new orders) asks pocketSpendProblem / setAsideFor first.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getLeg, getPair, type LegId } from "@/lib/chains";
+import { CHAINS, getLeg, getPair, type LegId } from "@/lib/chains";
 import { delivererOf, legAmount, legRole, type TradeShape } from "@/lib/leg-roles";
 import { NOTHING_SET_ASIDE, setAsidesByLeg, spendProblem, type SetAside, type UnsentLeg } from "@/lib/set-asides";
 
@@ -22,6 +22,8 @@ const EVM_NATIVE = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
 export type SetAsideOptions = {
   /** The approval being spent right now: its own "going out" amount mustn't block it. */
   exceptApprovalId?: string;
+  /** Verified internal TSD child only: never omit another route's commitment. */
+  exceptTsdRouteId?: string;
 };
 
 export async function loadSetAsides(userId: string, opts: SetAsideOptions = {}): Promise<Partial<Record<LegId, SetAside>>> {
@@ -104,6 +106,15 @@ export async function loadSetAsides(userId: string, opts: SetAsideOptions = {}):
       add(a.leg as LegId, a.amount);
     }
   }
+  const { loadTsdCoinHolds } = await import("@/lib/xchain/tsd-holds.server");
+  const { tsdCoinHolds } = await import("@/lib/xchain/tsd-holds");
+  for (const r of await loadTsdCoinHolds(userId)) {
+    if (r.id === opts.exceptTsdRouteId) continue;
+    for (const hold of tsdCoinHolds(r)) {
+      const leg = hold.asset === "TSD" ? "tsd" : hold.asset === "TXC" ? "txc" : legForSwapAsset(hold.asset);
+      if (leg && getLeg(leg).kind !== "evm") add(leg,hold.amount);
+    }
+  }
   return setAsidesByLeg({ orders: (orders.data ?? []) as never, unsentLegs: unsent, p2p: p2pRows, goingOut });
 }
 
@@ -167,8 +178,30 @@ export async function setAsideFor(userId: string, leg: LegId, opts: SetAsideOpti
  */
 export async function pocketSpendProblem(userId: string, leg: LegId, amount: number, at: { address: string; network?: string | null }, opts: SetAsideOptions = {}): Promise<string | null> {
   const s = await setAsideFor(userId, leg, opts);
-  if (s.total <= 1e-8) return null;
+  const evm = getLeg(leg).kind === "evm";
+  if (!evm && s.total <= 1e-8) return null;
   const { pocketLegBalancesByNetwork } = await import("@/lib/pocket-send/pocket.server");
   const balances = await pocketLegBalancesByNetwork(at.address, leg).catch(() => null);
-  return spendProblem({ symbol: getLeg(leg).symbol, setAside: s, balances, amount, network: at.network ?? null });
+  if (!evm) return spendProblem({ symbol: getLeg(leg).symbol, setAside: s, balances, amount, network: at.network ?? null });
+  const { loadTsdCoinHolds } = await import("@/lib/xchain/tsd-holds.server");
+  const { tsdHeldForAsset, tsdEvmAsset, tsdHeldSpendProblem, tsdNetworkHoldProblem } = await import("@/lib/xchain/tsd-holds");
+  const routes = await loadTsdCoinHolds(userId);
+  // Resolve the held asset before reading returned balances: a missing row isn't zero.
+  if (at.network != null) {
+    const c = CHAINS.find(c => c.id === at.network);
+    const a = c?.assets.find(a => a.symbol === getLeg(leg).symbol);
+    const asset = c && a ? tsdEvmAsset(c.id,a.symbol,a.contract ?? null) : null;
+    const problem = asset ? tsdNetworkHoldProblem(routes,asset,balances,at.network,amount,opts.exceptTsdRouteId) : null;
+    if (problem) return problem;
+  }
+  const adjusted = balances?.map(b => {
+    const c = CHAINS.find(c => c.id === b.network);
+    const a = c?.assets.find(a => a.symbol === getLeg(leg).symbol);
+    const asset = c && a ? tsdEvmAsset(c.id,a.symbol,a.contract ?? null) : null;
+    const held = asset ? tsdHeldForAsset(routes,asset,opts.exceptTsdRouteId) : 0;
+    return {...b,held,original:b.balance,balance:Math.max(0,b.balance-held)};
+  }) ?? null;
+  const candidates = adjusted?.filter(b => at.network == null || b.network === at.network) ?? [];
+  if (candidates.length && candidates.every(b => tsdHeldSpendProblem(b.original,b.held,amount))) return "These coins are promised to your TSD swap. Use only the remaining available amount.";
+  return spendProblem({symbol:getLeg(leg).symbol,amount,setAside:s,balances:adjusted,network:at.network ?? null});
 }

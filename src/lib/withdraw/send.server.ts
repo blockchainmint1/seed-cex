@@ -8,6 +8,7 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import { getChain, omniLegAsset } from "@/lib/chains";
 import { EVM_MAX_FEE, EVM_NATIVE, type WithdrawCoin } from "./catalog";
 import type { EdSendMeta } from "@/lib/pockets/ed-send-rules";
+import { USDT_TRON_ASSET } from "@/lib/pockets/tron-usdt";
 
 type Link = { id: string; ciphertext: string | null; xpubs?: Record<string, string> };
 
@@ -17,6 +18,19 @@ function evmAsset(c: WithdrawCoin) {
   if (!asset) throw new Error(`${c.symbol} isn't listed on ${chain.name}.`);
   if (asset.decimals !== c.decimals) throw new Error(`${c.symbol} decimals mismatch on ${chain.name}.`);
   return { chain, asset };
+}
+
+export function withdrawalTsdAsset(c: WithdrawCoin) {
+  if (c.kind === "evm") {
+    const { asset } = evmAsset(c);
+    // Canonical identity, never a shared ticker across networks/contracts.
+    const code = ({ethereum:"ETH",base:"BASE",bsc:"BSC",hyperevm:"HYPE",avalanche:"AVAX",pulsechain:"PULSE"} as Record<string,string>)[c.evmChain!];
+    return code ? `${code}.${asset.symbol}${asset.contract ? `-${asset.contract}` : ""}` : null;
+  }
+  if (c.kind === "omni") return "TSD";
+  if (c.kind === "utxo" && c.utxoChain === "txc") return "TXC";
+  if (c.kind === "tron_usdt") return USDT_TRON_ASSET;
+  return c.addressAsset ?? null;
 }
 
 /** Why `to` is not a safe destination for this coin, or null. */
@@ -189,6 +203,12 @@ export type Recorder = (txid: string, meta?: EdSendMeta, raw?: string) => Promis
 export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, to: string, units: bigint, record: Recorder, destinationTag?: number | null, tester = false, comment = ""): Promise<string> {
   const { withPocketKey } = await import("@/lib/xchain/send.server");
   const coins = Number(units) / 10 ** c.decimals;
+  const assetId = withdrawalTsdAsset(c);
+  if (assetId) {
+    const b = await readBalance(c,from);
+    const { assertTsdLinkSpend } = await import("@/lib/xchain/tsd-holds.server");
+    await assertTsdLinkSpend(link.id,assetId,b.units===null ? null : Number(b.units)/10**c.decimals,coins);
+  }
   switch (c.kind) {
     case "xlm":
     case "ton":
@@ -228,6 +248,9 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
         if (bal < units) throw new Error(`Your pocket no longer holds ${coins} ${c.symbol}. Nothing was sent.`);
         const gasHave = asset.contract ? (gasBal ?? 0n) : bal - units;
         if (gasHave < feeWei) throw new Error(`Not enough ${native} left in your pocket on ${chain.name} for the network fee. Nothing was sent.`);
+        const { tsdEvmAsset } = await import("@/lib/xchain/tsd-holds");
+        const feeAsset = tsdEvmAsset(id,chain.nativeSymbol,null);
+        if (feeAsset) { const { assertTsdLinkSpend } = await import("@/lib/xchain/tsd-holds.server"); await assertTsdLinkSpend(link.id,feeAsset,Number(gasHave)/1e18,Number(feeWei)/1e18); }
         const signed = await withPocketKey(link, "EVM", from, async (priv) =>
           signEip1559({ privateKeyHex: bytesToHex(priv), chainId: chain.evmChainId!, nonce, ...fees, gasLimit, to: target, value, data }));
         if (signed.from.toLowerCase() !== from.toLowerCase()) throw new Error("The stored key doesn't match your pocket address. Nothing was sent.");
@@ -237,6 +260,10 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
       });
     }
     case "omni": {
+      const b = await readBalance(c,from);
+      const { assertTsdLinkSpend } = await import("@/lib/xchain/tsd-holds.server");
+      const { MAX_SEND_FEE } = await import("@/lib/utxo/fee-cap");
+      await assertTsdLinkSpend(link.id,"TXC",b.feeUnits===null ? null : Number(b.feeUnits)/1e8,MAX_SEND_FEE.txc);
       const { omniSimpleSend } = await import("@/lib/omni.server");
       const sent = await withPocketKey(link, "TXC", from, (priv) =>
         omniSimpleSend({ privateKeyHex: bytesToHex(priv), fromAddress: from, toAddress: to, amount: coins, propertyId: omniLegAsset("tsd").propertyId, beforeBroadcast: record }));
@@ -251,6 +278,7 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
         privateKeyHex: bytesToHex(priv), fromAddress: from, toAddress: to, toScript: chain === "ltc" ? ltcScript(to) : undefined,
         amount: coins, utxos, feeRate, p2pkhVersion: p2pkhVersionOf(chain), symbol: c.symbol,
       }));
+      if (assetId) { const { assertTsdLinkSpend } = await import("@/lib/xchain/tsd-holds.server"); await assertTsdLinkSpend(link.id,assetId,utxos.reduce((s,u)=>s+u.amount,0),coins+tx.feeSats/1e8); }
       await record(tx.txid, undefined, tx.hex);
       const id = await broadcastFor(chain, tx.hex);
       return id || tx.txid;
@@ -261,6 +289,9 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
       const [utxos, feeRate] = await Promise.all([fetchBtcUtxos(from), fetchBtcFeeRate()]);
       const tx = await withPocketKey(link, "BTC", from, async (priv) =>
         buildAndSignBtcTransfer({ privateKeyHex: bytesToHex(priv), fromAddress: from, toAddress: to, amount: coins, utxos, feeRate }));
+      const { assertTsdLinkSpend } = await import("@/lib/xchain/tsd-holds.server");
+      const b = await readBalance(c,from);
+      await assertTsdLinkSpend(link.id,"BTC.BTC",b.units===null ? null : Number(b.units)/1e8,coins+tx.feeSats/1e8);
       await record(tx.txid);
       await broadcastBtcTx(tx.hex);
       return tx.txid;

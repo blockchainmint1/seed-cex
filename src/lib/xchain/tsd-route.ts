@@ -245,7 +245,7 @@ export function bridgeProgress(o: BridgeOrder, direction: RouteDirection): Bridg
 export const GAS_LIMITS = { perRouteUsd: 5, dailyUsd: 100 } as const;
 
 /** Ethereum gas for approve + router deposit (USDC <-> THORChain). */
-export const GAS_SWAP_LEG = 280_000n;
+export const GAS_SWAP_LEG = 360_000n; // reset 80k + approval 80k + deposit 200k
 /** Ethereum gas for a plain USDC transfer to TSD Bridge. */
 export const GAS_USDC_TRANSFER = 80_000n;
 /** Fees can rise between the check and the send, so ask for 25% more. */
@@ -266,7 +266,7 @@ export function gasNeedWei(units: bigint, maxFeePerGasWei: bigint): bigint {
 export function routeGasUnits(direction: RouteDirection, coin: SwapCoin): bigint {
   if (direction === "buy") return coin.id === BRIDGE_USDC_ID ? 0n : GAS_SWAP_LEG;
   // Sell: USDC always has to be transferred to TSD Bridge; an ERC-20 source also pays for the THORChain leg.
-  const leg = coin.id === BRIDGE_USDC_ID || coin.chain !== "ETH" || anySendSource(coin)?.kind !== "erc20" ? 0n : GAS_SWAP_LEG;
+  const leg = coin.id === BRIDGE_USDC_ID || coin.chain !== "ETH" ? 0n : anySendSource(coin)?.kind === "erc20" ? GAS_SWAP_LEG : 120_000n;
   return GAS_USDC_TRANSFER + leg;
 }
 

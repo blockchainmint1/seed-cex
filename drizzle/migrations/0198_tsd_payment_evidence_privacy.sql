@@ -1,0 +1,3 @@
+DROP INDEX public.swap_sends_approval_once;
+REVOKE SELECT ON public.tsd_routes FROM authenticated;
+DO $privacy$ DECLARE cols text; BEGIN SELECT string_agg(quote_ident(attname),', ' ORDER BY attnum) INTO cols FROM pg_attribute WHERE attrelid='public.tsd_routes'::regclass AND attnum>0 AND NOT attisdropped AND attname NOT IN ('tsd_raw','usdc_raw'); EXECUTE 'GRANT SELECT ('||cols||') ON public.tsd_routes TO authenticated'; END $privacy$;

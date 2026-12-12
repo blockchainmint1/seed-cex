@@ -51,3 +51,7 @@
 - Whitepaper PDF + deck (public/whitepaper-files/) are generated from /whitepaper by `python3 scripts/whitepaper-export.py` (dev server up); rerun and commit them with every whitepaper edit, and keep that folder disallowed in robots.txt. Why: three formats must never disagree.
 - /mobile is the unlinked, noindex phone-experience model (big one-tap actions + bottom tabs linking to real pages, no sample numbers); patterns move site-wide only after Bobby approves. Why: perfect it in one place first.
 - The installed (home-screen) app opens /mobile: manifest start_url plus the src/lib/app-mode.ts guard rendered once in __root redirect only "/" and only when the browser reports standalone. Why: a normal browser tab must still open the full homepage, and an installed launch must never land there.
+- TSD exact-asset/confirmed-phase holds live in tsd-holds*.ts; they are not atomic capacity reservations, so the pause stays. Why: separate balance checks overpromise.
+- Swap reset/permission/deposit evidence is immutable; owned reservation/record RPCs fence expiry and parent leases; recovery replays identical bytes. Why: stale workers must not create another payment.
+- TSD fee snapshots initialize once in route creation, including inherited approvals. Why: adoption must not alter a prior budget.
+- TP1 PostgreSQL race tests use only the explicit disposable local connection in tsd-database-races.test.ts. Why: concurrent tests must never modify member records or masquerade as a full production migration rehearsal.

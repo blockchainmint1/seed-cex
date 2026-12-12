@@ -106,10 +106,11 @@ function cleanDbError(msg: string): string {
 }
 
 type Signed = { txid: string; approveTxid?: string };
-type Recorder = (field: "txid" | "approve_txid", value: string) => Promise<void>;
+type Recorder = (field: "txid" | "approve_txid" | "reset_txid", value: string, raw?: string, nonce?: number) => Promise<void>;
 
 async function signAndBroadcast(
   kind: SendKind, priv: Uint8Array, from: SwapCoin, fromAddress: string, amount: bigint, plan: SendPlan, record: Recorder,
+  checkEvmFunds?: (network: string, balance: bigint, amountAndFees: bigint) => Promise<void>,
 ): Promise<Signed> {
   switch (kind) {
     case "trc20":
@@ -119,7 +120,7 @@ async function signAndBroadcast(
       const { buildAndSignBtcTransfer } = await import("@/lib/btc/tx.server");
       const [utxos, feeRate] = await Promise.all([fetchBtcUtxos(fromAddress), fetchBtcFeeRate()]);
       const tx = buildAndSignBtcTransfer({ privateKeyHex: bytesToHex(priv), fromAddress, toAddress: plan.vault, amount: Number(amount) / 1e8, utxos, feeRate, memo: plan.memo });
-      await record("txid", tx.txid);
+      await record("txid", tx.txid, tx.hex);
       await broadcastBtcTx(tx.hex);
       return { txid: tx.txid };
     }
@@ -131,7 +132,7 @@ async function signAndBroadcast(
         privateKeyHex: bytesToHex(priv), fromAddress, toAddress: plan.vault, toScript: ltcScript(plan.vault),
         amount: Number(amount) / 1e8, utxos, feeRate, p2pkhVersion: 48, symbol: "LTC", memo: plan.memo,
       });
-      await record("txid", tx.txid);
+      await record("txid", tx.txid, tx.hex);
       await broadcastFor("ltc", tx.hex);
       return { txid: tx.txid };
     }
@@ -143,7 +144,7 @@ async function signAndBroadcast(
       const { buildAndSignUtxoSend } = await import("@/lib/pockets/utxo-sign.server");
       const [utxos, feeRate] = await Promise.all([bookUtxos(fam, fromAddress), bookFeeRate(fam)]);
       const tx = buildAndSignUtxoSend({ family: fam, privateKey: priv, utxos, to: plan.vault, amount, feeRate, memo: plan.memo });
-      await record("txid", tx.txid);
+      await record("txid", tx.txid, tx.hex);
       await bookBroadcast(fam, tx.hex);
       return { txid: tx.txid };
     }
@@ -155,7 +156,7 @@ async function signAndBroadcast(
       const reserve = await xrpReserveDrops(acct.ownerCount);
       if (acct.balanceDrops < drops + fee + reserve) throw new Error(`Not enough XRP: the XRP Ledger keeps ${Number(reserve) / 1e6} XRP locked as a reserve.`);
       const tx = signXrpPayment({ privateKey: priv, to: plan.vault, drops, feeDrops: fee, sequence: acct.sequence, lastLedgerSequence: acct.currentLedger + 20, memo: plan.memo });
-      await record("txid", tx.hash);
+      await record("txid", tx.hash, tx.hex);
       await xrpSubmit(tx.hex);
       return { txid: tx.hash };
     }
@@ -166,7 +167,7 @@ async function signAndBroadcast(
       const [bal, ref] = await Promise.all([tronSun(fromAddress), tronRefBlock()]);
       if (bal < sun + 2_000_000n) throw new Error("Not enough TRX: keep about 2 TRX for TRON's network and memo fees.");
       const tx = signTronTransfer({ privateKey: priv, to: plan.vault, sun, refBlockNum: ref.number, refBlockId: ref.id, timestamp: Date.now(), memo: plan.memo });
-      await record("txid", tx.txid);
+      await record("txid", tx.txid, tx.hex);
       await tronBroadcast(tx.hex);
       return { txid: tx.txid };
     }
@@ -177,7 +178,7 @@ async function signAndBroadcast(
       const [bal, blockhash] = await Promise.all([solLamports(fromAddress), solBlockhash()]);
       if (bal < lamports + 2_005_000n) throw new Error("Not enough SOL: keep about 0.002 SOL for fees and Solana's account minimum.");
       const tx = signSolTransfer({ privateKey: priv, to: plan.vault, lamports, recentBlockhash: blockhash, memo: plan.memo });
-      await record("txid", tx.signature);
+      await record("txid", tx.signature, tx.base64);
       await solSend(tx.base64);
       return { txid: tx.signature };
     }
@@ -187,7 +188,7 @@ async function signAndBroadcast(
       const lovelace = amount / 100n;
       const [utxos, ttl, params] = await Promise.all([adaUtxos(fromAddress), adaTtl(), adaParams()]);
       const tx = buildCardanoTransfer({ signingKey: priv, fromAddress, toAddress: plan.vault, lovelace, utxos, params, ttl, memo: plan.memo });
-      await record("txid", tx.txid);
+      await record("txid", tx.txid, tx.cborHex);
       const id = await adaSubmit(tx.cborHex);
       if (id && id !== tx.txid) throw new Error("Cardano returned a different transaction id. Check the explorer before retrying.");
       return { txid: tx.txid };
@@ -229,9 +230,10 @@ async function signAndBroadcast(
         if (strict && !est) throw new Error(`${chain.name} refused the router deposit test. Nothing was sent.`);
         const gas = est ? (est * 12n) / 10n : 120_000n;
         if (ethBal < value + gas * fees.maxFeePerGas) throw new Error(`Not enough ${chain.nativeSymbol} for the amount plus the ${chain.name} network fee.`);
+        await checkEvmFunds?.(network,ethBal,value + gas * fees.maxFeePerGas);
         const nonce = await nextNonce();
         const tx = sign(nonce, router, value, data, gas);
-        await record("txid", tx.hash);
+        await record("txid", tx.hash, tx.raw, nonce);
         await sendRawTransaction(network, tx.raw);
         return { txid: tx.hash };
       }
@@ -243,10 +245,10 @@ async function signAndBroadcast(
       const tokenBal = await ethCall(network, token, `0x70a08231${fromAddress.slice(2).toLowerCase().padStart(64, "0")}`);
       if (tokenBal < units) throw new Error(`Not enough ${from.symbol} in your pocket.`);
       const allowance = await ethCall(network, token, allowanceData(fromAddress, router));
-      const steps: Array<{ data: string; to: string; gas: bigint; approve: boolean }> = [];
+      const steps: Array<{ data: string; to: string; gas: bigint; approve: boolean; reset?: boolean }> = [];
       if (allowance < units) {
         // USDT-style tokens refuse to change a non-zero allowance; reset it first.
-        if (allowance > 0n) steps.push({ to: token, data: approveData(router, 0n), gas: 80_000n, approve: true });
+        if (allowance > 0n) steps.push({ to: token, data: approveData(router, 0n), gas: 80_000n, approve: true, reset: true });
         steps.push({ to: token, data: approveData(router, units), gas: 80_000n, approve: true });
       }
       const deposit = depositWithExpiryData(plan.vault, token, units, plan.memo, expiry);
@@ -255,8 +257,12 @@ async function signAndBroadcast(
       steps.push({ to: router, data: deposit, gas: depGas, approve: false });
       const totalGas = steps.reduce((s, x) => s + x.gas, 0n);
       if (ethBal < totalGas * fees.maxFeePerGas) throw new Error(`Not enough ${chain.nativeSymbol} in your pocket to pay the ${chain.name} network fee.`);
+      await checkEvmFunds?.(network,ethBal,totalGas * fees.maxFeePerGas);
       let approveTxid: string | undefined;
       for (const st of steps) {
+        const currentBalance = await evmRpc<string>(network,"eth_getBalance",[fromAddress,"latest"]);
+        if (!currentBalance) throw new Error("Could not recheck the network fee before signing.");
+        await checkEvmFunds?.(network,BigInt(currentBalance),st.gas*fees.maxFeePerGas);
         if (strict && !st.approve) {
           if (plan.expiry - Date.now() / 1000 < MIN_SEND_QUOTE_SECONDS) throw new Error("The swap quote expired while approving the token. No swap deposit was sent.");
           if (await ethCall(network, token, allowanceData(fromAddress, router)) < units) throw new Error("Token permission is not confirmed. No swap deposit was sent.");
@@ -265,7 +271,7 @@ async function signAndBroadcast(
         }
         const nonce = await nextNonce();
         const tx = sign(nonce, st.to, 0n, st.data, st.gas);
-        await record(st.approve ? "approve_txid" : "txid", tx.hash);
+        await record(st.reset ? "reset_txid" : st.approve ? "approve_txid" : "txid", tx.hash, tx.raw, nonce);
         await sendRawTransaction(network, tx.raw);
         if (strict && st.approve) {
           let confirmed = false;
@@ -358,6 +364,31 @@ export type RouteLegOptions = { routeId: string; tolerance: number };
 /** Member-started sends only: the session's claims (fresh two-factor) and, on the second call, the Telegram approval. */
 export type MemberSendOptions = { claims: unknown; approvalId?: string };
 
+/** Canonical asset identity, including tokens absent from the old trading-leg catalog. */
+export async function assertTsdSwapInput(userId: string, from: SwapCoin, address: string, amount: number, exceptRouteId?: string) {
+  const { loadTsdCoinHolds } = await import("./tsd-holds.server");
+  const { tsdHeldForAsset, tsdHeldSpendProblem } = await import("./tsd-holds");
+  const held = tsdHeldForAsset(await loadTsdCoinHolds(userId),from.asset,exceptRouteId);
+  if (!(held > 0)) return;
+  let balance: number | null = null;
+  const network = swapEvmNetwork(from);
+  if (network) {
+    const { fetchTokenBalance } = await import("@/lib/evm.server");
+    const token = tokenContract(from.asset);
+    balance = await fetchTokenBalance(network,token,address,token ? await tokenDecimals(network,token) : 18);
+  } else {
+    const { WITHDRAW_COINS } = await import("@/lib/withdraw/catalog");
+    const { readBalance } = await import("@/lib/withdraw/send.server");
+    const coin = WITHDRAW_COINS.find(c => c.addressAsset === from.asset || (from.asset === USDT_TRON_ASSET && c.kind === "tron_usdt"));
+    if (coin) {
+      const b = await readBalance(coin,address);
+      balance = b.units === null ? null : Number(b.units) / 10 ** coin.decimals;
+    }
+  }
+  const problem = tsdHeldSpendProblem(balance,held,amount);
+  if (problem) throw new Error(problem);
+}
+
 /** Returned instead of sending when a swap to an outside address is waiting for the member's Telegram tap. */
 export type SwapNeedsApproval = { needsApproval: true; approvalId: string; expiresAt: string };
 
@@ -428,16 +459,17 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
   if (from.evm && !plan.router) throw new Error(`${label} named no confirmed router contract.`);
 
   const fromAddress = link!.addresses[src.pocket]!;
+  await assertTsdSwapInput(userId,from,fromAddress,Number(amount)/1e8,leg?.routeId);
 
   // Coins set aside for open orders and trades stay put (set-asides.ts). TSD-route legs
   // were checked when their route started.
-  if (!leg) {
+  {
     const { legForSwapAsset } = await import("@/lib/set-asides");
     const held = legForSwapAsset(from.asset);
     if (held) {
       const { pocketSpendProblem } = await import("@/lib/set-asides.server");
       // An approved outside swap mustn't be blocked by its own "going out" amount (audit C3).
-      const why = await pocketSpendProblem(userId, held, Number(amount) / 1e8, { address: fromAddress, network: swapEvmNetwork(from) }, { exceptApprovalId: member?.approvalId });
+      const why = await pocketSpendProblem(userId, held, Number(amount) / 1e8, { address: fromAddress, network: swapEvmNetwork(from) }, { exceptApprovalId: member?.approvalId, exceptTsdRouteId: leg?.routeId });
       if (why) throw new Error(why);
     }
   }
@@ -472,11 +504,7 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
       });
       return { needsApproval: true, approvalId: ap.id, expiresAt: ap.expires_at } satisfies SwapNeedsApproval;
     }
-    await spendApproval({
-      purpose: "swap_out", id: member.approvalId, leg: from.id, userId, linkId: link!.id,
-      amount: amountCoins, from: fromAddress, to: input.destination,
-      meta: { from: from.id, to: to.id, protocol },
-    });
+    // Consumed atomically with its operation below; no approval-to-reservation gap.
   } else if (!leg) {
     // Bobby, Dec 2 2026: every swap needs the owner's one approval (Telegram tap / PIN, per their
     // choice), own-pocket THORChain/Maya swaps included. No fresh 2FA code: the coins stay theirs.
@@ -494,62 +522,82 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
       });
       return { needsApproval: true, approvalId: ap.id, expiresAt: ap.expires_at } satisfies SwapNeedsApproval;
     }
-    await spendApproval({
-      purpose: "swap_out", id: member.approvalId, leg: from.id, userId, linkId: link!.id,
-      amount: amountCoins, from: fromAddress, to: input.destination,
-      meta: { from: from.id, to: to.id, protocol },
-    });
+    // Consumed atomically with its operation below; no approval-to-reservation gap.
   }
   if (!leg) { const { assertSwapLaneFree, coinLane } = await import("@/lib/swap/lanes.server"); const lanes = await import("@/lib/swap/lanes"); void coinLane; await assertSwapLaneFree(userId, { kind: "send", lanes: [lanes.assetLane(from.asset), lanes.assetLane(to.asset)].filter((x): x is string => !!x) }); }
-  const { data: id, error } = await supabaseAdmin.rpc("reserve_swap_send", {
+  const reserveArgs = {
     _user_id: userId, _link_id: link!.id, _protocol: protocol, _pocket: src.pocket, _from_asset: from.asset, _to_asset: to.asset,
     _amount_in: Number(amount) / 1e8, _amount_usd: Math.round(inputUsd! * 100) / 100, _expected_out: route.expectedOut, _min_out: route.minOut ?? 0,
     _from_address: fromAddress, _destination: input.destination, _vault: plan.vault, _router: plan.router ?? "", _memo: plan.memo,
     // A TSD route's leg was already held to its route's limits when the route started.
     _per_swap_max_usd: swapLimitsFor(isAdmin || Boolean(leg)).perSwapUsd, _daily_max_usd: swapLimitsFor(isAdmin || Boolean(leg)).dailyUsd, _route_id: leg?.routeId,
-  });
-  if (error || !id) throw new Error(cleanDbError(error?.message ?? "Could not reserve this swap."));
-  const rowId = id as string;
-  // Audit AP5: tie the approval that paid for this swap to its row.
-  if (member?.approvalId && !leg) {
-    const { error: apErr } = await supabaseAdmin.from("swap_sends").update({ approval_id: member.approvalId }).eq("id", rowId);
-    if (apErr) console.error("[swap] approval link failed", apErr.message);
+  };
+  let rowId: string;
+  let signerToken: string | undefined;
+  let signerUntil: string | undefined;
+  if (!leg && member?.approvalId) {
+    const { data, error } = await supabaseAdmin.rpc("reserve_approved_swap_owned", {
+      _approval: member.approvalId, _args: reserveArgs as never,
+      _meta: { from: from.id, to: to.id, protocol, shownOut: input.shownOut },
+    });
+    const result = data as { id?: string; created?: boolean; token?: string; until?: string } | null;
+    if (error || !result?.id) throw new Error(cleanDbError(error?.message ?? "Could not reserve the approved swap."));
+    rowId = result.id;
+    if (!result.created) {
+      const { data: old, error: readError } = await supabaseAdmin.from("swap_sends").select("id,txid,status,expected_out,min_out,protocol").eq("id", rowId).eq("user_id", userId).single();
+      if (readError || !old) throw new Error("Could not read the earlier approved swap. Do not start another payment.");
+      if (!old.txid) throw new Error("Your approved swap already has a payment operation. Its original evidence needs review; no new signature was made.");
+      return { needsApproval: false as const, id: rowId, txid: old.txid, expectedOut: Number(old.expected_out), minOut: Number(old.min_out), protocol };
+    }
+    signerToken = result.token; signerUntil = result.until;
+  } else {
+    const { data, error } = await supabaseAdmin.rpc("reserve_swap_send_owned", { _args: reserveArgs });
+    const result = data as { id?: string; token?: string; until?: string } | null;
+    if (error || !result?.id) throw new Error(cleanDbError(error?.message ?? "Could not reserve this swap."));
+    rowId = result.id; signerToken = result.token; signerUntil = result.until;
   }
+  if (!signerToken || !signerUntil || Date.parse(signerUntil)<=Date.now()) throw new Error("This swap has no current signer. Nothing was signed.");
 
   const update = async (patch: Record<string, unknown>) => {
-    const { error: e } = await supabaseAdmin.from("swap_sends").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", rowId);
+    const { data, error: e } = await supabaseAdmin.from("swap_sends").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", rowId).eq("signing_token",signerToken).eq("status","signing").select("id");
     if (e) throw new Error(`Could not record the swap: ${e.message}`);
+    if (!data?.length) throw new Error("This swap was closed while preparing the payment. Its saved evidence is retained.");
   };
   let recordedTxid = false;
-  const record: Recorder = async (field, value) => {
-    await update({ [field]: value });
+  let recordedArtifact = false;
+  const record: Recorder = async (field, value, raw, nonce) => {
+    await assertTsdSwapInput(userId,from,fromAddress,Number(amount)/1e8,leg?.routeId);
+    if (raw) {
+      const { data: saved, error: saveError } = await supabaseAdmin.rpc("record_swap_payment_owned", {
+        _id: rowId, _owner: signerToken, _step: field, _txid: value, _raw: raw,
+        _network: swapEvmNetwork(from) ?? from.chain.toLowerCase(), _from: fromAddress,
+        _expires: new Date(plan.expiry * 1000).toISOString(), ...(nonce === undefined ? {} : { _nonce: nonce }),
+      });
+      if (saveError || saved !== true) throw new Error("Could not safely record this signed swap payment. Nothing was broadcast.");
+    } else {
+      if (leg) throw new Error("This swap child cannot save recoverable payment evidence. Nothing was broadcast.");
+      await update({ [field]: value });
+    }
+    recordedArtifact = true;
     if (field === "txid") recordedTxid = true;
   };
 
-  let priv: Uint8Array | null = null;
   try {
     if (!link?.ciphertext) throw new Error("Seeds doesn't hold this pocket's key.");
+    await assertTsdSwapInput(userId,from,fromAddress,Number(amount)/1e8,leg?.routeId);
     let sent: Signed;
     if (src.kind === "trc20") {
       const { sendUsdtTron } = await import("@/lib/pockets/tron-usdt.server");
       const txid = await sendUsdtTron(link, fromAddress, plan.vault, amount / 100n, async (id) => record("txid", id), tronTester, plan.memo);
       sent = { txid };
     } else {
-    const keys = JSON.parse(await decryptDelegatedKey(link.ciphertext, linkRef(link.id))) as Record<string, string>;
-    const xprv = keys[src.pocket];
-    for (const k of Object.keys(keys)) keys[k] = "";
-    if (!xprv) throw new Error(`Seeds doesn't hold the ${from.network} key for this pocket.`);
-    priv = receivePrivateKey(src.pocket, xprv);
-    // Cardano base addresses also carry the stake key, so check from the account key instead.
-    let owns: boolean;
-    if (src.pocket === "ADA") {
-      const acct = hex.decode(xprv);
-      owns = cardanoBaseAddress(xprvToXpub(acct)) === fromAddress;
-      acct.fill(0);
-    } else owns = addressOfKey(src.pocket, priv) === fromAddress;
-    if (!owns) throw new Error("The stored key doesn't match your pocket address. Nothing was sent.");
-
-    sent = await signAndBroadcast(src.kind, priv, from, fromAddress, amount, plan, record);
+    sent = await withPocketKey(link,src.pocket,fromAddress,priv => signAndBroadcast(src.kind, priv, from, fromAddress, amount, plan, record,async (network,balance,needed) => {
+      const { tsdEvmAsset } = await import("./tsd-holds");
+      const { getChain } = await import("@/lib/chains");
+      const chain = getChain(swapEvmNetwork(from)!);
+      const asset = tsdEvmAsset(network,chain.nativeSymbol,null);
+      if (asset) { const { assertTsdCoinAvailable } = await import("./tsd-holds.server"); await assertTsdCoinAvailable(userId,asset,Number(balance)/1e18,Number(needed)/1e18,leg?.routeId); }
+    }));
     }
     await update({ status: "sent", txid: sent.txid, approve_txid: sent.approveTxid ?? null });
     void tellMember(userId, `Swap sent: ${Number(amount) / 1e8} ${from.symbol} → about ${route.expectedOut} ${to.symbol} via ${label}. Tx ${sent.txid}`, [
@@ -561,16 +609,17 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     // A txid we stored may still have reached the network if the broadcast timed out.
-    const maybeSent = recordedTxid && (src.kind === "trc20" || maybeBroadcast(msg));
-    await supabaseAdmin.from("swap_sends").update({ status: maybeSent ? "unknown" : "failed", error: msg.slice(0, 500), updated_at: new Date().toISOString() }).eq("id", rowId);
-    throw new Error(maybeSent ? `The network didn't confirm it received the swap (${msg}). We'll keep checking — don't retry yet.` : msg);
-  } finally {
-    priv?.fill(0);
+    await supabaseAdmin.from("swap_sends").update({ status: recordedArtifact ? "unknown" : "failed", error: msg.slice(0, 500), updated_at: new Date().toISOString() }).eq("id", rowId).eq("signing_token",signerToken).in("status",["signing","unknown"]);
+    throw new Error(recordedArtifact ? recordedTxid
+      ? `The network didn't confirm it received the swap (${msg}). We'll keep checking — don't retry yet.`
+      : `Token permission was signed and saved, but no swap deposit was recorded (${msg}). Its exact evidence is retained for review; do not start a replacement.` : msg);
   }
 }
 
 /** Check THORChain / Maya for progress on this member's open swaps (at most 5, every 30s each). */
 export async function refreshSwapSends(userId: string) {
+  const { recoverSwapPayments } = await import("./swap-recovery.server");
+  await recoverSwapPayments(userId);
   const stale = new Date(Date.now() - 30_000).toISOString();
   const { data } = await supabaseAdmin
     .from("swap_sends")

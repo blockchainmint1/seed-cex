@@ -161,7 +161,7 @@ async function requestUnlocked(userId: string, tester: boolean, input: RelaySwap
   const held = legForEvmToken(from as EvmChain, null);
   if (held) {
     const { pocketSpendProblem } = await import("@/lib/set-asides.server");
-    const why = await pocketSpendProblem(userId, held, fromWei(amountWei), { address: evm, network: from });
+    const why = await pocketSpendProblem(userId, held, fromWei(amountWei+feeNeed(f.maxFeePerGas)), { address: evm, network: from });
     if (why) throw new Error(why);
   }
 
@@ -295,6 +295,11 @@ async function step(r: Row): Promise<boolean> {
         // Audit LN2: nonce read → broadcast under the pocket's one-send-at-a-time hold.
         signed = await withEvmSignLock(evmFrom, r.pocket, async ({ nextNonce }) => {
           const nonce = await nextNonce();
+          const { tsdEvmAsset } = await import("@/lib/xchain/tsd-holds");
+          const { assertTsdCoinAvailable } = await import("@/lib/xchain/tsd-holds.server");
+          const asset = tsdEvmAsset(evmFrom,SYMBOL[from],null);
+          const current = await nativeBalance(evmFrom,r.pocket);
+          if (asset) await assertTsdCoinAvailable(r.user_id,asset,current===null ? null : fromWei(current),fromWei(q.value+RELAY_DEPOSIT_GAS*f.maxFeePerGas));
           const sg = await withPocketKey(link, "EVM", link.addresses.EVM!, async (priv) =>
             signEip1559({ privateKeyHex: bytesToHex(priv), chainId: CHAIN_IDS[evmFrom], nonce, ...f, gasLimit: RELAY_DEPOSIT_GAS, to: q.to, value: q.value, data: q.data }));
           if (!sameAddr(sg.from, r.pocket)) throw new Error("The stored key doesn't match your pocket address. Nothing was sent.");

@@ -1,7 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { approvedTsdLegOutput, observedTsdNextStage, tsdApprovalMeta, tsdRevisionMeta, tsdStepNeedsAuthorization } from "./tsd-approval";
+import { approvedTsdLegOutput, canReviseTsdRoute, observedTsdNextStage, tsdApprovalMeta, tsdRevisionMeta, tsdStepNeedsAuthorization } from "./tsd-approval";
 
 describe("TSD owner approval", () => {
+  test("historical swaps cannot offer an unusable revised-price action", () => {
+    const r = { approval_origin: "standalone", authorized_at: "approved", fresh_out: 50, revision_approval_id: null };
+    expect(canReviseTsdRoute(r)).toBe(true);
+    expect(canReviseTsdRoute({ ...r, approval_origin: "legacy" })).toBe(false);
+    expect(canReviseTsdRoute({ ...r, authorized_at: null })).toBe(false);
+    expect(canReviseTsdRoute({ ...r, revision_approval_id: "requested" })).toBe(false);
+  });
   test("binds the complete route, exact amount, own pockets, accepted price and fee ceiling", () => {
     expect(tsdApprovalMeta({ direction: "buy", coin: "BTC", coin_asset: "BTC.BTC", amount_in: 350,
       shown_usdc: 350, shown_out: 0.0076, bridge_fee_bps: 0,

@@ -439,6 +439,19 @@ async function signAndSend(r: Row, field: "reset_txid" | "approve_txid" | "swap_
   const { signEip1559 } = await import("@/lib/evm/tx.server");
   const { sendRawTransaction } = await import("@/lib/evm.server");
   const chainId = (await import("@/lib/chains")).getChain(chain(net(r))).evmChainId!;
+  const { fetchTokenBalance } = await import("@/lib/evm.server");
+  const { tsdEvmAsset } = await import("@/lib/xchain/tsd-holds");
+  const { assertTsdCoinAvailable } = await import("@/lib/xchain/tsd-holds.server");
+  const feeAsset = tsdEvmAsset(chain(net(r)),DEX_NETWORKS[net(r)].nativeSymbol,null);
+  if (feeAsset) {
+    const have = await fetchTokenBalance(chain(net(r)),null,r.from_address,18);
+    await assertTsdCoinAvailable(r.user_id,feeAsset,have,Number(tx.value+tx.gas*fees.maxFeePerGas)/1e18,r.tsd_route_id ?? undefined);
+  }
+  if (field === "swap_txid") {
+    const { legForEvmToken } = await import("@/lib/set-asides");
+    const held = legForEvmToken(net(r),isNative(legInToken(r)) ? null : legInToken(r));
+    if (held) { const { pocketSpendProblem } = await import("@/lib/set-asides.server"); const why = await pocketSpendProblem(r.user_id,held,Number(r.amount_in_units)/10**(r.tsd_side==="buy" ? USDC_DECIMALS : r.decimals_in),{address:r.from_address,network:chain(net(r))},{exceptApprovalId:r.approval_id ?? undefined,exceptTsdRouteId:r.tsd_route_id ?? undefined}); if (why) throw new Error(why); }
+  }
   const signed = await withPocketKey(link, "EVM", link.addresses.EVM!, async (priv) =>
     signEip1559({ privateKeyHex: bytesToHex(priv), chainId, nonce, ...fees, gasLimit: tx.gas, to: tx.to, value: tx.value, data: tx.data }));
   if (!sameAddr(signed.from, r.from_address)) throw new Error("The stored key doesn't match your pocket address. Nothing was sent.");

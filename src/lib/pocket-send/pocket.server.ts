@@ -271,8 +271,12 @@ export async function sendFromPocket(p: {
   if (!(await validDestination(p.leg, p.to))) throw new Error(`Not a valid ${def.symbol} address: ${p.to}`);
   const { withPocketKey } = await import("@/lib/xchain/send.server");
   const { bytesToHex } = await import("@noble/hashes/utils.js");
+  const { assertTsdLinkSpend } = await import("@/lib/xchain/tsd-holds.server");
 
   if (isOmniLeg(p.leg)) {
+    const b = await pocketLegBalance(p.from,p.leg,p.amount);
+    if (p.leg === "tsd") await assertTsdLinkSpend(p.link.id,"TSD",b.balance,p.amount);
+    await assertTsdLinkSpend(p.link.id,"TXC",b.feeBalance,MAX_SEND_FEE.txc);
     const { omniSimpleSend } = await import("@/lib/omni.server");
     const { propertyId } = omniLegAsset(p.leg);
     const sent = await withPocketKey(p.link, pocket, p.from, (priv) =>
@@ -290,12 +294,15 @@ export async function sendFromPocket(p: {
     const { loadUtxosFor, feeRateFor, broadcastFor, p2pkhVersionOf } = await import("@/lib/utxo/io.server");
     const { buildAndSignTransfer } = await import("@/lib/txc/tx.server");
     const [utxos, feeRate] = await Promise.all([loadUtxosFor(chain, p.from, { atLeast: p.amount }), feeRateFor(chain)]);
+    const sourceAsset = p.leg === "txc" ? "TXC" : p.leg === "ltc" ? "LTC.LTC" : "ISK";
+    await assertTsdLinkSpend(p.link.id,sourceAsset,utxos.reduce((s,u)=>s+u.amount,0),p.amount);
     const built = await withPocketKey(p.link, pocket, p.from, async (priv) =>
       buildAndSignTransfer({
         privateKeyHex: bytesToHex(priv), fromAddress: p.from, toAddress: p.to, amount: p.amount,
         utxos, feeRate, p2pkhVersion: p2pkhVersionOf(chain), symbol: def.symbol,
       }),
     );
+    await assertTsdLinkSpend(p.link.id,sourceAsset,utxos.reduce((s,u)=>s+u.amount,0),p.amount+built.feeSats/1e8);
     await p.beforeBroadcast?.({ txid: built.txid, raw: built.hex, chain, from: p.from });
     if (p.record) await p.record(built.txid);
     const txid = await broadcastFor(chain, built.hex);
@@ -341,6 +348,11 @@ export async function sendFromPocket(p: {
     if (feeHave + 1e-12 < maxFee) {
       throw new Error(`Your trading pocket needs about ${maxFee.toPrecision(3)} ${chain.nativeSymbol} on ${chain.name} for the network fee. Nothing was sent.`);
     }
+    const { tsdEvmAsset } = await import("@/lib/xchain/tsd-holds");
+    const sourceAsset = tsdEvmAsset(chainId,def.symbol,asset.contract);
+    const feeAsset = tsdEvmAsset(chainId,chain.nativeSymbol,null);
+    if (sourceAsset) await assertTsdLinkSpend(p.link.id,sourceAsset,bal.balance,p.amount);
+    if (feeAsset) await assertTsdLinkSpend(p.link.id,feeAsset,feeHave,maxFee);
     const signed = await withPocketKey(p.link, "EVM", p.from, async (priv) =>
       signEip1559({
         privateKeyHex: bytesToHex(priv), chainId: chain.evmChainId as number, nonce,

@@ -22,6 +22,16 @@ export async function assertEvmNonceAvailable(chain: string, address: string, no
     .eq("sent_network", chain).ilike("sent_from", address).eq("sent_nonce", nonce).limit(1);
   if (error) throw new Error("Couldn't check earlier payment evidence. Nothing was sent.");
   if (data?.length) throw new EvmSignBusy();
+  const { data: swaps, error: swapError } = await supabaseAdmin.from("swap_payment_evidence").select("swap_id")
+    .eq("network", chain).ilike("source_address", address).eq("nonce", nonce).limit(1);
+  if (swapError) throw new Error("Couldn't check earlier swap payment evidence. Nothing was sent.");
+  if (swaps?.length) throw new EvmSignBusy();
+  if (chain === "ethereum") {
+    const { data: tsd, error: tsdError } = await supabaseAdmin.from("tsd_routes").select("id")
+      .ilike("evm_address", address).eq("usdc_nonce", nonce).limit(1);
+    if (tsdError) throw new Error("Couldn't check earlier TSD payment evidence. Nothing was sent.");
+    if (tsd?.length) throw new EvmSignBusy();
+  }
 }
 
 export type EvmSignSession = {
