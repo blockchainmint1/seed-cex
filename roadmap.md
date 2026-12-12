@@ -973,4 +973,4 @@
 - [x] QA-0116 published and activated: every-minute deposit schedule (deposits-1min) is live and catching the backlog up at about six pockets a minute, down from the two-hour cycle.
 - [ ] Verify a real deposit reaches Activity and Telegram inside a minute or two of landing (blocked: a member's next actual deposit).
 - [x] Full suite: 2,249 pass, six existing skips, zero failures; TSD pause verified in the browser; deposit route refuses unauthenticated callers; tester notes saved on QA-0112 through QA-0118.
-- [ ] Independent auditor handoff/review and publication; then activate and verify the deposit schedule and recover the four held trades/freeze through admin.
+- [ ] Independent auditor review of the published version; recover the four held trades and the QA-0115/0117 freeze through the admin process (blocked: auditor review + Bobby's authenticator).
