@@ -20,7 +20,7 @@ import {
   readBrainOriginal,
   reviewBrainItem,
 } from "@/lib/brain.functions";
-import { brainUpload, validBrainText, MAX_BRAIN_BYTES } from "@/lib/brain";
+import { brainUpload, validBrainText, MAX_BRAIN_BYTES, MAX_BRAIN_PDF_BYTES } from "@/lib/brain";
 import { streamBrainAnalysis } from "@/lib/brain-stream";
 
 export const Route = createFileRoute("/_authenticated/admin/plan_/brain")({
@@ -101,12 +101,30 @@ function BrainPage() {
   const upload = useMutation({
     mutationFn: async () => {
       if (!file) throw new Error("Choose your meeting notes first.");
-      if (file.size > MAX_BRAIN_BYTES) throw new Error("Use a text file under 600 KB.");
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+      const isPdf = /\.pdf$/i.test(file.name);
+      let text: string;
+      if (isPdf) {
+        if (file.size > MAX_BRAIN_PDF_BYTES) throw new Error("Use a PDF under 15 MB.");
+        setPhase("Reading the text out of your PDF…");
+        const { extractText, getDocumentProxy } = await import("unpdf");
+        const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()));
+        const out = await extractText(pdf, { mergePages: false });
+        text = (out.text as string[])
+          .map((t, i) => `## Page ${i + 1}\n\n${t.trim()}`)
+          .join("\n\n")
+          .trim();
+        if (text.replace(/## Page \d+/g, "").trim().length < 20)
+          throw new Error(
+            "This PDF has no readable text (it may be a scan). Export it as text instead.",
+          );
+      } else {
+        if (file.size > MAX_BRAIN_BYTES) throw new Error("Use a text file under 600 KB.");
+        text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+      }
       validBrainText(text);
       const data = brainUpload.parse({
         filename: file.name,
-        title: title.trim() || file.name.replace(/\.(md|txt)$/i, ""),
+        title: title.trim() || file.name.replace(/\.(md|txt|pdf)$/i, ""),
         text,
       });
       setPhase("Filing your original…");
@@ -182,9 +200,10 @@ function BrainPage() {
           <h2 className="font-semibold">Add a conversation</h2>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          Markdown or plain text (.md / .txt), up to 600 KB and 150,000 characters. Export your
-          meeting transcript as text. Notes go to Lovable AI for analysis and meaning search; don’t
-          upload passwords, wallet keys or recovery phrases.
+          PDF, Markdown or plain text (.pdf / .md / .txt). Text files up to 600 KB, PDFs up to 15
+          MB, and 150,000 characters of text. From a PDF we keep the text it contains; scanned pages
+          without text can’t be read. Export your meeting transcript as text. Notes go to Lovable AI
+          for analysis and meaning search; don’t upload passwords, wallet keys or recovery phrases.
         </p>
         <div className="mt-4 grid gap-3 md:grid-cols-[1fr_1fr_auto]">
           <label className="text-sm">
@@ -201,7 +220,7 @@ function BrainPage() {
             Meeting notes
             <input
               type="file"
-              accept=".md,.txt,text/plain,text/markdown"
+              accept=".pdf,.md,.txt,application/pdf,text/plain,text/markdown"
               className={`${input} mt-1`}
               onChange={(e) => {
                 setFile(e.target.files?.[0] ?? null);

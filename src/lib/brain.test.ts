@@ -76,3 +76,12 @@ describe("Conversation cabinet rules", () => {
     expect(() => embeddingVector("base64")).toThrow();
   });
 });
+
+describe("brain upload file types", () => {
+  it("accepts PDF, Markdown and text files only", () => {
+    const base = { title: "Meeting", text: "x".repeat(40) };
+    for (const f of ["a.pdf", "a.md", "a.txt"])
+      expect(brainUpload.safeParse({ ...base, filename: f }).success).toBe(true);
+    expect(brainUpload.safeParse({ ...base, filename: "a.docx" }).success).toBe(false);
+  });
+});

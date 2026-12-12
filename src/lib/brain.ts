@@ -2,12 +2,13 @@ import { z } from "zod";
 
 export const MAX_BRAIN_BYTES = 600_000;
 export const MAX_BRAIN_CHARS = 150_000;
+export const MAX_BRAIN_PDF_BYTES = 15_000_000;
 export const brainUpload = z.object({
   filename: z
     .string()
     .min(1)
     .max(180)
-    .regex(/\.(md|txt)$/i, "Use a Markdown or text file."),
+    .regex(/\.(md|txt|pdf)$/i, "Use a PDF, Markdown or text file."),
   title: z.string().trim().min(1).max(150),
   text: z.string().min(20).max(MAX_BRAIN_CHARS),
 });
