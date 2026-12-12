@@ -171,7 +171,7 @@ const internal = "text-primary underline-offset-4 hover:underline";
 
 function WhitepaperPage() {
   return (
-    <div className="mx-auto max-w-7xl px-5 py-10 sm:py-14">
+    <div id="whitepaper-doc" className="mx-auto max-w-7xl px-5 py-10 sm:py-14">
       <header className="relative overflow-hidden rounded-2xl border border-border bg-surface px-6 py-9 sm:px-10 sm:py-12">
         <div
           className="pointer-events-none absolute -top-24 -right-20 h-72 w-72 rounded-full border border-primary/15"
@@ -226,6 +226,25 @@ function WhitepaperPage() {
         behavior from the signing service still being built with TSD Bridge. It is deliberately
         unlinked and excluded from search indexing while the technical, security and legal wording
         is reviewed. It is not an investment offer or a promise of returns.
+      </div>
+
+      <div
+        data-export-hide
+        className="mt-4 flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
+      >
+        <span>Also available as:</span>
+        <a
+          href="/whitepaper-files/seeds-whitepaper-draft.pdf"
+          className="rounded-full border border-border px-3 py-1 font-semibold text-foreground hover:bg-surface"
+        >
+          PDF
+        </a>
+        <a
+          href="/whitepaper-files/seeds-whitepaper-deck.pptx"
+          className="rounded-full border border-border px-3 py-1 font-semibold text-foreground hover:bg-surface"
+        >
+          Slide deck (PowerPoint)
+        </a>
       </div>
 
       <div className="mt-12 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-14">
