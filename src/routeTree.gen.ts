@@ -26,6 +26,7 @@ import { Route as LinkAccountRouteImport } from './routes/link-account'
 import { Route as ListRouteImport } from './routes/list'
 import { Route as ManifestoRouteImport } from './routes/manifesto'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as MobileRouteImport } from './routes/mobile'
 import { Route as PinResetCancelRouteImport } from './routes/pin-reset-cancel'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
@@ -266,6 +267,11 @@ const ManifestoRoute = ManifestoRouteImport.update({
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MobileRoute = MobileRouteImport.update({
+  id: '/mobile',
+  path: '/mobile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PinResetCancelRoute = PinResetCancelRouteImport.update({
@@ -1126,6 +1132,7 @@ export interface FileRoutesByFullPath {
   '/list': typeof ListRoute
   '/manifesto': typeof ManifestoRoute
   '/mcp': typeof McpRoute
+  '/mobile': typeof MobileRoute
   '/pin-reset-cancel': typeof PinResetCancelRoute
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
@@ -1301,6 +1308,7 @@ export interface FileRoutesByTo {
   '/list': typeof ListRoute
   '/manifesto': typeof ManifestoRoute
   '/mcp': typeof McpRoute
+  '/mobile': typeof MobileRoute
   '/pin-reset-cancel': typeof PinResetCancelRoute
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
@@ -1473,6 +1481,7 @@ export interface FileRoutesById {
   '/list': typeof ListRoute
   '/manifesto': typeof ManifestoRoute
   '/mcp': typeof McpRoute
+  '/mobile': typeof MobileRoute
   '/pin-reset-cancel': typeof PinResetCancelRoute
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
@@ -1650,6 +1659,7 @@ export interface FileRouteTypes {
     | '/list'
     | '/manifesto'
     | '/mcp'
+    | '/mobile'
     | '/pin-reset-cancel'
     | '/privacy'
     | '/register'
@@ -1825,6 +1835,7 @@ export interface FileRouteTypes {
     | '/list'
     | '/manifesto'
     | '/mcp'
+    | '/mobile'
     | '/pin-reset-cancel'
     | '/privacy'
     | '/register'
@@ -1996,6 +2007,7 @@ export interface FileRouteTypes {
     | '/list'
     | '/manifesto'
     | '/mcp'
+    | '/mobile'
     | '/pin-reset-cancel'
     | '/privacy'
     | '/register'
@@ -2173,6 +2185,7 @@ export interface RootRouteChildren {
   ListRoute: typeof ListRoute
   ManifestoRoute: typeof ManifestoRoute
   McpRoute: typeof McpRoute
+  MobileRoute: typeof MobileRoute
   PinResetCancelRoute: typeof PinResetCancelRoute
   PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
@@ -2394,6 +2407,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mobile': {
+      id: '/mobile'
+      path: '/mobile'
+      fullPath: '/mobile'
+      preLoaderRoute: typeof MobileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pin-reset-cancel': {
@@ -3713,6 +3733,7 @@ const rootRouteChildren: RootRouteChildren = {
   ListRoute: ListRoute,
   ManifestoRoute: ManifestoRoute,
   McpRoute: McpRoute,
+  MobileRoute: MobileRoute,
   PinResetCancelRoute: PinResetCancelRoute,
   PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,

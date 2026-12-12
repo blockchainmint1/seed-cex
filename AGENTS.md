@@ -49,3 +49,4 @@
 - Move-link (HME Wallet move_link): rules in src/lib/move-link-rules.ts (tested). Why: seed signature proves ownership; nothing mid-flight may be stranded.
 - Close account: src/lib/close-account/AGENTS.md.
 - Whitepaper PDF + deck (public/whitepaper-files/) are generated from /whitepaper by `python3 scripts/whitepaper-export.py` (dev server up); rerun and commit them with every whitepaper edit, and keep that folder disallowed in robots.txt. Why: three formats must never disagree.
+- /mobile is the unlinked, noindex phone-experience model (big one-tap actions + bottom tabs linking to real pages, no sample numbers); patterns move site-wide only after Bobby approves. Why: perfect it in one place first.
