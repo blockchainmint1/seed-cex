@@ -32,6 +32,7 @@ import { allowanceData, approveData, DECIMALS_CALL, depositWithExpiryData, NATIV
 import { isOwnPocketDestination, outsideSwapProblem, MIN_SEND_QUOTE_SECONDS, requoteOk, SEND_PROTOCOL, SEND_PROTOCOLS, sendBlocker, sendSource, swapEvmNetwork, swapLimitsFor, swapProgress, thorTxId, type SendKind, type ThorTxStatus } from "./send-rules";
 import type { SendPlan } from "./router.server";
 import { USDT_TRON_ASSET, tronUsdtBlocker } from "@/lib/pockets/tron-usdt";
+import { signWithCurrentSigner } from "./signer-refresh";
 
 export type SwapLink = { id: string; mode: string; account: number; hasKey: boolean; pockets: PocketCoin[]; addresses: Partial<Record<PocketCoin, string>> };
 
@@ -111,6 +112,7 @@ type Recorder = (field: "txid" | "approve_txid" | "reset_txid", value: string, r
 async function signAndBroadcast(
   kind: SendKind, priv: Uint8Array, from: SwapCoin, fromAddress: string, amount: bigint, plan: SendPlan, record: Recorder,
   checkEvmFunds?: (network: string, balance: bigint, amountAndFees: bigint) => Promise<void>,
+  beforeSign?: () => Promise<void>,
 ): Promise<Signed> {
   switch (kind) {
     case "trc20":
@@ -232,7 +234,7 @@ async function signAndBroadcast(
         if (ethBal < value + gas * fees.maxFeePerGas) throw new Error(`Not enough ${chain.nativeSymbol} for the amount plus the ${chain.name} network fee.`);
         await checkEvmFunds?.(network,ethBal,value + gas * fees.maxFeePerGas);
         const nonce = await nextNonce();
-        const tx = sign(nonce, router, value, data, gas);
+        const tx = await signWithCurrentSigner(beforeSign,() => sign(nonce, router, value, data, gas));
         await record("txid", tx.hash, tx.raw, nonce);
         await sendRawTransaction(network, tx.raw);
         return { txid: tx.hash };
@@ -270,7 +272,7 @@ async function signAndBroadcast(
           if (!simulated?.ok) throw new Error(`${chain.name} refused the router deposit test. No swap deposit was sent.`);
         }
         const nonce = await nextNonce();
-        const tx = sign(nonce, st.to, 0n, st.data, st.gas);
+        const tx = await signWithCurrentSigner(beforeSign,() => sign(nonce, st.to, 0n, st.data, st.gas));
         await record(st.reset ? "reset_txid" : st.approve ? "approve_txid" : "txid", tx.hash, tx.raw, nonce);
         await sendRawTransaction(network, tx.raw);
         if (strict && st.approve) {
@@ -558,6 +560,15 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
   }
   if (!signerToken || !signerUntil || Date.parse(signerUntil)<=Date.now()) throw new Error("This swap has no current signer. Nothing was signed.");
 
+  const renewSigner = async () => {
+    const { data, error } = await supabaseAdmin.rpc("assign_swap_signer", { _id: rowId, _owner: signerToken });
+    const renewed = data as { token?: string; until?: string } | null;
+    if (error || renewed?.token !== signerToken || !renewed.until || Date.parse(renewed.until) <= Date.now()) {
+      throw new Error("This swap's signing permission ended before the next signature. Nothing new was broadcast; its saved evidence needs review.");
+    }
+    signerUntil = renewed.until;
+  };
+
   const update = async (patch: Record<string, unknown>) => {
     const { data, error: e } = await supabaseAdmin.from("swap_sends").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", rowId).eq("signing_token",signerToken).eq("status","signing").select("id");
     if (e) throw new Error(`Could not record the swap: ${e.message}`);
@@ -597,7 +608,7 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
       const chain = getChain(swapEvmNetwork(from)!);
       const asset = tsdEvmAsset(network,chain.nativeSymbol,null);
       if (asset) { const { assertTsdCoinAvailable } = await import("./tsd-holds.server"); await assertTsdCoinAvailable(userId,asset,Number(balance)/1e18,Number(needed)/1e18,leg?.routeId); }
-    }));
+    },renewSigner));
     }
     await update({ status: "sent", txid: sent.txid, approve_txid: sent.approveTxid ?? null });
     void tellMember(userId, `Swap sent: ${Number(amount) / 1e8} ${from.symbol} → about ${route.expectedOut} ${to.symbol} via ${label}. Tx ${sent.txid}`, [

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { tsdCoinHolds, tsdHeldForAsset, tsdHeldSpendProblem, tsdNetworkHoldProblem, tsdEvmAsset, tsdFinalPaymentFailure, TSD_USDC_ASSET, type TsdHoldRoute } from "./tsd-holds";
+import { tsdCoinHolds, tsdHeldForAsset, tsdHeldSpendProblem, tsdNetworkHoldProblem, tsdUnknownNetworkHoldProblem, tsdEvmAsset, tsdFinalPaymentFailure, TSD_USDC_ASSET, type TsdHoldRoute } from "./tsd-holds";
 const r: TsdHoldRoute = { id:"route",direction:"buy",coin:"BTC",coin_asset:"BTC.BTC",stage:"reserved",amount_in:350,shown_usdc:350,usdc_amount:null,tsd_txid:null,usdc_txid:null,swap_send_id:null,input_final_at:null,usdc_final_at:null,child_final_at:null,bridge_out_txid:null,fee_eth_hold:0.001,fee_txc_hold:0.01 };
 test("hold only the swap's coins and fee budget; unrelated coins remain available", () => {
   expect(tsdHeldForAsset([r],"TSD")).toBe(350);
@@ -38,6 +38,14 @@ test("null, empty and omitted held-network balances all refuse; Base is unrelate
   for (const balances of [null,[],[{network:"base",balance:1000}]]) expect(tsdNetworkHoldProblem([arrived],TSD_USDC_ASSET,balances,"ethereum",1)).not.toBeNull();
   const base=tsdEvmAsset("base","USDC","0x833589fcd6edb6e08f4c7c32d4f71b54bda02913")!;
   expect(tsdNetworkHoldProblem([r],base,[{network:"base",balance:1000}],"base",1000)).toBeNull();
+});
+test("SH1: an unnamed EVM network fails closed when any matching asset is held", () => {
+  const arrived={...r,usdc_amount:350}, eth={asset:TSD_USDC_ASSET,network:"ethereum"};
+  expect(tsdUnknownNetworkHoldProblem([arrived],[eth],null,1)).toMatch(/Could not check/);
+  expect(tsdUnknownNetworkHoldProblem([arrived],[{asset:"BASE.USDC-OTHER",network:"base"}],null,1)).toBeNull();
+  expect(tsdUnknownNetworkHoldProblem([arrived],[eth],[{network:"base",balance:1000}],1)).toMatch(/Could not check/);
+  expect(tsdUnknownNetworkHoldProblem([arrived],[eth],[{network:"ethereum",balance:1000}],1)).toBeNull();
+  expect(tsdUnknownNetworkHoldProblem([arrived],[eth],null,1,"route")).toBeNull();
 });
 test("gas is checked separately and the outgoing fee cannot consume another route's ETH", () => {
   expect(tsdHeldSpendProblem(0.003,0.001,0.002)).toBeNull();

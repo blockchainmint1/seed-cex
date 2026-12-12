@@ -4,7 +4,7 @@
  * swaps, loans, new P2P sales, new orders) asks pocketSpendProblem / setAsideFor first.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { CHAINS, getLeg, getPair, type LegId } from "@/lib/chains";
+import { CHAINS, getLeg, getPair, type ChainId, type LegId } from "@/lib/chains";
 import { delivererOf, legAmount, legRole, type TradeShape } from "@/lib/leg-roles";
 import { NOTHING_SET_ASIDE, setAsidesByLeg, spendProblem, type SetAside, type UnsentLeg } from "@/lib/set-asides";
 
@@ -184,8 +184,14 @@ export async function pocketSpendProblem(userId: string, leg: LegId, amount: num
   const balances = await pocketLegBalancesByNetwork(at.address, leg).catch(() => null);
   if (!evm) return spendProblem({ symbol: getLeg(leg).symbol, setAside: s, balances, amount, network: at.network ?? null });
   const { loadTsdCoinHolds } = await import("@/lib/xchain/tsd-holds.server");
-  const { tsdHeldForAsset, tsdEvmAsset, tsdHeldSpendProblem, tsdNetworkHoldProblem } = await import("@/lib/xchain/tsd-holds");
+  const { tsdHeldForAsset, tsdEvmAsset, tsdHeldSpendProblem, tsdNetworkHoldProblem, tsdUnknownNetworkHoldProblem } = await import("@/lib/xchain/tsd-holds");
   const routes = await loadTsdCoinHolds(userId);
+  const possibleAssets = CHAINS.flatMap(c => c.assets.filter(a => a.symbol === getLeg(leg).symbol)
+    .map(a => ({asset:tsdEvmAsset(c.id,a.symbol,a.contract ?? null),network:c.id})).filter((a): a is {asset:string;network:ChainId} => Boolean(a.asset)));
+  const unknownNetworkProblem = at.network == null
+    ? tsdUnknownNetworkHoldProblem(routes,possibleAssets,balances,amount,opts.exceptTsdRouteId)
+    : null;
+  if (unknownNetworkProblem) return unknownNetworkProblem;
   // Resolve the held asset before reading returned balances: a missing row isn't zero.
   if (at.network != null) {
     const c = CHAINS.find(c => c.id === at.network);

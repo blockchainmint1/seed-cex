@@ -7316,7 +7316,10 @@ export type Database = {
         Args: { _approval_id: string; _id: string }
         Returns: boolean
       }
-      assign_swap_signer: { Args: { _id: string }; Returns: Json }
+      assign_swap_signer: {
+        Args: { _id: string; _owner?: string }
+        Returns: Json
+      }
       authorize_tsd_route: {
         Args: { _id: string; _user_id: string }
         Returns: boolean

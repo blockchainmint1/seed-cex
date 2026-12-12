@@ -46,6 +46,7 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     await control!.unsafe("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
     await control!.unsafe(readFileSync("scripts/tsd-race-schema.sql", "utf8"));
     await control!.unsafe("ALTER TABLE public.swap_sends ADD COLUMN signing_token uuid, ADD COLUMN signing_until timestamptz, ADD COLUMN parent_working_until timestamptz");
+    await control!.unsafe("DROP FUNCTION IF EXISTS public.assign_swap_signer(uuid)");
     await control!.unsafe("ALTER TABLE public.tsd_routes ADD COLUMN input_final_at timestamptz, ADD COLUMN usdc_final_at timestamptz, ADD COLUMN child_final_at timestamptz, ADD COLUMN fee_eth_hold numeric DEFAULT 0, ADD COLUMN fee_txc_hold numeric DEFAULT 0, ADD COLUMN fee_hold_initialized_at timestamptz");
     for (const name of ["tsd_approval_terms","tsd_approval_matches","tsd_revision_terms","tsd_revision_matches","tsd_initial_consent","tsd_payment_consent","tsd_route_authorized","tsd_route_payment_allowed","tsd_route_approval_guard","tsd_approval_meta_guard","send_approvals_guard","authorize_tsd_route","tsd_signed_evidence_guard","record_tsd_signed_payment","swap_send_parent_live","reserve_swap_send","reserve_approved_swap","swap_payment_evidence_guard","record_swap_payment_core","record_swap_payment","record_swap_payment_owned","assign_swap_signer","reserve_approved_swap_owned","reserve_swap_send_owned","swap_signing_owner_guard"]) {
       await control!.unsafe(productionFunction(name));
@@ -197,6 +198,37 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     await control!.unsafe("UPDATE public.swap_sends SET status='unknown' WHERE id=$1",[live]);
     expect((await control!.unsafe("SELECT public.record_swap_payment_owned($1,$2,'approve_txid','hash','bytes','ethereum','live-pocket',$3,NULL) ok",[live,token,expires]))[0]?.ok).toBe(true);
     await expect(control!.unsafe("UPDATE public.swap_sends SET signing_token=$1 WHERE id=$2",[token,live])).rejects.toThrow("cannot be replaced");
+  });
+
+  test("SG1 initial TSD child captures the live parent lease before same-owner renewal", async () => {
+    const f=await fixture();
+    await control!.unsafe("SELECT public.authorize_tsd_route($1,$2)",[f.rid,user]);
+    const lease=new Date(Date.now()+90_000).toISOString();
+    await control!.unsafe("UPDATE public.tsd_routes SET stage='swapping',working_until=$1,usdc_amount=350 WHERE id=$2",[lease,f.rid]);
+    const args={_user_id:user,_link_id:link,_protocol:"thorchain",_pocket:"CHILD_TEST",_from_asset:"ETH.USDC",_to_asset:"BTC.BTC",_amount_in:350,_amount_usd:350,_expected_out:0.007,_min_out:0.0069,_from_address:"evm-pocket",_destination:"coin-pocket",_vault:"vault",_router:"",_memo:"memo",_per_swap_max_usd:1000,_daily_max_usd:10000,_route_id:f.rid};
+    const first=(await control!.unsafe("SELECT public.reserve_swap_send_owned($1) AS result",[args]))[0]?.result;
+    expect(first.created).toBe(true);
+    expect(first.until).toBe(lease);
+    const child=(await control!.unsafe("SELECT parent_working_until FROM public.swap_sends WHERE id=$1",[first.id]))[0];
+    expect(child?.parent_working_until).toBe(lease);
+    const renewed=(await control!.unsafe("SELECT public.assign_swap_signer($1,$2) AS result",[first.id,first.token]))[0]?.result;
+    expect(renewed.token).toBe(first.token);
+    expect(renewed.until).toBe(lease);
+  });
+
+  test("SG1 renews only the same live signer and never revives an expired one", async () => {
+    const id=crypto.randomUUID();
+    await control!.unsafe("INSERT INTO public.swap_sends(id,user_id,status,from_asset,from_address) VALUES($1,$2,'signing','ETH.USDC','renew-pocket')",[id,user]);
+    const first=(await control!.unsafe("SELECT public.assign_swap_signer($1) AS result",[id]))[0]?.result;
+    const renewed=(await control!.unsafe("SELECT public.assign_swap_signer($1,$2) AS result",[id,first.token]))[0]?.result;
+    expect(renewed.token).toBe(first.token);
+    expect(renewed.created).toBe(false);
+    expect(Date.parse(renewed.until)).toBeGreaterThanOrEqual(Date.parse(first.until));
+    await expect(control!.unsafe("SELECT public.assign_swap_signer($1,$2)",[id,crypto.randomUUID()])).rejects.toThrow("Cannot take over");
+    const expired=crypto.randomUUID(), expiredToken=crypto.randomUUID();
+    await control!.unsafe("INSERT INTO public.swap_sends(id,user_id,status,from_asset,from_address,signing_token,signing_until) VALUES($1,$2,'signing','ETH.USDC','expired-pocket',$3,now()-interval '1 second')",[expired,user,expiredToken]);
+    await expect(control!.unsafe("SELECT public.assign_swap_signer($1,$2)",[expired,expiredToken])).rejects.toThrow("revive");
+    await expect(control!.unsafe("UPDATE public.swap_sends SET signing_until=now() WHERE id=$1",[id])).rejects.toThrow("shortened");
   });
 
   test("timeout cleanup keeps reset-only and approval-only evidence unknown, not failed", async () => {

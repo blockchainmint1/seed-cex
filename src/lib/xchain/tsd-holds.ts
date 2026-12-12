@@ -68,6 +68,13 @@ export function tsdNetworkHoldProblem(routes: TsdHoldRoute[], asset: string, bal
   return tsdHeldSpendProblem(balances?.find(b=>b.network===network)?.balance ?? null,tsdHeldForAsset(routes,asset,exceptRouteId),amount);
 }
 
+/** SH1: a network-agnostic EVM caller must not turn an unreadable balance into no hold. */
+export function tsdUnknownNetworkHoldProblem(routes: TsdHoldRoute[], assets: Array<{asset:string;network:string}>, balances: Array<{network:string|null;balance:number}> | null, amount: number, exceptRouteId?: string) {
+  const missingHeldBalance = assets.some(({asset,network}) => tsdHeldForAsset(routes,asset,exceptRouteId) > 0
+    && !balances?.some(b => b.network === network));
+  return missingHeldBalance ? tsdHeldSpendProblem(null,1,amount) : null;
+}
+
 export function tsdFinalPaymentFailure(success: boolean | null | undefined, confirmations: number | null | undefined) {
   return success === false && (confirmations ?? 0)>=1;
 }

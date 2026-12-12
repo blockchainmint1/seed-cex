@@ -1436,6 +1436,20 @@
       "when": 1797114644742,
       "tag": "0204_tsd_fee_snapshot_creation_only",
       "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1797116397878,
+      "tag": "0205_swap_signer_renewal",
+      "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1797116689113,
+      "tag": "0206_swap_signer_initial_child_fix",
+      "breakpoints": true
     }
   ]
 }

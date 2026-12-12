@@ -1,3 +1,14 @@
+## TSD reopening follow-ups after the cd83680 review (Bobby, Dec 12)
+- [x] Evaluated the new auditor report with two independent read-only reviews; kept the TSD pause and made no publication decision from the upload alone.
+- [x] SH1: unspecified-network EVM spends now fail closed when a matching promised-coin hold exists but the balance is unreadable; direct composition regressions added.
+- [x] SG1: every THORChain/Maya EVM swap signature renews the same live signer token first; wrong/expired workers cannot renew, takeover or shorten ownership. Migrations 0205–0206 applied, including the initial-child correction and SQL regressions.
+- [x] OP1: prepared docs/tsd-stuck-swap-recovery.md with private evidence queries and only two narrow pre-authorized closures; signed or ambiguous payments stay held.
+- [ ] OP1 runbook accepted by the independent auditor; it is not yet an admin button and permits no generic release.
+- [ ] CS1/capacity P1: build durable per-asset capacity reservations and reconciliation across every participating signer, including legacy paths. A lock through broadcast alone is explicitly insufficient; keep this as a separate auditor-reviewed change.
+- [ ] Funded two-same-coin-swap test plus one funded TSD buy and sell on a tester (blocked: owner-authorized funds/taps and auditor clearance).
+- [ ] LR1: resolve the three legacy routes and reconcile the 24 failed legacy routes (blocked: Bobby's admin authenticator and case decisions).
+- [ ] Independent review of SH1/SG1/OP1 and the later capacity change; no TSD reopening or publication from this follow-up alone.
+
 ## AI baskets for all members and swap-wide coins (Bobby, Dec 5)
 - [x] Add a coin from Swap (plan/test only) — Dec 5
 - [ ] Activate member baskets (Bobby requested 01:34 UTC Dec 5); live switch checked and remains off because independent clearance for f56fc66 is not yet supplied. Existing beta/admin execution remains on; do not enable incomplete native/manual-coin adapters.
