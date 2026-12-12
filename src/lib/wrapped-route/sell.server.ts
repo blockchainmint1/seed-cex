@@ -35,6 +35,8 @@ export async function quoteWrappedSell(amount: string, coin: WrappedNative) {
 }
 
 export async function requestWrappedSell(userId: string, tester: boolean, input: { coin: WrappedNative; amount: string; shownOut: number; slippageBps: number }) {
+  const { TSD_ROUTE_APPROVAL_PAUSE } = await import("@/lib/xchain/tsd-route");
+  if (TSD_ROUTE_APPROVAL_PAUSE) throw new Error(TSD_ROUTE_APPROVAL_PAUSE);
   if (!WRAPPED_SELL_ENABLED) throw new Error("Native coin sell-back is prepared but awaiting its security review. Nothing was sent; the order book remains available.");
   const { withPocketSpendLock } = await import("@/lib/set-asides.server");
   return withPocketSpendLock(userId, async () => {

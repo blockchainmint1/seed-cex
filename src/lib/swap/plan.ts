@@ -10,7 +10,7 @@ import { wrappedCoinClosed } from "@/lib/wrapped-route/chain-rules";
  */
 import { SWAP_COINS, swapCoin, type Protocol, type SwapCoin, type SwapCoinId } from "@/lib/xchain/assets";
 import { receivePocket, sendSource } from "@/lib/xchain/send-rules";
-import { routeCoinProblem } from "@/lib/xchain/tsd-route";
+import { routeCoinProblem, TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
 import { DEX_NETWORKS, NATIVE, sameAddr, type DexNetwork } from "@/lib/dex/venues";
 import { BRIDGE_USDC_ETH, TSD_DEX, isTsdDex } from "@/lib/dex/swap-rules";
 import { acrossNetwork, type AcrossPair } from "@/lib/across/rules";
@@ -45,6 +45,20 @@ export type RouteOption =
   | { kind: "ston" };
 
 export type SwapPlan = { options: RouteOption[]; problem: string | null };
+
+/** True when this option cannot finish without starting a new TSD Bridge route. */
+export function optionNeedsTsdRoute(o: RouteOption): boolean {
+  if (o.kind === "tsd") return true;
+  if (o.kind === "dex") return isTsdDex(o.tokenIn) || isTsdDex(o.tokenOut);
+  if (o.kind === "hype_chain") return o.via === "tsd";
+  if (o.kind === "wrapped_chain") return o.direction === "sell" || !o.tokenIn || o.tokenIn.toLowerCase() === "tsd";
+  return false;
+}
+
+/** Hide choices stopped by the TSD owner-approval pause; non-TSD alternatives remain. */
+export function availableSwapOptions(options: RouteOption[]): RouteOption[] {
+  return TSD_ROUTE_APPROVAL_PAUSE ? options.filter((o) => !optionNeedsTsdRoute(o)) : options;
+}
 
 /** THORChain chain code → pool network. */
 const CHAIN_NET: Record<string, DexNetwork> = { ETH: "ethereum", BSC: "bsc", BASE: "base" };

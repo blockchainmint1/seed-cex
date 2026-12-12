@@ -979,8 +979,9 @@
 
 - [x] Read the auditor's handoff: `45f6022` cleared to publish; TP1 contained; NG1 Low; DX1/PX1/BR1 Info.
 - [x] Release step 1 — publish `45f6022`. Release step 2 — every-minute deposits schedule created and verified catching up.
-- [ ] BR1: confirm the `brain-conversations` storage bucket is private.
-- [ ] NG1: move the nonce-evidence check into the shared EVM sign lock so dex swaps, relay, withdrawals, cross-chain swaps and the TSD route's EVM leg are covered too (money-path change — offer to Bobby).
-- [ ] PX1: make AI moves read the TSD pause as a route pause, not a network pause, so they stop retrying for 24 hours with a wrong note.
-- [ ] DX1: decide whether dex plans with a TSD side should stay startable while the TSD pause holds.
+- [x] BR1: confirmed the `brain-conversations` storage bucket is private; PDFs are stored as extracted text within the existing size cap.
+- [x] NG1: the shared EVM sign lock now supplies a checked nonce to every signer and every step, covering dex, relay, withdrawals, cross-chain swaps and the TSD EVM leg as well as trade/P2P/loan sends.
+- [x] PX1: the exact Seeds TSD owner-approval stop now fails an unstarted AI move immediately instead of retrying for 24 hours as a network pause.
+- [x] DX1: pool, wrapped and chain options needing a new TSD leg are hidden during the pause; their server starters refuse before reservation, preventing an unrequested USDC result.
+- [ ] Independent auditor review and publication of NG1/PX1/DX1; no funded send or live trade-recovery action performed.
 - [ ] Recover the four held trades through the admin process (blocked: Bobby's authenticator).

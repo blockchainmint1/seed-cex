@@ -18,7 +18,7 @@ import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
 import { sideFor, sideFromTokenParam } from "@/lib/account/swap-link";
 import { TSD_DEX } from "@/lib/dex/swap-rules";
 import { quoteTwoStepSwap } from "@/lib/two-step/two-step.functions";
-import { bestIndex, coinForToken, normalizeSide, planSwap, sameSide, type RouteOption, type SwapSide } from "@/lib/swap/plan";
+import { availableSwapOptions, bestIndex, coinForToken, normalizeSide, planSwap, sameSide, type RouteOption, type SwapSide } from "@/lib/swap/plan";
 import { fmtCompact } from "@/lib/format";
 import { ETHEREUM_SWAP_MIN_USD, ethereumMinimumProblem, routeUsesEthereum } from "@/lib/swap/minimum";
 import { useSession } from "@/hooks/use-session";
@@ -215,7 +215,8 @@ function SwapPage() {
   });
 
   const plan = planSwap(from, to);
-  const tsdOnlyPause = plan.options.length > 0 && plan.options.every((o) => o.kind === "tsd") ? TSD_ROUTE_APPROVAL_PAUSE : null;
+  const routeOptions = availableSwapOptions(plan.options);
+  const tsdOnlyPause = routeOptions.length === 0 && plan.options.length > 0 ? TSD_ROUTE_APPROVAL_PAUSE : null;
   const toCoin = to.kind === "coin" ? swapCoin(to.id)! : null;
   const hasXchain = plan.options.some((o) => o.kind === "xchain");
   const ownPocket = toCoin ? receivePocket(toCoin) : null;
@@ -235,7 +236,7 @@ function SwapPage() {
   const fetchAcross = useServerFn(quoteAcrossPreview);
   const quote = useMutation({
     mutationFn: async (): Promise<Result[]> => {
-      const opts = outside ? plan.options.filter((o) => o.kind === "xchain") : plan.options;
+      const opts = outside ? routeOptions.filter((o) => o.kind === "xchain") : routeOptions;
       return Promise.all(opts.map(async (o): Promise<Result> => {
         const label = optionLabel(o);
         try {
@@ -515,7 +516,7 @@ function SwapPage() {
             {tsdOnlyPause ? <p role="alert" className="rounded-sm border border-warn bg-warn/10 p-3 text-sm text-foreground">{tsdOnlyPause}</p> : null}
             <button
               type="submit"
-              disabled={quote.isPending || !validAmount || !plan.options.length || Boolean(tsdOnlyPause)}
+              disabled={quote.isPending || !validAmount || !routeOptions.length || Boolean(tsdOnlyPause)}
               className="h-11 w-full rounded-md bg-action text-sm font-semibold text-action-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {quote.isPending ? "Asking every route…" : "Get price"}

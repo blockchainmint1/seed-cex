@@ -664,7 +664,7 @@ async function step(r: Row): Promise<boolean> {
       if (bal == null || bal + 1e-6 < amount) return go({ error: "Waiting for the USDC to show in your EVM pocket." });
       const { withPocketKey, tellMember } = await import("./send.server");
       const { erc20TransferData, signEip1559 } = await import("@/lib/evm/tx.server");
-      const { fetchNonce, sendRawTransaction, suggestFees } = await import("@/lib/evm.server");
+      const { sendRawTransaction, suggestFees } = await import("@/lib/evm.server");
       const { bytesToHex } = await import("@noble/hashes/utils.js");
       const cipher = await ciphertextFor(r);
       const { withEvmSignLock, EvmSignBusy } = await import("@/lib/evm/sign-lock.server");
@@ -672,9 +672,9 @@ async function step(r: Row): Promise<boolean> {
       let early: unknown = undefined;
       let tx: { hash: string; raw: string };
       try {
-        tx = await withEvmSignLock(ETH, r.evm_address, async () => {
-          const [nonce, fees] = await Promise.all([fetchNonce(ETH, r.evm_address), suggestFees(ETH)]);
-          if (nonce == null || !fees) throw new EvmSignBusy();
+        tx = await withEvmSignLock(ETH, r.evm_address, async ({ nextNonce }) => {
+          const [nonce, fees] = await Promise.all([nextNonce(), suggestFees(ETH)]);
+          if (!fees) throw new EvmSignBusy();
           const units = BigInt(Math.round(amount * 1e6));
           const t = await withPocketKey(cipher, "EVM", r.evm_address, async (priv) =>
             signEip1559({ privateKeyHex: bytesToHex(priv), chainId: 1, nonce, ...fees, gasLimit: GAS_USDC_TRANSFER, to: BRIDGE_USDC_CONTRACT, value: 0n, data: erc20TransferData(deposit!, units) }));

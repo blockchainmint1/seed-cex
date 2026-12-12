@@ -126,6 +126,8 @@ async function quoteFromCoin(amount: string, coin: WrappedNative, preCoin: strin
 export type WrappedBuyRequest = { amount: string; shownOut: number; slippageBps: number; coin?: WrappedNative; tokenIn?: string; preCoin?: string };
 
 export async function requestWrappedBuy(userId: string, tester: boolean, input: WrappedBuyRequest) {
+  const { TSD_ROUTE_APPROVAL_PAUSE } = await import("@/lib/xchain/tsd-route");
+  if (TSD_ROUTE_APPROVAL_PAUSE && isTsdIn(input.tokenIn?.toLowerCase())) throw new Error(TSD_ROUTE_APPROVAL_PAUSE);
   const { withPocketSpendLock } = await import("@/lib/set-asides.server");
   return withPocketSpendLock(userId, () => requestUnlocked(userId, tester, input));
 }

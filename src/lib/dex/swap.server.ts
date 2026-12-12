@@ -146,6 +146,8 @@ export type DexSwapRequest = {
 
 /** Audit C2: the free-coins check and the hold it leads to run one at a time per member. */
 export async function requestDexSwap(userId: string, tester: boolean, input: DexSwapRequest, opts: { wrappedChainId?: string } = {}) {
+  const { TSD_ROUTE_APPROVAL_PAUSE } = await import("@/lib/xchain/tsd-route");
+  if (TSD_ROUTE_APPROVAL_PAUSE && (isTsdDex(input.tokenIn) || isTsdDex(input.tokenOut))) throw new Error(TSD_ROUTE_APPROVAL_PAUSE);
   const { withPocketSpendLock } = await import("@/lib/set-asides.server");
   return withPocketSpendLock(userId, () => requestDexSwapUnlocked(userId, tester, input, opts));
 }
@@ -546,7 +548,7 @@ async function step(r: Row): Promise<boolean> {
       const fees = await networkFees(n);
       if (!fees) return go({ error: `${DEX_NETWORKS[n].name} didn't answer; retrying.` });
       const nat = (await balanceOf(n, "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", r.from_address)) ?? 0n;
-      const { fetchNonce, estimateGas, evmCallDetailed } = await import("@/lib/evm.server");
+      const { estimateGas, evmCallDetailed } = await import("@/lib/evm.server");
 
       // 1) Pool permission for exactly this amount.
       if (!isNative(tokenIn)) {
@@ -561,13 +563,12 @@ async function step(r: Row): Promise<boolean> {
           const { withEvmSignLock, EvmSignBusy } = await import("@/lib/evm/sign-lock.server");
           // Audit LN2: nonce read → broadcast under the pocket's one-send-at-a-time hold.
           try {
-            await withEvmSignLock(chain(n), r.from_address, async () => {
-              let nonce = await fetchNonce(chain(n), r.from_address);
-              if (nonce == null) throw new EvmSignBusy();
+            await withEvmSignLock(chain(n), r.from_address, async ({ nextNonce }) => {
               for (const st of steps) {
                 const est = await estimateGas(chain(n), { from: r.from_address, to: st.to, data: st.data });
                 const gas = est ? (est * 13n) / 10n : st.reset ? GAS.reset : GAS.approve;
-                await signAndSend(r, st.reset ? "reset_txid" : "approve_txid", { to: st.to, data: st.data, value: 0n, gas }, nonce++, fees);
+                const nonce = await nextNonce();
+                await signAndSend(r, st.reset ? "reset_txid" : "approve_txid", { to: st.to, data: st.data, value: 0n, gas }, nonce, fees);
               }
             });
           } catch (e) {
@@ -605,9 +606,8 @@ async function step(r: Row): Promise<boolean> {
       const { withEvmSignLock, EvmSignBusy } = await import("@/lib/evm/sign-lock.server");
       try {
         // Audit LN2: nonce read → broadcast under the pocket's one-send-at-a-time hold.
-        const hash = await withEvmSignLock(chain(n), r.from_address, async () => {
-          const nonce = await fetchNonce(chain(n), r.from_address);
-          if (nonce == null) throw new EvmSignBusy();
+        const hash = await withEvmSignLock(chain(n), r.from_address, async ({ nextNonce }) => {
+          const nonce = await nextNonce();
           return signAndSend(r, "swap_txid", { ...call, gas }, nonce, fees);
         });
         const { tellMember } = await import("@/lib/xchain/send.server");

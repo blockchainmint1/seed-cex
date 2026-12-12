@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { agreedMinimum, bestIndex, coinForToken, dexTwin, floorAmount, normalizeSide, planSwap, twoStepMids, type SwapSide } from "./plan";
+import { agreedMinimum, availableSwapOptions, bestIndex, coinForToken, dexTwin, floorAmount, normalizeSide, planSwap, twoStepMids, type RouteOption, type SwapSide } from "./plan";
 import { swapCoin } from "@/lib/xchain/assets";
 import { NATIVE } from "@/lib/dex/venues";
 import { TSD_DEX } from "@/lib/dex/swap-rules";
@@ -97,6 +97,21 @@ describe("planSwap", () => {
   test("the same coin twice is refused, even under two names", () => {
     expect(planSwap(coin("ETH"), token("ethereum", NATIVE)).problem).toBe("Pick two different coins.");
   });
+});
+
+test("DX1: the TSD approval pause hides every route that needs a new TSD Bridge leg", () => {
+  const options: RouteOption[] = [
+    { kind: "tsd", direction: "buy", coin: "BTC" },
+    { kind: "dex", network: "ethereum", tokenIn: TSD_DEX, tokenOut: PEPE },
+    { kind: "hype_chain", direction: "to_hype", via: "tsd", coin: "TSD" },
+    { kind: "wrapped_chain", direction: "sell", coin: "TXC" },
+    { kind: "wrapped_chain", direction: "buy", coin: "TXC" },
+    { kind: "wrapped_chain", direction: "buy", coin: "TXC", tokenIn: "TSD" },
+    { kind: "xchain", from: "BTC", to: "ETH" },
+    { kind: "dex", network: "ethereum", tokenIn: NATIVE, tokenOut: PEPE },
+    { kind: "wrapped_chain", direction: "buy", coin: "TXC", tokenIn: NATIVE },
+  ];
+  expect(availableSwapOptions(options)).toEqual(options.slice(6));
 });
 
 describe("two-step helpers", () => {

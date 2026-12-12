@@ -207,15 +207,15 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
     case "evm": {
       const { chain, asset } = evmAsset(c);
       const id = c.evmChain!;
-      const { estimateGas, fetchNonce, sendRawTransaction, suggestFees } = await import("@/lib/evm.server");
+      const { estimateGas, sendRawTransaction, suggestFees } = await import("@/lib/evm.server");
       const { erc20TransferData, signEip1559 } = await import("@/lib/evm/tx.server");
       // Audit LN2b: same per-pocket signing lease as the swap engines, nonce read → broadcast.
       const { withEvmSignLock } = await import("@/lib/evm/sign-lock.server");
-      return withEvmSignLock(id, from, async () => {
+      return withEvmSignLock(id, from, async ({ nextNonce }) => {
         const [bal, gasBal, nonce, fees] = await Promise.all([
-          evmRaw(id, asset.contract, from), asset.contract ? evmRaw(id, null, from) : Promise.resolve(null), fetchNonce(id, from), suggestFees(id),
+          evmRaw(id, asset.contract, from), asset.contract ? evmRaw(id, null, from) : Promise.resolve(null), nextNonce(), suggestFees(id),
         ]);
-        if (bal == null || nonce == null || !fees) throw new Error(`${chain.name} couldn't be read. Nothing was sent.`);
+        if (bal == null || !fees) throw new Error(`${chain.name} couldn't be read. Nothing was sent.`);
         const target = asset.contract ?? to;
         const data = asset.contract ? erc20TransferData(to, units) : "0x";
         const value = asset.contract ? 0n : units;

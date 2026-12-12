@@ -12,7 +12,7 @@ test("a view-only linked wallet cannot create a swap or request approval", () =>
       addresses: { EVM: "0x" + "12".repeat(20), TXC: "unit-test-pocket" } }) }));
     const { requestWrappedBuy } = await import("./src/lib/wrapped-route/chain.server.ts");
     let refused = false;
-    try { await requestWrappedBuy("unit-test-member", true, { amount: "10", shownOut: 100, slippageBps: 100 }); }
+    try { await requestWrappedBuy("unit-test-member", true, { amount: "10", shownOut: 100, slippageBps: 100, tokenIn: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" }); }
     catch (e) { refused = true; console.log(e.message); }
     if (!refused || readsOrWrites !== 0) throw new Error("View-only pocket must stop before any swap or approval access");
   `;
@@ -35,7 +35,7 @@ test("full request rejects an ETH shortfall or unreadable balance before reservi
         return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { telegram_verified: true } }) }) }) };
       }, rpc: failWrite,
     } }));
-    mock.module("@/lib/set-asides.server", () => ({ withPocketSpendLock: async (_, run) => run() }));
+    mock.module("@/lib/set-asides.server", () => ({ withPocketSpendLock: async (_, run) => run(), pocketSpendProblem: async () => null }));
     mock.module("@/lib/xchain/send.server", () => ({ loadLink: async () => ({ id: "test-link", mode: "access", hasKey: true,
       addresses: { EVM: "0x" + "12".repeat(20), TXC: "unit-test-pocket" } }) }));
     mock.module("@/lib/xchain/tsd-route.server", () => ({ freeTsdFor: async () => 100 }));
@@ -45,13 +45,16 @@ test("full request rejects an ETH shortfall or unreadable balance before reservi
       toUnits: (v, d) => BigInt(v) * 10n ** BigInt(d), fromUnits: (v, d) => Number(v) / 10 ** d,
       quoteRoutes: async () => [{ amountOut: 20_000_000_000n, venueName: "test-pool", kind: "v3", path: ["USDC", "wTXC"] }],
     }));
-    mock.module("@/lib/dex/swap.server", () => ({ dexBalanceOf: async () => eth,
-      dexNetworkFees: async () => ({ maxFeePerGas: 1_000_000_000n, maxPriorityFeePerGas: 50_000_000n }) }));
+    mock.module("@/lib/dex/swap.server", () => ({
+      dexBalanceOf: async (_, token) => token === "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" ? eth : 100_000_000n,
+      dexNetworkFees: async () => ({ maxFeePerGas: 1_000_000_000n, maxPriorityFeePerGas: 50_000_000n }),
+      dexCoinInfo: async (_, address) => ({ address, symbol: "USDC", decimals: 6 }) }));
+    mock.module("@/lib/dex/market.server", () => ({ tokenMarket: async () => ({ priceUsd: 1 }) }));
     const { requestWrappedBuy } = await import("./src/lib/wrapped-route/chain.server.ts");
     for (const balance of [546_000_000_000_000n, null]) {
       eth = balance;
       let message = "";
-      try { await requestWrappedBuy("unit-test-member", true, { amount: "20", shownOut: 200, slippageBps: 100 }); }
+      try { await requestWrappedBuy("unit-test-member", true, { amount: "20", shownOut: 200, slippageBps: 100, tokenIn: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48" }); }
       catch (e) { message = e instanceof Error ? e.message : String(e); }
       if (balance === null ? !message.includes("Couldn't check your ETH") : !message.includes("final wTXC transfer")) {
         throw new Error("Wrong request result: " + message);

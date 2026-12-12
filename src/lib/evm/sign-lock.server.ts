@@ -5,6 +5,7 @@
  * expires on its own if a worker dies. Busy → EvmSignBusy is thrown before anything is signed.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { ChainId } from "@/lib/chains";
 
 const TTL_S = 90;
 const WAIT_MS = 20_000;
@@ -23,7 +24,12 @@ export async function assertEvmNonceAvailable(chain: string, address: string, no
   if (data?.length) throw new EvmSignBusy();
 }
 
-export async function withEvmSignLock<T>(chain: string, address: string, fn: () => Promise<T>): Promise<T> {
+export type EvmSignSession = {
+  /** The next provider nonce, refused when Seeds already has payment evidence for it. */
+  nextNonce: () => Promise<number>;
+};
+
+export async function withEvmSignLock<T>(chain: ChainId, address: string, fn: (session: EvmSignSession) => Promise<T>): Promise<T> {
   const key = evmSignKey(chain, address);
   const token = crypto.randomUUID();
   const until = Date.now() + WAIT_MS;
@@ -35,7 +41,19 @@ export async function withEvmSignLock<T>(chain: string, address: string, fn: () 
     await new Promise((r) => setTimeout(r, 400));
   }
   try {
-    return await fn();
+    // Every EVM signer gets its nonce here, under the shared lock. A stale provider
+    // answer must never let a swap, withdrawal or relay sign over an escrow payment.
+    const { fetchNonce } = await import("@/lib/evm.server");
+    const first = await fetchNonce(chain, address);
+    if (first == null) throw new EvmSignBusy();
+    let next = first;
+    return await fn({
+      nextNonce: async () => {
+        const nonce = next++;
+        await assertEvmNonceAvailable(chain, address, nonce);
+        return nonce;
+      },
+    });
   } finally {
     await supabaseAdmin.rpc("release_evm_sign_lock", { _key: key, _token: token }).then(() => undefined, () => undefined);
   }

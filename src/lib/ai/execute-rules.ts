@@ -11,6 +11,7 @@
  */
 
 import { realBuyingAvailable } from "./access";
+import { TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
 
 export type MoveSide = "buy" | "sell";
 /** amount: TSD to spend for a buy, coin units to sell for a sell. */
@@ -257,6 +258,9 @@ export const PAUSE_NOTE = "Waiting: the swap network has paused this route. Seed
 
 /** True when a start failed only because the swap network has the route paused or halted. */
 export function routePausedReason(reason: string): boolean {
+  // QA-0118 is a Seeds owner-approval stop, not a THORChain/Maya network pause.
+  // It must fail the unstarted move now rather than retry it for 24 hours.
+  if (TSD_ROUTE_APPROVAL_PAUSE && reason === TSD_ROUTE_APPROVAL_PAUSE) return false;
   return /paused|halted|trading.*halt/i.test(reason);
 }
 

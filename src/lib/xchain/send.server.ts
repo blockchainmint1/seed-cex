@@ -200,7 +200,7 @@ async function signAndBroadcast(
       const chain = getChain(network);
       const chainId = chain.evmChainId;
       if (chainId === null) throw new Error("No signing chain id");
-      const { estimateGas, fetchNonce, sendRawTransaction, suggestFees, evmRpc, evmCallDetailed } = await import("@/lib/evm.server");
+      const { estimateGas, sendRawTransaction, suggestFees, evmRpc, evmCallDetailed } = await import("@/lib/evm.server");
       // Every network but Ethereum: the node must prove which chain it is before anything is signed.
       const strict = network !== "ethereum";
       if (strict) {
@@ -212,11 +212,11 @@ async function signAndBroadcast(
       const { withEvmSignLock } = await import("@/lib/evm/sign-lock.server");
       // Audit LN2: nonce read → broadcast under the pocket's one-send-at-a-time hold.
       const router = plan.router;
-      return withEvmSignLock(network, fromAddress, async () => {
-      const [nonce0, fees, ethBalHex] = await Promise.all([
-        fetchNonce(network, fromAddress), suggestFees(network), evmRpc<string>(network, "eth_getBalance", [fromAddress, "latest"]),
+      return withEvmSignLock(network, fromAddress, async ({ nextNonce }) => {
+      const [fees, ethBalHex] = await Promise.all([
+        suggestFees(network), evmRpc<string>(network, "eth_getBalance", [fromAddress, "latest"]),
       ]);
-      if (nonce0 == null || !fees || !ethBalHex) throw new Error(`${chain.name} node unreachable`);
+      if (!fees || !ethBalHex) throw new Error(`${chain.name} node unreachable`);
       const ethBal = BigInt(ethBalHex);
       const expiry = BigInt(plan.expiry);
       const sign = (nonce: number, to: string, value: bigint, data: string, gasLimit: bigint) =>
@@ -229,7 +229,8 @@ async function signAndBroadcast(
         if (strict && !est) throw new Error(`${chain.name} refused the router deposit test. Nothing was sent.`);
         const gas = est ? (est * 12n) / 10n : 120_000n;
         if (ethBal < value + gas * fees.maxFeePerGas) throw new Error(`Not enough ${chain.nativeSymbol} for the amount plus the ${chain.name} network fee.`);
-        const tx = sign(nonce0, router, value, data, gas);
+        const nonce = await nextNonce();
+        const tx = sign(nonce, router, value, data, gas);
         await record("txid", tx.hash);
         await sendRawTransaction(network, tx.raw);
         return { txid: tx.hash };
@@ -255,7 +256,6 @@ async function signAndBroadcast(
       const totalGas = steps.reduce((s, x) => s + x.gas, 0n);
       if (ethBal < totalGas * fees.maxFeePerGas) throw new Error(`Not enough ${chain.nativeSymbol} in your pocket to pay the ${chain.name} network fee.`);
       let approveTxid: string | undefined;
-      let nonce = nonce0;
       for (const st of steps) {
         if (strict && !st.approve) {
           if (plan.expiry - Date.now() / 1000 < MIN_SEND_QUOTE_SECONDS) throw new Error("The swap quote expired while approving the token. No swap deposit was sent.");
@@ -263,7 +263,8 @@ async function signAndBroadcast(
           const simulated = await evmCallDetailed(network, { from: fromAddress, to: router, data: st.data });
           if (!simulated?.ok) throw new Error(`${chain.name} refused the router deposit test. No swap deposit was sent.`);
         }
-        const tx = sign(nonce++, st.to, 0n, st.data, st.gas);
+        const nonce = await nextNonce();
+        const tx = sign(nonce, st.to, 0n, st.data, st.gas);
         await record(st.approve ? "approve_txid" : "txid", tx.hash);
         await sendRawTransaction(network, tx.raw);
         if (strict && st.approve) {

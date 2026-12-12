@@ -274,7 +274,7 @@ async function step(r: Row): Promise<boolean> {
       const f = await fees(from as EvmChain);
       if (bal == null || !f) return go({ error: `${NETWORK_NAME[from]} didn't answer; retrying.` });
       if (bal < amountWei + feeNeed(f.maxFeePerGas)) return go(move("failed", { error: `Your pocket no longer holds the amount plus the network fee. ${stay}` }));
-      const { evmCallDetailed, fetchNonce, sendRawTransaction } = await import("@/lib/evm.server");
+      const { evmCallDetailed, sendRawTransaction } = await import("@/lib/evm.server");
       const evmFrom = from as EvmChain;
       // TON payouts: note the TON pocket balance once, before anything is signed, to confirm arrival later.
       if (to === "ton" && r.dest_baseline == null) {
@@ -293,9 +293,8 @@ async function step(r: Row): Promise<boolean> {
       let signed: Awaited<ReturnType<typeof signEip1559>>;
       try {
         // Audit LN2: nonce read → broadcast under the pocket's one-send-at-a-time hold.
-        signed = await withEvmSignLock(evmFrom, r.pocket, async () => {
-          const nonce = await fetchNonce(evmFrom, r.pocket);
-          if (nonce == null) throw new EvmSignBusy();
+        signed = await withEvmSignLock(evmFrom, r.pocket, async ({ nextNonce }) => {
+          const nonce = await nextNonce();
           const sg = await withPocketKey(link, "EVM", link.addresses.EVM!, async (priv) =>
             signEip1559({ privateKeyHex: bytesToHex(priv), chainId: CHAIN_IDS[evmFrom], nonce, ...f, gasLimit: RELAY_DEPOSIT_GAS, to: q.to, value: q.value, data: q.data }));
           if (!sameAddr(sg.from, r.pocket)) throw new Error("The stored key doesn't match your pocket address. Nothing was sent.");

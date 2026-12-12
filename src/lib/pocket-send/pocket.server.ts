@@ -318,7 +318,7 @@ export async function sendFromPocket(p: {
   const chain = getChain(chainId);
   const asset = evmAssetFor(chainId, p.leg);
   if (!asset) throw new Error(`${def.symbol} is not listed on ${chain.name}`);
-  const { estimateGas, fetchNonce, sendRawTransaction, suggestFees } = await import("@/lib/evm.server");
+  const { estimateGas, sendRawTransaction, suggestFees } = await import("@/lib/evm.server");
   const { erc20TransferData, signEip1559, toBaseUnits } = await import("@/lib/evm/tx.server");
   const isNative = asset.contract === null;
   const units = toBaseUnits(p.amount, asset.decimals);
@@ -326,17 +326,14 @@ export async function sendFromPocket(p: {
   const data = isNative ? "0x" : erc20TransferData(p.to, units);
   const target = isNative ? p.to : (asset.contract as string);
   // Audit LN2b: one EVM send at a time per pocket, shared with the swap engines.
-  const { assertEvmNonceAvailable, withEvmSignLock } = await import("@/lib/evm/sign-lock.server");
-  return withEvmSignLock(chainId, p.from, async () => {
+  const { withEvmSignLock } = await import("@/lib/evm/sign-lock.server");
+  return withEvmSignLock(chainId, p.from, async ({ nextNonce }) => {
     const [nonce, fees, gas] = await Promise.all([
-      fetchNonce(chainId, p.from),
+      nextNonce(),
       suggestFees(chainId),
       estimateGas(chainId, { from: p.from, to: target, data, value: `0x${value.toString(16)}` }),
     ]);
-    if (nonce === null || !fees) throw new Error(`${chain.name} didn't return fee data. Nothing was sent.`);
-    // QA-0115: the lock serializes signing, but a provider can still return a nonce
-    // used by an earlier signed Seeds payment it no longer sees. Never sign over it.
-    await assertEvmNonceAvailable(chainId, p.from, nonce);
+    if (!fees) throw new Error(`${chain.name} didn't return fee data. Nothing was sent.`);
     const gasLimit = ((gas ?? (isNative ? 21_000n : 90_000n)) * 12n) / 10n;
     // Worst-case network fee, in the chain's own coin. Refuse before signing if the pocket can't pay it.
     const maxFee = Number(gasLimit * fees.maxFeePerGas) / 1e18;
