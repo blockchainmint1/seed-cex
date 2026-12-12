@@ -950,3 +950,9 @@
 - [x] Verify the draft against Seeds source and the TSD Bridge project (snapshot 86d8dcab); label live and planned behavior separately; never include credentials or sensitive operating details.
 - [x] Check desktop/mobile rendering, noindex/sitemap exclusion, zero page errors and full suite (2,225 pass, six existing skips); prepare the independent auditor handoff.
 - [ ] Independent technical/security/editorial review and revisions before version 1.0 or inbound links (blocked: third-party review and Bobby's approval).
+
+## Conversation cabinet (Bobby, Dec 12)
+- [x] Add private /admin/plan/brain Markdown/text uploads, streamed AI extraction, verified source quotes, task review and indexed meaning/word search.
+- [x] Filed and analyzed December 12 meeting: 35 items (13 tasks, 8 improvements, 3 ideas, 2 discussion decisions, 3 questions, 6 risks); all 25 chunks embedded, original preserved, duplicate protection verified.
+- [x] Full suite 2,234 passed, six existing skips, no failures; real source quotes/search/duplicate verified; isolated browser upload/stream/review/evidence/original/search/phone checks passed. Actual admin screen correctly requires Bobby’s authenticator unlock. Auditor handoff prepared.
+- [ ] Independent audit before publishing (third-party auditor).

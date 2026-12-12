@@ -1,4 +1,4 @@
-import "@lovable.dev/ai-gateway";
+export type { GeneratedModelsBySurface } from "@lovable.dev/ai-gateway";
 
 /* The MIT License
 
@@ -252,6 +252,7 @@ export interface components {
             type: "function";
         };
         ChatEvent: components["schemas"]["Output_CreateChatCompletionStreamResponse"] | components["schemas"]["GatewayErrorResponse"];
+        ChatReasoningEffort: ("low" | "medium" | "high" | "xhigh") | null;
         ChatRequest: {
             audio?: never;
             frequency_penalty?: number | null;
@@ -261,7 +262,6 @@ export interface components {
             logit_bias?: {
                 [key: string]: number;
             } | null;
-            logprobs?: boolean | null;
             max_completion_tokens?: number | null;
             max_tokens?: never;
             messages: components["schemas"]["ChatCompletionRequestMessage"][];
@@ -276,7 +276,7 @@ export interface components {
             presence_penalty?: number | null;
             prompt_cache_key?: string | null;
             prompt_cache_options?: components["schemas"]["PromptCacheOptionsParam"];
-            reasoning_effort?: components["schemas"]["ReasoningEffort"];
+            reasoning_effort?: components["schemas"]["ChatReasoningEffort"];
             response_format?: components["schemas"]["ResponseFormatText"] | components["schemas"]["ResponseFormatJsonSchema"] | components["schemas"]["ResponseFormatJsonObject"];
             safety_identifier?: string | null;
             seed?: number | null;
@@ -284,12 +284,10 @@ export interface components {
             stop?: components["schemas"]["StopConfiguration"];
             stream?: boolean | null;
             stream_options?: components["schemas"]["ChatCompletionStreamOptions"];
-            temperature?: number | null;
+            temperature?: 1 | null;
             
             tool_choice?: "none";
             tools?: (components["schemas"]["ChatCompletionTool"] | components["schemas"]["CustomToolChatCompletions"])[];
-            top_logprobs?: number | null;
-            top_p?: number | null;
             
             user?: string | null;
             verbosity?: components["schemas"]["Verbosity"];
@@ -835,7 +833,7 @@ export interface components {
         
         ImageOutputFormat: "png" | "webp" | "jpeg";
         
-        IncludeEnum: "file_search_call.results" | "web_search_call.results" | "web_search_call.action.sources" | "message.input_image.image_url" | "computer_call_output.output.image_url" | "code_interpreter_call.outputs" | "reasoning.encrypted_content" | "message.output_text.logprobs";
+        IncludeEnum: "file_search_call.results" | "web_search_call.results" | "web_search_call.action.sources" | "message.input_image.image_url" | "computer_call_output.output.image_url" | "code_interpreter_call.outputs" | "reasoning.encrypted_content";
         InlineSkillParam: {
             name: string;
             source: components["schemas"]["InlineSkillSourceParam"];
@@ -3551,12 +3549,9 @@ export interface components {
             store?: never;
             stream?: boolean | null;
             stream_options?: components["schemas"]["ResponseStreamOptions"];
-            temperature?: number | null;
             text?: components["schemas"]["ResponseTextParam"];
             tool_choice?: components["schemas"]["ToolChoiceParam"];
             tools?: components["schemas"]["ToolsArray"];
-            top_logprobs?: number;
-            top_p?: number | null;
             
             truncation?: ("auto" | "disabled") | null;
             
@@ -3817,12 +3812,12 @@ export type operations = Record<string, never>;
 }
 declare module "@lovable.dev/ai-gateway" {
   interface GeneratedModelsBySurface {
-    "chat-completions": "google/gemini-2.5-flash" | "google/gemini-2.5-flash-image" | "google/gemini-2.5-flash-lite" | "google/gemini-2.5-pro" | "google/gemini-3-flash-preview" | "google/gemini-3-pro-image" | "google/gemini-3.1-flash-image" | "google/gemini-3.1-flash-lite" | "google/gemini-3.1-pro-preview" | "google/gemini-3.5-flash" | "google/gemini-3.6-flash" | "google/gemini-3.7-flash" | "google/gemini-3.8-flash" | "openai/chat-latest" | "openai/gpt-5" | "openai/gpt-5-mini" | "openai/gpt-5-nano" | "openai/gpt-5.2" | "openai/gpt-5.4" | "openai/gpt-5.4-mini" | "openai/gpt-5.4-nano" | "openai/gpt-5.5" | "openai/gpt-5.6-luna" | "openai/gpt-5.6-sol" | "openai/gpt-5.6-terra" | "openai/gpt-6-astra" | "openai/gpt-6.1-sol";
-    "responses": "openai/chat-latest" | "openai/gpt-5" | "openai/gpt-5-mini" | "openai/gpt-5-nano" | "openai/gpt-5.2" | "openai/gpt-5.4" | "openai/gpt-5.4-mini" | "openai/gpt-5.4-nano" | "openai/gpt-5.4-pro" | "openai/gpt-5.5" | "openai/gpt-5.5-pro" | "openai/gpt-5.6-luna" | "openai/gpt-5.6-sol" | "openai/gpt-5.6-terra" | "openai/gpt-6-astra" | "openai/gpt-6.1-sol";
+    "chat-completions": "google/gemini-2.5-flash-image" | "google/gemini-3-flash-preview" | "google/gemini-3-pro-image" | "google/gemini-3.1-flash-image" | "google/gemini-3.1-flash-lite" | "google/gemini-3.1-pro-preview" | "google/gemini-3.5-flash" | "google/gemini-3.7-flash" | "google/gemini-3.8-flash" | "openai/chat-latest" | "openai/gpt-5.2" | "openai/gpt-5.4" | "openai/gpt-5.4-mini" | "openai/gpt-5.4-nano" | "openai/gpt-5.5" | "openai/gpt-5.6-luna" | "openai/gpt-5.6-sol" | "openai/gpt-5.6-terra" | "openai/gpt-6-astra" | "openai/gpt-6.1-sol";
+    "responses": "openai/chat-latest" | "openai/gpt-5.2" | "openai/gpt-5.4" | "openai/gpt-5.4-mini" | "openai/gpt-5.4-nano" | "openai/gpt-5.4-pro" | "openai/gpt-5.5" | "openai/gpt-5.5-pro" | "openai/gpt-5.6-luna" | "openai/gpt-5.6-sol" | "openai/gpt-5.6-terra" | "openai/gpt-6-astra" | "openai/gpt-6.1-sol";
     "messages": never;
     "interactions": never;
-    "image-generation": "google/gemini-2.5-flash-image" | "google/gemini-3-pro-image" | "google/gemini-3.1-flash-image" | "google/gemini-3.1-flash-lite-image" | "openai/gpt-image-1-mini" | "openai/gpt-image-2";
-    "image-edit": "openai/gpt-image-1-mini" | "openai/gpt-image-2";
+    "image-generation": "google/gemini-2.5-flash-image" | "google/gemini-3-pro-image" | "google/gemini-3.1-flash-image" | "google/gemini-3.1-flash-lite-image" | "google/gemini-nano-banana-3" | "openai/gpt-image-2";
+    "image-edit": "openai/gpt-image-2";
     "embeddings": "google/gemini-embedding-001" | "google/gemini-embedding-2" | "openai/text-embedding-3-large" | "openai/text-embedding-3-small";
     "speech": "google/gemini-2.5-flash-lite-preview-tts" | "google/gemini-2.5-flash-tts" | "google/gemini-2.5-pro-tts" | "google/gemini-3.1-flash-tts-preview" | "openai/gpt-4o-mini-tts";
     "transcription": "google/gemini-3.5-transcribe" | "openai/gpt-4o-mini-transcribe" | "openai/gpt-4o-transcribe";
@@ -3830,6 +3825,37 @@ declare module "@lovable.dev/ai-gateway" {
     "videos": "google/gemini-omni-1.1-flash" | "google/veo-3.1" | "google/veo-3.1-fast" | "google/veo-3.1-lite";
     "systemone": never;
     "live": never;
+  }
+  interface ModelDeprecations {
+    "google/gemini-2.5-flash-image": { replacedBy: "google/gemini-3-pro-image" };
+    "google/gemini-2.5-flash-lite-preview-tts": { replacedBy: "google/gemini-2.5-flash-tts" };
+    "google/gemini-3.1-flash-image": Record<string, never>;
+    "google/gemini-3.5-flash": { replacedBy: "google/gemini-3.8-flash" };
+    "google/gemini-3.7-flash": { replacedBy: "google/gemini-3.8-flash" };
+    "openai/gpt-4o-mini-transcribe": Record<string, never>;
+    "openai/gpt-4o-mini-tts": Record<string, never>;
+    "openai/gpt-4o-transcribe": Record<string, never>;
+    "openai/gpt-5.2": { replacedBy: "openai/gpt-5.6-sol" };
+    "openai/gpt-5.4-nano": { replacedBy: "openai/gpt-6-luna" };
+    "openai/gpt-5.4-pro": { replacedBy: "openai/gpt-5.5-pro" };
+  }
+  interface ModelRetirements {
+    "anthropic/claude-haiku-4-5": { replacedBy: "anthropic/claude-haiku-5-5" };
+    "anthropic/claude-haiku-4-5-20251001": { replacedBy: "anthropic/claude-haiku-5-5" };
+    "google/gemini-2.5-flash": { replacedBy: "google/gemini-3.8-flash" };
+    "google/gemini-2.5-flash-image-preview": { replacedBy: "google/gemini-2.5-flash-image" };
+    "google/gemini-2.5-flash-lite": { replacedBy: "google/gemini-3.1-flash-lite" };
+    "google/gemini-2.5-pro": { replacedBy: "google/gemini-3.8-flash" };
+    "google/gemini-3-pro-image-preview": { replacedBy: "google/gemini-3-pro-image" };
+    "google/gemini-3-pro-preview": { replacedBy: "google/gemini-3.1-pro-preview" };
+    "google/gemini-3.1-flash-image-preview": { replacedBy: "google/gemini-3.1-flash-image" };
+    "google/gemini-3.1-flash-lite-preview": { replacedBy: "google/gemini-3.1-flash-lite" };
+    "google/gemini-3.6-flash": { replacedBy: "google/gemini-3.8-flash" };
+    "google/gemini-embedding-2-preview": { replacedBy: "google/gemini-embedding-2" };
+    "openai/gpt-5": { replacedBy: "openai/gpt-6-sol" };
+    "openai/gpt-5-mini": { replacedBy: "openai/gpt-6-luna" };
+    "openai/gpt-5-nano": { replacedBy: "openai/gpt-6-luna" };
+    "openai/gpt-image-1-mini": { replacedBy: "openai/gpt-image-2.5-flare" };
   }
   interface ChatFieldsByModel {
     "openai/gpt-6.1-sol": ModelContract_0f7beea535abe0d6.components["schemas"]["ChatRequest"];

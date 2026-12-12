@@ -53,6 +53,7 @@ import { Route as AboutAdsRouteImport } from './routes/about.ads'
 import { Route as AboutKycRouteImport } from './routes/about.kyc'
 import { Route as AiIndexRouteImport } from './routes/ai.index'
 import { Route as ApiIndexRouteImport } from './routes/api/index'
+import { Route as ApiBrainAnalyzeRouteImport } from './routes/api/brain-analyze'
 import { Route as HelpIndexRouteImport } from './routes/help.index'
 import { Route as HelpSlugRouteImport } from './routes/help.$slug'
 import { Route as HelpFaqRouteImport } from './routes/help.faq'
@@ -135,6 +136,7 @@ import { Route as AuthenticatedAdminMarketingIndexRouteImport } from './routes/_
 import { Route as AuthenticatedAdminMarketingAdsRouteImport } from './routes/_authenticated/admin.marketing.ads'
 import { Route as AuthenticatedAdminMarketingSubmissionsRouteImport } from './routes/_authenticated/admin.marketing.submissions'
 import { Route as AuthenticatedAdminMarketingVideosRouteImport } from './routes/_authenticated/admin.marketing.videos'
+import { Route as AuthenticatedAdminPlanBrainRouteImport } from './routes/_authenticated/admin.plan_.brain'
 import { Route as AuthenticatedAdminPlanLbtcRouteImport } from './routes/_authenticated/admin.plan_.lbtc'
 import { Route as AuthenticatedP2pTradeIdRouteImport } from './routes/_authenticated/p2p.trade.$id'
 import { Route as ApiPublicCmcIndexRouteImport } from './routes/api/public/cmc/index'
@@ -403,6 +405,11 @@ const AiIndexRoute = AiIndexRouteImport.update({
 const ApiIndexRoute = ApiIndexRouteImport.update({
   id: '/api/',
   path: '/api/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBrainAnalyzeRoute = ApiBrainAnalyzeRouteImport.update({
+  id: '/api/brain-analyze',
+  path: '/api/brain-analyze',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HelpIndexRoute = HelpIndexRouteImport.update({
@@ -851,6 +858,12 @@ const AuthenticatedAdminMarketingVideosRoute =
     path: '/videos',
     getParentRoute: () => AuthenticatedAdminMarketingRoute,
   } as any)
+const AuthenticatedAdminPlanBrainRoute =
+  AuthenticatedAdminPlanBrainRouteImport.update({
+    id: '/plan_/brain',
+    path: '/plan/brain',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminPlanLbtcRoute =
   AuthenticatedAdminPlanLbtcRouteImport.update({
     id: '/plan_/lbtc',
@@ -1157,6 +1170,7 @@ export interface FileRoutesByFullPath {
   '/welcome': typeof AuthenticatedWelcomeRoute
   '/about/ads': typeof AboutAdsRoute
   '/about/kyc': typeof AboutKycRoute
+  '/api/brain-analyze': typeof ApiBrainAnalyzeRoute
   '/help/$slug': typeof HelpSlugRoute
   '/help/faq': typeof HelpFaqRoute
   '/ignite/$slug': typeof IgniteSlugRoute
@@ -1237,6 +1251,7 @@ export interface FileRoutesByFullPath {
   '/admin/marketing/ads': typeof AuthenticatedAdminMarketingAdsRoute
   '/admin/marketing/submissions': typeof AuthenticatedAdminMarketingSubmissionsRoute
   '/admin/marketing/videos': typeof AuthenticatedAdminMarketingVideosRoute
+  '/admin/plan/brain': typeof AuthenticatedAdminPlanBrainRoute
   '/admin/plan/lbtc': typeof AuthenticatedAdminPlanLbtcRoute
   '/p2p/trade/$id': typeof AuthenticatedP2pTradeIdRoute
   '/api/public/cmc/assets': typeof ApiPublicCmcAssetsRoute
@@ -1331,6 +1346,7 @@ export interface FileRoutesByTo {
   '/welcome': typeof AuthenticatedWelcomeRoute
   '/about/ads': typeof AboutAdsRoute
   '/about/kyc': typeof AboutKycRoute
+  '/api/brain-analyze': typeof ApiBrainAnalyzeRoute
   '/help/$slug': typeof HelpSlugRoute
   '/help/faq': typeof HelpFaqRoute
   '/ignite/$slug': typeof IgniteSlugRoute
@@ -1408,6 +1424,7 @@ export interface FileRoutesByTo {
   '/admin/marketing/ads': typeof AuthenticatedAdminMarketingAdsRoute
   '/admin/marketing/submissions': typeof AuthenticatedAdminMarketingSubmissionsRoute
   '/admin/marketing/videos': typeof AuthenticatedAdminMarketingVideosRoute
+  '/admin/plan/brain': typeof AuthenticatedAdminPlanBrainRoute
   '/admin/plan/lbtc': typeof AuthenticatedAdminPlanLbtcRoute
   '/p2p/trade/$id': typeof AuthenticatedP2pTradeIdRoute
   '/api/public/cmc/assets': typeof ApiPublicCmcAssetsRoute
@@ -1506,6 +1523,7 @@ export interface FileRoutesById {
   '/_authenticated/welcome': typeof AuthenticatedWelcomeRoute
   '/about/ads': typeof AboutAdsRoute
   '/about/kyc': typeof AboutKycRoute
+  '/api/brain-analyze': typeof ApiBrainAnalyzeRoute
   '/help/$slug': typeof HelpSlugRoute
   '/help/faq': typeof HelpFaqRoute
   '/ignite_/$slug': typeof IgniteSlugRoute
@@ -1586,6 +1604,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/marketing/ads': typeof AuthenticatedAdminMarketingAdsRoute
   '/_authenticated/admin/marketing/submissions': typeof AuthenticatedAdminMarketingSubmissionsRoute
   '/_authenticated/admin/marketing/videos': typeof AuthenticatedAdminMarketingVideosRoute
+  '/_authenticated/admin/plan_/brain': typeof AuthenticatedAdminPlanBrainRoute
   '/_authenticated/admin/plan_/lbtc': typeof AuthenticatedAdminPlanLbtcRoute
   '/_authenticated/p2p/trade/$id': typeof AuthenticatedP2pTradeIdRoute
   '/api/public/cmc/assets': typeof ApiPublicCmcAssetsRoute
@@ -1684,6 +1703,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/about/ads'
     | '/about/kyc'
+    | '/api/brain-analyze'
     | '/help/$slug'
     | '/help/faq'
     | '/ignite/$slug'
@@ -1764,6 +1784,7 @@ export interface FileRouteTypes {
     | '/admin/marketing/ads'
     | '/admin/marketing/submissions'
     | '/admin/marketing/videos'
+    | '/admin/plan/brain'
     | '/admin/plan/lbtc'
     | '/p2p/trade/$id'
     | '/api/public/cmc/assets'
@@ -1858,6 +1879,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/about/ads'
     | '/about/kyc'
+    | '/api/brain-analyze'
     | '/help/$slug'
     | '/help/faq'
     | '/ignite/$slug'
@@ -1935,6 +1957,7 @@ export interface FileRouteTypes {
     | '/admin/marketing/ads'
     | '/admin/marketing/submissions'
     | '/admin/marketing/videos'
+    | '/admin/plan/brain'
     | '/admin/plan/lbtc'
     | '/p2p/trade/$id'
     | '/api/public/cmc/assets'
@@ -2032,6 +2055,7 @@ export interface FileRouteTypes {
     | '/_authenticated/welcome'
     | '/about/ads'
     | '/about/kyc'
+    | '/api/brain-analyze'
     | '/help/$slug'
     | '/help/faq'
     | '/ignite_/$slug'
@@ -2112,6 +2136,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/marketing/ads'
     | '/_authenticated/admin/marketing/submissions'
     | '/_authenticated/admin/marketing/videos'
+    | '/_authenticated/admin/plan_/brain'
     | '/_authenticated/admin/plan_/lbtc'
     | '/_authenticated/p2p/trade/$id'
     | '/api/public/cmc/assets'
@@ -2201,6 +2226,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   AboutAdsRoute: typeof AboutAdsRoute
   AboutKycRoute: typeof AboutKycRoute
+  ApiBrainAnalyzeRoute: typeof ApiBrainAnalyzeRoute
   HelpSlugRoute: typeof HelpSlugRoute
   HelpFaqRoute: typeof HelpFaqRoute
   IgniteSlugRoute: typeof IgniteSlugRoute
@@ -2596,6 +2622,13 @@ declare module '@tanstack/react-router' {
       path: '/api'
       fullPath: '/api/'
       preLoaderRoute: typeof ApiIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/brain-analyze': {
+      id: '/api/brain-analyze'
+      path: '/api/brain-analyze'
+      fullPath: '/api/brain-analyze'
+      preLoaderRoute: typeof ApiBrainAnalyzeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/help/': {
@@ -3172,6 +3205,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminMarketingVideosRouteImport
       parentRoute: typeof AuthenticatedAdminMarketingRoute
     }
+    '/_authenticated/admin/plan_/brain': {
+      id: '/_authenticated/admin/plan_/brain'
+      path: '/plan/brain'
+      fullPath: '/admin/plan/brain'
+      preLoaderRoute: typeof AuthenticatedAdminPlanBrainRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/plan_/lbtc': {
       id: '/_authenticated/admin/plan_/lbtc'
       path: '/plan/lbtc'
@@ -3630,6 +3670,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminBugsRefRoute: typeof AuthenticatedAdminBugsRefRoute
   AuthenticatedAdminBugsErrorsRoute: typeof AuthenticatedAdminBugsErrorsRoute
+  AuthenticatedAdminPlanBrainRoute: typeof AuthenticatedAdminPlanBrainRoute
   AuthenticatedAdminPlanLbtcRoute: typeof AuthenticatedAdminPlanLbtcRoute
   AuthenticatedAdminBugsIndexRoute: typeof AuthenticatedAdminBugsIndexRoute
 }
@@ -3657,6 +3698,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
   AuthenticatedAdminBugsRefRoute: AuthenticatedAdminBugsRefRoute,
   AuthenticatedAdminBugsErrorsRoute: AuthenticatedAdminBugsErrorsRoute,
+  AuthenticatedAdminPlanBrainRoute: AuthenticatedAdminPlanBrainRoute,
   AuthenticatedAdminPlanLbtcRoute: AuthenticatedAdminPlanLbtcRoute,
   AuthenticatedAdminBugsIndexRoute: AuthenticatedAdminBugsIndexRoute,
 }
@@ -3750,6 +3792,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   AboutAdsRoute: AboutAdsRoute,
   AboutKycRoute: AboutKycRoute,
+  ApiBrainAnalyzeRoute: ApiBrainAnalyzeRoute,
   HelpSlugRoute: HelpSlugRoute,
   HelpFaqRoute: HelpFaqRoute,
   IgniteSlugRoute: IgniteSlugRoute,

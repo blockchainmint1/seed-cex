@@ -974,6 +974,190 @@ export type Database = {
         }
         Relationships: []
       }
+      brain_chunks: {
+        Row: {
+          body: string
+          chunk_no: number
+          conversation_id: string
+          embedding: string | null
+          embedding_model: string
+          id: string
+          search_text: unknown
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          chunk_no: number
+          conversation_id: string
+          embedding?: string | null
+          embedding_model?: string
+          id?: string
+          search_text?: never
+        }
+        Update: {
+          body?: string
+          chunk_no?: number
+          conversation_id?: string
+          embedding?: string | null
+          embedding_model?: string
+          id?: string
+          search_text?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brain_chunks_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "brain_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      brain_conversations: {
+        Row: {
+          analysis: Json | null
+          created_at: string
+          error_note: string | null
+          filename: string
+          id: string
+          indexed_at: string | null
+          meeting_date: string | null
+          model: string | null
+          participants: string[]
+          sha256: string
+          status: string
+          storage_path: string
+          summary: string
+          title: string
+          uploaded_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          analysis?: Json | null
+          created_at?: string
+          error_note?: string | null
+          filename: string
+          id?: string
+          indexed_at?: string | null
+          meeting_date?: string | null
+          model?: string | null
+          participants?: string[]
+          sha256: string
+          status?: string
+          storage_path: string
+          summary?: string
+          title: string
+          uploaded_by: string
+        }
+        Update: {
+          analysis?: Json | null
+          created_at?: string
+          error_note?: string | null
+          filename?: string
+          id?: string
+          indexed_at?: string | null
+          meeting_date?: string | null
+          model?: string | null
+          participants?: string[]
+          sha256?: string
+          status?: string
+          storage_path?: string
+          summary?: string
+          title?: string
+          uploaded_by?: string
+        }
+        Relationships: []
+      }
+      brain_items: {
+        Row: {
+          conversation_id: string
+          detail: string
+          evidence: string
+          id: string
+          kind: string
+          owner: string
+          priority: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          search_text: unknown
+          source_ref: string
+          status: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          conversation_id: string
+          detail: string
+          evidence: string
+          id?: string
+          kind: string
+          owner?: string
+          priority?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          search_text?: never
+          source_ref?: string
+          status?: string
+          title: string
+        }
+        Update: {
+          conversation_id?: string
+          detail?: string
+          evidence?: string
+          id?: string
+          kind?: string
+          owner?: string
+          priority?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          search_text?: never
+          source_ref?: string
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brain_items_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "brain_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      brain_reviews: {
+        Row: {
+          actor_id: string
+          created_at: string
+          id: string
+          item_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          id?: string
+          item_id: string
+          status: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          id?: string
+          item_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brain_reviews_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "brain_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chain_snapshots: {
         Row: {
           address: string | null
@@ -6977,6 +7161,23 @@ export type Database = {
           pin_hash: string
           revision: number
           salt: string
+        }[]
+      }
+      brain_review_item: {
+        Args: { _actor: string; _id: string; _status: string }
+        Returns: undefined
+      }
+      brain_search: {
+        Args: { _embedding?: string; _offset?: number; _query: string }
+        Returns: {
+          created_at: string
+          excerpt: string
+          filename: string
+          id: string
+          score: number
+          status: string
+          summary: string
+          title: string
         }[]
       }
       bump_referral_click: { Args: { _code: string }; Returns: undefined }
