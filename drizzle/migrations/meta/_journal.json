@@ -1275,6 +1275,20 @@
       "when": 1797105037836,
       "tag": "0181_brain_notes_archive_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1797109025285,
+      "tag": "0182_tsd_owner_approval_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1797109357323,
+      "tag": "0183_tsd_approval_metadata_hardening",
+      "breakpoints": true
     }
   ]
 }

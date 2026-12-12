@@ -6109,9 +6109,13 @@ export type Database = {
       }
       tsd_routes: {
         Row: {
+          ai_move_id: string | null
           amount_in: number
           amount_out: number | null
           amount_usd: number
+          approval_id: string | null
+          approval_origin: string
+          authorized_at: string | null
           bridge_deposit: string | null
           bridge_fee_bps: number
           bridge_order_id: string | null
@@ -6143,12 +6147,17 @@ export type Database = {
           usdc_txid: string | null
           user_id: string
           working_until: string | null
+          tsd_approval_terms: Json | null
         }
-        ComputedFields: never
+        ComputedFields: "tsd_approval_terms"
         Insert: {
+          ai_move_id?: string | null
           amount_in: number
           amount_out?: number | null
           amount_usd: number
+          approval_id?: string | null
+          approval_origin?: string
+          authorized_at?: string | null
           bridge_deposit?: string | null
           bridge_fee_bps?: number
           bridge_order_id?: string | null
@@ -6182,9 +6191,13 @@ export type Database = {
           working_until?: string | null
         }
         Update: {
+          ai_move_id?: string | null
           amount_in?: number
           amount_out?: number | null
           amount_usd?: number
+          approval_id?: string | null
+          approval_origin?: string
+          authorized_at?: string | null
           bridge_deposit?: string | null
           bridge_fee_bps?: number
           bridge_order_id?: string | null
@@ -6217,7 +6230,22 @@ export type Database = {
           user_id?: string
           working_until?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "tsd_routes_ai_move_id_fkey"
+            columns: ["ai_move_id"]
+            isOneToOne: false
+            referencedRelation: "ai_plan_moves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tsd_routes_approval_id_fkey"
+            columns: ["approval_id"]
+            isOneToOne: false
+            referencedRelation: "send_approvals"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       two_step_swaps: {
         Row: {
@@ -7169,6 +7197,10 @@ export type Database = {
         Args: { _approval_id: string; _id: string }
         Returns: boolean
       }
+      authorize_tsd_route: {
+        Args: { _id: string; _user_id: string }
+        Returns: boolean
+      }
       begin_pin_attempt: {
         Args: { _user_id: string }
         Returns: {
@@ -7720,6 +7752,32 @@ export type Database = {
       }
       transition_trade_issue_action: {
         Args: { _status: string; _token: string; _trade: string }
+        Returns: boolean
+      }
+      tsd_approval_matches: {
+        Args: {
+          a: Omit<
+            Database["public"]["Tables"]["send_approvals"]["Row"],
+            Database["public"]["Tables"]["send_approvals"]["ComputedFields"]
+          >
+          r: Omit<
+            Database["public"]["Tables"]["tsd_routes"]["Row"],
+            Database["public"]["Tables"]["tsd_routes"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      tsd_approval_terms: {
+        Args: {
+          r: Omit<
+            Database["public"]["Tables"]["tsd_routes"]["Row"],
+            Database["public"]["Tables"]["tsd_routes"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      tsd_route_authorized: {
+        Args: { _id: string; _user_id: string }
         Returns: boolean
       }
       use_withdrawal_email_code: {

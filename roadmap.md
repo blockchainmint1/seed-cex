@@ -984,4 +984,10 @@
 - [x] PX1: the exact Seeds TSD owner-approval stop now fails an unstarted AI move immediately instead of retrying for 24 hours as a network pause.
 - [x] DX1: pool, wrapped and chain options needing a new TSD leg are hidden during the pause; their server starters refuse before reservation, preventing an unrequested USDC result.
 - [ ] Independent auditor review and publication of NG1/PX1/DX1; no funded send or live trade-recovery action performed.
+- [x] Auditor cleared cf0ce74; TP1 remains explicitly not cleared to reopen. HC2 added to the required containment work.
+- [x] TP1 foundation: standalone approval request, atomic consume/authorize, immutable terms/evidence, database sending-stage guard and approval-bearing TSD parent liveness; HC2 refusal before any HYPE chain lock.
+- [x] Review hardening: reject retroactively added TSD approval metadata; lock consumption time; record historical USDC payouts into a review hold rather than attempt the next payment. Rollback-only database regressions passed.
+- [x] Final checks for the contained foundation: 2,268 tests pass, six existing skips, zero failures; build OK; browser confirms TSD remains paused. No funded swap or Telegram/PIN end-to-end test was attempted; no third-party clearance for this new foundation.
+- [ ] TP1 completion: atomic inherited HYPE/DEX/wrapped/AI ancestry and one-child slots, term-aware child budgets, fenced signed-payment recovery, changed-price approval revisions, legacy-route reconciliation and race/failure tests (blocked: incomplete safety implementation; global pause stays on).
+- [ ] Independent audit and owner-approved funded test of the complete TP1 repair before any TSD reopening (blocked: complete repair + third-party clearance + owner tap).
 - [ ] Recover the four held trades through the admin process (blocked: Bobby's authenticator).

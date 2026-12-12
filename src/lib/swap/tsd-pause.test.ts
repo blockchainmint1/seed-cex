@@ -41,3 +41,14 @@ test("DX1: a wrapped buy starting with TSD stops before its reservation lock", a
   ).rejects.toThrow("temporarily paused while owner approval is restored");
   expect(lockCalls).toBe(0);
 });
+
+test("HC2: every HYPE/TON chain using TSD stops before its reservation lock", async () => {
+  lockCalls = 0;
+  const { requestHypeChain } = await import("@/lib/hype-chain/hype-chain.server");
+  for (const direction of ["to_hype", "from_hype", "to_ton", "to_ton_usdt"] as const) {
+    await expect(requestHypeChain("member", true, {
+      direction, via: "tsd", coin: "TSD", amount: "20", shownOut: 1, slippageBps: 100,
+    })).rejects.toThrow("temporarily paused while owner approval is restored");
+  }
+  expect(lockCalls).toBe(0);
+});

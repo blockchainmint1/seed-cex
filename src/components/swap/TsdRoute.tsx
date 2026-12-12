@@ -133,11 +133,11 @@ export function TsdRouteResult({ direction, coin, amount, q, signedIn, link, isA
           <div className="space-y-2">
             <div role="status" className="flex h-11 w-full items-center justify-center gap-2 rounded-md border border-primary bg-primary/10 text-sm font-semibold text-primary">
               <CircleCheck className="h-4 w-4" aria-hidden />
-              Swap underway
+              {started.data.stage === "reserved" ? "Waiting for your approval" : "Swap underway"}
             </div>
             {started.data.error ? <p className="text-xs text-muted-foreground">{started.data.error}</p> : null}
             <p className="text-xs text-muted-foreground">
-              Follow each step below under “My swaps” — we'll also message you on Telegram when the {outSymbol} lands in your pocket.
+              {started.data.stage === "reserved" ? "Approve in Telegram or enter your Seeds PIN, according to your account choice. Nothing moves before your approval." : `Follow each step below under “My swaps” — we'll also message you on Telegram when the ${outSymbol} lands in your pocket.`}
             </p>
           </div>
         ) : (
@@ -168,7 +168,7 @@ export function TsdRouteResult({ direction, coin, amount, q, signedIn, link, isA
               onClick={() => started.mutate()}
               className="h-11 w-full rounded-md bg-action text-sm font-semibold text-action-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
             >
-              {started.isPending ? `Checking everything and sending your ${direction === "buy" ? "TSD" : coin.symbol}…` : direction === "buy" ? `Swap ${amount} TSD for ${coin.symbol}` : `Swap ${amount} ${coin.symbol} for TSD`}
+              {started.isPending ? "Checking everything and requesting your approval…" : direction === "buy" ? `Swap ${amount} TSD for ${coin.symbol}` : `Swap ${amount} ${coin.symbol} for TSD`}
             </button>
           </>
         )}
