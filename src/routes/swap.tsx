@@ -26,6 +26,7 @@ import { TsdRouteResult } from "@/components/swap/TsdRoute";
 import { MySwaps } from "@/components/swap/MySwaps";
 import { parseSwapRef } from "@/lib/activity/activity-rules";
 import { AnyCoinPicker } from "@/components/swap/AnyCoinPicker";
+import { TsdPauseDialog } from "@/components/swap/TsdPauseDialog";
 import { CrossChainRoutes, type XRoute } from "@/components/swap/CrossChainResult";
 import { PocketSwap, QuoteDetails, type DexCoin, type DexQuoteResult } from "@/components/swap/DexResult";
 import { TwoStepResult, type TwoStepQuoteResult } from "@/components/swap/TwoStepResult";
@@ -685,6 +686,7 @@ function SwapPage() {
         <Link to="/tsd" className="text-primary underline-offset-2 hover:underline">TSD</Link>.
       </p>
 
+      <TsdPauseDialog />
       <AnyCoinPicker
         open={picking !== null}
         title={picking === "from" ? "Pick the coin you send" : "Pick the coin you receive"}
