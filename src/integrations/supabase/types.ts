@@ -7294,6 +7294,14 @@ export type Database = {
           trades: number
         }[]
       }
+      admin_close_unsigned_route: {
+        Args: { _id: string; _member: string }
+        Returns: Json
+      }
+      admin_close_unsigned_swap: {
+        Args: { _id: string; _member: string }
+        Returns: Json
+      }
       admin_member_activity: {
         Args: { _ids: string[] }
         Returns: {

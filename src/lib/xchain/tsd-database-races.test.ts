@@ -48,7 +48,7 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     await control!.unsafe("ALTER TABLE public.swap_sends ADD COLUMN signing_token uuid, ADD COLUMN signing_until timestamptz, ADD COLUMN parent_working_until timestamptz");
     await control!.unsafe("DROP FUNCTION IF EXISTS public.assign_swap_signer(uuid)");
     await control!.unsafe("ALTER TABLE public.tsd_routes ADD COLUMN input_final_at timestamptz, ADD COLUMN usdc_final_at timestamptz, ADD COLUMN child_final_at timestamptz, ADD COLUMN fee_eth_hold numeric DEFAULT 0, ADD COLUMN fee_txc_hold numeric DEFAULT 0, ADD COLUMN fee_hold_initialized_at timestamptz");
-    for (const name of ["tsd_approval_terms","tsd_approval_matches","tsd_revision_terms","tsd_revision_matches","tsd_initial_consent","tsd_payment_consent","tsd_route_authorized","tsd_route_payment_allowed","tsd_route_approval_guard","tsd_approval_meta_guard","send_approvals_guard","authorize_tsd_route","tsd_signed_evidence_guard","record_tsd_signed_payment","swap_send_parent_live","reserve_swap_send","reserve_approved_swap","swap_payment_evidence_guard","record_swap_payment_core","record_swap_payment","record_swap_payment_owned","assign_swap_signer","reserve_approved_swap_owned","reserve_swap_send_owned","swap_signing_owner_guard"]) {
+    for (const name of ["tsd_approval_terms","tsd_approval_matches","tsd_revision_terms","tsd_revision_matches","tsd_initial_consent","tsd_payment_consent","tsd_route_authorized","tsd_route_payment_allowed","tsd_route_approval_guard","tsd_approval_meta_guard","send_approvals_guard","authorize_tsd_route","tsd_signed_evidence_guard","record_tsd_signed_payment","swap_send_parent_live","reserve_swap_send","reserve_approved_swap","swap_payment_evidence_guard","record_swap_payment_core","record_swap_payment","record_swap_payment_owned","assign_swap_signer","reserve_approved_swap_owned","reserve_swap_send_owned","swap_signing_owner_guard","admin_close_unsigned_swap","admin_close_unsigned_route"]) {
       await control!.unsafe(productionFunction(name));
     }
     await control!.unsafe(productionFunction("tsd_hold_evidence_guard"));
@@ -253,6 +253,55 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
       });
       await expect(control!.unsafe("UPDATE public.tsd_routes SET fee_eth_hold=0.002 WHERE id=$1",[id])).rejects.toThrow("already fixed");
     }
+  });
+
+  test("OP1 closure A returns the single eligible swap and retains permission evidence", async () => {
+    const id=crypto.randomUUID();
+    await control!.unsafe("INSERT INTO public.swap_sends(id,user_id,status,from_asset,from_address,signing_until,approve_txid) VALUES($1,$2,'unknown','ETH.USDC','permission-pocket',now()-interval '1 second','permission-hash')",[id,user]);
+    const closed=(await control!.unsafe("SELECT public.admin_close_unsigned_swap($1,$2) AS result",[id,user]))[0]?.result;
+    expect(closed.id).toBe(id);
+    expect(closed.approve_txid).toBe("permission-hash");
+    const row=(await control!.unsafe("SELECT status,approve_txid FROM public.swap_sends WHERE id=$1",[id]))[0];
+    expect(row?.status).toBe("failed");
+    expect(row?.approve_txid).toBe("permission-hash");
+  });
+
+  test("OP1 closure A refuses a hash, txid evidence, live signer or wrong member", async () => {
+    for (const kind of ["hash","evidence","live","member"] as const) {
+      const id=crypto.randomUUID();
+      await control!.unsafe("INSERT INTO public.swap_sends(id,user_id,status,from_asset,from_address,signing_until,txid) VALUES($1,$2,'unknown','ETH.USDC','closure-pocket',$3,$4)",[id,user,kind==="live" ? new Date(Date.now()+60_000).toISOString() : new Date(Date.now()-1000).toISOString(),kind==="hash" ? "deposit-hash" : null]);
+      if (kind==="evidence") await control!.unsafe("INSERT INTO public.swap_payment_evidence(swap_id,step,txid,raw) VALUES($1,'txid','deposit-hash','signed-bytes')",[id]);
+      await expect(control!.unsafe("SELECT public.admin_close_unsigned_swap($1,$2)",[id,kind==="member" ? crypto.randomUUID() : user])).rejects.toThrow("not eligible");
+      expect((await control!.unsafe("SELECT status FROM public.swap_sends WHERE id=$1",[id]))[0]?.status).toBe("unknown");
+    }
+  });
+
+  test("OP1 closure B closes only an unsigned route with no live child signer", async () => {
+    const eligible=await fixture();
+    await control!.unsafe("SELECT public.authorize_tsd_route($1,$2)",[eligible.rid,user]);
+    await control!.unsafe("UPDATE public.tsd_routes SET stage='sending_tsd',working_until=now()-interval '1 second' WHERE id=$1",[eligible.rid]);
+    const closed=(await control!.unsafe("SELECT public.admin_close_unsigned_route($1,$2) AS result",[eligible.rid,user]))[0]?.result;
+    expect(closed.id).toBe(eligible.rid);
+    expect((await control!.unsafe("SELECT stage FROM public.tsd_routes WHERE id=$1",[eligible.rid]))[0]?.stage).toBe("failed");
+
+    const held=await fixture();
+    await control!.unsafe("SELECT public.authorize_tsd_route($1,$2)",[held.rid,user]);
+    await control!.unsafe("UPDATE public.tsd_routes SET stage='sending_tsd',working_until=NULL WHERE id=$1",[held.rid]);
+    await control!.unsafe("INSERT INTO public.swap_sends(id,user_id,parent_id,status,from_asset,from_address,signing_until) VALUES($1,$2,$3,'failed','ETH.USDC','child-pocket',now()+interval '1 minute')",[crypto.randomUUID(),user,held.rid]);
+    await expect(control!.unsafe("SELECT public.admin_close_unsigned_route($1,$2)",[held.rid,user])).rejects.toThrow("not eligible");
+    expect((await control!.unsafe("SELECT stage FROM public.tsd_routes WHERE id=$1",[held.rid]))[0]?.stage).toBe("sending_tsd");
+
+    const legacy=await fixture();
+    await control!.unsafe("SELECT public.authorize_tsd_route($1,$2)",[legacy.rid,user]);
+    // Seed the historical provenance explicitly in the disposable schema; production provenance is immutable.
+    await control!.unsafe("ALTER TABLE public.tsd_routes DISABLE TRIGGER tsd_route_approval_guard");
+    try {
+      await control!.unsafe("UPDATE public.tsd_routes SET approval_origin='legacy',stage='sending_tsd',working_until=NULL WHERE id=$1",[legacy.rid]);
+    } finally {
+      await control!.unsafe("ALTER TABLE public.tsd_routes ENABLE TRIGGER tsd_route_approval_guard");
+    }
+    await expect(control!.unsafe("SELECT public.admin_close_unsigned_route($1,$2)",[legacy.rid,user])).rejects.toThrow("not eligible");
+    expect((await control!.unsafe("SELECT stage FROM public.tsd_routes WHERE id=$1",[legacy.rid]))[0]?.stage).toBe("sending_tsd");
   });
 
   for (const cancelWins of [true,false]) test(`changed-price cancellation race: ${cancelWins ? "cancel" : "approval"} wins`, async () => {

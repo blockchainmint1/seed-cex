@@ -19,6 +19,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { PROTOCOL_LABEL, swapCoin, type Protocol, type SwapCoin } from "./assets";
 import { paidOut } from "./paid-out";
+import { canCloseArtifactFreeFailedChild } from "./tsd-recovery";
 import { approvedTsdLegOutput, observedTsdNextStage, tsdStepNeedsAuthorization } from "./tsd-approval";
 import { gasWalletConfigured } from "./gas.server";
 import { toBaseUnits } from "./safety";
@@ -825,8 +826,8 @@ async function step(r: Row): Promise<boolean> {
 async function followLeg(r: Row, coin: SwapCoin, go: (p: Patch) => Promise<boolean>): Promise<boolean> {
   const { refreshSwapSends } = await import("./send.server");
   await refreshSwapSends(r.user_id).catch(() => undefined);
-  const { data: s } = await supabaseAdmin.from("swap_sends").select("status, txid, out_txid, expected_out").eq("id", r.swap_send_id!).single();
-  if (!s) return go({ error: "Lost track of the swap step; the team will check." });
+  const { data: s, error: childError } = await supabaseAdmin.from("swap_sends").select("status, txid, approve_txid, reset_txid, out_txid, expected_out, signing_until").eq("id", r.swap_send_id!).single();
+  if (childError || !s) return go({ error: "Lost track of the swap step; the team will check." });
   const buy = r.direction === "buy";
   const label = PROTOCOL_LABEL[legProtocol(r)];
   if (s.txid && (buy ? !r.child_final_at : !r.input_final_at)) {
@@ -866,7 +867,23 @@ async function followLeg(r: Row, coin: SwapCoin, go: (p: Patch) => Promise<boole
     void notify(r, buy ? `${label} refunded the USDC to your EVM pocket (price protection). Nothing was lost.` : `${label} refunded your ${coin.symbol} to your pocket. Nothing was lost.`);
     return go(move(buy ? "kept_usdc" : "refunded", { error: buy ? `${label} refunded the USDC to your EVM pocket.` : null }));
   }
-  if (s.status === "failed") return go({ error: `The ${label} child needs an authoritative outcome check. Signed evidence stays protected; no replacement was sent.` });
+  if (s.status === "failed") {
+    if (r.approval_origin === "legacy") return go({ error: `The historical ${label} child needs the owner's separate recovery decision. No replacement was sent.` });
+    const { count, error: evidenceError } = await supabaseAdmin
+      .from("swap_payment_evidence")
+      .select("swap_id", { count: "exact", head: true })
+      .eq("swap_id", r.swap_send_id!);
+    // An unavailable evidence answer is indeterminate, never permission to close.
+    if (evidenceError || count === null) return go({ error: `The ${label} child's payment evidence could not be checked. The parent stays held; no replacement was sent.` });
+    if (canCloseArtifactFreeFailedChild(s, count)) {
+      return go(move(buy ? "kept_usdc" : "failed", {
+        error: buy
+          ? `The ${label} step stopped before any payment was signed or broadcast. Your USDC remains in your EVM pocket.`
+          : `The ${label} step stopped before any payment was signed or broadcast. Your original coin remains in your pocket; no further payment was sent.`,
+      }));
+    }
+    return go({ error: `The ${label} child needs an authoritative outcome check. Signed evidence stays protected; no replacement was sent.` });
+  }
   return go({});
 }
 

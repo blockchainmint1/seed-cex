@@ -1450,6 +1450,20 @@
       "when": 1797116689113,
       "tag": "0206_swap_signer_initial_child_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1797117288479,
+      "tag": "0207_op1_private_recovery_functions",
+      "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1797117480716,
+      "tag": "0208_op1_private_route_legacy_exclusion",
+      "breakpoints": true
     }
   ]
 }

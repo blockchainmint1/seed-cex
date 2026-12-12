@@ -10,7 +10,7 @@ Status: prepared for independent auditor acceptance on 2026-12-12. This does not
 4. Never clear a hash, signed bytes, nonce, approval, finality timestamp, fee snapshot, or evidence row.
 5. Never sign a replacement while any earlier signed artifact exists.
 6. Only the two narrow closures below are pre-authorized. Every other signed or ambiguous case stays held and needs authoritative chain/bridge evidence plus a separately reviewed resolution.
-7. Run mutation SQL only as a reviewed service-role migration. If the `RETURNING` result is not exactly the intended single row, roll back. Do not run these member-identifiable queries into logs or chat.
+7. Run only the reviewed `admin_close_unsigned_*` functions from a service-role session. Each returns the single affected record or raises without changing an ineligible record. Record the invocation and result in the private team case. Never put real member or route identifiers in a migration, chat or public log.
 
 ## 1. Build the private case file
 
@@ -60,7 +60,7 @@ ORDER BY s.created_at, e.created_at;
 ## 2. Let authoritative monitors resolve what they can
 
 - `sending_tsd` with `tsd_txid`: the normal route worker checks Omni validity/confirmations and replays only the stored bytes while the bridge order is open. A confirmed invalid input may be closed by that worker. No manual finality timestamp is permitted.
-- `swap_sent`: the normal worker re-reads the child and THORChain/Maya. `followLeg` records a confirmed failed input or a delivered/refunded outcome. A child labelled `failed` without authoritative chain proof stays open.
+- `swap_sent`: the normal worker re-reads the child and THORChain/Maya. `followLeg` records a confirmed failed input or a delivered/refunded outcome. A failed child closes its parent automatically only when its deposit, permission, reset and payout hashes are all absent, its evidence count is exactly zero and no signer is live: a buy becomes `kept_usdc`; a sell becomes `failed`. Any artifact, live signer or failed evidence lookup keeps the parent held. Legacy routes are excluded and remain subject to the owner's separate LR1 decision.
 - Child lookup error: retry through the normal monitor after the provider recovers. Do not convert it to `failed`.
 - `unknown` with a deposit hash or `step = 'txid'` evidence: the normal swap monitor checks the hash and may replay the exact stored bytes. Do not close it merely because its quote or signer lease expired.
 - A permission/reset hash is not a deposit and does not prove a swap occurred. It still proves gas and nonce evidence that must be retained.
@@ -74,79 +74,26 @@ This closes only a top-level operation with no deposit hash or deposit evidence.
 The expired signer condition fences the old worker. Since Seeds records every deposit before broadcasting it, absence of both deposit locations under these conditions means this code did not broadcast a deposit.
 
 ```sql
-BEGIN;
-
-WITH params AS (
-  SELECT '00000000-0000-0000-0000-000000000000'::uuid AS swap_id,
-         '00000000-0000-0000-0000-000000000000'::uuid AS member_id
-), resolved AS (
-  UPDATE public.swap_sends s
-  SET status = 'failed',
-      error = 'Team review: token permission evidence was retained, but no swap deposit was signed or broadcast. No replacement was sent.',
-      updated_at = now()
-  FROM params p
-  WHERE s.id = p.swap_id
-    AND s.user_id = p.member_id
-    AND s.parent_id IS NULL
-    AND s.status = 'unknown'
-    AND s.txid IS NULL
-    AND s.signing_until IS NOT NULL
-    AND s.signing_until <= clock_timestamp()
-    AND NOT EXISTS (
-      SELECT 1 FROM public.swap_payment_evidence e
-      WHERE e.swap_id = s.id AND e.step = 'txid'
-    )
-  RETURNING s.id, s.user_id, s.approve_txid, s.reset_txid
-)
-SELECT * FROM resolved;
-
--- Require exactly the intended row above; otherwise ROLLBACK.
-COMMIT;
+SELECT public.admin_close_unsigned_swap(
+  '00000000-0000-0000-0000-000000000000'::uuid,
+  '00000000-0000-0000-0000-000000000000'::uuid
+);
 ```
 
-If it returns zero rows, the case is not eligible. Do not broaden the predicate.
+Run this only in the reviewed service-role session, substituting the private case's swap id and expected member id. The function returns the single closed record or raises without changing an ineligible record. Record the invocation and result privately. Do not broaden the predicate.
 
 ## 4. Permitted closure B: unsigned `sending_tsd` route
 
-This closes a route only before any TSD, USDC, gas, swap-child hash, or raw signed artifact exists. The route worker and every child signer must no longer hold a live lease. Any artifact makes the update return zero rows.
+This closes a non-legacy route only before any TSD, USDC, gas, swap-child hash, or raw signed artifact exists. The route worker and every child signer must no longer hold a live lease. Any artifact makes the function raise without changing the route.
 
 ```sql
-BEGIN;
-
-WITH params AS (
-  SELECT '00000000-0000-0000-0000-000000000000'::uuid AS route_id,
-         '00000000-0000-0000-0000-000000000000'::uuid AS member_id
-), resolved AS (
-  UPDATE public.tsd_routes r
-  SET stage = 'failed',
-      working_until = NULL,
-      error = 'Team review: no payment or signed artifact exists. The unused bridge order was left to expire; no replacement was sent.',
-      updated_at = now(),
-      checked_at = now()
-  FROM params p
-  WHERE r.id = p.route_id
-    AND r.user_id = p.member_id
-    AND r.stage = 'sending_tsd'
-    AND r.tsd_txid IS NULL AND r.tsd_raw IS NULL
-    AND r.usdc_txid IS NULL AND r.usdc_raw IS NULL
-    AND r.gas_txid IS NULL AND r.swap_send_id IS NULL
-    AND (r.working_until IS NULL OR r.working_until <= clock_timestamp())
-    AND NOT EXISTS (
-      SELECT 1 FROM public.swap_sends s
-      WHERE s.parent_id = r.id
-        AND (s.txid IS NOT NULL OR s.approve_txid IS NOT NULL OR s.reset_txid IS NOT NULL
-             OR s.signing_until > clock_timestamp()
-             OR EXISTS (SELECT 1 FROM public.swap_payment_evidence e WHERE e.swap_id = s.id))
-    )
-  RETURNING r.id, r.user_id, r.stage
-)
-SELECT * FROM resolved;
-
--- Require exactly the intended row above; otherwise ROLLBACK.
-COMMIT;
+SELECT public.admin_close_unsigned_route(
+  '00000000-0000-0000-0000-000000000000'::uuid,
+  '00000000-0000-0000-0000-000000000000'::uuid
+);
 ```
 
-If a bridge order was created, record its id in the team case and confirm it remains unused. Do not pay into it after closure.
+Run this only in the reviewed service-role session, substituting the private case's route id and expected member id. The function returns the single closed record or raises without changing an ineligible record. Record the invocation and result privately. If a bridge order was created, record its id in the team case and confirm it remains unused. Do not pay into it after closure.
 
 ## 5. Cases that must remain held
 
@@ -155,7 +102,7 @@ No generic manual `UPDATE` is authorized for:
 - any route with `tsd_txid`, `usdc_txid`, `tsd_raw`, `usdc_raw`, `gas_txid`, or a child artifact;
 - any swap with `txid` or `step = 'txid'` evidence;
 - any child whose parent outcome is unresolved;
-- a network-failed child without a final chain outcome;
+- a failed child with any hash, any payment evidence, a live signer, or an unreadable evidence answer;
 - a bridge-paid/refunded claim without the corresponding order/payment evidence;
 - hash-only historical operations or expired signed payloads;
 - any of the three legacy routes (`9c702d28…`, `eb634964…`, `fc7d03c1…`), which need the owner’s separate LR1 decision.
