@@ -24,6 +24,14 @@ describe("diagnoseTrade", () => {
   test("nothing sent → call off", () => {
     expect(diagnoseTrade([leg({}), leg({ leg: "zcu" })], [{ event: "settlement_stuck", detail: { why: "nothing_sent" } }]).action).toEqual({ kind: "call_off" });
   });
+  test("QA-0114: a stopped or policy-rejected payment needs review, not 'finishes on its own'", () => {
+    for (const event of ["settlement_stuck", "payment_needs_review"]) {
+      const result = diagnoseTrade([leg({ sent: true }), leg({ leg: "txc" })], [{ event, detail: null }]);
+      expect(result.action).toEqual({ kind: "review" });
+      expect(result.nextStep).toContain("not proof of network delivery");
+      expect(result.nextStep).not.toContain("finishes on its own");
+    }
+  });
   test("first payment still clearing → wait, never ask yet", () => {
     expect(diagnoseTrade([leg({ sent: true }), leg({ leg: "txc" })], []).action).toEqual({ kind: "wait" });
   });

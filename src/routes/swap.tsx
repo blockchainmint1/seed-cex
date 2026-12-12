@@ -10,6 +10,7 @@ import { PROTOCOL_LABEL, SWAP_COINS, swapCoin, type Protocol, type SwapCoinId } 
 import { getSwapQuotes, getSwapSendContext, getSwapStatus } from "@/lib/xchain/swap.functions";
 import { landsOutsideHmeWallet, receivePocket } from "@/lib/xchain/send-rules";
 import { getTsdRouteQuote } from "@/lib/xchain/tsd-route.functions";
+import { TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
 import { quoteDexSwap } from "@/lib/dex/dex.functions";
 import { DEX_NETWORKS } from "@/lib/dex/venues";
 import { displaySymbol } from "@/lib/dex/starters";
@@ -214,6 +215,7 @@ function SwapPage() {
   });
 
   const plan = planSwap(from, to);
+  const tsdOnlyPause = plan.options.length > 0 && plan.options.every((o) => o.kind === "tsd") ? TSD_ROUTE_APPROVAL_PAUSE : null;
   const toCoin = to.kind === "coin" ? swapCoin(to.id)! : null;
   const hasXchain = plan.options.some((o) => o.kind === "xchain");
   const ownPocket = toCoin ? receivePocket(toCoin) : null;
@@ -510,9 +512,10 @@ function SwapPage() {
               </p>
             ) : null}
 
+            {tsdOnlyPause ? <p role="alert" className="rounded-sm border border-warn bg-warn/10 p-3 text-sm text-foreground">{tsdOnlyPause}</p> : null}
             <button
               type="submit"
-              disabled={quote.isPending || !validAmount || !plan.options.length}
+              disabled={quote.isPending || !validAmount || !plan.options.length || Boolean(tsdOnlyPause)}
               className="h-11 w-full rounded-md bg-action text-sm font-semibold text-action-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {quote.isPending ? "Asking every route…" : "Get price"}

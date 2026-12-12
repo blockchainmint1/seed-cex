@@ -10,6 +10,7 @@
 
 import { PAIRS, getPair, type PairDef } from "@/lib/chains";
 import { fetchOrderBook, fetchTape, fetchStats, type TapeEntry } from "@/lib/market.server";
+import { filtersForQuote } from "@/lib/order-filters";
 
 /* ------------------------------- responses -------------------------------- */
 
@@ -86,16 +87,7 @@ export function resolveSymbol(raw: string | null): PairDef | null {
 
 /** Order-entry constraints. Bots read these once at startup. */
 export function filtersFor(p: PairDef) {
-  const quoteStable = p.quote === "USDC" || p.quote === "USDT" || p.quote === "TSD";
-  return {
-    tickSize: quoteStable ? "0.00000100" : "0.00000001",
-    stepSize: "0.00000001",
-    minQty: "0.00010000",
-    maxQty: "100000000.00000000",
-    minPrice: "0.00000001",
-    maxPrice: "1000000.00000000",
-    minNotional: quoteStable ? "1.00000000" : "0.00100000",
-  };
+  return filtersForQuote(p.quote);
 }
 
 export function buildExchangeInfo() {

@@ -72,12 +72,16 @@ describe("a dropped payment is resent once before anyone is blamed (auditor foll
     expect(sentLegState({ kind: "utxo", found: false, confirmations: null, rejected: false, ageMs: 21 * MIN, canResend: false }, 2)).toBe("vanished"));
   test("EVM slot taken by another send: vanished without resending", () =>
     expect(sentLegState({ kind: "evm", found: false, confirmations: null, rejected: false, ageMs: 21 * MIN, canResend: true, replaced: true }, 3)).toBe("vanished"));
+  test("EVM slot taken by another confirmed Seeds escrow: review without blaming the payer", () =>
+    expect(sentLegState({ kind: "evm", found: false, confirmations: null, rejected: false, ageMs: 21 * MIN, canResend: true, seedsReplacement: true }, 3)).toBe("review"));
   test("resend answers", () => {
     expect(resendOutcome(null)).toBe("accepted");
     expect(resendOutcome("txn-already-in-mempool")).toBe("accepted");
     expect(resendOutcome("bad-txns-inputs-missingorspent")).toBe("spent_elsewhere");
     expect(resendOutcome("Broadcast rejected: nonce too low")).toBe("spent_elsewhere");
     expect(resendOutcome("No txc server answered (timeout)")).toBe("retry");
+    expect(resendOutcome("sendrawtransaction: dust")).toBe("policy_rejected");
+    expect(nextSettleStep([{ leg: "txc", sent: true, state: "review" }, { leg: "tsd", sent: true, state: "confirmed" }])).toEqual({ action: "review", leg: "txc" });
   });
 });
 

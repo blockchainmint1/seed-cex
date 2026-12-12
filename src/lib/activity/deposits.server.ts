@@ -271,7 +271,7 @@ async function alertNewDeposits(userId: string, rows: Array<{ coin: string; amou
   }
 }
 
-/** Every-5-minute job: deposit history for members with a linked pocket, longest-unchecked first. */
+/** Every-minute job: deposit history for members with a linked pocket, longest-unchecked first. */
 export async function syncDueDeposits(limit = 4): Promise<{ checked: number; added: number }> {
   const { data: links } = await supabaseAdmin.from("hme_links").select("user_id").eq("status", "active").limit(2000);
   const users = [...new Set((links ?? []).map((l) => l.user_id))];
@@ -280,6 +280,15 @@ export async function syncDueDeposits(limit = 4): Promise<{ checked: number; add
   const last = new Map((syncs ?? []).map((s) => [s.user_id, s.synced_at ? Date.parse(s.synced_at) : 0]));
   const due = users.sort((x, y) => (last.get(x) ?? 0) - (last.get(y) ?? 0)).slice(0, limit);
   let added = 0;
-  for (const u of due) added += (await syncDeposits(u).catch((e) => { console.error("[deposits] sync failed", (e as Error).message); return { added: 0 }; })).added;
+  // QA-0116: four pockets per five-minute market job left a two-hour backlog.
+  // Small parallel batches keep the every-minute job moving without a large node-request spike.
+  for (let i = 0; i < due.length; i += 4) {
+    const batch = due.slice(i, i + 4);
+    const results = await Promise.all(batch.map((u) => syncDeposits(u).catch((e) => {
+      console.error("[deposits] sync failed", (e as Error).message);
+      return { added: 0 };
+    })));
+    for (const result of results) added += result.added;
+  }
   return { checked: due.length, added };
 }

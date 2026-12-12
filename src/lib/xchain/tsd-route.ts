@@ -19,6 +19,10 @@ export const BRIDGE_USDC_ID = "USDC";
 export const BRIDGE_USDC_CONTRACT = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 export const BRIDGE_CHAIN = "ethereum";
 
+/** QA-0118 containment: no new route until its first send has a real owner approval. */
+export const TSD_ROUTE_APPROVAL_PAUSE: string | null =
+  "New TSD swaps are temporarily paused while owner approval is restored. Nothing was sent.";
+
 export const TSD_ROUTE = {
   /** TSD Bridge's own minimum per order. */
   minTsd: 10,

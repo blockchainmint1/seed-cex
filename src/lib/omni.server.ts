@@ -260,7 +260,8 @@ export async function omniSimpleSend(params: OmniSendParams): Promise<OmniSendRe
   if (capProblem) throw new Error(capProblem);
   const feeTxc = Number((feeSats / 1e8).toFixed(8));
 
-  const amountStr = params.amount.toFixed(8);
+  const { canonicalOmniAmount } = await import("@/lib/utxo/fee-coins");
+  const amountStr = canonicalOmniAmount(params.amount).toFixed(8);
   const payload = await rpc<string>("txc", "omni_createpayload_simplesend", [
     propertyId,
     amountStr,
@@ -289,7 +290,8 @@ export async function omniSimpleSend(params: OmniSendParams): Promise<OmniSendRe
   // don't tie up the member's main TXC. Only the change back to the pocket is reshaped.
   const ownScript = chosen[0]!.scriptPubKey.toLowerCase();
   const prevtxs = chosen.map((u) => ({ txid: u.txid, vout: u.vout, scriptPubKey: u.scriptPubKey, value: u.amount }));
-  const want = { from: params.fromAddress, to: params.toAddress, propertyId, amount: params.amount };
+  // Validate the same canonical amount encoded above, not the unrounded JS product (QA-0112).
+  const want = { from: params.fromAddress, to: params.toAddress, propertyId, amount: canonicalOmniAmount(params.amount) };
   const { addFeeCoins, feeCoinPlan, omniSendMismatch, spareFeeCoins } = await import("@/lib/utxo/fee-coins");
   const readBack = async (hex: string) =>
     omniPath()

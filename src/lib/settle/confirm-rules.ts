@@ -46,12 +46,15 @@ export type SentLegCheck = {
   canResend?: boolean;
   /** EVM: the pocket's confirmed nonce moved past ours without our hash — another send took its place. */
   replaced?: boolean;
+  /** EVM: another confirmed Seeds escrow consumed this same nonce; review without blaming the member. */
+  seedsReplacement?: boolean;
 };
 
-export type SentLegState = "confirmed" | "waiting" | "vanished" | "resend";
+export type SentLegState = "confirmed" | "waiting" | "vanished" | "resend" | "review";
 
 export function sentLegState(c: SentLegCheck, needed: number): SentLegState {
   if (c.rejected) return "vanished";
+  if (c.seedsReplacement) return "review";
   if (c.found === true && (c.confirmations ?? 0) >= needed) return "confirmed";
   // Nobody answered: never accuse a member because Seeds' own servers are down.
   if (c.found === null) return "waiting";
@@ -74,6 +77,7 @@ export type SettleStep =
   | { action: "stuck"; leg: string }
   | { action: "send_second" }
   | { action: "settled" }
+  | { action: "review"; leg: string }
   | { action: "dispute"; leg: string };
 
 /**
@@ -90,6 +94,8 @@ export function nextSettleStep(legs: Array<{ leg: string; sent: boolean; state: 
 function stepFor(legs: Array<{ leg: string; sent: boolean; state: SentLegState | null }>): SettleStep {
   const [first, second] = legs;
   if (!first) return { action: "wait" };
+  const review = legs.find((l) => l.sent && l.state === "review");
+  if (review) return { action: "review", leg: review.leg };
   if (first.sent && first.state === "vanished") return { action: "dispute", leg: first.leg };
   if (second?.sent && second.state === "vanished") return { action: "dispute", leg: second.leg };
   if (!first.sent) return { action: "wait" };
@@ -104,9 +110,12 @@ function stepFor(legs: Array<{ leg: string; sent: boolean; state: SentLegState |
  * "spent_elsewhere": the coins it spends were used by another send — a real double-spend.
  * "retry": no clear answer (server down, timeout); try again next run, blame nobody.
  */
-export function resendOutcome(error: string | null): "accepted" | "spent_elsewhere" | "retry" {
+export function resendOutcome(error: string | null): "accepted" | "spent_elsewhere" | "policy_rejected" | "retry" {
   if (error == null) return "accepted";
   if (/already[ -]known|known transaction|txn-already|already[ -]in[ -](the )?(mempool|block ?chain)/i.test(error)) return "accepted";
+  // A deterministic construction refusal will never confirm. Hold for the team,
+  // without treating the member as a double-spender (QA-0113/0114).
+  if (/\bdust\b/i.test(error)) return "policy_rejected";
   if (/missing ?inputs|missingorspent|inputs-missing|mempool-conflict|txn-mempool-conflict|nonce too low|replacement transaction underpriced|insufficient funds/i.test(error)) return "spent_elsewhere";
   return "retry";
 }

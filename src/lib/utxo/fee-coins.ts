@@ -25,6 +25,9 @@ export const FEE_COIN_OUTPUT_VBYTES = 34;
 
 const sats = (coins: number) => Math.round(coins * 1e8);
 
+/** The exact eight-decimal amount encoded into an Omni payload (QA-0112). */
+export const canonicalOmniAmount = (coins: number) => Number(coins.toFixed(8));
+
 /** Fee coins the pocket still has, not counting the ones this payment spends. */
 export function spareFeeCoins(coins: Array<{ txid: string; vout: number; amount: number }>, spending: Array<{ txid: string; vout: number }>, minUsableSats: number): number {
   const used = new Set(spending.map((c) => `${c.txid}:${c.vout}`));

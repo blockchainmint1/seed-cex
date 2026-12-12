@@ -61,28 +61,10 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
 
   const isMarket = input.type === "market";
 
-  // Best-priced resting orders on the other side, best first.
-  let query = supabaseAdmin
-    .from("orders")
-    .select("id, user_id, side, price, amount, filled, status")
-    .eq("pair", pair)
-    .eq("side", opposite)
-    .in("status", ["open", "partial"]);
-
-  // A limit order only looks at orders that cross its price. A market order
-  // looks at the whole side, then caps itself at its price protection.
-  if (!isMarket) {
-    query = input.side === "buy" ? query.lte("price", input.price) : query.gte("price", input.price);
-  }
-  query = query.order("price", { ascending: input.side === "buy" });
-
-  const { data: resting, error: restingError } = await query
-    .order("created_at", { ascending: true })
-    .limit(25);
-  if (restingError) throw new Error(restingError.message);
-
-  // Own orders never self-trade.
-  let candidates = (resting ?? []).filter((o) => o.user_id !== userId);
+  // Approval and matching share this lookup: self-orders are excluded before
+  // the 25-row cutoff, and a limit order only sees prices that cross.
+  const { opposingBook } = await import("@/lib/order-book.server");
+  let candidates = await opposingBook(userId, pair, opposite, input.side, isMarket ? null : input.price);
 
   let price: number;
   if (isMarket) {
@@ -103,6 +85,11 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
   } else {
     price = input.price;
   }
+
+  const { belowPublishedMinimum, filtersForQuote, orderEntryProblem } = await import("@/lib/order-filters");
+  const filters = filtersForQuote(getPair(pair).quote);
+  const filterProblem = orderEntryProblem(filters, price, input.amount);
+  if (filterProblem) throw new Error(filterProblem);
 
   // Place order check (Bobby, Nov 22 2026): nobody who couldn't pay right now goes on
   // the book or takes from it. Rules in order-readiness.ts; the fill re-checks live.
@@ -136,6 +123,7 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
   let quoteTotal = 0;
   const tradeIds: string[] = [];
   const fills: Array<{ makerId: string; amount: number; price: number }> = [];
+  const dustOrderIds: string[] = [];
 
   for (const maker of candidates) {
     if (remaining <= 1e-8) break;
@@ -144,6 +132,23 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
 
     const fillAmount = Math.min(remaining, makerRemaining);
     const fillPrice = Number(maker.price); // price improvement goes to the taker
+
+    // QA-0113: never create a fill below the pair's published minimums. An old
+    // remainder that can never meet them is closed instead of passing its dust
+    // tail from one match to the next; a larger maker stays available.
+    if (belowPublishedMinimum(filters, fillPrice, fillAmount)) {
+      if (belowPublishedMinimum(filters, fillPrice, makerRemaining)) {
+        const { data: closed } = await supabaseAdmin
+          .from("orders")
+          .update({ status: "cancelled", cancel_reason: "below_minimum" })
+          .eq("id", maker.id)
+          .eq("filled", maker.filled)
+          .in("status", ["open", "partial"])
+          .select("id");
+        if (closed?.length) dustOrderIds.push(maker.id);
+      }
+      continue;
+    }
 
     // Compare-and-set on the maker's fill (security audit H5): if another taker
     // got there first, the row no longer matches and we skip this maker.
@@ -206,20 +211,29 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
   }
 
   const takerFilled = input.amount - remaining;
+  const canRest = !isMarket && remaining > 1e-8 && !belowPublishedMinimum(filters, price, remaining);
   await supabaseAdmin
     .from("orders")
     .update({
       filled: takerFilled,
-      // Market orders never rest: whatever didn't fill is cancelled.
+      // Market orders and below-minimum limit remainders never rest (QA-0113).
       status: isMarket
         ? marketFinalStatus(input.amount, takerFilled)
         : remaining <= 1e-8
           ? "filled"
-          : takerFilled > 0
-            ? "partial"
-            : "open",
+          : canRest
+            ? takerFilled > 0
+              ? "partial"
+              : "open"
+            : "cancelled",
+      ...(!isMarket && remaining > 1e-8 && !canRest ? { cancel_reason: "below_minimum" } : {}),
     })
     .eq("id", taker.id);
+
+  if (dustOrderIds.length) {
+    const { endOrderApprovals } = await import("@/lib/order-approval/order-approval.server");
+    await endOrderApprovals(dustOrderIds, "The remaining amount was below the pair's published minimum, so Seeds closed it.");
+  }
 
   // Both sides hear about the fill; alerts never break the order path.
   const { alertOrderFilled } = await import("./alerts.server");
@@ -240,9 +254,9 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
     orderId: taker.id,
     type: isMarket ? ("market" as const) : ("limit" as const),
     filled: takerFilled,
-    // Limit leftovers rest on the book; market leftovers are cancelled.
-    resting: isMarket ? 0 : remaining,
-    cancelled: isMarket ? remaining : 0,
+    // Only a remainder that meets the published minimums may rest (QA-0113).
+    resting: canRest ? remaining : 0,
+    cancelled: isMarket || !canRest ? remaining : 0,
     avgPrice: takerFilled > 1e-8 ? quoteTotal / takerFilled : null,
     limitPrice: price,
     tradeIds,

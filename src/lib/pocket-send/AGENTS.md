@@ -7,3 +7,4 @@
 - Members can call off their own unsent swap_out approval from My swaps (cancelOwnSwapApproval), which frees the held coins. Why: QA-0049 — a hidden 15-minute hold looked like stuck funds.
 
 - EVM placement/fill preflight uses pocketFeeProblem with the same 120% gas budget as signing; native balances must leave that fee, tokens need separate gas. Why: a positive gas balance is not enough, and the first side must not pay before the other side can cover its fee.
+- Under the EVM sign lock, assertEvmNonceAvailable refuses a provider-returned nonce already present in Seeds' escrow evidence; evidence-read failures also refuse. Why: QA-0115 — two Seeds USDC payments signed nonce 12 after the first disappeared from the provider's pending view.

@@ -15,6 +15,14 @@ export class EvmSignBusy extends Error {
 
 export const evmSignKey = (chain: string, address: string) => `${chain}:${address.toLowerCase()}`;
 
+/** A provider may briefly return a nonce for which Seeds already holds signed evidence. */
+export async function assertEvmNonceAvailable(chain: string, address: string, nonce: number): Promise<void> {
+  const { data, error } = await supabaseAdmin.from("escrows").select("id")
+    .eq("sent_network", chain).ilike("sent_from", address).eq("sent_nonce", nonce).limit(1);
+  if (error) throw new Error("Couldn't check earlier payment evidence. Nothing was sent.");
+  if (data?.length) throw new EvmSignBusy();
+}
+
 export async function withEvmSignLock<T>(chain: string, address: string, fn: () => Promise<T>): Promise<T> {
   const key = evmSignKey(chain, address);
   const token = crypto.randomUUID();

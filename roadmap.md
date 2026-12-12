@@ -961,3 +961,15 @@
 - [x] Point the install manifest at /mobile and add a standalone-mode guard so a home-screen launch never lands on the full homepage; normal browser tabs unchanged.
 - [x] Verify with a stubbed installed-app browser: homepage → /mobile, /markets and /mobile unchanged, no page errors; manifest start_url/scope read back; sitemap and robots unchanged.
 - [ ] Independent audit before publishing (third-party auditor).
+
+## Priority QA bug fixes (Bobby, Dec 12)
+- [x] Investigate QA-0112 through QA-0118 against live records; QA-0117 is the frozen-account impact of QA-0115.
+- [x] QA-0118 containment: pause every new TSD route before locks/reservations/signing; verified no reserved unsent routes remain, while three already-started routes continue.
+- [ ] Restore TSD routes only with a durable owner-approval lifecycle for the parent first send and inherited child authorization (blocked: safety implementation + independent audit).
+- [x] QA-0112: canonicalize the exact eight-decimal Omni amount before payload creation and read-back; a real one-satoshi difference still refuses.
+- [x] QA-0113: enforce published minimums on browser/API orders, fills and resting remainders; share self-excluding opposing-book lookup before 25-row cutoff.
+- [x] QA-0114/0115 prevention: nonce evidence guard, fail-closed receipt reads, non-blaming dust/Seeds-collision review, and stopped-payment case guidance.
+- [ ] Recover held trades 76701a15, 406b9c91, 996912dd and 0a10a808; review/lift the QA-0115/0117 freeze only through the admin process (blocked: independent review/publish + Bobby's authenticator).
+- [x] QA-0116 code/schedule preparation: separate every-minute deposit route, 12 oldest pockets per run in batches of four; trigger held until release so the live site gets no 404s, then verify a real deposit/Telegram alert.
+- [x] Full suite: 2,249 pass, six existing skips, zero failures; TSD pause verified in the browser; deposit route refuses unauthenticated callers; tester notes saved on QA-0112 through QA-0118.
+- [ ] Independent auditor handoff/review and publication; then activate and verify the deposit schedule and recover the four held trades/freeze through admin.

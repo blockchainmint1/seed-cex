@@ -1,5 +1,7 @@
 # src/lib/activity
 
+- Automatic deposit checks run at /api/public/jobs/deposits every minute (12 oldest pockets, in batches of four), separately from the five-minute market snapshot; per-member claims and the two-minute recheck guard still apply. Why: QA-0116 — four pockets per market run left deposits and Telegram alerts about two hours behind.
+
 - Balances asset links use /activity?coin= with activity-search.ts validation; the URL coin filter applies to all sections, counts and CSVs, and order/trade pairs match either asset. Hide account-wide Cancel all while filtered. Why: navigation must keep the selected coin and never imply a bulk action affects only visible orders. Activity identity remains its existing symbol-based sent/received fields, not a new network/contract index.
 
 - TSD history batches share omni.server.ts's wallet-path resolver with confirmation reads; failed Omni lookups keep recovery backfills incomplete, and a recovery scan passes known native transactions. Why: wallet-scoped node errors must not permanently hide confirmed TSD receipts or mistake their carrier outputs for TXC deposits.

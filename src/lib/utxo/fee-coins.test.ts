@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { parseUnsignedTx } from "@/lib/lock/script";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { FEE_COIN_SATS, addFeeCoins, feeCoinPlan, omniSendMismatch, spareFeeCoins } from "./fee-coins";
+import { FEE_COIN_SATS, addFeeCoins, canonicalOmniAmount, feeCoinPlan, omniSendMismatch, spareFeeCoins } from "./fee-coins";
 
 // Unsigned copy of Mati's TSD payment, built by Seeds' TEXITcoin node (19.999 TSD → seller).
 const RAW = "02000000018884b12d22b05694c01aec342b8fb4e87ffb808c3a3e50b35de57076fc1f791c0000000000ffffffff0398c87648170000001976a914e468cdbd1176d17e89de29d6d4cc9072e970619f88ac0000000000000000166a146f6d6e6900000000000000270000000077340d6054150000000000001976a914da11e12bb50752d4d374ccb97a9159126cc2f84788ac00000000";
@@ -53,6 +53,15 @@ describe("fee coins on TSD payments", () => {
   test("refuses when there isn't exactly one change output back to the pocket", () => {
     expect(() => addFeeCoins(RAW, "76a914" + "00".repeat(20) + "88ac", 5, 1700)).toThrow();
     expect(() => addFeeCoins(RAW, SELLER, 5, 1700)).toThrow(); // the recipient is last: never treated as change
+  });
+  test("QA-0112: read-back checks the exact eight-decimal amount encoded, and still rejects a real satoshi difference", () => {
+    const raw = 160.667 * 0.071875;
+    const encoded = canonicalOmniAmount(raw);
+    expect(encoded.toFixed(8)).toBe("11.54794062");
+    const back = { type_int: 0, sendingaddress: FROM, referenceaddress: TO, propertyid: 39, amount: encoded.toFixed(8) };
+    const want = { from: FROM, to: TO, propertyId: 39, amount: encoded };
+    expect(omniSendMismatch(back, want)).toBeNull();
+    expect(omniSendMismatch({ ...back, amount: "11.54794063" }, want)).toBe("it would send a different amount");
   });
   test("node read-back: only the same plain TSD send from this pocket to this recipient passes", () => {
     const ok = { type_int: 0, sendingaddress: FROM, referenceaddress: TO, propertyid: 39, amount: "19.99900000" };

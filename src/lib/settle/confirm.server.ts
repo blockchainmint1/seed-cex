@@ -155,7 +155,16 @@ export async function advanceOne(t: TradeRow): Promise<string> {
       const { confirmedNonceWithReceipt } = await import("@/lib/evm.server");
       const n = await confirmedNonceWithReceipt(network as ChainId, l.sent_from, l.release_txid as string);
       if (n?.receipt) check.found = null;
-      else if (n && n.nonce > Number(l.sent_nonce)) check.replaced = true;
+      else if (n && n.nonce > Number(l.sent_nonce)) {
+        // QA-0115: another Seeds escrow may have consumed this nonce. That is our
+        // payment collision to review, never evidence that the member cheated.
+        const { data: own, error: ownError } = await supabaseAdmin.from("escrows").select("id")
+          .eq("sent_network", network).eq("sent_from", l.sent_from).eq("sent_nonce", l.sent_nonce)
+          .neq("id", l.id).not("confirmed_at", "is", null).limit(1);
+        if (ownError) check.found = null;
+        else if (own?.length) check.seedsReplacement = true;
+        else check.replaced = true;
+      }
     }
     let state = sentLegState(check, confirmationsNeeded(network));
     if (state === "resend") state = await resendLeg(t, l, network);
@@ -171,6 +180,12 @@ export async function advanceOne(t: TradeRow): Promise<string> {
   }
 
   const step = nextSettleStep(view);
+  if (step.action === "review") {
+    const l = legs.find((x) => x.leg === step.leg)!;
+    await hold(t, "payment_needs_review", { leg: l.leg, txid: l.release_txid, payer: l.payer },
+      `the ${getLeg(l.leg).symbol} payment needs a team review. The payer is not being blamed; no further send will be attempted automatically.`);
+    return "review";
+  }
   if (step.action === "dispute") {
     const l = legs.find((x) => x.leg === step.leg)!;
     const sym = getLeg(l.leg).symbol;
@@ -254,7 +269,7 @@ async function restartStalledStart(t: TradeRow): Promise<boolean> {
 /** Resend the exact signed send once. Returns what the leg now counts as. */
 async function resendLeg(
   t: TradeRow, l: { id: string; leg: LegId; release_txid: string | null; sent_raw: string | null }, network: string | null,
-): Promise<"waiting" | "vanished"> {
+): Promise<"waiting" | "vanished" | "review"> {
   const raw = l.sent_raw as string;
   // A resend with no clear answer is retried every few minutes, not every run.
   const { data: last } = await supabaseAdmin.from("trade_events").select("created_at")
@@ -297,6 +312,7 @@ async function resendLeg(
     await supabaseAdmin.from("escrows").update({ rebroadcast_at: new Date().toISOString() }).eq("id", l.id).is("rebroadcast_at", null);
     return "waiting";
   }
+  if (outcome === "policy_rejected") return "review";
   return outcome === "spent_elsewhere" ? "vanished" : "waiting";
 }
 

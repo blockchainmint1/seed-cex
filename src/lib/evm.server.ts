@@ -209,7 +209,9 @@ export async function confirmedNonceWithReceipt(
     const n = await callOnce<string>(ep, "eth_getTransactionCount", [address, "latest"]);
     if (!n.ok || !n.value) continue;
     const r = await callOnce<{ blockNumber: string | null }>(ep, "eth_getTransactionReceipt", [hash]);
-    return { nonce: Number(BigInt(n.value)), receipt: r.ok && Boolean(r.value?.blockNumber) };
+    // A failed read is unknown evidence, never proof that the receipt is absent (QA-0115).
+    if (!r.ok) continue;
+    return { nonce: Number(BigInt(n.value)), receipt: Boolean(r.value?.blockNumber) };
   }
   return null;
 }

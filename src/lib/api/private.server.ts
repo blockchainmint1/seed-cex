@@ -8,6 +8,7 @@
 
 import { getPair, PAIRS, type PairDef } from "@/lib/chains";
 import { MAX_MARKET_SLIPPAGE_PCT } from "@/lib/market-order";
+import { orderEntryProblem, quantityProblem } from "@/lib/order-filters";
 import { symbolOf, filtersFor } from "./v1.server";
 
 const n8 = (v: number) => v.toFixed(8);
@@ -291,9 +292,8 @@ export async function apiCancelOrder(userId: string, orderId: string) {
 /** Validate a MARKET order: quantity filters only (there is no price). */
 export function validateMarketOrder(pair: PairDef, qty: number, maxSlippagePct: number | null): string | null {
   const f = filtersFor(pair);
-  if (!Number.isFinite(qty) || qty <= 0) return "Invalid quantity";
-  if (qty < Number(f.minQty)) return `Quantity below LOT_SIZE minQty ${f.minQty}`;
-  if (qty > Number(f.maxQty)) return `Quantity above LOT_SIZE maxQty ${f.maxQty}`;
+  const quantity = quantityProblem(f, qty);
+  if (quantity) return quantity;
   if (maxSlippagePct != null && (!Number.isFinite(maxSlippagePct) || maxSlippagePct < 0 || maxSlippagePct > MAX_MARKET_SLIPPAGE_PCT)) {
     return `maxSlippagePct must be 0 (Off) or above 0 and at most ${MAX_MARKET_SLIPPAGE_PCT}`;
   }
@@ -302,14 +302,7 @@ export function validateMarketOrder(pair: PairDef, qty: number, maxSlippagePct: 
 
 /** Validate an incoming order against the symbol's published filters. */
 export function validateOrder(pair: PairDef, price: number, qty: number): string | null {
-  const f = filtersFor(pair);
-  if (!Number.isFinite(price) || price <= 0) return "Invalid price";
-  if (!Number.isFinite(qty) || qty <= 0) return "Invalid quantity";
-  if (qty < Number(f.minQty)) return `Quantity below LOT_SIZE minQty ${f.minQty}`;
-  if (qty > Number(f.maxQty)) return `Quantity above LOT_SIZE maxQty ${f.maxQty}`;
-  if (price > Number(f.maxPrice)) return `Price above PRICE_FILTER maxPrice ${f.maxPrice}`;
-  if (price * qty < Number(f.minNotional)) return `Notional below MIN_NOTIONAL ${f.minNotional}`;
-  return null;
+  return orderEntryProblem(filtersFor(pair), price, qty);
 }
 
 export const ALL_PAIRS = PAIRS;

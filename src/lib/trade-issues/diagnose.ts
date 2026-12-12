@@ -123,6 +123,15 @@ export function diagnoseTrade(legs: CaseLeg[], events: CaseEvent[]): CaseFile {
       nextStep: "Call the trade off. Both members keep their coins and can place the order again." };
   }
 
+  if (events.some((e) => e.event === "settlement_stuck" || e.event === "payment_needs_review")) {
+    return {
+      cause: fromEvents ?? "other",
+      action: { kind: "review" },
+      summary: "Settlement stopped before both payments were confirmed.",
+      nextStep: "Check payment evidence and recorded errors. A saved payment reference is not proof of network delivery; do not send again without review.",
+    };
+  }
+
   const unconfirmed = sent.find((l) => !l.confirmed);
   if (owed.length === 0) {
     return unconfirmed

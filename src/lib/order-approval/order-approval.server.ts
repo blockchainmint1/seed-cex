@@ -41,11 +41,10 @@ export async function requestOrder(userId: string, pair: string, input: PlaceOrd
     // The worst price the member approves: today's best price plus their protection. Fixed at the tap.
     const { clampSlippagePct, marketOrderPrice } = await import("@/lib/market-order");
     const opposite = input.side === "buy" ? "sell" : "buy";
-    const { data: levels, error: bookError } = await supabaseAdmin.from("orders").select("price, amount, filled").eq("pair", pair).eq("side", opposite)
-      .in("status", ["open", "partial"]).neq("user_id", userId)
-      .order("price", { ascending: input.side === "buy" }).order("created_at", { ascending: true }).limit(25);
-    if (bookError) throw new Error("Couldn't read the order book. Try again before placing this order.");
-    if (!levels?.length) {
+    const { opposingBook } = await import("@/lib/order-book.server");
+    const levels = await opposingBook(userId, pair, opposite, input.side, null)
+      .catch(() => { throw new Error("Couldn't read the order book. Try again before placing this order."); });
+    if (!levels.length) {
       throw new Error(input.side === "buy"
         ? "Nobody is selling right now, so a market buy can't fill. Try a limit order instead."
         : "Nobody is buying right now, so a market sell can't fill. Try a limit order instead.");
@@ -54,6 +53,10 @@ export async function requestOrder(userId: string, pair: string, input: PlaceOrd
   } else {
     price = input.price;
   }
+
+  const { filtersForQuote, orderEntryProblem } = await import("@/lib/order-filters");
+  const filterProblem = orderEntryProblem(filtersForQuote(getPair(pair).quote), price, input.amount);
+  if (filterProblem) throw new Error(filterProblem);
 
   const { payLegOf, payAmountOf } = await import("@/lib/order-readiness");
   const { orderPayProblem } = await import("@/lib/pocket-send/trade.server");
