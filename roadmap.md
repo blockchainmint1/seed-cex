@@ -944,3 +944,9 @@
 - [x] Prepare independent auditor handoff with full source patch and six-trade recovery checklist.
 - [ ] Independent clearance before publication and live restart (blocked: third-party security audit).
 - [ ] Finish and verify both confirmed payments for fb4bf539, 297ea777, 84528f00, 0a5fb909, 871f97a5, cc7c3708 (authorized by Bobby; blocked: cleared published restart).
+
+## Seeds technical whitepaper working draft (Bobby, Dec 12)
+- [x] Add an unlinked, noindex working draft at /whitepaper covering trading pockets, current key storage/signing controls, the planned TSD Bridge signing architecture, outside/hardware-wallet onboarding, settlement, recovery, limitations and verification.
+- [x] Verify the draft against Seeds source and the TSD Bridge project (snapshot 86d8dcab); label live and planned behavior separately; never include credentials or sensitive operating details.
+- [x] Check desktop/mobile rendering, noindex/sitemap exclusion, zero page errors and full suite (2,225 pass, six existing skips); prepare the independent auditor handoff.
+- [ ] Independent technical/security/editorial review and revisions before version 1.0 or inbound links (blocked: third-party review and Bobby's approval).

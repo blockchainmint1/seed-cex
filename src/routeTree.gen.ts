@@ -37,6 +37,7 @@ import { Route as SwapRouteImport } from './routes/swap'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ToTheMoonRouteImport } from './routes/to-the-moon'
 import { Route as TsdRouteImport } from './routes/tsd'
+import { Route as WhitepaperRouteImport } from './routes/whitepaper'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedActivityRouteImport } from './routes/_authenticated/activity'
@@ -320,6 +321,11 @@ const ToTheMoonRoute = ToTheMoonRouteImport.update({
 const TsdRoute = TsdRouteImport.update({
   id: '/tsd',
   path: '/tsd',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WhitepaperRoute = WhitepaperRouteImport.update({
+  id: '/whitepaper',
+  path: '/whitepaper',
   getParentRoute: () => rootRouteImport,
 } as any)
 const Char91DotwellKnownChar93OauthProtectedResourceRoute =
@@ -1131,6 +1137,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/to-the-moon': typeof ToTheMoonRoute
   '/tsd': typeof TsdRoute
+  '/whitepaper': typeof WhitepaperRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/account': typeof AuthenticatedAccountRouteWithChildren
   '/activity': typeof AuthenticatedActivityRoute
@@ -1305,6 +1312,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/to-the-moon': typeof ToTheMoonRoute
   '/tsd': typeof TsdRoute
+  '/whitepaper': typeof WhitepaperRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/activity': typeof AuthenticatedActivityRoute
   '/advertise': typeof AuthenticatedAdvertiseRoute
@@ -1476,6 +1484,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/to-the-moon': typeof ToTheMoonRoute
   '/tsd': typeof TsdRoute
+  '/whitepaper': typeof WhitepaperRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/account': typeof AuthenticatedAccountRouteWithChildren
   '/_authenticated/activity': typeof AuthenticatedActivityRoute
@@ -1652,6 +1661,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/to-the-moon'
     | '/tsd'
+    | '/whitepaper'
     | '/.well-known/oauth-protected-resource'
     | '/account'
     | '/activity'
@@ -1826,6 +1836,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/to-the-moon'
     | '/tsd'
+    | '/whitepaper'
     | '/.well-known/oauth-protected-resource'
     | '/activity'
     | '/advertise'
@@ -1996,6 +2007,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/to-the-moon'
     | '/tsd'
+    | '/whitepaper'
     | '/.well-known/oauth-protected-resource'
     | '/_authenticated/account'
     | '/_authenticated/activity'
@@ -2172,6 +2184,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   ToTheMoonRoute: typeof ToTheMoonRoute
   TsdRoute: typeof TsdRoute
+  WhitepaperRoute: typeof WhitepaperRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   AboutAdsRoute: typeof AboutAdsRoute
   AboutKycRoute: typeof AboutKycRoute
@@ -2458,6 +2471,13 @@ declare module '@tanstack/react-router' {
       path: '/tsd'
       fullPath: '/tsd'
       preLoaderRoute: typeof TsdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/whitepaper': {
+      id: '/whitepaper'
+      path: '/whitepaper'
+      fullPath: '/whitepaper'
+      preLoaderRoute: typeof WhitepaperRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/oauth-protected-resource': {
@@ -3704,6 +3724,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   ToTheMoonRoute: ToTheMoonRoute,
   TsdRoute: TsdRoute,
+  WhitepaperRoute: WhitepaperRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   AboutAdsRoute: AboutAdsRoute,
