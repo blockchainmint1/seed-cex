@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeftRight, BookOpen, ChevronRight, CircleHelp, Home, LineChart, Sparkles, User, Wallet } from "lucide-react";
 import { PAIRS } from "@/lib/chains";
+import { MobileWallet } from "@/components/mobile/MobileWallet";
 
 export const Route = createFileRoute("/mobile")({
   staticData: { sitemap: false },
@@ -43,6 +44,8 @@ function MobileModel() {
               What would you like to do?
             </h1>
           </div>
+
+          <MobileWallet />
 
           <div className="grid gap-3">
             {actions.map(({ to, label, hint, icon: Icon }) => (
