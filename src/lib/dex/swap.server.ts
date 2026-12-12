@@ -21,7 +21,7 @@ import type { ChainId } from "@/lib/chains";
 import { encAllowance, encBalanceOf, decUint } from "./abi";
 import { fromUnits, quoteExactRoute, quoteRoutes, toUnits, tokenInfo, type DexRoute, type TokenInfo } from "./quote.server";
 import {
-  afterBridgeFeeUnits, approvalSteps, BRIDGE_USDC_ETH, buildSwapCall, DEADLINE_SECONDS, dexSwapBlocker, DEX_REQUOTE_TOLERANCE_BPS, feeNeedWei, sendFeeWei,
+  afterBridgeFeeUnits, approvalSteps, BRIDGE_USDC_ETH, buildSwapCall, DEADLINE_SECONDS, dexSwapBlocker, DEX_REQUOTE_TOLERANCE_BPS, feeNeedWei, sendFeeWei, recordedPermissionAction, shouldFollowRecordedSwap,
   feeProblem, GAS, isDexTerminal, isTsdDex, LOST_TX_MINUTES, MAX_SLIPPAGE_BPS, minOutUnits, receivedFromLogs, requoteUnitsOk, scaledReference,
   sendMinOut, settleFees, swapGasUnits, TSD_DEX, upfrontGasUnits, TSD_LEG_TOLERANCE_BPS, tsdPairProblem, type DexStatus,
 } from "./swap-rules";
@@ -538,6 +538,9 @@ async function step(r: Row): Promise<boolean> {
     }
 
     case "ready": {
+      // The hash is saved before broadcast and before this status. A restart
+      // follows that exact final swap even if balances or allowance changed.
+      if (shouldFollowRecordedSwap(status, r.swap_txid)) return go(move("swapping"));
       const v = venueById(n, r.venue_id!);
       if (!v || !sameAddr(v.router, r.router!)) return go(move("failed", { error: `Unknown pool. ${stayNote}` }));
       const amountIn = BigInt(r.amount_in_units!);
@@ -556,7 +559,13 @@ async function step(r: Row): Promise<boolean> {
         if (allowance == null) return go({ error: "Couldn't read the pool permission; retrying." });
         const steps = approvalSteps(tokenIn, v.router, allowance, amountIn);
         if (steps.length) {
-          if (r.approve_txid) return go(move("failed", { error: `The pool permission didn't take. ${stayNote}` }));
+          // A crash after hash recording but before the status update adopts that
+          // exact transaction. A reset alone is watched to confirmation first;
+          // neither it nor an approval is ever signed again on a retry.
+          const resetReceipt = r.reset_txid ? await receipt(n, r.reset_txid) : null;
+          const recorded = recordedPermissionAction({ resetTxid: r.reset_txid, approveTxid: r.approve_txid, resetStatus: resetReceipt?.status ?? null, allowance });
+          if (recorded === "watch_reset" || recorded === "watch_approval") return go(move("approving"));
+          if (recorded === "reset_not_cleared") return go(move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: `The confirmed reset did not clear the old pool permission. ${stayNote}` }));
           const units = steps.reduce((s, x) => s + (x.reset ? GAS.reset : GAS.approve), 0n);
           const why = feeProblem(n, { needWei: sendFeeWei(units, fees.maxFeePerGas), haveWei: nat, valueWei: 0n });
           if (why) return go(move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: why }));
@@ -625,14 +634,16 @@ async function step(r: Row): Promise<boolean> {
     }
 
     case "approving": {
-      const hash = r.approve_txid!;
-      const rc = await receipt(n, hash);
-      if (!rc) return go(minutesSince(r.step_at) > LOST_TX_MINUTES ? move("failed", { error: `The pool permission never reached the network. ${stayNote} The team will double-check.` }) : {});
-      if (rc.status !== "0x1") return go(move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: `The network refused the pool permission. ${stayNote}` }));
       if (r.reset_txid) {
         const rr = await receipt(n, r.reset_txid);
-        if (!rr) return go({});
+        if (!rr) return go(minutesSince(r.step_at) > LOST_TX_MINUTES ? move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: `The pool permission reset never reached the network. ${stayNote} The team will double-check.` }) : {});
+        if (rr.status !== "0x1") return go(move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: `The network refused the pool permission reset. ${stayNote}` }));
+        if (!r.approve_txid) return go(move("ready"));
       }
+      if (!r.approve_txid) return go(move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: `The pool permission is missing. ${stayNote}` }));
+      const rc = await receipt(n, r.approve_txid);
+      if (!rc) return go(minutesSince(r.step_at) > LOST_TX_MINUTES ? move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: `The pool permission never reached the network. ${stayNote} The team will double-check.` }) : {});
+      if (rc.status !== "0x1") return go(move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: `The network refused the pool permission. ${stayNote}` }));
       return go(move("ready"));
     }
 

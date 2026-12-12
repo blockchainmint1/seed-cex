@@ -424,7 +424,17 @@ async function step(r: Row): Promise<boolean> {
       if (!(await linkStillSame(r))) return go(move("kept_mid", { error: `Your trading pocket was unlinked, so Seeds stopped before step 2. ${ethIn}` }));
       if (r.leg2_id) return go(move("leg2"));
       const earlier = await stepSince(r, hopKind(r, 2));
-      if (earlier) return go(move("leg2", { leg2_id: earlier }));
+      if (earlier) {
+        let adoptedMid: number | null = null;
+        if (!toHype && r.via === "tsd") {
+          const { data: child, error } = await supabaseAdmin.from("tsd_routes").select("user_id, parent_id, direction, amount_in").eq("id", earlier).maybeSingle();
+          if (error) throw new Error("Could not verify the recorded TSD step. Nothing more was sent.");
+          const { adoptedTsdMidAmount } = await import("./rules");
+          adoptedMid = child ? adoptedTsdMidAmount(child, r) : null;
+          if (adoptedMid == null) return go({ error: "The recorded TSD step does not match this swap. Nothing more was sent." });
+        }
+        return go(move("leg2", { leg2_id: earlier, ...(adoptedMid == null ? {} : { mid_handed: adoptedMid }) }));
+      }
       const { nativeBalance } = await import("@/lib/relay/relay.server");
       const bal = await nativeBalance("ethereum", r.pocket).catch(() => null);
       const reported = r.mid_amount == null ? null : toWei(floorAmount(Number(r.mid_amount), 8));
@@ -471,13 +481,13 @@ async function step(r: Row): Promise<boolean> {
           return go(move("leg2", { leg2_id: id, mid_handed: handEth }));
         } catch (e) {
           const after = await stepSince(r, "relay");
-          if (after) return go(move("leg2", { leg2_id: after, mid_handed: handEth }));
+          if (after) return go(move("leg2", { leg2_id: after, mid_handed: Number(floorAmount(handEth, 8)) }));
           return go(move("kept_mid", { error: `${e instanceof Error ? e.message : String(e)} ${ethIn}`.slice(0, 300) }));
         }
       }
       const res = await startSideHop(r, 2, handEth, fresh, 0.01);
       if ("stop" in res) return go(move("kept_mid", { error: `${res.stop} ${ethIn}`.slice(0, 300) }));
-      return go(move("leg2", { leg2_id: res.id, mid_handed: handEth }));
+      return go(move("leg2", { leg2_id: res.id, mid_handed: Number(floorAmount(handEth, 8)) }));
     }
 
     case "leg2": {

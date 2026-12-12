@@ -29,7 +29,7 @@ export const getTsdRoutes = createServerFn({ method: "GET" })
       .from("tsd_routes")
       .select("id, stage")
       .eq("user_id", context.userId)
-      .not("stage", "in", "(done,refunded,kept_usdc,failed,needs_ok)")
+      .not("stage", "in", "(done,refunded,kept_usdc,failed)")
       .limit(1);
     if (open?.[0]) await advanceRoute(open[0].id).catch((e) => console.error("tsd route refresh failed", e));
     return { routes: await listTsdRoutes(context.userId) };

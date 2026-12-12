@@ -6115,6 +6115,7 @@ export type Database = {
           amount_usd: number
           approval_id: string | null
           approval_origin: string
+          approved_fresh_out: number | null
           authorized_at: string | null
           bridge_deposit: string | null
           bridge_fee_bps: number
@@ -6129,12 +6130,15 @@ export type Database = {
           error: string | null
           evm_address: string
           fresh_out: number | null
+          gas_confirmed_at: string | null
           gas_txid: string | null
           id: string
           link_id: string | null
           parent_id: string | null
           protocol: string
           resume_stage: string | null
+          revision_approval_id: string | null
+          revision_authorized_at: string | null
           shown_out: number
           shown_usdc: number
           stage: string
@@ -6148,8 +6152,15 @@ export type Database = {
           user_id: string
           working_until: string | null
           tsd_approval_terms: Json | null
+          tsd_initial_consent: boolean | null
+          tsd_payment_consent: boolean | null
+          tsd_revision_terms: Json | null
         }
-        ComputedFields: "tsd_approval_terms"
+        ComputedFields:
+          | "tsd_approval_terms"
+          | "tsd_initial_consent"
+          | "tsd_payment_consent"
+          | "tsd_revision_terms"
         Insert: {
           ai_move_id?: string | null
           amount_in: number
@@ -6157,6 +6168,7 @@ export type Database = {
           amount_usd: number
           approval_id?: string | null
           approval_origin?: string
+          approved_fresh_out?: number | null
           authorized_at?: string | null
           bridge_deposit?: string | null
           bridge_fee_bps?: number
@@ -6171,12 +6183,15 @@ export type Database = {
           error?: string | null
           evm_address: string
           fresh_out?: number | null
+          gas_confirmed_at?: string | null
           gas_txid?: string | null
           id?: string
           link_id?: string | null
           parent_id?: string | null
           protocol?: string
           resume_stage?: string | null
+          revision_approval_id?: string | null
+          revision_authorized_at?: string | null
           shown_out: number
           shown_usdc: number
           stage?: string
@@ -6197,6 +6212,7 @@ export type Database = {
           amount_usd?: number
           approval_id?: string | null
           approval_origin?: string
+          approved_fresh_out?: number | null
           authorized_at?: string | null
           bridge_deposit?: string | null
           bridge_fee_bps?: number
@@ -6211,12 +6227,15 @@ export type Database = {
           error?: string | null
           evm_address?: string
           fresh_out?: number | null
+          gas_confirmed_at?: string | null
           gas_txid?: string | null
           id?: string
           link_id?: string | null
           parent_id?: string | null
           protocol?: string
           resume_stage?: string | null
+          revision_approval_id?: string | null
+          revision_authorized_at?: string | null
           shown_out?: number
           shown_usdc?: number
           stage?: string
@@ -6241,6 +6260,13 @@ export type Database = {
           {
             foreignKeyName: "tsd_routes_approval_id_fkey"
             columns: ["approval_id"]
+            isOneToOne: false
+            referencedRelation: "send_approvals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tsd_routes_revision_approval_id_fkey"
+            columns: ["revision_approval_id"]
             isOneToOne: false
             referencedRelation: "send_approvals"
             referencedColumns: ["id"]
@@ -7776,7 +7802,51 @@ export type Database = {
         }
         Returns: Json
       }
+      tsd_initial_consent: {
+        Args: {
+          r: Omit<
+            Database["public"]["Tables"]["tsd_routes"]["Row"],
+            Database["public"]["Tables"]["tsd_routes"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      tsd_payment_consent: {
+        Args: {
+          r: Omit<
+            Database["public"]["Tables"]["tsd_routes"]["Row"],
+            Database["public"]["Tables"]["tsd_routes"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      tsd_revision_matches: {
+        Args: {
+          a: Omit<
+            Database["public"]["Tables"]["send_approvals"]["Row"],
+            Database["public"]["Tables"]["send_approvals"]["ComputedFields"]
+          >
+          r: Omit<
+            Database["public"]["Tables"]["tsd_routes"]["Row"],
+            Database["public"]["Tables"]["tsd_routes"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      tsd_revision_terms: {
+        Args: {
+          r: Omit<
+            Database["public"]["Tables"]["tsd_routes"]["Row"],
+            Database["public"]["Tables"]["tsd_routes"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
       tsd_route_authorized: {
+        Args: { _id: string; _user_id: string }
+        Returns: boolean
+      }
+      tsd_route_payment_allowed: {
         Args: { _id: string; _user_id: string }
         Returns: boolean
       }

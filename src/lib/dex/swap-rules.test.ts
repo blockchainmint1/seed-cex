@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  afterBridgeFeeUnits, approvalSteps, buildSwapCall, dexStepIndex, dexSwapBlocker, feeProblem, isDexTerminal, minOutUnits, receivedFromLogs,
+  afterBridgeFeeUnits, approvalSteps, buildSwapCall, dexStepIndex, dexSwapBlocker, feeProblem, isDexTerminal, minOutUnits, receivedFromLogs, recordedPermissionAction, shouldFollowRecordedSwap,
   requoteUnitsOk, scaledReference, sendMinOut, settleFees, sendFeeWei, upfrontGasUnits, TRANSFER_TOPIC, TSD_DEX, tsdPairProblem, WITHDRAWAL_TOPIC, BRIDGE_USDC_ETH,
 } from "./swap-rules";
 import { DEX_NETWORKS, NATIVE } from "./venues";
@@ -76,6 +76,19 @@ describe("transactions", () => {
     const two = approvalSteps(PEPE, V2.router, 1n, 500n);
     expect(two.map((x) => x.reset)).toEqual([true, false]);
     expect(two[0].data.endsWith("0".repeat(64))).toBe(true);
+  });
+  test("restart follows a recorded final swap hash before reading balances or signing", () => {
+    expect(shouldFollowRecordedSwap("ready", "0xswap")).toBe(true);
+    expect(shouldFollowRecordedSwap("ready", null)).toBe(false);
+    expect(shouldFollowRecordedSwap("swapping", "0xswap")).toBe(false);
+  });
+  test("restart adopts a recorded approval instead of signing another", () => {
+    expect(recordedPermissionAction({ resetTxid: null, approveTxid: "0xapproved", resetStatus: null, allowance: 0n })).toBe("watch_approval");
+  });
+  test("restart watches a recorded reset, then continues only after it clears the allowance", () => {
+    expect(recordedPermissionAction({ resetTxid: "0xreset", approveTxid: null, resetStatus: null, allowance: 500n })).toBe("watch_reset");
+    expect(recordedPermissionAction({ resetTxid: "0xreset", approveTxid: null, resetStatus: "0x1", allowance: 500n })).toBe("reset_not_cleared");
+    expect(recordedPermissionAction({ resetTxid: "0xreset", approveTxid: null, resetStatus: "0x1", allowance: 0n })).toBe("new_permission");
   });
 });
 

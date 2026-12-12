@@ -135,6 +135,23 @@ export function settleFees(net: DexNetwork, s: { maxFeePerGas: bigint; maxPriori
   return { maxFeePerGas: max, maxPriorityFeePerGas: tip };
 }
 
+/** The final hash is saved before broadcast; a ready row carrying it only follows that transaction. */
+export const shouldFollowRecordedSwap = (status: string, swapTxid: string | null) => status === "ready" && swapTxid != null;
+
+/** A crash after recording pool permission evidence adopts it instead of signing it again. */
+export function recordedPermissionAction(p: {
+  resetTxid: string | null;
+  approveTxid: string | null;
+  resetStatus: string | null;
+  allowance: bigint;
+}): "new_permission" | "watch_reset" | "watch_approval" | "reset_not_cleared" {
+  if (p.approveTxid) return "watch_approval";
+  if (!p.resetTxid) return "new_permission";
+  if (p.resetStatus !== "0x1") return "watch_reset";
+  if (p.allowance !== 0n) return "reset_not_cleared";
+  return "new_permission";
+}
+
 /** Plain-English shortfall, or null when the pocket can pay. */
 export function feeProblem(net: DexNetwork, i: { needWei: bigint; haveWei: bigint; valueWei: bigint }): string | null {
   const need = i.needWei + i.valueWei;

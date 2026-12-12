@@ -347,9 +347,9 @@ async function editApprovalMessage(r: ApprovalRow, text: string, keepButtons = f
 /** After a decision, move the thing it was for along (send, or cancel). Never throws. */
 async function continueAfter(r: ApprovalRow) {
   // A swap_out send is finished by the member's open Swap page, which re-quotes and spends the approval.
-  if (r.purpose === "swap_out" && r.meta["route_kind"] !== "tsd_route") return;
+  if (r.purpose === "swap_out" && !["tsd_route", "tsd_route_revision"].includes(String(r.meta["route_kind"] ?? ""))) return;
   try {
-    if (r.purpose === "swap_out" && r.meta["route_kind"] === "tsd_route") {
+    if (r.purpose === "swap_out" && ["tsd_route", "tsd_route_revision"].includes(String(r.meta["route_kind"] ?? ""))) {
       const { continueTsdApproval } = await import("@/lib/xchain/tsd-approval.server");
       await continueTsdApproval(r.ref_id, r.user_id);
       return;
@@ -505,7 +505,7 @@ async function finishApproval(row: ApprovalRow, answer: (text: string, alert?: b
   if (!ok?.length) { await answer("This request was already decided or ended."); return "already_decided"; }
   await editApprovalMessage(row, row.purpose === "order"
     ? `✅ <b>Approved</b>\n${what}\nPlacing your order now. You'll get a message with the result.`
-    : row.purpose === "swap_out" && row.meta["route_kind"] !== "tsd_route"
+    : row.purpose === "swap_out" && !["tsd_route", "tsd_route_revision"].includes(String(row.meta["route_kind"] ?? ""))
     ? `✅ <b>Approved</b>\n${what}\nYour open Seeds Swap page sends it now, after one last price check. If you closed that page, nothing is sent.`
     : row.purpose === "dex_swap" || row.purpose === "two_step" || row.purpose === "relay_swap" || row.purpose === "hype_chain" || row.purpose === "wrapped_chain"
       ? `✅ <b>Approved</b>\n${what}\nSwapping now, after one last price check and a test run. You'll get a message when it's done.`

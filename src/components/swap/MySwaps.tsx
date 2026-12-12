@@ -243,7 +243,7 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
                     New price: ≈ {num(Number(r.fresh_out), 8)} {buy ? sym : "USDC"}
                   </span>
                   <button type="button" disabled={act.isPending} onClick={() => act.mutate({ id: r.id, choice: "continue" })} className="h-8 rounded-md bg-action px-3 font-semibold text-action-foreground disabled:opacity-50">
-                    Continue at new price
+                    Approve new price
                   </button>
                   <button type="button" disabled={act.isPending} onClick={() => act.mutate({ id: r.id, choice: "stop" })} className="h-8 rounded-md border border-border px-3 disabled:opacity-50">
                     {buy ? "Keep the USDC" : "Cancel"}

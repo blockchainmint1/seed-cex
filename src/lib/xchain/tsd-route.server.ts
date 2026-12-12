@@ -19,7 +19,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { PROTOCOL_LABEL, swapCoin, type Protocol, type SwapCoin } from "./assets";
 import { paidOut } from "./paid-out";
-import { observedTsdNextStage, tsdStepNeedsAuthorization } from "./tsd-approval";
+import { approvedTsdLegOutput, observedTsdNextStage, tsdStepNeedsAuthorization } from "./tsd-approval";
 import { gasWalletConfigured } from "./gas.server";
 import { toBaseUnits } from "./safety";
 import { landsOutsideHmeWallet, receivePocket, requoteOk, sendSource, swapEvmNetwork, swapLimitsFor } from "./send-rules";
@@ -169,8 +169,8 @@ export async function startTsdRoute(userId: string, isAdmin: boolean, input: Sta
   // QA-0118: the full approval repair is not cleared. Refuse new routes before
   // locks or keys; already-recorded payments remain monitorable.
   if (TSD_ROUTE_APPROVAL_PAUSE) throw new Error(TSD_ROUTE_APPROVAL_PAUSE);
-  // Stage-one repair intentionally does not infer consent from a parent or AI switch.
-  if (opts.parentId || opts.aiMoveId || opts.dexSwapId) throw new Error("Compound TSD approvals are still under repair. Nothing was sent.");
+  // Compound routes prove their exact consumed parent consent in reserve_tsd_route;
+  // AI routes prove the explicitly approved plan day in reserve_ai_tsd_route.
   const { withPocketSpendLock } = await import("@/lib/set-asides.server");
   return withPocketSpendLock(userId, () => startTsdRouteUnlocked(userId, isAdmin, input, opts));
 }
@@ -253,20 +253,23 @@ async function startTsdRouteUnlocked(userId: string, isAdmin: boolean, input: St
     _user_id: userId, _link_id: link!.id, _direction: input.direction, _coin: coin.id, _coin_asset: coin.asset,
     _amount_in: q.amountIn, _amount_usd: Math.round((q.amountUsd ?? 0) * 100) / 100, _shown_usdc: q.usdc, _shown_out: q.out,
     _bridge_fee_bps: q.bridgeFeeBps, _txc_address: txc, _evm_address: evm, _coin_address: coinAddress,
-    _per_swap_max_usd: swapLimitsFor(isAdmin).perSwapUsd, _daily_max_usd: swapLimitsFor(isAdmin).dailyUsd, _protocol: q.protocol ?? "thorchain", _parent_id: opts.parentId,
+    _per_swap_max_usd: swapLimitsFor(isAdmin).perSwapUsd, _daily_max_usd: swapLimitsFor(isAdmin).dailyUsd, _protocol: q.protocol ?? "thorchain",
+    ...((opts.parentId ?? opts.dexSwapId) ? { _parent_id: opts.parentId ?? opts.dexSwapId! } : {}),
   };
   const { data: id, error } = opts.aiMoveId
     ? await supabaseAdmin.rpc("reserve_ai_tsd_route", { _move_id: opts.aiMoveId, _args: args as never })
     : await supabaseAdmin.rpc("reserve_tsd_route", args);
   if (error || !id) throw new Error(clean(error?.message ?? "Could not start this swap."));
-  const { requestTsdOwnerApproval } = await import("./tsd-approval.server");
-  try {
-    await requestTsdOwnerApproval(id as string, userId);
-  } catch (e) {
-    const { cancelApprovals } = await import("@/lib/pocket-send/approvals.server");
-    await cancelApprovals({ purpose: "swap_out", refId: id as string, userId }, "TSD approval request could not be attached. Nothing was sent.");
-    await save(id as string, move("failed", { error: "Owner approval could not be requested. Nothing was sent." }));
-    throw e;
+  if (!opts.parentId && !opts.aiMoveId && !opts.dexSwapId) {
+    const { requestTsdOwnerApproval } = await import("./tsd-approval.server");
+    try {
+      await requestTsdOwnerApproval(id as string, userId);
+    } catch (e) {
+      const { cancelApprovals } = await import("@/lib/pocket-send/approvals.server");
+      await cancelApprovals({ purpose: "swap_out", refId: id as string, userId }, "TSD approval request could not be attached. Nothing was sent.");
+      await save(id as string, move("failed", { error: "Owner approval could not be requested. Nothing was sent." }));
+      throw e;
+    }
   }
   // Answer while the route waits for its owner. The decision callback and minute job
   // advance it; the browser's start call never signs or broadcasts a payment.
@@ -422,7 +425,7 @@ const legProtocol = (r: Pick<Row, "protocol">): Protocol => (r.protocol === "may
  */
 async function legSent(r: Row): Promise<{ id: string; protocol: Protocol } | null> {
   const { data, error } = await supabaseAdmin.from("swap_sends").select("id, protocol")
-    .eq("user_id", r.user_id).eq("parent_id", r.id).neq("status", "failed").order("created_at", { ascending: false }).limit(1);
+    .eq("user_id", r.user_id).eq("parent_id", r.id).order("created_at", { ascending: false }).limit(1);
   if (error) throw new Error("Could not check the TSD route's earlier payment. Nothing more was sent.");
   const s = data?.[0];
   return s ? { id: s.id, protocol: s.protocol === "maya" ? "maya" : "thorchain" } : null;
@@ -436,7 +439,7 @@ async function sendLeg(r: Row, coin: SwapCoin): Promise<Patch> {
   const { sendSwapFromPocket, PriceMovedError, RouteUnavailableError } = await import("./send.server");
   const buy = r.direction === "buy";
   const amountIn = buy ? Number(r.usdc_amount) : Number(r.amount_in);
-  const shownOut = buy ? (Number(r.shown_out) * amountIn) / Number(r.shown_usdc) : Number(r.shown_usdc);
+  const shownOut = approvedTsdLegOutput(r, amountIn);
   const chosen = legProtocol(r);
   const order = [chosen, ...legProtocols(r.direction as RouteDirection, coin, usdc()).filter((p) => p !== chosen)];
   let lastUnavailable: Error | null = null;
@@ -451,8 +454,13 @@ async function sendLeg(r: Row, coin: SwapCoin): Promise<Patch> {
     } catch (e) {
       if (e instanceof PriceMovedError) {
         const fresh = e.freshOut; // coin (buy) or USDC (sell)
-        void notify(r, `Seeds paused your TSD swap: the price moved more than ${TSD_ROUTE.legTolerance * 100}%. Open Seeds → Swap to continue at the new price${buy ? " or keep the USDC" : ""}.`);
-        return move("needs_ok", { fresh_out: fresh });
+        // One revised price per route. A second change stops rather than silently
+        // widening what the owner accepted; no signed evidence is ever replaced.
+        if (r.fresh_out != null) {
+          return move(buy ? "kept_usdc" : "failed", { error: `The price moved again after the revised approval. ${buy ? "Your USDC remains in your EVM pocket." : "No further payment was sent."}` });
+        }
+        void notify(r, `Seeds paused your TSD swap: the price moved more than ${TSD_ROUTE.legTolerance * 100}%. Open Seeds → Swap to approve the new price${buy ? " or keep the USDC" : ""}.`);
+        return move("needs_ok", { fresh_out: fresh, resume_stage: "swapping" });
       }
       if (e instanceof RouteUnavailableError) {
         lastUnavailable = e;
@@ -494,6 +502,19 @@ async function step(r: Row): Promise<boolean> {
     // Reclaim the fresh authorized row rather than act on stale approval state.
     return true;
   }
+  if (stage === "needs_ok") {
+    // Historical rows never inherit consent. A live route may resume only by
+    // consuming the separate approval for its exact revised price.
+    if (!r.authorized_at || !r.approved_fresh_out) return go({});
+    const { authorizeTsdRoute } = await import("./tsd-approval.server");
+    if (await authorizeTsdRoute(r.id, r.user_id)) return true;
+    const { data: ap, error } = await supabaseAdmin.from("send_approvals").select("status, expires_at").eq("id", r.revision_approval_id!).eq("user_id", r.user_id).maybeSingle();
+    if (error) throw new Error("Could not read the revised-price approval. Nothing more was sent.");
+    if (ap && (["declined", "cancelled", "expired"].includes(ap.status) || Date.parse(ap.expires_at) <= Date.now())) {
+      return go(move(r.direction === "buy" ? "kept_usdc" : "failed", { error: `The revised price was not approved. ${r.direction === "buy" ? "Your USDC remains in your EVM pocket." : "No further payment was sent."}` }));
+    }
+    return go({ error: "Waiting for your approval of the revised price. Nothing more will be sent before it." });
+  }
   if (tsdStepNeedsAuthorization(r)) {
     const { requireTsdRouteAuthorization } = await import("./tsd-approval.server");
     await requireTsdRouteAuthorization(r.id, r.user_id);
@@ -504,7 +525,12 @@ async function step(r: Row): Promise<boolean> {
     const { gasTopUpConfirmed } = await import("./gas.server");
     const s = await gasTopUpConfirmed(r.gas_txid!);
     if (s === "no") return go({});
-    return go(move((r.resume_stage as RouteStage) ?? "swapping", { gas_txid: null, resume_stage: null }));
+    const confirmed = { gas_confirmed_at: r.gas_confirmed_at ?? new Date().toISOString() };
+    const { tsdRoutePaymentAllowed } = await import("./tsd-approval.server");
+    if (!(await tsdRoutePaymentAllowed(r.id, r.user_id))) {
+      return go({ ...confirmed, error: "The gas top-up is confirmed and recorded. AI execution is off, so no further payment will be sent." });
+    }
+    return go(move((r.resume_stage as RouteStage) ?? "swapping", { ...confirmed, gas_txid: null, resume_stage: null }));
   }
 
   /** Make sure the EVM pocket can pay `units` of gas; returns a patch if we have to wait. */
@@ -615,7 +641,14 @@ async function step(r: Row): Promise<boolean> {
           void notify(r, `Done: ${fmt(paid, 2)} USDC is in your EVM pocket. Tx ${o.releaseTxHash}`);
           return go(move("done", { usdc_amount: paid, amount_out: paid, bridge_out_txid: o.releaseTxHash ?? null }));
         }
-        return go(move(observedTsdNextStage(r.authorized_at, "swapping"), {
+        const nextStage = observedTsdNextStage(r.authorized_at, "swapping");
+        if (nextStage === "swapping") {
+          const { tsdRoutePaymentAllowed } = await import("./tsd-approval.server");
+          if (!(await tsdRoutePaymentAllowed(r.id, r.user_id))) {
+            return go({ usdc_amount: paid, bridge_out_txid: o.releaseTxHash ?? null, error: "The USDC payout is recorded. AI execution is off, so no further payment will be sent." });
+          }
+        }
+        return go(move(nextStage, {
           usdc_amount: paid, bridge_out_txid: o.releaseTxHash ?? null,
           ...(!r.authorized_at ? { error: "USDC arrived in your pocket. This historical route needs owner-approval review before another payment." } : {}),
         }));
@@ -772,7 +805,14 @@ async function followLeg(r: Row, coin: SwapCoin, go: (p: Patch) => Promise<boole
       return go(move("done", { amount_out: paid ?? s.expected_out }));
     }
     const out = await legOutputUsdc(legProtocol(r), s.txid!);
-    return go(move(observedTsdNextStage(r.authorized_at, "minting"), {
+    const nextStage = observedTsdNextStage(r.authorized_at, "minting");
+    if (nextStage === "minting") {
+      const { tsdRoutePaymentAllowed } = await import("./tsd-approval.server");
+      if (!(await tsdRoutePaymentAllowed(r.id, r.user_id))) {
+        return go({ usdc_amount: out ?? Number(s.expected_out), error: "The USDC payout is recorded. AI execution is off, so no further payment will be sent." });
+      }
+    }
+    return go(move(nextStage, {
       usdc_amount: out ?? Number(s.expected_out),
       ...(!r.authorized_at ? { error: "USDC arrived in your pocket. This historical route needs owner-approval review before another payment." } : {}),
     }));
@@ -828,7 +868,7 @@ export async function advanceOpenRoutes(): Promise<{ checked: number }> {
   const { data } = await supabaseAdmin
     .from("tsd_routes")
     .select("id, stage")
-    .not("stage", "in", "(done,refunded,kept_usdc,failed,needs_ok)")
+    .not("stage", "in", "(done,refunded,kept_usdc,failed)")
     .or(`checked_at.is.null,checked_at.lt.${stale}`)
     .order("checked_at", { ascending: true, nullsFirst: true })
     .limit(10);
@@ -853,8 +893,10 @@ export async function answerRoute(userId: string, id: string, choice: "continue"
   }
   const fresh = Number(r.fresh_out);
   if (!(fresh > 0)) throw new Error("No new price to accept.");
-  // A session click is not consent to widen an immutable price bound.
-  throw new Error("Continuing at a changed price needs a fresh owner approval. This TSD route remains stopped for review.");
+  const { requestTsdRevisionApproval } = await import("./tsd-approval.server");
+  await requestTsdRevisionApproval(id, userId);
+  // The Telegram/PIN callback or the minute job consumes that separate approval.
+  // The original route and its signed evidence remain immutable while it waits.
 }
 
 export async function listTsdRoutes(userId: string) {

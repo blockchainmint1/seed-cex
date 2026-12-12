@@ -65,6 +65,16 @@ export function secondHopOk(freshOut: number, agreedMin: number): boolean {
   return Number.isFinite(freshOut) && Number.isFinite(agreedMin) && agreedMin > 0 && freshOut >= agreedMin;
 }
 
+/** A crash after child creation recovers the exact persisted handoff, never a later balance. */
+export function adoptedTsdMidAmount(
+  child: { user_id: string; parent_id: string | null; direction: string; amount_in: number | string },
+  parent: { id: string; user_id: string },
+): number | null {
+  if (child.user_id !== parent.user_id || child.parent_id !== parent.id || child.direction !== "sell") return null;
+  const amount = Number(child.amount_in);
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
 /** Agreed minimum from the shown result and the member's price protection. */
 export function chainMinimum(shownOut: number, slippageBps: number): number {
   return shownOut * (10_000 - slippageBps) / 10_000;

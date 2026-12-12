@@ -1289,6 +1289,69 @@
       "when": 1797109357323,
       "tag": "0183_tsd_approval_metadata_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1797110059289,
+      "tag": "0184_tsd_compound_approval_restart",
+      "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1797110311973,
+      "tag": "0185_tsd_compound_restart_regression",
+      "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1797110482471,
+      "tag": "0186_tsd_lifecycle_consent_repair",
+      "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1797110595023,
+      "tag": "0187_tsd_revision_terms_fix",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1797110634624,
+      "tag": "0188_wrapped_pool_direction_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1797110669606,
+      "tag": "0189_tsd_lifecycle_regression",
+      "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1797110801550,
+      "tag": "0190_tsd_revision_gas_resume",
+      "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1797110855234,
+      "tag": "0191_tsd_gas_confirmation_guard_fix",
+      "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1797110874539,
+      "tag": "0192_tsd_gas_lifecycle_regression",
+      "breakpoints": true
     }
   ]
 }

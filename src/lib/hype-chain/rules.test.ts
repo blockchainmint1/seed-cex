@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { chainMinimum, ethToHandOn, hopFor, secondHopOk } from "./rules";
+import { adoptedTsdMidAmount, chainMinimum, ethToHandOn, hopFor, secondHopOk } from "./rules";
 
 describe("hype chain rules", () => {
   test("TSD goes through the TSD route, other coins through THORChain/Maya, ETH is a plain Relay swap", () => {
@@ -15,6 +15,13 @@ describe("hype chain rules", () => {
     expect(ethToHandOn(500n, 900n, 1000n, 10n)).toBeNull();
     expect(ethToHandOn(5n, 1500n, 1000n, 10n)).toBeNull();
     expect(ethToHandOn(500n, 1500n, null, 10n)).toBeNull();
+  });
+  test("restart adopts the exact persisted TSD handoff only for the same parent's sell child", () => {
+    const parent = { id: "parent-1", user_id: "user-1" };
+    const child = { user_id: "user-1", parent_id: "parent-1", direction: "sell", amount_in: "12.12345678" };
+    expect(adoptedTsdMidAmount(child, parent)).toBe(12.12345678);
+    expect(adoptedTsdMidAmount({ ...child, parent_id: "other" }, parent)).toBeNull();
+    expect(adoptedTsdMidAmount({ ...child, direction: "buy" }, parent)).toBeNull();
   });
   test("second hop needs the agreed minimum", () => {
     expect(chainMinimum(100, 100)).toBe(99);
