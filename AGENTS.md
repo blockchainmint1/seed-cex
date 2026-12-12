@@ -50,3 +50,4 @@
 - Close account: src/lib/close-account/AGENTS.md.
 - Whitepaper PDF + deck (public/whitepaper-files/) are generated from /whitepaper by `python3 scripts/whitepaper-export.py` (dev server up); rerun and commit them with every whitepaper edit, and keep that folder disallowed in robots.txt. Why: three formats must never disagree.
 - /mobile is the unlinked, noindex phone-experience model (big one-tap actions + bottom tabs linking to real pages, no sample numbers); patterns move site-wide only after Bobby approves. Why: perfect it in one place first.
+- The installed (home-screen) app opens /mobile: manifest start_url plus the src/lib/app-mode.ts guard rendered once in __root redirect only "/" and only when the browser reports standalone. Why: a normal browser tab must still open the full homepage, and an installed launch must never land there.

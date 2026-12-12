@@ -956,3 +956,8 @@
 - [x] Filed and analyzed December 12 meeting: 35 items (13 tasks, 8 improvements, 3 ideas, 2 discussion decisions, 3 questions, 6 risks); all 25 chunks embedded, original preserved, duplicate protection verified.
 - [x] Full suite 2,234 passed, six existing skips, no failures; real source quotes/search/duplicate verified; isolated browser upload/stream/review/evidence/original/search/phone checks passed. Actual admin screen correctly requires Bobby’s authenticator unlock. Auditor handoff prepared.
 - [ ] Independent audit before publishing (third-party auditor).
+
+## Installed app opens the phone model (Bobby, Dec 12)
+- [x] Point the install manifest at /mobile and add a standalone-mode guard so a home-screen launch never lands on the full homepage; normal browser tabs unchanged.
+- [x] Verify with a stubbed installed-app browser: homepage → /mobile, /markets and /mobile unchanged, no page errors; manifest start_url/scope read back; sitemap and robots unchanged.
+- [ ] Independent audit before publishing (third-party auditor).

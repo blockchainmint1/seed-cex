@@ -21,6 +21,7 @@ import { DemoBanner } from "@/components/site/DemoBanner";
 import { PinApprovalPrompt } from "@/components/site/PinApprovalPrompt";
 import { VisitCounter } from "@/components/site/VisitCounter";
 import { FeedbackButton } from "@/components/qa/FeedbackButton";
+import { InstalledAppHome } from "@/components/site/InstalledAppHome";
 import { ErrorReporter, sendClientError } from "@/components/qa/ErrorReporter";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -194,6 +195,8 @@ function RootComponent() {
           <Outlet />
         </main>
         <SiteFooter />
+        {/* Seeds installed from a home-screen icon opens the phone model. */}
+        <InstalledAppHome />
         <VisitCounter />
         {/* Seeds PIN approvals (members who chose PIN or both). */}
         <PinApprovalPrompt />

@@ -3,7 +3,7 @@
   "name": "Seeds — Non-Custodial Crypto Exchange",
   "short_name": "Seeds",
   "description": "Trade crypto from your own HME trading pocket. Seeds never holds your coins.",
-  "start_url": "/",
+  "start_url": "/mobile",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
