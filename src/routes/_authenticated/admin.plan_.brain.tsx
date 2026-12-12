@@ -19,9 +19,12 @@ import {
   getBrainConversation,
   readBrainOriginal,
   reviewBrainItem,
+  actOnBrainItem,
+  getBrainPlanQueue,
 } from "@/lib/brain.functions";
 import { brainUpload, validBrainText, MAX_BRAIN_BYTES, MAX_BRAIN_PDF_BYTES } from "@/lib/brain";
 import { streamBrainAnalysis } from "@/lib/brain-stream";
+import { BrainItemExtras } from "@/components/admin/BrainItemExtras";
 
 export const Route = createFileRoute("/_authenticated/admin/plan_/brain")({
   staticData: { sitemap: false },
@@ -76,6 +79,9 @@ function BrainPage() {
   const detailFn = useServerFn(getBrainConversation);
   const originalFn = useServerFn(readBrainOriginal);
   const reviewFn = useServerFn(reviewBrainItem);
+  const actFn = useServerFn(actOnBrainItem);
+  const planQueueFn = useServerFn(getBrainPlanQueue);
+  const planQueue = useQuery({ queryKey: ["brain-plan-queue"], queryFn: () => planQueueFn() });
   const page = Math.max(0, Math.min(500, search.page ?? 0));
   const meaning = search.mode !== "exact";
   const id = search.id && /^[0-9a-f-]{36}$/i.test(search.id) ? search.id : undefined;
@@ -97,6 +103,7 @@ function BrainPage() {
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ["brain-list"] });
     void client.invalidateQueries({ queryKey: ["brain-detail"] });
+    void client.invalidateQueries({ queryKey: ["brain-plan-queue"] });
   };
   const upload = useMutation({
     mutationFn: async () => {
@@ -164,7 +171,14 @@ function BrainPage() {
   const review = useMutation({ mutationFn: reviewFn, onSuccess: refresh });
   const d = detail.data;
   const activeKind = search.kind ?? "all";
-  const items = (d?.items ?? []).filter((i) => activeKind === "all" || i.kind === activeKind);
+  const act = useMutation({ mutationFn: actFn, onSuccess: refresh });
+  const live = (d?.items ?? []).filter((i) => !i.archived_at);
+  const archived = (d?.items ?? []).filter((i) => i.archived_at);
+  const items =
+    activeKind === "archived"
+      ? archived
+      : live.filter((i) => activeKind === "all" || i.kind === activeKind);
+  const waiting = (planQueue.data ?? []).filter((p) => !p.includedAt);
   return (
     <div className="space-y-6">
       <Link
@@ -189,6 +203,36 @@ function BrainPage() {
           </p>
         </div>
       </header>
+      <section className="rounded-2xl border border-primary/30 bg-primary/5 p-5">
+        <h2 className="font-semibold">For the business plan</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Items you send here wait for the next plan update. Ask in chat to “add the Brain’s plan
+          list to the business plan” and each one is worked in, then marked included. Nothing
+          changes the plan on its own.
+        </p>
+        {waiting.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">Nothing waiting right now.</p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {waiting.map((p) => (
+              <li key={p.id} className="text-sm">
+                <Link
+                  to="/admin/plan/brain"
+                  search={{ id: p.conversationId }}
+                  className="font-medium hover:underline"
+                >
+                  {p.title}
+                </Link>
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {p.kind} · {p.conversationTitle}
+                </span>
+                {p.note ? <p className="text-xs text-muted-foreground">Note: {p.note}</p> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
         Private to unlocked Seeds admins. AI suggestions are drafts, not verified facts. Accepting
         an item records your review only; it never changes the business plan, prices or trading
@@ -457,13 +501,24 @@ function BrainPage() {
                     }
                   >
                     {label} (
-                    {kind === "all"
-                      ? d.items.length
-                      : d.items.filter((i) => i.kind === kind).length}
-                    )
+                    {kind === "all" ? live.length : live.filter((i) => i.kind === kind).length})
                   </Button>
                 ))}
+                <Button
+                  variant={activeKind === "archived" ? "secondary" : "ghost"}
+                  size="sm"
+                  onClick={() =>
+                    void navigate({ search: (prev) => ({ ...prev, kind: "archived" }) })
+                  }
+                >
+                  Archive ({archived.length})
+                </Button>
               </nav>
+              {act.error ? (
+                <p role="alert" className="text-sm text-destructive">
+                  Could not save that change. Try again.
+                </p>
+              ) : null}
               {review.error ? (
                 <p role="alert" className="text-sm text-destructive">
                   Could not save the review. Try again.
@@ -538,6 +593,7 @@ function BrainPage() {
                       </>
                     )}
                   </div>
+                  <BrainItemExtras item={item} act={act.mutate} busy={act.isPending} />
                 </article>
               ))}
               {items.length === 0 ? (

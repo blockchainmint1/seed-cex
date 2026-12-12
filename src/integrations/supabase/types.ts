@@ -1070,12 +1070,16 @@ export type Database = {
       }
       brain_items: {
         Row: {
+          archived_at: string | null
           conversation_id: string
           detail: string
           evidence: string
           id: string
           kind: string
+          note: string
           owner: string
+          plan_included_at: string | null
+          plan_requested_at: string | null
           priority: string
           reviewed_at: string | null
           reviewed_by: string | null
@@ -1086,12 +1090,16 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           conversation_id: string
           detail: string
           evidence: string
           id?: string
           kind: string
+          note?: string
           owner?: string
+          plan_included_at?: string | null
+          plan_requested_at?: string | null
           priority?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -1101,12 +1109,16 @@ export type Database = {
           title: string
         }
         Update: {
+          archived_at?: string | null
           conversation_id?: string
           detail?: string
           evidence?: string
           id?: string
           kind?: string
+          note?: string
           owner?: string
+          plan_included_at?: string | null
+          plan_requested_at?: string | null
           priority?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -1131,6 +1143,7 @@ export type Database = {
           created_at: string
           id: string
           item_id: string
+          note: string
           status: string
         }
         ComputedFields: never
@@ -1139,6 +1152,7 @@ export type Database = {
           created_at?: string
           id?: string
           item_id: string
+          note?: string
           status: string
         }
         Update: {
@@ -1146,6 +1160,7 @@ export type Database = {
           created_at?: string
           id?: string
           item_id?: string
+          note?: string
           status?: string
         }
         Relationships: [
@@ -7162,6 +7177,10 @@ export type Database = {
           revision: number
           salt: string
         }[]
+      }
+      brain_item_action: {
+        Args: { _action: string; _actor: string; _id: string; _note: string }
+        Returns: undefined
       }
       brain_review_item: {
         Args: { _actor: string; _id: string; _status: string }

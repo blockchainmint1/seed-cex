@@ -48,7 +48,9 @@ export const getBrainConversation = createServerFn({ method: "GET" })
         .single(),
       supabaseAdmin
         .from("brain_items")
-        .select("id,kind,title,detail,owner,priority,evidence,source_ref,status")
+        .select(
+          "id,kind,title,detail,owner,priority,evidence,source_ref,status,note,archived_at,plan_requested_at,plan_included_at",
+        )
         .eq("conversation_id", data.id)
         .order("id")
         .limit(60),
@@ -86,4 +88,55 @@ export const reviewBrainItem = createServerFn({ method: "POST" })
     });
     if (result.error) throw new Error("Could not save the review.");
     return { ok: true };
+  });
+
+export const actOnBrainItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        action: z.enum(["note", "archive", "unarchive", "to_plan", "off_plan"]),
+        note: z.string().max(2000).default(""),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context);
+    setResponseHeader("Cache-Control", "no-store");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await supabaseAdmin.rpc("brain_item_action", {
+      _id: data.id,
+      _actor: context.userId,
+      _action: data.action,
+      _note: data.note.trim(),
+    });
+    if (result.error) throw new Error("Could not save that change.");
+    return { ok: true };
+  });
+export const getBrainPlanQueue = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    setResponseHeader("Cache-Control", "no-store");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const r = await supabaseAdmin
+      .from("brain_items")
+      .select(
+        "id,kind,title,note,plan_requested_at,plan_included_at,conversation_id,brain_conversations(title)",
+      )
+      .not("plan_requested_at", "is", null)
+      .order("plan_requested_at", { ascending: false })
+      .limit(100);
+    if (r.error) throw new Error("Plan list unavailable.");
+    return (r.data ?? []).map((i) => ({
+      id: i.id,
+      kind: i.kind,
+      title: i.title,
+      note: i.note,
+      requestedAt: i.plan_requested_at,
+      includedAt: i.plan_included_at,
+      conversationId: i.conversation_id,
+      conversationTitle: (i.brain_conversations as { title: string } | null)?.title ?? "",
+    }));
   });
