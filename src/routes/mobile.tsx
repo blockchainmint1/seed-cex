@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeftRight, BookOpen, ChevronRight, CircleHelp, Home, LineChart, User, Wallet } from "lucide-react";
+import { ArrowLeftRight, BookOpen, ChevronRight, CircleHelp, Home, LineChart, Sparkles, User, Wallet } from "lucide-react";
 import { PAIRS } from "@/lib/chains";
 
 export const Route = createFileRoute("/mobile")({
@@ -17,6 +17,7 @@ const actions = [
   { to: "/markets", label: "Buy or sell", hint: "Pick a coin, set a price", icon: LineChart },
   { to: "/swap", label: "Swap", hint: "Change one coin into another", icon: ArrowLeftRight },
   { to: "/account", label: "My coins", hint: "Balances, add or send coins", icon: Wallet },
+  { to: "/ai", label: "Ask Seeds AI", hint: "Get a plan in plain words", icon: Sparkles },
   { to: "/help", label: "Get help", hint: "Plain answers, step by step", icon: CircleHelp },
 ] as const;
 
