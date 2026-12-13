@@ -26,7 +26,6 @@ import { TsdRouteResult } from "@/components/swap/TsdRoute";
 import { MySwaps } from "@/components/swap/MySwaps";
 import { parseSwapRef } from "@/lib/activity/activity-rules";
 import { AnyCoinPicker } from "@/components/swap/AnyCoinPicker";
-import { TsdPauseDialog } from "@/components/swap/TsdPauseDialog";
 import { CrossChainRoutes, type XRoute } from "@/components/swap/CrossChainResult";
 import { PocketSwap, QuoteDetails, type DexCoin, type DexQuoteResult } from "@/components/swap/DexResult";
 import { TwoStepResult, type TwoStepQuoteResult } from "@/components/swap/TwoStepResult";
@@ -368,35 +367,46 @@ function SwapPage() {
               if (plan.options.length && validAmount) quote.mutate();
             }}
           >
-            <p className="text-sm text-muted-foreground">Enter an amount, choose your coins, and compare quotes below.</p>
-            <div className="flex flex-wrap items-center gap-2" data-testid="swap-quote-line">
-              <div className="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-auto">
-                <input
-                  id="swap-amount"
-                  aria-label="Amount you send"
-                  inputMode="decimal"
-                  value={amountText}
-                  onChange={(e) => { setAmount(e.target.value.replace(/[^0-9.,\s]/g, "")); reset(); }}
-                  className="h-12 w-24 min-w-0 flex-1 rounded-sm border border-input bg-background px-3 num text-lg outline-none focus:border-primary"
-                />
-                <SideButton label="Coin you send" side={from} onClick={() => setPicking("from")} />
+            <h2 className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">What would you like to swap?</h2>
+            <div className="space-y-3" data-testid="swap-quote-line">
+              <div className="space-y-3 rounded-lg border border-border bg-background p-5">
+                <label htmlFor="swap-amount" className="block text-lg font-semibold">You send</label>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                  <input
+                    id="swap-amount"
+                    aria-label="Amount you send"
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={amountText}
+                    onChange={(e) => { setAmount(e.target.value.replace(/[^0-9.,\s]/g, "")); reset(); }}
+                    className="h-16 w-full min-w-0 bg-transparent num text-4xl font-bold outline-none placeholder:text-muted-foreground/50 md:text-5xl"
+                  />
+                  <SideButton label="Coin you send" side={from} onClick={() => setPicking("from")} />
+                </div>
               </div>
-              <span className="text-sm text-muted-foreground">into</span>
-              <SideButton label="Coin you receive" side={to} onClick={() => setPicking("to")} />
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setPair(to, from)}
+                  aria-label="Swap direction"
+                  className="-my-6 z-10 flex h-12 w-12 items-center justify-center rounded-full border-4 border-surface bg-background text-muted-foreground transition-colors hover:text-primary"
+                >
+                  <ArrowDownUp className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="space-y-3 rounded-lg border border-border bg-background p-5">
+                <p className="text-lg font-semibold">You receive</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                  <p className="min-w-0 text-base text-muted-foreground">Get a quote to see exactly how much each route pays you.</p>
+                  <SideButton label="Coin you receive" side={to} onClick={() => setPicking("to")} />
+                </div>
+              </div>
               <button
                 type="submit"
                 disabled={quote.isPending || !validAmount || !routeOptions.length || Boolean(tsdOnlyPause)}
-                className="h-12 flex-1 whitespace-nowrap rounded-md bg-action px-4 text-sm font-semibold text-action-foreground transition-opacity hover:opacity-90 disabled:opacity-50 sm:flex-none"
+                className="h-16 w-full rounded-lg bg-action px-4 text-xl font-bold text-action-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
               >
-                {quote.isPending ? "Checking routes…" : "Get quote"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setPair(to, from)}
-                aria-label="Swap direction"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:border-primary hover:text-primary"
-              >
-                <ArrowDownUp className="h-4 w-4" />
+                {quote.isPending ? "Checking every route…" : "Get quote"}
               </button>
             </div>
             <div className="space-y-2">
@@ -682,7 +692,6 @@ function SwapPage() {
         <Link to="/tsd" className="text-primary underline-offset-2 hover:underline">TSD</Link>.
       </p>
 
-      {!user || sendCtx ? <TsdPauseDialog tester={Boolean(sendCtx?.isAdmin)} /> : null}
       <AnyCoinPicker
         open={picking !== null}
         title={picking === "from" ? "Pick the coin you send" : "Pick the coin you receive"}
@@ -700,7 +709,7 @@ function SideButton({ label, side, onClick }: { label: string; side: SwapSide; o
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="inline-flex h-12 w-full shrink-0 items-center justify-between gap-1.5 rounded-sm border border-input bg-background px-3 text-left font-mono text-sm hover:border-primary min-[360px]:w-32 sm:w-48"
+      className="inline-flex h-14 w-full shrink-0 items-center justify-between gap-2 rounded-full border border-input bg-surface px-5 text-left text-lg font-bold hover:border-primary sm:w-60"
     >
       <span className="min-w-0 truncate">
         {l.symbol} <span className="text-muted-foreground">· {l.network}</span>
