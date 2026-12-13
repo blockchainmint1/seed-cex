@@ -112,6 +112,7 @@ import { Route as AuthenticatedAdminMarketsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAdminPlanRouteImport } from './routes/_authenticated/admin.plan'
 import { Route as AuthenticatedAdminResolvedIssuesRouteImport } from './routes/_authenticated/admin.resolved-issues'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin.settings'
+import { Route as AuthenticatedAdminTsdSwapsRouteImport } from './routes/_authenticated/admin.tsd-swaps'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as AuthenticatedAdminVideosRouteImport } from './routes/_authenticated/admin.videos'
 import { Route as AuthenticatedAdvertiseCampaignIdRouteImport } from './routes/_authenticated/advertise_.$campaignId'
@@ -725,6 +726,12 @@ const AuthenticatedAdminSettingsRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminTsdSwapsRoute =
+  AuthenticatedAdminTsdSwapsRouteImport.update({
+    id: '/tsd-swaps',
+    path: '/tsd-swaps',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -1247,6 +1254,7 @@ export interface FileRoutesByFullPath {
   '/admin/plan': typeof AuthenticatedAdminPlanRoute
   '/admin/resolved-issues': typeof AuthenticatedAdminResolvedIssuesRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/admin/tsd-swaps': typeof AuthenticatedAdminTsdSwapsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/videos': typeof AuthenticatedAdminVideosRoute
   '/advertise/$campaignId': typeof AuthenticatedAdvertiseCampaignIdRoute
@@ -1423,6 +1431,7 @@ export interface FileRoutesByTo {
   '/admin/plan': typeof AuthenticatedAdminPlanRoute
   '/admin/resolved-issues': typeof AuthenticatedAdminResolvedIssuesRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/admin/tsd-swaps': typeof AuthenticatedAdminTsdSwapsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/videos': typeof AuthenticatedAdminVideosRoute
   '/advertise/$campaignId': typeof AuthenticatedAdvertiseCampaignIdRoute
@@ -1606,6 +1615,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/plan': typeof AuthenticatedAdminPlanRoute
   '/_authenticated/admin/resolved-issues': typeof AuthenticatedAdminResolvedIssuesRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/_authenticated/admin/tsd-swaps': typeof AuthenticatedAdminTsdSwapsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/admin/videos': typeof AuthenticatedAdminVideosRoute
   '/_authenticated/advertise_/$campaignId': typeof AuthenticatedAdvertiseCampaignIdRoute
@@ -1789,6 +1799,7 @@ export interface FileRouteTypes {
     | '/admin/plan'
     | '/admin/resolved-issues'
     | '/admin/settings'
+    | '/admin/tsd-swaps'
     | '/admin/users'
     | '/admin/videos'
     | '/advertise/$campaignId'
@@ -1965,6 +1976,7 @@ export interface FileRouteTypes {
     | '/admin/plan'
     | '/admin/resolved-issues'
     | '/admin/settings'
+    | '/admin/tsd-swaps'
     | '/admin/users'
     | '/admin/videos'
     | '/advertise/$campaignId'
@@ -2147,6 +2159,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/plan'
     | '/_authenticated/admin/resolved-issues'
     | '/_authenticated/admin/settings'
+    | '/_authenticated/admin/tsd-swaps'
     | '/_authenticated/admin/users'
     | '/_authenticated/admin/videos'
     | '/_authenticated/advertise_/$campaignId'
@@ -3076,6 +3089,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminSettingsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/tsd-swaps': {
+      id: '/_authenticated/admin/tsd-swaps'
+      path: '/tsd-swaps'
+      fullPath: '/admin/tsd-swaps'
+      preLoaderRoute: typeof AuthenticatedAdminTsdSwapsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/users': {
       id: '/_authenticated/admin/users'
       path: '/users'
@@ -3725,6 +3745,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminPlanRoute: typeof AuthenticatedAdminPlanRoute
   AuthenticatedAdminResolvedIssuesRoute: typeof AuthenticatedAdminResolvedIssuesRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
+  AuthenticatedAdminTsdSwapsRoute: typeof AuthenticatedAdminTsdSwapsRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminVideosRoute: typeof AuthenticatedAdminVideosRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
@@ -3753,6 +3774,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminPlanRoute: AuthenticatedAdminPlanRoute,
   AuthenticatedAdminResolvedIssuesRoute: AuthenticatedAdminResolvedIssuesRoute,
   AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
+  AuthenticatedAdminTsdSwapsRoute: AuthenticatedAdminTsdSwapsRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAdminVideosRoute: AuthenticatedAdminVideosRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
