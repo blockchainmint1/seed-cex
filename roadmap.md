@@ -1,3 +1,21 @@
+## Paid subscriptions and approval-based crypto renewals (Bobby, Dec 13)
+- [x] Record the proposed $9 / $49 / $99 plan prices, subscriber-only expert-route direction and renewal payment choices of TSD, TXC, USDT or USDC. Final tier benefits await Bobby's separate list.
+- [x] Inventory the existing approval, scheduled-job, live-price, capacity-reservation, transaction-evidence and server-side access controls that a renewal system can reuse. No subscription or billing tables exist yet.
+- [ ] Confirm billing cadence, missed-renewal grace period and how the member chooses the payment coin; then agree the feature-to-tier mapping and dedicated Seeds receiving addresses (public addresses only, never revenue-wallet keys in Seeds).
+- [ ] Build the plan catalog, member subscription/invoice history, server-enforced entitlements, admin controls and member renewal/cancellation screens without activating charges.
+- [ ] Add idempotent renewal invoices and exact per-invoice approval: dollar price, coin/network, converted amount, receiving address, quote expiry and billing period bound together; spend once, record evidence before broadcast, and mark paid only after finality. Decline/expiry/insufficient funds never debit; no standing authorization or silent renewal debit.
+- [ ] Independent security review and small owner-funded renewal tests for every accepted coin/network before activation. Paid access must never remove approvals, output floors, capacity checks, account freezes or other money-safety rules.
+
+## Subscriber expert-mode backup routes (Bobby, Dec 13)
+- [x] Scope backup families that can avoid THORChain/Maya: TSD Bridge + Ethereum pools, direct same-network pools, Relay ETH↔HYPE / ETH→TON, STON.fi TON→USD₮, wrapped ecosystem routes, and potential Seeds order-book compositions. Across execution and TSD Bridge Base payouts remain new integration work, not existing fallbacks.
+- [ ] Complete candidate discovery and truthful route labels, then add server-enforced subscriber entitlements. A paid tier must never bypass a chain/provider halt or turn an unimplemented preview into an executable route.
+- [ ] Bring each existing paused route family through independent review and funded tests before subscriber activation; then build Across execution, Base/BNB compositions and bounded multi-leg fallbacks in separate reviewed changes.
+
+## Full-launch restriction inventory (Bobby, Dec 13)
+- [x] Separate launch switches from permanent protections and read live withdrawal/AI settings. Current launch controls are deliberately independent, not one global money-opening switch.
+- [ ] Turn the inventory into an admin-visible launch readiness checklist with current gate, required funded evidence, independent clearance and change history; keep provider-controlled pauses clearly marked as outside Seeds' control.
+- [ ] At full launch, retire the beta banner/copy and tester-only exemptions deliberately, then open each reviewed feature family separately. Do not automatically remove approvals, withdrawal holds, fee caps, reservations, price floors, spending limits or abuse controls at midnight.
+
 ## Funded order-book buy follow-up (Bobby, Dec 13)
 - [x] Bobby's 100 TSD market buy filled completely for 1,302.75563557 TXC across two trades.
 - [ ] Settlement is not yet complete: one 63.237825 TSD first side was sent; the other 36.762175 TSD first side remains unsigned and unsent. No manual retry or live-record change; verify the built-in stalled-start recovery and final settlement before calling the buy test passed.
