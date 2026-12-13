@@ -3,7 +3,7 @@ import { swapCoin } from "./assets";
 import {
   afterBridgeFee, BRIDGE_USDC_CONTRACT, bridgeProgress, firstSendDone, formatEth, gasNeedWei, gasPreflight, gasTopUpWei,
   GAS_LIMITS, GAS_SWAP_LEG, GAS_USDC_TRANSFER, legPriceOk, legProtocols, mintOrderProblem, pickLeg,
-  redeemOrderProblem, routeBlocker, routeCoinProblem, routeGasUnits, routePockets, routeSteps, stepIndex, TSD_ROUTE,
+  redeemOrderProblem, routeBlocker, routeCoinProblem, routeGasUnits, routePockets, routeSteps, stepIndex, TSD_ROUTE, TSD_ROUTE_APPROVAL_PAUSE, tsdRouteStartPause,
 } from "./tsd-route";
 import { SWAP_LIMITS } from "./send-rules";
 
@@ -74,6 +74,13 @@ describe("who can start a TSD swap", () => {
   });
   test(`beta testers have no per-swap cap (others: $${SWAP_LIMITS.perSwapUsd})`, () => {
     expect(routeBlocker({ ...base, amountUsd: 25_000 })).toBeNull();
+  });
+  test("the funded-test opening admits only a tester's direct route", () => {
+    expect(TSD_ROUTE_APPROVAL_PAUSE).toBeTruthy();
+    expect(tsdRouteStartPause(true, false)).toBeNull();
+    expect(tsdRouteStartPause(false, false)).toBe(TSD_ROUTE_APPROVAL_PAUSE);
+    expect(tsdRouteStartPause(true, true)).toBe(TSD_ROUTE_APPROVAL_PAUSE);
+    expect(tsdRouteStartPause(false, true)).toBe(TSD_ROUTE_APPROVAL_PAUSE);
   });
 });
 

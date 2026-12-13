@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { capacityHeldForAsset, type CapacityOwner } from "@/lib/capacity";
 import { loadAssetCapacityHolds } from "@/lib/capacity.server";
 import { tsdCapacityExpectations, type TsdCapacityRoute } from "./tsd-capacity";
+import { allChildrenArtifactFreeFailed } from "./tsd-recovery";
 import { tsdHeldForAsset, tsdHeldSpendProblem, type TsdHoldRoute } from "./tsd-holds";
 
 const ROUTE_COLUMNS = "id,user_id,direction,coin,coin_asset,stage,amount_in,shown_usdc,usdc_amount,tsd_txid,usdc_txid,swap_send_id,input_final_at,usdc_final_at,child_final_at,bridge_out_txid,fee_eth_hold,fee_txc_hold";
@@ -10,9 +11,16 @@ type RouteWithUser = TsdHoldRoute & { user_id: string };
 async function attachChildren<T extends RouteWithUser>(data: T[]): Promise<T[]> {
   if (!data.length) return [];
   const { data: children, error: childError } = await supabaseAdmin.from("swap_sends")
-    .select("parent_id,txid,approve_txid,reset_txid,out_txid,status,from_asset,amount_in").eq("user_id", data[0]!.user_id)
+    .select("id,parent_id,txid,approve_txid,reset_txid,out_txid,status,signing_until,from_asset,amount_in").eq("user_id", data[0]!.user_id)
     .in("parent_id", data.map((r) => r.id)).limit(1001);
-  if (childError || (children?.length ?? 0) > 1000) throw new Error("Could not check earlier TSD child payments. No promised coins were released.");
+  if (childError || !children || children.length > 1000) throw new Error("Could not check earlier TSD child payments. No promised coins were released.");
+  const childIds = (children ?? []).map((child) => child.id);
+  const { data: evidence, error: evidenceError } = childIds.length
+    ? await supabaseAdmin.from("swap_payment_evidence").select("swap_id").in("swap_id", childIds).limit(1001)
+    : { data: [], error: null };
+  if (evidenceError || !evidence || evidence.length > 1000) throw new Error("Could not check TSD child payment evidence. No promised coins were released.");
+  const evidenceCounts = new Map<string, number>(childIds.map((id) => [id, 0] as const));
+  for (const row of evidence ?? []) evidenceCounts.set(row.swap_id, (evidenceCounts.get(row.swap_id) ?? 0) + 1);
   return data.map((r) => {
     const own = (children ?? []).filter((c) => c.parent_id === r.id);
     return {
@@ -20,6 +28,7 @@ async function attachChildren<T extends RouteWithUser>(data: T[]): Promise<T[]> 
       child_usdc_amount: own.filter((c) => c.from_asset.toLowerCase() === "eth.usdc-0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48" && Boolean(c.txid || c.approve_txid || c.reset_txid)).reduce((s, c) => s + Number(c.amount_in), 0),
       child_has_artifacts: own.some((c) => Boolean(c.txid || c.approve_txid || c.reset_txid)),
       child_outcome_final: own.length > 0 && own.every((c) => Boolean(c.out_txid) && ["done", "refunded"].includes(c.status)),
+      child_artifact_free_failed: allChildrenArtifactFreeFailed(own, evidenceCounts),
     };
   });
 }

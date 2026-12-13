@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { canCloseArtifactFreeFailedChild, replayTsdBytes, tsdReplayAllowed } from "./tsd-recovery";
+import { allChildrenArtifactFreeFailed, canCloseArtifactFreeFailedChild, replayTsdBytes, tsdReplayAllowed } from "./tsd-recovery";
 
 const now = Date.parse("2026-12-12T21:00:00Z");
 const p = {
@@ -83,4 +83,15 @@ test("OP1 fails closed when evidence or the signer lease is unreadable", () => {
   expect(
     canCloseArtifactFreeFailedChild({ ...artifactFree, signing_until: "not-a-date" }, 0, now),
   ).toBe(false);
+});
+
+test("OP1 hold release requires every child and its evidence answer to be safe", () => {
+  const children = [{ ...artifactFree, id: "one" }, { ...artifactFree, id: "two" }];
+  const clear = new Map([["one", 0], ["two", 0]]);
+  expect(allChildrenArtifactFreeFailed(children, clear, now)).toBe(true);
+  expect(allChildrenArtifactFreeFailed([], new Map(), now)).toBe(false);
+  expect(allChildrenArtifactFreeFailed(children, new Map([["one", 0]]), now)).toBe(false);
+  expect(allChildrenArtifactFreeFailed(children, new Map([["one", 0], ["two", 1]]), now)).toBe(false);
+  expect(allChildrenArtifactFreeFailed([children[0]!, { ...children[1]!, txid: "hash" }], clear, now)).toBe(false);
+  expect(allChildrenArtifactFreeFailed([children[0]!, { ...children[1]!, status: "signing" }], clear, now)).toBe(false);
 });

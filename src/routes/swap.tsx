@@ -216,7 +216,7 @@ function SwapPage() {
   });
 
   const plan = planSwap(from, to);
-  const routeOptions = availableSwapOptions(plan.options);
+  const routeOptions = availableSwapOptions(plan.options, { tsdTester: Boolean(sendCtx?.isAdmin) });
   const tsdOnlyPause = routeOptions.length === 0 && plan.options.length > 0 ? TSD_ROUTE_APPROVAL_PAUSE : null;
   const toCoin = to.kind === "coin" ? swapCoin(to.id)! : null;
   const hasXchain = plan.options.some((o) => o.kind === "xchain");
@@ -686,7 +686,7 @@ function SwapPage() {
         <Link to="/tsd" className="text-primary underline-offset-2 hover:underline">TSD</Link>.
       </p>
 
-      <TsdPauseDialog />
+      {!user || sendCtx ? <TsdPauseDialog tester={Boolean(sendCtx?.isAdmin)} /> : null}
       <AnyCoinPicker
         open={picking !== null}
         title={picking === "from" ? "Pick the coin you send" : "Pick the coin you receive"}

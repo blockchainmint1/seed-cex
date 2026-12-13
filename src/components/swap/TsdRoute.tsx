@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { PROTOCOL_LABEL, SWAP_COINS, type SwapCoin } from "@/lib/xchain/assets";
 import { getTsdGasCheck, getTsdRouteQuote, startTsdSwap } from "@/lib/xchain/tsd-route.functions";
-import { routeBlocker, routeCoinProblem, routeSteps, SWAPPER_SHORT, TSD_ROUTE_APPROVAL_PAUSE, type RouteDirection } from "@/lib/xchain/tsd-route";
+import { routeBlocker, routeCoinProblem, routeSteps, SWAPPER_SHORT, tsdRouteStartPause, type RouteDirection } from "@/lib/xchain/tsd-route";
 
 /** TSD sits in the same coin pickers as every other coin; these are the coins it can swap with. */
 export const TSD_BUY_COINS = SWAP_COINS.filter((c) => !routeCoinProblem("buy", c));
@@ -46,8 +46,9 @@ export function TsdRouteResult({ direction, coin, amount, q, signedIn, link, isA
     staleTime: 30_000,
   });
 
-  if (TSD_ROUTE_APPROVAL_PAUSE) {
-    return <p className="rounded-sm border border-border bg-surface p-5 text-sm text-muted-foreground">{TSD_ROUTE_APPROVAL_PAUSE}</p>;
+  const pause = tsdRouteStartPause(isAdmin, false);
+  if (pause) {
+    return <p className="rounded-sm border border-border bg-surface p-5 text-sm text-muted-foreground">{pause}</p>;
   }
 
   if (!q.ok)

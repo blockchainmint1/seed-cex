@@ -63,6 +63,13 @@ test("a terminal label alone does not prove signed child funds are free", () => 
   expect(tsdCoinHolds({...r,stage:"done",child_final_at:"confirmed"})).toEqual([]);
   expect(tsdCoinHolds({...r,stage:"kept_usdc",child_has_artifacts:true,child_outcome_final:true})).toEqual([]);
 });
+test("OP1: a provably unsigned failed child releases every parent hold, and only after its parent closes", () => {
+  const closed={...r,stage:"kept_usdc",swap_send_id:"child",child_artifact_free_failed:true,child_has_artifacts:false,usdc_amount:349};
+  expect(tsdCoinHolds(closed)).toEqual([]);
+  expect(tsdCoinHolds({...closed,stage:"failed",direction:"sell"})).toEqual([]);
+  expect(tsdHeldForAsset([{...closed,stage:"swap_sent"}],TSD_USDC_ASSET)).toBe(349);
+  expect(tsdCoinHolds({...closed,child_artifact_free_failed:false}).length).toBeGreaterThan(0);
+});
 test("after a native Ethereum sell is confirmed, hold only its remaining USDC-transfer fee phase", () => {
   const sell={...r,direction:"sell",coin:"ETH",coin_asset:"ETH.ETH",amount_in:1,shown_usdc:350,fee_eth_hold:0.005,input_final_at:"confirmed"};
   expect(tsdHeldForAsset([sell],"ETH.ETH")).toBe(0.002);

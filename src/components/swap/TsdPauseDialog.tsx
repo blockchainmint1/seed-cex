@@ -4,9 +4,9 @@ import { Button } from "@/components/ui/button";
 import { TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
 
 /** A visible, dismissible explanation for the existing server-enforced TSD pause. */
-export function TsdPauseDialog() {
+export function TsdPauseDialog({ tester = false }: { tester?: boolean }) {
   const [open, setOpen] = useState(true);
-  if (!TSD_ROUTE_APPROVAL_PAUSE) return null;
+  if (!TSD_ROUTE_APPROVAL_PAUSE || tester) return null;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

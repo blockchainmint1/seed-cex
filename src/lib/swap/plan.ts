@@ -55,9 +55,10 @@ export function optionNeedsTsdRoute(o: RouteOption): boolean {
   return false;
 }
 
-/** Hide choices stopped by the TSD owner-approval pause; non-TSD alternatives remain. */
-export function availableSwapOptions(options: RouteOption[]): RouteOption[] {
-  return TSD_ROUTE_APPROVAL_PAUSE ? options.filter((o) => !optionNeedsTsdRoute(o)) : options;
+/** Hide choices stopped by the TSD pause; testers may run only the direct funded-test route. */
+export function availableSwapOptions(options: RouteOption[], { tsdTester = false }: { tsdTester?: boolean } = {}): RouteOption[] {
+  if (!TSD_ROUTE_APPROVAL_PAUSE) return options;
+  return options.filter((o) => !optionNeedsTsdRoute(o) || (tsdTester && o.kind === "tsd"));
 }
 
 /** THORChain chain code → pool network. */

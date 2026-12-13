@@ -23,6 +23,11 @@ export const BRIDGE_CHAIN = "ethereum";
 export const TSD_ROUTE_APPROVAL_PAUSE: string | null =
   "New TSD swaps are temporarily paused while owner approval is restored. Nothing was sent.";
 
+/** Funded-test opening: direct tester swaps only; every compound/AI route stays paused. */
+export function tsdRouteStartPause(tester: boolean, internal: boolean): string | null {
+  return tester && !internal ? null : TSD_ROUTE_APPROVAL_PAUSE;
+}
+
 export const TSD_ROUTE = {
   /** TSD Bridge's own minimum per order. */
   minTsd: 10,

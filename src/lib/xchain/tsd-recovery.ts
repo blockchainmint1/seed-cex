@@ -46,3 +46,13 @@ export function canCloseArtifactFreeFailedChild(
   const signingUntil = Date.parse(s.signing_until);
   return Number.isFinite(signingUntil) && signingUntil <= now;
 }
+
+/** Every child must independently prove that no payment can still exist. */
+export function allChildrenArtifactFreeFailed(
+  children: Array<FailedChildArtifacts & { id: string }>,
+  evidenceCounts: ReadonlyMap<string, number>,
+  now = Date.now(),
+): boolean {
+  return children.length > 0 && children.every((child) =>
+    canCloseArtifactFreeFailedChild(child, evidenceCounts.get(child.id) ?? -1, now));
+}

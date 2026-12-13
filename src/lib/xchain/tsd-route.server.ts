@@ -26,7 +26,7 @@ import { toBaseUnits } from "./safety";
 import { landsOutsideHmeWallet, receivePocket, requoteOk, sendSource, swapEvmNetwork, swapLimitsFor } from "./send-rules";
 import {
   afterBridgeFee, BRIDGE_USDC_CONTRACT, concurrentRouteBlocker, usdcOwedToOthers, BRIDGE_USDC_ID, bridgeProgress, gasNeedWei, gasPreflight, isTerminal, legPriceOk, mintOrderProblem,
-  GAS_SWAP_LEG, GAS_USDC_TRANSFER, legProtocols, pickLeg, redeemOrderProblem, routeBlocker, routeGasUnits, TSD_ROUTE, TSD_ROUTE_APPROVAL_PAUSE, type RouteDirection, type RouteStage,
+  GAS_SWAP_LEG, GAS_USDC_TRANSFER, legProtocols, pickLeg, redeemOrderProblem, routeBlocker, routeGasUnits, TSD_ROUTE, tsdRouteStartPause, type RouteDirection, type RouteStage,
   anySendSource,
 } from "./tsd-route";
 
@@ -167,9 +167,10 @@ export type StartRouteInput = { direction: RouteDirection; coin: string; amount:
 
 /** Audit C2: the free-coins check and the hold it leads to run one at a time per member. */
 export async function startTsdRoute(userId: string, isAdmin: boolean, input: StartRouteInput, opts: { waitForFirstSend?: boolean; parentId?: string; aiMoveId?: string; dexSwapId?: string } = {}) {
-  // QA-0118: the full approval repair is not cleared. Refuse new routes before
-  // locks or keys; already-recorded payments remain monitorable.
-  if (TSD_ROUTE_APPROVAL_PAUSE) throw new Error(TSD_ROUTE_APPROVAL_PAUSE);
+  // QA-0118: only a tester's direct route may use the funded-test opening.
+  // Compound, pool, wrapped, HYPE and AI starts remain refused before locks or keys.
+  const pause = tsdRouteStartPause(isAdmin, Boolean(opts.parentId || opts.aiMoveId || opts.dexSwapId));
+  if (pause) throw new Error(pause);
   // Compound routes prove their exact consumed parent consent in reserve_tsd_route;
   // AI routes prove the explicitly approved plan day in reserve_ai_tsd_route.
   const { withPocketSpendLock } = await import("@/lib/set-asides.server");

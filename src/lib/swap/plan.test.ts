@@ -112,6 +112,7 @@ test("DX1: the TSD approval pause hides every route that needs a new TSD Bridge 
     { kind: "wrapped_chain", direction: "buy", coin: "TXC", tokenIn: NATIVE },
   ];
   expect(availableSwapOptions(options)).toEqual(options.slice(6));
+  expect(availableSwapOptions(options, { tsdTester: true })).toEqual([options[0], ...options.slice(6)]);
 });
 
 describe("two-step helpers", () => {

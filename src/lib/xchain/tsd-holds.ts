@@ -8,6 +8,8 @@ export type TsdHoldRoute = {
   bridge_out_txid: string | null; fee_eth_hold: number | string; fee_txc_hold: number | string;
   /** Loaded from durable children, including crash-before-backlink cases. */
   child_has_artifacts?: boolean; child_outcome_final?: boolean;
+  /** OP1: every durable child failed with no hash, evidence or live signer. */
+  child_artifact_free_failed?: boolean;
   child_usdc_amount?: number;
 };
 export type TsdCoinHold = { asset: string; amount: number; role: "input" | "usdc" | "fee_eth" | "fee_txc" };
@@ -17,6 +19,7 @@ export function tsdCoinHolds(r: TsdHoldRoute): TsdCoinHold[] {
   if (r.stage === "failed" && !signed) return [];
   if (r.stage === "failed" && r.child_final_at) return [];
   if (r.stage === "failed" && (r.usdc_final_at || (r.input_final_at && !r.bridge_out_txid && !r.usdc_txid && !r.swap_send_id))) return [];
+  if (["failed", "kept_usdc"].includes(r.stage) && r.child_artifact_free_failed) return [];
   if (r.stage === "kept_usdc" && ((!r.swap_send_id && !r.child_has_artifacts) || r.child_final_at || r.child_outcome_final)) return [];
   const holds: TsdCoinHold[] = [];
   const add = (asset: string, amount: number, role: TsdCoinHold["role"]) => { if (amount > 0 && Number.isFinite(amount)) holds.push({ asset, amount, role }); };
