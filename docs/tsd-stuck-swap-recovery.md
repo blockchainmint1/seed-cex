@@ -117,6 +117,8 @@ SELECT count(*) FROM public.dex_swaps WHERE tsd_route_id = '<private route id>';
 
 The 2026-12-13 live re-read found 17 failed DEX parents (F05–F14 and F17–F23), one failed AI parent (F24), and no back-reference for F01–F04, F15 or F16. Re-read immediately before every invocation; do not rely on that historical classification if a count changes.
 
+Installation and invocation completed on 2026-12-13 after the auditor's package-49 clearance and Bobby's explicit approval. Migration 0225 installed the reviewed function atomically; the transaction-control wrapper in the prepared script was supplied by the migration runner, leaving the function statements unchanged. Effective privileges were verified: anon false, authenticated false and service_role true. Immediately before invocation, all 24 target routes still had no active holds, all 17 linked DEX swaps and the one linked AI move were failed, and six routes had no back-reference. The AI plan itself remains live; the terminal object for this historical leg is its failed move, and later moves were skipped. One service-role statement invoked the function for all 24 eligible cases and returned 24 successful results. Post-check: 24 reviewed, zero unreviewed, all still `failed`, zero payment/finality artifacts, zero live worker leases and zero active holds. No coin movement, resend, refund, approval or balance adjustment occurred. The prepared script remains unchanged as the reviewed source artifact; this paragraph is the private operational completion record.
+
 ## 5. Cases that must remain held
 
 No generic manual `UPDATE` is authorized for:

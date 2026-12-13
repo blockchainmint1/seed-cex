@@ -7513,6 +7513,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      admin_reconcile_legacy_failed_route: {
+        Args: { _id: string; _member: string }
+        Returns: Json
+      }
       ai_sync_ingest: { Args: Record<PropertyKey, never>; Returns: number }
       ai_sync_request: { Args: { _with_markets?: boolean }; Returns: number }
       api_bump_rate: {
