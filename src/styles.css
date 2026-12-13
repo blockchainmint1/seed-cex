@@ -59,6 +59,9 @@
   --color-ring-offset-background: var(--background);
   --color-action: var(--action);
   --color-action-foreground: var(--action-foreground);
+  --color-studio: var(--studio);
+  --color-studio-foreground: var(--studio-foreground);
+  --color-studio-muted: var(--studio-muted);
 
   /* Brand motion: standard 200ms, ease (0.2, 0, 0, 1). */
   --default-transition-duration: 200ms;
@@ -119,6 +122,9 @@
   --primary-foreground: oklch(0.98 0.022 87.1);
   --action: oklch(0.825 0.249 145.7);            /* Seed Green, the one primary action */
   --action-foreground: oklch(0.182 0.037 168.6); /* Near Black */
+  --studio: oklch(0.231 0.047 168.2);            /* Token preview: Deep Forest in both themes */
+  --studio-foreground: oklch(0.98 0.022 87.1);
+  --studio-muted: oklch(0.756 0.036 153.8);      /* Sage */
 
   --secondary: oklch(0.938 0.028 88.8);
   --secondary-foreground: oklch(0.231 0.047 168.2);

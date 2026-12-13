@@ -5965,6 +5965,106 @@ export type Database = {
         }
         Relationships: []
       }
+      token_launches: {
+        Row: {
+          approval_id: string | null
+          attempt_count: number
+          category: string
+          claim_token: string | null
+          confirmed_at: string | null
+          created_at: string
+          creation_fee_txc: number | null
+          creation_hex: string | null
+          creation_txid: string | null
+          data: string
+          divisible: boolean
+          ecosystem: number
+          error: string | null
+          id: string
+          initial_supply: string
+          issuer_address: string
+          kind: string
+          link_id: string
+          name: string
+          next_attempt_at: string
+          payload_hex: string | null
+          property_id: number | null
+          sent_at: string | null
+          status: string
+          subcategory: string
+          terms_hash: string
+          updated_at: string
+          url: string
+          user_id: string
+          working_until: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          approval_id?: string | null
+          attempt_count?: number
+          category?: string
+          claim_token?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          creation_fee_txc?: number | null
+          creation_hex?: string | null
+          creation_txid?: string | null
+          data?: string
+          divisible: boolean
+          ecosystem?: number
+          error?: string | null
+          id?: string
+          initial_supply: string
+          issuer_address: string
+          kind: string
+          link_id: string
+          name: string
+          next_attempt_at?: string
+          payload_hex?: string | null
+          property_id?: number | null
+          sent_at?: string | null
+          status?: string
+          subcategory?: string
+          terms_hash: string
+          updated_at?: string
+          url?: string
+          user_id: string
+          working_until?: string | null
+        }
+        Update: {
+          approval_id?: string | null
+          attempt_count?: number
+          category?: string
+          claim_token?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          creation_fee_txc?: number | null
+          creation_hex?: string | null
+          creation_txid?: string | null
+          data?: string
+          divisible?: boolean
+          ecosystem?: number
+          error?: string | null
+          id?: string
+          initial_supply?: string
+          issuer_address?: string
+          kind?: string
+          link_id?: string
+          name?: string
+          next_attempt_at?: string
+          payload_hex?: string | null
+          property_id?: number | null
+          sent_at?: string | null
+          status?: string
+          subcategory?: string
+          terms_hash?: string
+          updated_at?: string
+          url?: string
+          user_id?: string
+          working_until?: string | null
+        }
+        Relationships: []
+      }
       ton_swaps: {
         Row: {
           amount_usd: number

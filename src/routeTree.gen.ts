@@ -37,6 +37,7 @@ import { Route as StatsRouteImport } from './routes/stats'
 import { Route as SwapRouteImport } from './routes/swap'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ToTheMoonRouteImport } from './routes/to-the-moon'
+import { Route as TokensRouteImport } from './routes/tokens'
 import { Route as TsdRouteImport } from './routes/tsd'
 import { Route as WhitepaperRouteImport } from './routes/whitepaper'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
@@ -165,6 +166,7 @@ import { Route as ApiPublicKeySigninVaultSignerRouteImport } from './routes/api/
 import { Route as ApiPublicMinehmeProfileUpdateRouteImport } from './routes/api/public/minehme/profile-update'
 import { Route as ApiPublicNectarpayWebhookRouteImport } from './routes/api/public/nectarpay/webhook'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram/webhook'
+import { Route as ApiPublicTokenIconSplatRouteImport } from './routes/api/public/token-icon/$'
 import { Route as ApiPublicTsdBridgeWebhookRouteImport } from './routes/api/public/tsd-bridge/webhook'
 import { Route as ApiPublicV1IndexRouteImport } from './routes/api/public/v1/index'
 import { Route as ApiPublicV1AccountRouteImport } from './routes/api/public/v1/account'
@@ -325,6 +327,11 @@ const TermsRoute = TermsRouteImport.update({
 const ToTheMoonRoute = ToTheMoonRouteImport.update({
   id: '/to-the-moon',
   path: '/to-the-moon',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TokensRoute = TokensRouteImport.update({
+  id: '/tokens',
+  path: '/tokens',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TsdRoute = TsdRouteImport.update({
@@ -1017,6 +1024,11 @@ const ApiPublicTelegramWebhookRoute =
     path: '/api/public/telegram/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicTokenIconSplatRoute = ApiPublicTokenIconSplatRouteImport.update({
+  id: '/api/public/token-icon/$',
+  path: '/api/public/token-icon/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTsdBridgeWebhookRoute =
   ApiPublicTsdBridgeWebhookRouteImport.update({
     id: '/api/public/tsd-bridge/webhook',
@@ -1162,6 +1174,7 @@ export interface FileRoutesByFullPath {
   '/swap': typeof SwapRoute
   '/terms': typeof TermsRoute
   '/to-the-moon': typeof ToTheMoonRoute
+  '/tokens': typeof TokensRoute
   '/tsd': typeof TsdRoute
   '/whitepaper': typeof WhitepaperRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -1285,6 +1298,7 @@ export interface FileRoutesByFullPath {
   '/api/public/minehme/profile-update': typeof ApiPublicMinehmeProfileUpdateRoute
   '/api/public/nectarpay/webhook': typeof ApiPublicNectarpayWebhookRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/public/token-icon/$': typeof ApiPublicTokenIconSplatRoute
   '/api/public/tsd-bridge/webhook': typeof ApiPublicTsdBridgeWebhookRoute
   '/api/public/v1/account': typeof ApiPublicV1AccountRoute
   '/api/public/v1/allOrders': typeof ApiPublicV1AllOrdersRoute
@@ -1341,6 +1355,7 @@ export interface FileRoutesByTo {
   '/swap': typeof SwapRoute
   '/terms': typeof TermsRoute
   '/to-the-moon': typeof ToTheMoonRoute
+  '/tokens': typeof TokensRoute
   '/tsd': typeof TsdRoute
   '/whitepaper': typeof WhitepaperRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -1459,6 +1474,7 @@ export interface FileRoutesByTo {
   '/api/public/minehme/profile-update': typeof ApiPublicMinehmeProfileUpdateRoute
   '/api/public/nectarpay/webhook': typeof ApiPublicNectarpayWebhookRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/public/token-icon/$': typeof ApiPublicTokenIconSplatRoute
   '/api/public/tsd-bridge/webhook': typeof ApiPublicTsdBridgeWebhookRoute
   '/api/public/v1/account': typeof ApiPublicV1AccountRoute
   '/api/public/v1/allOrders': typeof ApiPublicV1AllOrdersRoute
@@ -1517,6 +1533,7 @@ export interface FileRoutesById {
   '/swap': typeof SwapRoute
   '/terms': typeof TermsRoute
   '/to-the-moon': typeof ToTheMoonRoute
+  '/tokens': typeof TokensRoute
   '/tsd': typeof TsdRoute
   '/whitepaper': typeof WhitepaperRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -1640,6 +1657,7 @@ export interface FileRoutesById {
   '/api/public/minehme/profile-update': typeof ApiPublicMinehmeProfileUpdateRoute
   '/api/public/nectarpay/webhook': typeof ApiPublicNectarpayWebhookRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/public/token-icon/$': typeof ApiPublicTokenIconSplatRoute
   '/api/public/tsd-bridge/webhook': typeof ApiPublicTsdBridgeWebhookRoute
   '/api/public/v1/account': typeof ApiPublicV1AccountRoute
   '/api/public/v1/allOrders': typeof ApiPublicV1AllOrdersRoute
@@ -1698,6 +1716,7 @@ export interface FileRouteTypes {
     | '/swap'
     | '/terms'
     | '/to-the-moon'
+    | '/tokens'
     | '/tsd'
     | '/whitepaper'
     | '/.well-known/oauth-protected-resource'
@@ -1821,6 +1840,7 @@ export interface FileRouteTypes {
     | '/api/public/minehme/profile-update'
     | '/api/public/nectarpay/webhook'
     | '/api/public/telegram/webhook'
+    | '/api/public/token-icon/$'
     | '/api/public/tsd-bridge/webhook'
     | '/api/public/v1/account'
     | '/api/public/v1/allOrders'
@@ -1877,6 +1897,7 @@ export interface FileRouteTypes {
     | '/swap'
     | '/terms'
     | '/to-the-moon'
+    | '/tokens'
     | '/tsd'
     | '/whitepaper'
     | '/.well-known/oauth-protected-resource'
@@ -1995,6 +2016,7 @@ export interface FileRouteTypes {
     | '/api/public/minehme/profile-update'
     | '/api/public/nectarpay/webhook'
     | '/api/public/telegram/webhook'
+    | '/api/public/token-icon/$'
     | '/api/public/tsd-bridge/webhook'
     | '/api/public/v1/account'
     | '/api/public/v1/allOrders'
@@ -2052,6 +2074,7 @@ export interface FileRouteTypes {
     | '/swap'
     | '/terms'
     | '/to-the-moon'
+    | '/tokens'
     | '/tsd'
     | '/whitepaper'
     | '/.well-known/oauth-protected-resource'
@@ -2175,6 +2198,7 @@ export interface FileRouteTypes {
     | '/api/public/minehme/profile-update'
     | '/api/public/nectarpay/webhook'
     | '/api/public/telegram/webhook'
+    | '/api/public/token-icon/$'
     | '/api/public/tsd-bridge/webhook'
     | '/api/public/v1/account'
     | '/api/public/v1/allOrders'
@@ -2233,6 +2257,7 @@ export interface RootRouteChildren {
   SwapRoute: typeof SwapRoute
   TermsRoute: typeof TermsRoute
   ToTheMoonRoute: typeof ToTheMoonRoute
+  TokensRoute: typeof TokensRoute
   TsdRoute: typeof TsdRoute
   WhitepaperRoute: typeof WhitepaperRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -2303,6 +2328,7 @@ export interface RootRouteChildren {
   ApiPublicMinehmeProfileUpdateRoute: typeof ApiPublicMinehmeProfileUpdateRoute
   ApiPublicNectarpayWebhookRoute: typeof ApiPublicNectarpayWebhookRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
+  ApiPublicTokenIconSplatRoute: typeof ApiPublicTokenIconSplatRoute
   ApiPublicTsdBridgeWebhookRoute: typeof ApiPublicTsdBridgeWebhookRoute
   ApiPublicV1AccountRoute: typeof ApiPublicV1AccountRoute
   ApiPublicV1AllOrdersRoute: typeof ApiPublicV1AllOrdersRoute
@@ -2523,6 +2549,13 @@ declare module '@tanstack/react-router' {
       path: '/to-the-moon'
       fullPath: '/to-the-moon'
       preLoaderRoute: typeof ToTheMoonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tokens': {
+      id: '/tokens'
+      path: '/tokens'
+      fullPath: '/tokens'
+      preLoaderRoute: typeof TokensRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tsd': {
@@ -3421,6 +3454,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTelegramWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/token-icon/$': {
+      id: '/api/public/token-icon/$'
+      path: '/api/public/token-icon/$'
+      fullPath: '/api/public/token-icon/$'
+      preLoaderRoute: typeof ApiPublicTokenIconSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/tsd-bridge/webhook': {
       id: '/api/public/tsd-bridge/webhook'
       path: '/api/public/tsd-bridge/webhook'
@@ -3806,6 +3846,7 @@ const rootRouteChildren: RootRouteChildren = {
   SwapRoute: SwapRoute,
   TermsRoute: TermsRoute,
   ToTheMoonRoute: ToTheMoonRoute,
+  TokensRoute: TokensRoute,
   TsdRoute: TsdRoute,
   WhitepaperRoute: WhitepaperRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
@@ -3877,6 +3918,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicMinehmeProfileUpdateRoute: ApiPublicMinehmeProfileUpdateRoute,
   ApiPublicNectarpayWebhookRoute: ApiPublicNectarpayWebhookRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
+  ApiPublicTokenIconSplatRoute: ApiPublicTokenIconSplatRoute,
   ApiPublicTsdBridgeWebhookRoute: ApiPublicTsdBridgeWebhookRoute,
   ApiPublicV1AccountRoute: ApiPublicV1AccountRoute,
   ApiPublicV1AllOrdersRoute: ApiPublicV1AllOrdersRoute,

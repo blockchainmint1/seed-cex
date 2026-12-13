@@ -51,7 +51,6 @@
 - Whitepaper PDF + deck (public/whitepaper-files/) are generated from /whitepaper by `python3 scripts/whitepaper-export.py` (dev server up); rerun and commit them with every whitepaper edit, and keep that folder disallowed in robots.txt. Why: three formats must never disagree.
 - /mobile is the unlinked, noindex phone-experience model (big one-tap actions + bottom tabs linking to real pages, no sample numbers); patterns move site-wide only after Bobby approves. Why: perfect it in one place first.
 - The installed (home-screen) app opens /mobile: manifest start_url plus the src/lib/app-mode.ts guard rendered once in __root redirect only "/" and only when the browser reports standalone. Why: a normal browser tab must still open the full homepage, and an installed launch must never land there.
-- Capacity claims live in capacity*.ts + asset_capacity_*; each member-asset/address claim covers principal+fees under fenced fresh reads and releases only at finality; legacy TSD holds stay projection-only. Why: concurrent engines must never spend the same coins.
-- Swap payment evidence is immutable; owned RPCs fence expiry and recovery replays identical bytes. Why: stale workers must never pay again.
-- TSD fee snapshots initialize once, including inherited approvals. Why: adoption cannot alter a prior budget.
-- PostgreSQL race tests use only the disposable local connection in tsd-database-races.test.ts. Why: never modify member records or imitate a production migration rehearsal.
+- Capacity*.ts + asset_capacity_* reserve principal+fees with fenced reads and finality-only release; legacy TSD holds stay projection-only, evidence is immutable/replayed byte-exact, and TSD fee snapshots initialize once. Why: no double spend, repayment or changed budget.
+- PostgreSQL races use only the disposable connection in tsd-database-races.test.ts. Why: never touch member records.
+- /tokens Omni launches: src/lib/tokens/AGENTS.md. Why: exact approved terms, read-back and same-byte recovery.

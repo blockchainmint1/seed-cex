@@ -1,3 +1,10 @@
+## Omni token launch studio (Bobby, Dec 13)
+- [x] Studied TXC Tokens and Seeds' real Omni node; added /tokens fixed/managed builder, live preview, exact-term review, icon upload and launch history.
+- [x] Added private launch records, token_launch approvals, node read-back before KMS unlock, fee-capped capacity claims, write-once signed evidence, same-byte recovery and minute-worker confirmations.
+- [x] Desktop/phone and signed-in review checks passed without creating an approval or launch; fixed and managed unsigned read-back passed on the real node. Rule and safety tests added.
+- [ ] Independent security review and auditor clearance before publication; no funded launch or member token has been created.
+- [ ] One small funded fixed and managed launch after clearance, with owner approval and confirmed property ids; managed mint/burn studio can follow as a separate feature.
+
 ## TSD reopening follow-ups after the cd83680 review (Bobby, Dec 12)
 - [x] Evaluated the new auditor report with two independent read-only reviews; kept the TSD pause and made no publication decision from the upload alone.
 - [x] SH1: unspecified-network EVM spends now fail closed when a matching promised-coin hold exists but the balance is unreadable; direct composition regressions added.

@@ -17,7 +17,7 @@ import { APPROVAL_TTL_MS, approvalMatches, approvalMetaMatches, approvalTapDecis
  * two_step: one tap for both hops of a two-step swap (src/lib/two-step/), own pocket to own pocket.
  * order: one tap when an exchange order is placed; it pays every fill of that order (src/lib/order-approval/).
  */
-export type ApprovalPurpose = "trade_leg" | "p2p_release" | "swap_out" | "dex_swap" | "withdrawal" | "two_step" | "loan_collateral" | "loan_funding" | "loan_repay" | "order" | "relay_swap" | "hype_chain" | "wrapped_chain";
+export type ApprovalPurpose = "trade_leg" | "p2p_release" | "swap_out" | "dex_swap" | "withdrawal" | "two_step" | "loan_collateral" | "loan_funding" | "loan_repay" | "order" | "relay_swap" | "hype_chain" | "wrapped_chain" | "token_launch";
 
 export type ApprovalRow = {
   id: string;

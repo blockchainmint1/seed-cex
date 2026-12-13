@@ -1,0 +1,11 @@
+ALTER TABLE public.token_launches ADD COLUMN claim_token uuid, ADD COLUMN attempt_count integer NOT NULL DEFAULT 0, ADD COLUMN next_attempt_at timestamptz NOT NULL DEFAULT now();
+CREATE INDEX token_launches_fair_worker_idx ON public.token_launches(next_attempt_at,created_at) WHERE status IN ('awaiting_approval','signing','sent');
+CREATE OR REPLACE FUNCTION public.token_launches_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$
+BEGIN
+ IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Token launch records are permanent'; END IF;
+ IF OLD.status IN ('confirmed','failed','declined','expired','cancelled') AND NEW.status IS DISTINCT FROM OLD.status THEN RAISE EXCEPTION 'A final token launch cannot reopen'; END IF;
+ IF NEW.user_id IS DISTINCT FROM OLD.user_id OR NEW.link_id IS DISTINCT FROM OLD.link_id OR NEW.kind IS DISTINCT FROM OLD.kind OR NEW.ecosystem IS DISTINCT FROM OLD.ecosystem OR NEW.name IS DISTINCT FROM OLD.name OR NEW.category IS DISTINCT FROM OLD.category OR NEW.subcategory IS DISTINCT FROM OLD.subcategory OR NEW.url IS DISTINCT FROM OLD.url OR NEW.data IS DISTINCT FROM OLD.data OR NEW.divisible IS DISTINCT FROM OLD.divisible OR NEW.initial_supply IS DISTINCT FROM OLD.initial_supply OR NEW.terms_hash IS DISTINCT FROM OLD.terms_hash OR NEW.issuer_address IS DISTINCT FROM OLD.issuer_address THEN RAISE EXCEPTION 'Approved token terms cannot change'; END IF;
+ IF (OLD.creation_txid IS NOT NULL AND NEW.creation_txid IS DISTINCT FROM OLD.creation_txid) OR (OLD.creation_hex IS NOT NULL AND NEW.creation_hex IS DISTINCT FROM OLD.creation_hex) OR (OLD.payload_hex IS NOT NULL AND NEW.payload_hex IS DISTINCT FROM OLD.payload_hex) OR (OLD.property_id IS NOT NULL AND NEW.property_id IS DISTINCT FROM OLD.property_id) THEN RAISE EXCEPTION 'Token launch evidence cannot change'; END IF;
+ IF NEW.status IN ('declined','expired','cancelled') AND (NEW.creation_txid IS NOT NULL OR NEW.creation_hex IS NOT NULL) THEN RAISE EXCEPTION 'A signed token launch cannot be called unsigned'; END IF;
+ RETURN NEW;
+END $$;

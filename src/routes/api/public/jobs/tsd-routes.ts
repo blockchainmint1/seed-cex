@@ -28,7 +28,10 @@ export const Route = createFileRoute("/api/public/jobs/tsd-routes")({
         await advanceOpenWrappedChains().catch((e) => { console.error("[wrapped-chain] job failed", e); return null; });
         const { advanceOpenRelaySwaps } = await import("@/lib/relay/relay.server");
         const relay = await advanceOpenRelaySwaps().catch((e) => { console.error("[relay-swap] job failed", e); return null; });
-        return Response.json({ ok: true, ...result, ai, dex, twoStep, relay });
+        // Omni token launches (owner-approved creation, confirmation and property id).
+        const { advanceOpenTokenLaunches } = await import("@/lib/tokens/launch.server");
+        const tokenLaunches = await advanceOpenTokenLaunches().catch((e) => { console.error("[token-launch] job failed", e); return null; });
+        return Response.json({ ok: true, ...result, ai, dex, twoStep, relay, tokenLaunches });
       },
     },
   },

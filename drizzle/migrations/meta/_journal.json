@@ -1541,6 +1541,20 @@
       "when": 1797120225475,
       "tag": "0219_retire_legacy_tsd_capacity_overload",
       "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1797120802898,
+      "tag": "0220_create_omni_token_launch_studio",
+      "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "7",
+      "when": 1797121425279,
+      "tag": "0221_fence_token_launch_workers_and_schedule",
+      "breakpoints": true
     }
   ]
 }
