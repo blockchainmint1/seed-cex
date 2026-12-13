@@ -31,10 +31,11 @@
 - [x] Tester-only funded-test path cleared for publication at 475e634: direct TSD routes open only for server-verified beta/admin testers; every non-tester and compound/AI/DEX/wrapped/HYPE start remains paused. This is not general TSD reopening.
 - [x] Funded two-same-coin test: the 66-TSD and 77-TSD tester buys both reached done, and every TSD principal and TXC fee hold was released at finality. No holds were edited by hand.
 - [x] Funded tester sell passed Dec 13: 33 USDC became 33 TSD, the route reached done with both transaction IDs recorded, and its USDC principal and ETH fee holds were released at finality. Live verification found zero active TSD-route holds and no open TSD routes. No records were edited by hand.
-- [ ] Fresh auditor review remains before reopening direct TSD routes to non-testers; compound TSD routes remain paused regardless.
+- [x] Auditor package 48 closed CP5 and cleared 8066381 for publication with all existing pauses. The sell's stage-wise reconciliation is evidenced: the ETH fee hold retired one second after USDC finality, and the USDC input hold retired after route completion; no unacquired-hold refusal occurred and no hold was edited.
+- [ ] Explicit competing-balance evidence remains: the earlier 44 TSD attempt was refused by the separate "last swap is still sending its first coins" start guard, not by the capacity ledger. Run a deliberate same-asset contention test, then obtain a fresh review before reopening direct TSD routes to non-testers; compound routes remain paused regardless.
 - [x] LR1 three legacy routes closed as kept-USDC by Bobby (Dec 13, migration 0223, private invocation).
 - [ ] LR1 remainder: the 24 failed legacy routes are inventoried and a strict service-role-only review-certification function is prepared without identifiers in scripts/tsd-legacy-failed-reconciliation.sql. Awaiting independent review and Bobby's explicit installation/invocation approval; no live route was changed.
-- [x] Independent review of the completed OP1 follow-ups and capacity change is complete; SH1/SG1 closed at dbd3cef and OP1 at 475e634. General TSD reopening remains blocked pending funded tests and a fresh review.
+- [x] Independent review of the completed OP1 follow-ups and capacity change is complete; SH1/SG1 closed at dbd3cef and OP1 at 475e634. General TSD reopening remains blocked pending explicit competing-balance evidence and a fresh review.
 
 ## AI baskets for all members and swap-wide coins (Bobby, Dec 5)
 - [x] Add a coin from Swap (plan/test only) — Dec 5
