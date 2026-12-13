@@ -10,7 +10,7 @@ import { wrappedCoinClosed } from "@/lib/wrapped-route/chain-rules";
  */
 import { SWAP_COINS, swapCoin, type Protocol, type SwapCoin, type SwapCoinId } from "@/lib/xchain/assets";
 import { receivePocket, sendSource } from "@/lib/xchain/send-rules";
-import { routeCoinProblem, TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
+import { routeCoinProblem, TSD_DIRECT_OPEN, TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
 import { DEX_NETWORKS, NATIVE, sameAddr, type DexNetwork } from "@/lib/dex/venues";
 import { BRIDGE_USDC_ETH, TSD_DEX, isTsdDex } from "@/lib/dex/swap-rules";
 import { acrossNetwork, type AcrossPair } from "@/lib/across/rules";
@@ -55,10 +55,10 @@ export function optionNeedsTsdRoute(o: RouteOption): boolean {
   return false;
 }
 
-/** Hide choices stopped by the TSD pause; testers may run only the direct funded-test route. */
+/** Hide choices stopped by the TSD pause; direct routes are open to members while compound routes stay paused. */
 export function availableSwapOptions(options: RouteOption[], { tsdTester = false }: { tsdTester?: boolean } = {}): RouteOption[] {
   if (!TSD_ROUTE_APPROVAL_PAUSE) return options;
-  return options.filter((o) => !optionNeedsTsdRoute(o) || (tsdTester && o.kind === "tsd"));
+  return options.filter((o) => !optionNeedsTsdRoute(o) || (o.kind === "tsd" && (TSD_DIRECT_OPEN || tsdTester)));
 }
 
 /** THORChain chain code → pool network. */

@@ -167,7 +167,7 @@ export type StartRouteInput = { direction: RouteDirection; coin: string; amount:
 
 /** Audit C2: the free-coins check and the hold it leads to run one at a time per member. */
 export async function startTsdRoute(userId: string, isAdmin: boolean, input: StartRouteInput, opts: { waitForFirstSend?: boolean; parentId?: string; aiMoveId?: string; dexSwapId?: string } = {}) {
-  // QA-0118: only a tester's direct route may use the funded-test opening.
+  // RO1: direct routes are open to members with the ordinary non-tester dollar caps.
   // Compound, pool, wrapped, HYPE and AI starts remain refused before locks or keys.
   const pause = tsdRouteStartPause(isAdmin, Boolean(opts.parentId || opts.aiMoveId || opts.dexSwapId));
   if (pause) throw new Error(pause);

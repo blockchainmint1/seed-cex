@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
+import { TSD_DIRECT_OPEN, TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
 
-/** A visible, dismissible explanation for the existing server-enforced TSD pause. */
+/** Explain a direct-route pause only while direct TSD swaps are closed. */
 export function TsdPauseDialog({ tester = false }: { tester?: boolean }) {
   const [open, setOpen] = useState(true);
-  if (!TSD_ROUTE_APPROVAL_PAUSE || tester) return null;
+  if (!TSD_ROUTE_APPROVAL_PAUSE || TSD_DIRECT_OPEN || tester) return null;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

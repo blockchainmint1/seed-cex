@@ -3,7 +3,7 @@ import { swapCoin } from "./assets";
 import {
   afterBridgeFee, BRIDGE_USDC_CONTRACT, bridgeProgress, firstSendDone, formatEth, gasNeedWei, gasPreflight, gasTopUpWei,
   GAS_LIMITS, GAS_SWAP_LEG, GAS_USDC_TRANSFER, legPriceOk, legProtocols, mintOrderProblem, pickLeg,
-  redeemOrderProblem, routeBlocker, routeCoinProblem, routeGasUnits, routePockets, routeSteps, stepIndex, TSD_ROUTE, TSD_ROUTE_APPROVAL_PAUSE, tsdRouteStartPause,
+  redeemOrderProblem, routeBlocker, routeCoinProblem, routeGasUnits, routePockets, routeSteps, stepIndex, TSD_DIRECT_OPEN, TSD_ROUTE, TSD_ROUTE_APPROVAL_PAUSE, tsdRouteStartPause,
 } from "./tsd-route";
 import { SWAP_LIMITS } from "./send-rules";
 
@@ -53,17 +53,16 @@ describe("which coins a TSD swap can reach", () => {
 
 describe("who can start a TSD swap", () => {
   const base = { direction: "buy" as const, coin: c("BTC"), link: all, isAdmin: true, amountUsd: 50, tsdAmount: 50 };
-  test("pilot: members who aren't admins wait", () => {
-    expect(routeBlocker({ ...base, isAdmin: false })).toMatch(/test/);
+  test("direct routes are open to members who aren't testers", () => {
+    expect(routeBlocker({ ...base, isAdmin: false })).toBeNull();
   });
   test("approve-every-trade links can't", () => {
     expect(routeBlocker({ ...base, link: { ...all, mode: "approve" } })).toMatch(/instant access/);
   });
-  test("an internally approved member AI move passes the pilot gate but keeps pocket and amount checks", () => {
-    expect(routeBlocker({ ...base, isAdmin: false, approvedAi: true })).toBeNull();
-    expect(routeBlocker({ ...base, isAdmin: false, approvedAi: true, link: { ...all, hasKey: false } })).not.toBeNull();
-    expect(routeBlocker({ ...base, isAdmin: false, approvedAi: true, tsdAmount: 9.99 })).not.toBeNull();
-    expect(routeBlocker({ ...base, isAdmin: false, approvedAi: true, amountUsd: SWAP_LIMITS.perSwapUsd + 1 })).not.toBeNull();
+  test("direct non-testers keep pocket, minimum and ordinary amount checks", () => {
+    expect(routeBlocker({ ...base, isAdmin: false, link: { ...all, hasKey: false } })).not.toBeNull();
+    expect(routeBlocker({ ...base, isAdmin: false, tsdAmount: 9.99 })).not.toBeNull();
+    expect(routeBlocker({ ...base, isAdmin: false, amountUsd: SWAP_LIMITS.perSwapUsd + 1 })).not.toBeNull();
   });
   test("a pocket missing the EVM key can't", () => {
     expect(routeBlocker({ ...base, link: { ...all, pockets: ["TXC", "BTC"] } })).toMatch(/missing EVM/);
@@ -75,10 +74,11 @@ describe("who can start a TSD swap", () => {
   test(`beta testers have no per-swap cap (others: $${SWAP_LIMITS.perSwapUsd})`, () => {
     expect(routeBlocker({ ...base, amountUsd: 25_000 })).toBeNull();
   });
-  test("the funded-test opening admits only a tester's direct route", () => {
+  test("RO1: direct routes are open to everyone; internal routes stay paused", () => {
+    expect(TSD_DIRECT_OPEN).toBe(true);
     expect(TSD_ROUTE_APPROVAL_PAUSE).toBeTruthy();
     expect(tsdRouteStartPause(true, false)).toBeNull();
-    expect(tsdRouteStartPause(false, false)).toBe(TSD_ROUTE_APPROVAL_PAUSE);
+    expect(tsdRouteStartPause(false, false)).toBeNull();
     expect(tsdRouteStartPause(true, true)).toBe(TSD_ROUTE_APPROVAL_PAUSE);
     expect(tsdRouteStartPause(false, true)).toBe(TSD_ROUTE_APPROVAL_PAUSE);
   });

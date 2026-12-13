@@ -355,7 +355,7 @@ function SwapPage() {
         </p>
         <p className="inline-flex items-center gap-2 rounded-sm border border-primary/40 bg-primary/10 px-3 py-1.5 font-mono text-[11px] text-foreground">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-primary" />
-          Anyone can compare prices. Swapping from your trading pocket is open to beta testers first.
+          Anyone can compare prices. Direct TSD swaps are open to members; other live sends remain beta-only.
         </p>
       </header>
 
@@ -665,7 +665,7 @@ function SwapPage() {
           },
           {
             t: "3 · Confirm and go",
-            d: "Confirm on the page and Seeds sends from your own trading pocket (beta testers for now). Multi-step swaps and outside payouts wait for one Approve tap in Telegram. A two-step swap stops safely — with the in-between coin in your pocket — if the price falls below your minimum.",
+            d: "Confirm on the page and Seeds sends from your own trading pocket. Direct TSD swaps are open to members; other routes remain beta-only. Multi-step swaps and outside payouts wait for one Approve tap in Telegram. A two-step swap stops safely — with the in-between coin in your pocket — if the price falls below your minimum.",
           },
         ].map((s) => (
           <div key={s.t} className="rounded-sm border border-border bg-surface p-5">

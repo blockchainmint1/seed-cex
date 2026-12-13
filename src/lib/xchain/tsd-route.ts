@@ -9,7 +9,7 @@
  */
 import type { PocketCoin } from "@/lib/pockets/coins";
 import { SWAP_COINS, type Protocol, type SwapCoin } from "./assets";
-import { receivePocket, sendSource, SEND_PILOT_ADMIN_ONLY, SWAP_LIMITS, swapLimitsFor, type LinkLike } from "./send-rules";
+import { receivePocket, sendSource, SWAP_LIMITS, swapLimitsFor, type LinkLike } from "./send-rules";
 import { USDT_TRON_ASSET, tronUsdtBlocker } from "@/lib/pockets/tron-usdt";
 
 export type RouteDirection = "buy" | "sell";
@@ -23,9 +23,12 @@ export const BRIDGE_CHAIN = "ethereum";
 export const TSD_ROUTE_APPROVAL_PAUSE: string | null =
   "New TSD swaps are temporarily paused while owner approval is restored. Nothing was sent.";
 
-/** Funded-test opening: direct tester swaps only; every compound/AI route stays paused. */
+/** RO1: direct TSD routes are open to members; ordinary cross-chain sends keep their own pilot switch. */
+export const TSD_DIRECT_OPEN = true;
+
+/** Direct routes are open to everyone; every compound/AI route stays paused before locks or keys. */
 export function tsdRouteStartPause(tester: boolean, internal: boolean): string | null {
-  return tester && !internal ? null : TSD_ROUTE_APPROVAL_PAUSE;
+  return internal || (!TSD_DIRECT_OPEN && !tester) ? TSD_ROUTE_APPROVAL_PAUSE : null;
 }
 
 export const TSD_ROUTE = {
@@ -161,7 +164,7 @@ export function routeBlocker(p: {
   if (p.coin.asset === USDT_TRON_ASSET) { const gate = tronUsdtBlocker(p.isAdmin); if (gate) return gate; }
   const coinProblem = routeCoinProblem(p.direction, p.coin);
   if (coinProblem) return coinProblem;
-  if (SEND_PILOT_ADMIN_ONLY && !p.isAdmin && !p.approvedAi) return "TSD swaps are open to beta testers first. They open to members after that.";
+  if (!TSD_DIRECT_OPEN && !p.isAdmin && !p.approvedAi) return TSD_ROUTE_APPROVAL_PAUSE ?? "Direct TSD swaps are temporarily paused.";
   if (!p.link) return "Link your HME Wallet trading pocket first (Profile).";
   if (p.link.mode !== "access" || !p.link.hasKey) return "Your pocket is linked in approve-every-trade mode. TSD swaps need instant access for now.";
   const missing = routePockets(p.direction, p.coin).filter((x) => !p.link!.pockets.includes(x));

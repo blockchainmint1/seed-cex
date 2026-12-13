@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PROTOCOL_LABEL, SWAP_COINS, type SwapCoin } from "@/lib/xchain/assets";
 import { getTsdGasCheck, getTsdRouteQuote, startTsdSwap } from "@/lib/xchain/tsd-route.functions";
 import { routeBlocker, routeCoinProblem, routeSteps, SWAPPER_SHORT, tsdRouteStartPause, type RouteDirection } from "@/lib/xchain/tsd-route";
+import { SWAP_LIMITS } from "@/lib/xchain/send-rules";
 
 /** TSD sits in the same coin pickers as every other coin; these are the coins it can swap with. */
 export const TSD_BUY_COINS = SWAP_COINS.filter((c) => !routeCoinProblem("buy", c));
@@ -160,7 +161,9 @@ export function TsdRouteResult({ direction, coin, amount, q, signedIn, link, isA
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 accent-primary" />
               <span>
                 I understand blockchain sends can't be undone, and the final amount can differ a little from this price (Seeds asks me
-                again if it moves more than 2%). Beta testers have no Seeds limit on swap size; TSD Bridge's own minimum and maximum still apply.
+                again if it moves more than 2%). {isAdmin
+                  ? "Beta testers have no Seeds limit on swap size; TSD Bridge's own minimum and maximum still apply."
+                  : `Seeds limits are $${SWAP_LIMITS.perSwapUsd} per swap and $${SWAP_LIMITS.dailyUsd} per day; TSD Bridge's own minimum and maximum still apply.`}
               </span>
             </label>
             <button

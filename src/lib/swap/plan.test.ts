@@ -99,7 +99,7 @@ describe("planSwap", () => {
   });
 });
 
-test("DX1: the TSD approval pause hides every route that needs a new TSD Bridge leg", () => {
+test("RO1: direct TSD routes stay visible to everyone while compound TSD routes remain hidden", () => {
   const options: RouteOption[] = [
     { kind: "tsd", direction: "buy", coin: "BTC" },
     { kind: "dex", network: "ethereum", tokenIn: TSD_DEX, tokenOut: PEPE },
@@ -111,7 +111,7 @@ test("DX1: the TSD approval pause hides every route that needs a new TSD Bridge 
     { kind: "dex", network: "ethereum", tokenIn: NATIVE, tokenOut: PEPE },
     { kind: "wrapped_chain", direction: "buy", coin: "TXC", tokenIn: NATIVE },
   ];
-  expect(availableSwapOptions(options)).toEqual(options.slice(6));
+  expect(availableSwapOptions(options)).toEqual([options[0], ...options.slice(6)]);
   expect(availableSwapOptions(options, { tsdTester: true })).toEqual([options[0], ...options.slice(6)]);
 });
 
