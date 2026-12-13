@@ -336,10 +336,10 @@ export class PriceMovedError extends Error {
 export async function tellMember(userId: string, telegram: string, emailLines: string[]) {
   try {
     const { notifyUser } = await import("@/lib/telegram.server");
-    const { emailAccountChange } = await import("@/lib/email/send.server");
+    const { emailSwapPaymentSent } = await import("@/lib/email/send.server");
     await Promise.allSettled([
       notifyUser(userId, "notify_settlement", telegram),
-      emailAccountChange(userId, "Cross-chain swap", emailLines, "revoke your trading pocket in HME Wallet right away, then contact support@honest.money."),
+      emailSwapPaymentSent(userId, emailLines, "revoke your trading pocket in HME Wallet right away, then contact support@honest.money."),
     ]);
   } catch (e) {
     console.error("swap alert failed", e);

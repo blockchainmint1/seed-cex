@@ -96,3 +96,8 @@ export async function emailUser<K extends TemplateName>(
 export async function emailAccountChange(userId: string, thing: string, changes: string[], ifNotYou?: string) {
   return emailUser(userId, "account-change", (r) => ({ name: r.name, thing, changes, at: new Date().toISOString(), timezone: r.timezone, ifNotYou }));
 }
+
+/** Uses the existing security delivery policy, but describes a sent payment accurately. */
+export async function emailSwapPaymentSent(userId: string, changes: string[], ifNotYou?: string) {
+  return emailUser(userId, "account-change", (r) => ({ name: r.name, thing: "Swap payment sent", changes, at: new Date().toISOString(), timezone: r.timezone, ifNotYou, headline: "Your swap payment was sent", swapPaymentSent: true }));
+}
