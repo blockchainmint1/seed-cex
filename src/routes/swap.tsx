@@ -341,6 +341,13 @@ function SwapPage() {
   const fromHeld = fromRow && setAsides.query.data && !setAsides.query.isError
     ? setAsides.byRow[rowKey(fromRow)] ?? 0 : null;
   const fromAvailable = availableAfterSetAsides(fromRow?.balance ?? null, fromHeld);
+  const receiveText = quote.isPending
+    ? "Checking every route…"
+    : sel?.out != null
+      ? `≈ ${fmtNum(sel.out)}`
+      : quote.data
+        ? "No price available"
+        : "Estimated after you get a price";
 
   return (
     <div className="mx-auto max-w-7xl space-y-12 px-5 py-14">
@@ -367,11 +374,13 @@ function SwapPage() {
               if (plan.options.length && validAmount) quote.mutate();
             }}
           >
+            <p className="text-sm text-muted-foreground">Choose what you have and what you want. Your estimated amount appears here after you get a price.</p>
             <div className="space-y-2">
-              <label htmlFor="swap-amount" className="font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase">You send</label>
-              <div className="flex gap-2">
+              <label htmlFor="swap-amount" className="font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase">I have</label>
+              <div className="flex flex-col gap-2 min-[360px]:flex-row">
                 <input
                   id="swap-amount"
+                  aria-label="Amount you send"
                   inputMode="decimal"
                   value={amountText}
                   onChange={(e) => { setAmount(e.target.value.replace(/[^0-9.,\s]/g, "")); reset(); }}
@@ -416,14 +425,23 @@ function SwapPage() {
             </div>
 
             <div className="space-y-2">
-              <span className="font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase">You receive</span>
-              <div className="flex gap-2">
-                <div className="flex h-12 min-w-0 flex-1 items-center truncate rounded-sm border border-input bg-background px-3 num text-lg" aria-live="polite">
-                  {sel?.out != null ? fmtNum(sel.out) : <span className="text-muted-foreground">—</span>}
+              <span className="font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase">and I want</span>
+              <div className="flex flex-col gap-2 min-[360px]:flex-row">
+                <div
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  aria-label="Estimated amount you receive"
+                  data-testid="swap-receive-amount"
+                  className={`flex h-12 min-w-0 flex-1 items-center truncate rounded-sm border border-input bg-background px-3 ${sel?.out != null && !quote.isPending ? "num text-base sm:text-lg" : "text-sm text-muted-foreground"}`}
+                >
+                  {receiveText}
                 </div>
                 <SideButton label="Coin you receive" side={to} onClick={() => setPicking("to")} />
               </div>
-              <p className="font-mono text-[11px] text-muted-foreground">{toL.network}{sel ? ` · via ${sel.label}` : ""}</p>
+              <p className="font-mono text-[11px] text-muted-foreground">
+                {toL.network}{!quote.isPending && sel?.out != null ? ` · estimated via ${sel.label}` : ""}
+              </p>
               {fromL.network !== toL.network && plan.options.length ? (
                 <p className="text-xs text-muted-foreground">
                   {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network} needs a bridge. Uniswap pools swap within one network; Across is a separate cross-network connection{plan.options.some((o) => o.kind === "across") ? ", currently being prepared in Seeds and not enabled for transfers" : ""}.
@@ -520,7 +538,7 @@ function SwapPage() {
               disabled={quote.isPending || !validAmount || !routeOptions.length || Boolean(tsdOnlyPause)}
               className="h-11 w-full rounded-md bg-action text-sm font-semibold text-action-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
             >
-              {quote.isPending ? "Asking every route…" : "Get price"}
+              {quote.isPending ? "Checking routes…" : "Get price"}
             </button>
           </form>
 
@@ -704,7 +722,7 @@ function SideButton({ label, side, onClick }: { label: string; side: SwapSide; o
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="inline-flex h-12 w-40 shrink-0 items-center justify-between gap-1.5 rounded-sm border border-input bg-background px-3 text-left font-mono text-sm hover:border-primary sm:w-48"
+      className="inline-flex h-12 w-full shrink-0 items-center justify-between gap-1.5 rounded-sm border border-input bg-background px-3 text-left font-mono text-sm hover:border-primary min-[360px]:w-32 sm:w-48"
     >
       <span className="min-w-0 truncate">
         {l.symbol} <span className="text-muted-foreground">· {l.network}</span>
