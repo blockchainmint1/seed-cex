@@ -341,13 +341,7 @@ function SwapPage() {
   const fromHeld = fromRow && setAsides.query.data && !setAsides.query.isError
     ? setAsides.byRow[rowKey(fromRow)] ?? 0 : null;
   const fromAvailable = availableAfterSetAsides(fromRow?.balance ?? null, fromHeld);
-  const receiveText = quote.isPending
-    ? "Checking every route…"
-    : sel?.out != null
-      ? `≈ ${fmtNum(sel.out)}`
-      : quote.data
-        ? "No price available"
-        : "Estimated after you get a price";
+
 
   return (
     <div className="mx-auto max-w-7xl space-y-12 px-5 py-14">
@@ -374,20 +368,38 @@ function SwapPage() {
               if (plan.options.length && validAmount) quote.mutate();
             }}
           >
-            <p className="text-sm text-muted-foreground">Choose what you have and what you want. Your estimated amount appears here after you get a price.</p>
-            <div className="space-y-2">
-              <label htmlFor="swap-amount" className="font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase">I have</label>
-              <div className="flex flex-col gap-2 min-[360px]:flex-row">
+            <p className="text-sm text-muted-foreground">Enter an amount, choose your coins, and compare quotes below.</p>
+            <div className="flex flex-wrap items-center gap-2" data-testid="swap-quote-line">
+              <div className="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-auto">
                 <input
                   id="swap-amount"
                   aria-label="Amount you send"
                   inputMode="decimal"
                   value={amountText}
                   onChange={(e) => { setAmount(e.target.value.replace(/[^0-9.,\s]/g, "")); reset(); }}
-                  className="h-12 min-w-0 flex-1 rounded-sm border border-input bg-background px-3 num text-lg outline-none focus:border-primary"
+                  className="h-12 w-24 min-w-0 flex-1 rounded-sm border border-input bg-background px-3 num text-lg outline-none focus:border-primary"
                 />
                 <SideButton label="Coin you send" side={from} onClick={() => setPicking("from")} />
               </div>
+              <span className="text-sm text-muted-foreground">into</span>
+              <SideButton label="Coin you receive" side={to} onClick={() => setPicking("to")} />
+              <button
+                type="submit"
+                disabled={quote.isPending || !validAmount || !routeOptions.length || Boolean(tsdOnlyPause)}
+                className="h-12 flex-1 whitespace-nowrap rounded-md bg-action px-4 text-sm font-semibold text-action-foreground transition-opacity hover:opacity-90 disabled:opacity-50 sm:flex-none"
+              >
+                {quote.isPending ? "Checking routes…" : "Get quote"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPair(to, from)}
+                aria-label="Swap direction"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+              >
+                <ArrowDownUp className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-2">
               <p className="font-mono text-[11px] text-muted-foreground">
                 ≈ {usd(Number.isFinite(amountNum) && fromPrice ? amountNum * fromPrice : null)} · {fromL.network}
                 {fromRow && (
@@ -413,35 +425,8 @@ function SwapPage() {
               ) : null}
             </div>
 
-            <div className="flex justify-center">
-              <button
-                type="button"
-                onClick={() => setPair(to, from)}
-                aria-label="Swap direction"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:border-primary hover:text-primary"
-              >
-                <ArrowDownUp className="h-4 w-4" />
-              </button>
-            </div>
-
             <div className="space-y-2">
-              <span className="font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase">and I want</span>
-              <div className="flex flex-col gap-2 min-[360px]:flex-row">
-                <div
-                  role="status"
-                  aria-live="polite"
-                  aria-atomic="true"
-                  aria-label="Estimated amount you receive"
-                  data-testid="swap-receive-amount"
-                  className={`flex h-12 min-w-0 flex-1 items-center truncate rounded-sm border border-input bg-background px-3 ${sel?.out != null && !quote.isPending ? "num text-base sm:text-lg" : "text-sm text-muted-foreground"}`}
-                >
-                  {receiveText}
-                </div>
-                <SideButton label="Coin you receive" side={to} onClick={() => setPicking("to")} />
-              </div>
-              <p className="font-mono text-[11px] text-muted-foreground">
-                {toL.network}{!quote.isPending && sel?.out != null ? ` · estimated via ${sel.label}` : ""}
-              </p>
+              <p className="font-mono text-[11px] text-muted-foreground">{fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network}</p>
               {fromL.network !== toL.network && plan.options.length ? (
                 <p className="text-xs text-muted-foreground">
                   {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network} needs a bridge. Uniswap pools swap within one network; Across is a separate cross-network connection{plan.options.some((o) => o.kind === "across") ? ", currently being prepared in Seeds and not enabled for transfers" : ""}.
@@ -533,18 +518,11 @@ function SwapPage() {
             ) : null}
 
             {tsdOnlyPause ? <p role="alert" className="rounded-sm border border-warn bg-warn/10 p-3 text-sm text-foreground">{tsdOnlyPause}</p> : null}
-            <button
-              type="submit"
-              disabled={quote.isPending || !validAmount || !routeOptions.length || Boolean(tsdOnlyPause)}
-              className="h-11 w-full rounded-md bg-action text-sm font-semibold text-action-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
-              {quote.isPending ? "Checking routes…" : "Get price"}
-            </button>
           </form>
 
           {results.length > 1 ? (
             <div className="rounded-sm border border-border bg-surface">
-              <h2 className="border-b border-border px-4 py-3 font-mono text-[11px] tracking-[0.2em] uppercase">Routes checked</h2>
+              <h2 className="border-b border-border px-4 py-3 font-mono text-[11px] tracking-[0.2em] uppercase">Quotes</h2>
               <ul role="radiogroup" aria-label="Route" className="divide-y divide-border">
                 {results.map((r, i) => (
                   <li key={`${r.opt.kind}-${i}`}>
@@ -559,7 +537,7 @@ function SwapPage() {
                       <span className="min-w-0">
                         <span className="block font-semibold">{r.label}</span>
                         {r.out == null ? (
-                          <span className="block text-xs text-muted-foreground">{failedReasons(r).join(" ") || "This route did not return a price. Try Get price again shortly."}</span>
+                          <span className="block text-xs text-muted-foreground">{failedReasons(r).join(" ") || "This route did not return a price. Try Get quote again shortly."}</span>
                         ) : null}
                       </span>
                       <span className="shrink-0 text-right font-mono text-xs tabular-nums">
@@ -593,8 +571,8 @@ function SwapPage() {
                 ? "Each network has its own reason. If one is paused but another mentions a minimum, try an amount above that minimum and get a fresh price. Nothing moves until you approve a swap."
                 : failed.some((r) => failedReasons(r).some((why) => /paused|halted/i.test(why)))
                 ? "A required network is paused. Try again when trading resumes, or choose a different receiving network. Swapping to ETH on Ethereum alone will not move it to Base."
-                : "Check the reasons above. If a minimum or fee is mentioned, adjust the amount or fee balance; otherwise try Get price again shortly or choose another pair."}</p>
-              <Button type="button" variant="outline" disabled={quote.isPending || !validAmount} onClick={() => quote.mutate()}>Try Get price again</Button>
+                : "Check the reasons above. If a minimum or fee is mentioned, adjust the amount or fee balance; otherwise try Get quote again shortly or choose another pair."}</p>
+              <Button type="button" variant="outline" disabled={quote.isPending || !validAmount} onClick={() => quote.mutate()}>Try Get quote again</Button>
             </div>
           ) : null}
 
