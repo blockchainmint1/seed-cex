@@ -46,6 +46,7 @@ export const SECTIONS: Section[] = [
     { title: "TSD → USDC → Uniswap round trip (compound TSD routes)", status: "todo", note: "Still paused; needs review and funded test." },
     { title: "Base and BNB Chain pool routes; Relay and TON combinations", status: "todo" },
     { title: "TSD Bridge Base payouts (ask TSD Bridge team)", status: "waiting" },
+    { title: "Circle CCTP Standard primary + LI.FI backup for Ethereum ↔ Base USDC", status: "doing", note: "Live price previews; send, attestation/mint, recovery and payout verification still need review and funded tests." },
     { title: "Across execution (today it is price preview only)", status: "todo" },
     { title: "Expert-mode backup routes for paying subscribers", status: "todo" },
   ]},

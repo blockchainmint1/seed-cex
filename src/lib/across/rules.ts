@@ -2,7 +2,7 @@ import { z } from "zod";
 import { NATIVE, type DexNetwork } from "@/lib/dex/venues";
 
 export const ACROSS_API = "https://api.across.to";
-export const ACROSS_ACCESS_BLOCKER = "Across is not connected yet: Seeds needs approved Across developer access before Ethereum ↔ Base prices are available. No coins were sent.";
+export const ACROSS_ACCESS_BLOCKER = "The direct Across connection is not enabled: Seeds needs approved Across developer access for this separate price. Circle and LI.FI may still offer routes, including an Across-backed LI.FI route. No coins were sent.";
 export const ACROSS_EXECUTION_BLOCKER = "Across price preview only. Transfers stay off until the connection, wallet protections and delivery checks pass independent review. No coins were sent.";
 export type AcrossNetwork = "ethereum" | "base";
 export type AcrossPair = { originNetwork: AcrossNetwork; destinationNetwork: AcrossNetwork; tokenIn: string; tokenOut: string };

@@ -1,0 +1,5 @@
+# LI.FI cross-chain routes
+
+- LI.FI is an aggregator, not the underlying bridge: every quote must name the actual selected tool (for example Polymer), and Jumper/LI.FI or two LI.FI quotes over one tool are not independent backups. Why: Bobby needs honest redundancy rather than two labels for the same dependency.
+- The first LI.FI route is native USDC Ethereum ↔ Base, with sender and recipient fixed to the same member pocket and no Seeds integrator fee. LIFI_KEY is server-only and never returned to the browser. Public previews use a dead sample address, strip transaction data, and remain display-only. Why: provider calldata must never become consent or leak actionable instructions before execution is reviewed.
+- Execution must re-quote and validate exact coin/chain/amount/pocket terms, every fee, approval spender and transaction request; reserve capacity, bind one owner approval, store hash before broadcast, track LI.FI status and independently verify destination-chain payout. Unknown steps or changed terms fail closed. Why: an aggregator response is instructions to move coins, not proof that those instructions are safe.

@@ -33,10 +33,14 @@ describe("Bobby's $3 Ethereum swap input-value minimum", () => {
     }
     expect(ethereumMinimumProblem(true, 3, true)).toBeNull();
   });
-  test("Ethereum includes pools, cross-chain sends or payouts, TSD, wrapped, Relay and multi-step routes", () => {
+  test("Ethereum includes pools, bridge previews, cross-chain sends or payouts, TSD, wrapped, Relay and multi-step routes", () => {
     const routes: RouteOption[] = [
       { kind: "across", originNetwork: "ethereum", destinationNetwork: "base", tokenIn: "a", tokenOut: "b" },
       { kind: "across", originNetwork: "base", destinationNetwork: "ethereum", tokenIn: "a", tokenOut: "b" },
+      { kind: "circle", originNetwork: "ethereum", destinationNetwork: "base", tokenIn: "a", tokenOut: "b" },
+      { kind: "circle", originNetwork: "base", destinationNetwork: "ethereum", tokenIn: "a", tokenOut: "b" },
+      { kind: "lifi", originNetwork: "ethereum", destinationNetwork: "base", tokenIn: "a", tokenOut: "b" },
+      { kind: "lifi", originNetwork: "base", destinationNetwork: "ethereum", tokenIn: "a", tokenOut: "b" },
       { kind: "dex", network: "ethereum", tokenIn: "a", tokenOut: "b" },
       { kind: "xchain", from: "BTC", to: "ETH" },
       { kind: "xchain", from: "ETH", to: "BTC" },

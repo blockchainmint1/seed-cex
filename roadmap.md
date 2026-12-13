@@ -1,7 +1,10 @@
-## Plan B routes without Across (Bobby, Dec 13)
-- [x] Bobby doubts the Across team will approve a small integrator. Verified two rails that need nobody's approval: LI.FI quoted 300 USDC on Ethereum → 299.25 USDC on Base live with no API key and returned a ready-to-sign Ethereum transaction with the member's pocket as both sender and recipient; Circle's CCTP is permissionless and needs no key at all.
-- [ ] Decide the Plan B rail, then build its execution path to the same standard as the Across gate: pinned provider terms, the member's own pocket as sender/payout/refund, capacity reservations, one Telegram approval bound to the exact quote, evidence before broadcast, and payout verification on the destination chain.
-- [ ] Independent security review and owner-funded small Ethereum↔Base transfers before opening to members.
+## Ethereum ↔ Base: Circle CCTP + LI.FI (Bobby, Dec 13)
+- [x] Bobby chose both independent rails: Circle's official CCTP Standard bridge is the primary route because Circle charges no transfer fee (network gas still applies; Fast Transfer has a fee), and LI.FI is the backup. Neither may be presented as though it were the other. LI.FI quoted 300 USDC on Ethereum → 299.25 USDC on Base live with no API key and returned a ready-to-sign Ethereum transaction with the member's pocket as both sender and recipient; Circle's CCTP is permissionless and needs no key at all.
+- [x] Bobby added LIFI_KEY; the server uses it for LI.FI quotes without exposing it to the browser. Keyless Circle CCTP fee quotes need no credential.
+- [x] Separate live Circle Standard and LI.FI price previews now work in both Ethereum↔Base directions for native USDC. Circle is primary with its zero transfer fee shown; LI.FI names the actual underlying rail and every returned fee. Both are preview-only: no provider transaction, attestation or transfer button reaches the browser. Focused safety tests and desktop browser checks passed in both directions.
+- [ ] Build Circle CCTP first-class and LI.FI backup execution paths to the same standard as the Across gate: pinned provider terms, the member's own pocket as sender/payout/refund, capacity reservations, one Telegram approval bound to the exact quote, evidence before broadcast, and payout verification on the destination chain.
+- [ ] Inventory every existing and worthwhile additional bridge/swap service for Bobby, distinguishing actual bridges from aggregators and user interfaces; avoid counting two interfaces over the same rail as independent backups.
+- [ ] Independent security review and owner-funded small Ethereum↔Base transfers on each rail before opening to members.
 
 ## Across cross-chain execution (Bobby, Dec 13)
 - [x] Confirmed Uniswap's one-click cross-chain swaps are powered by Across; Seeds' Across module already calls the correct v1 endpoints (capabilities + quotes) and is quote-only by design.

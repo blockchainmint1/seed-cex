@@ -84,6 +84,17 @@ describe("planSwap", () => {
   test("Base ETH to Ethereum USDC has the reverse Across preview", () => {
     expect(planSwap(coin("ETH.BASE"), coin("USDC")).options).toContainEqual({ kind: "across", originNetwork: "base", destinationNetwork: "ethereum", tokenIn: NATIVE, tokenOut: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48" });
   });
+  test("native USDC Ethereum ↔ Base puts Circle Standard first and LI.FI second in both directions", () => {
+    for (const [from, to, originNetwork, destinationNetwork, tokenIn, tokenOut] of [
+      ["USDC", "USDC.BASE", "ethereum", "base", "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"],
+      ["USDC.BASE", "USDC", "base", "ethereum", "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"],
+    ] as const) {
+      const options = planSwap(coin(from), coin(to)).options.filter((o) => o.kind === "circle" || o.kind === "lifi" || o.kind === "across");
+      expect(options[0]).toEqual({ kind: "circle", originNetwork, destinationNetwork, tokenIn, tokenOut });
+      expect(options[1]).toEqual({ kind: "lifi", originNetwork, destinationNetwork, tokenIn, tokenOut });
+      expect(options).toContainEqual({ kind: "across", originNetwork, destinationNetwork, tokenIn, tokenOut });
+    }
+  });
   test("TSD → BTC is a TSD Bridge route; TSD → PEPE is the Ethereum pool route", () => {
     expect(planSwap({ kind: "tsd" }, coin("BTC")).options).toEqual([{ kind: "tsd", direction: "buy", coin: "BTC" }]);
     expect(planSwap({ kind: "tsd" }, token("ethereum", PEPE)).options).toEqual([{ kind: "dex", network: "ethereum", tokenIn: TSD_DEX, tokenOut: PEPE }]);

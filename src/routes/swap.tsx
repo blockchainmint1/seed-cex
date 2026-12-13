@@ -46,6 +46,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { quoteFailures } from "@/lib/swap/quote-failures";
 import { quoteAcrossPreview } from "@/lib/across/across.functions";
+import { quoteCirclePreview } from "@/lib/circle/circle.functions";
+import { quoteLifiPreview } from "@/lib/lifi/lifi.functions";
+import type { BridgePreview } from "@/lib/bridge";
 
 type SwapSearch = { from?: string; to?: string; amount?: string; sw?: string };
 const sideOk = (v: unknown): v is string => v === "TSD" || v === "TXC" || v === "ISK" || v === "ZCU" || v === "HYPE" || v === "TON" || v === "USDT_TON" || (typeof v === "string" && (Boolean(sideFromTokenParam(v)) || Boolean(swapCoin(v as SwapCoinId)) || ECOSYSTEM_TOKENS.some((t) => t.symbol === v)));
@@ -67,7 +70,7 @@ export const Route = createFileRoute("/swap")({
       {
         name: "description",
         content:
-          "One swap form for every coin: Bitcoin, Ether, Solana and XRP through THORChain and Maya, any token on Uniswap, PancakeSwap and PulseX, and TSD. Seeds picks the best route and every swap pays your own pocket.",
+           "One swap form for every coin: Bitcoin, Ether, Solana and XRP through THORChain and Maya, any token on Uniswap, PancakeSwap and PulseX, native USDC through Circle CCTP and LI.FI, and TSD. Seeds picks the best route and every swap pays your own pocket.",
       },
       { property: "og:title", content: "Swap any coin — Seeds" },
       { property: "og:description", content: "Pick what you send and what you get. Seeds compares THORChain, Maya and the pools and shows every fee. Multi-step swaps and outside payouts wait for your Telegram tap." },
@@ -137,6 +140,8 @@ function asDexCoin(s: SwapSide, address: string): DexCoin {
 
 type Result =
   | { kind: "across"; opt: Extract<RouteOption, { kind: "across" }>; out: null; label: string; data: Awaited<ReturnType<typeof quoteAcrossPreview>>; error?: undefined }
+  | { kind: "circle"; opt: Extract<RouteOption, { kind: "circle" }>; out: null; label: string; data: BridgePreview; error?: undefined }
+  | { kind: "lifi"; opt: Extract<RouteOption, { kind: "lifi" }>; out: null; label: string; data: BridgePreview; error?: undefined }
   | { kind: "xchain"; opt: Extract<RouteOption, { kind: "xchain" }>; out: number | null; label: string; routes: XRoute[]; inputUsd: number | null; error?: undefined }
   | { kind: "tsd"; opt: Extract<RouteOption, { kind: "tsd" }>; out: number | null; label: string; data: Awaited<ReturnType<typeof getTsdRouteQuote>>; error?: undefined }
   | { kind: "dex"; opt: Extract<RouteOption, { kind: "dex" }>; out: number | null; label: string; data: DexQuoteResult; error?: undefined }
@@ -147,8 +152,16 @@ type Result =
   | { kind: "ston"; opt: Extract<RouteOption, { kind: "ston" }>; out: number | null; label: string; data: TonUsdtQuote; error?: undefined }
   | { kind: "error"; opt: RouteOption; out: null; label: string; error: string };
 
+function bridgeReasons(d: BridgePreview): string[] {
+  const fees = d.fees.map((f) => `${f.label}: ${fmtNum(f.amount)} ${f.symbol}${f.usd != null ? ` (${usd(f.usd)})` : ""}`).join("; ");
+  const gas = d.gasUsd != null ? ` Estimated network gas: ${usd(d.gasUsd)}.` : "";
+  const time = d.seconds != null ? ` Estimated time: ${d.seconds >= 60 ? `${Math.round(d.seconds / 60)} minutes` : `${d.seconds} seconds`}.` : "";
+  return [`Price preview through ${d.rail}: ${fmtNum(d.expectedOut)} received, minimum ${fmtNum(d.minimumOut)}. ${fees}${gas}${time} ${d.note} ${d.blocker}`];
+}
+
 function failedReasons(r: Result): string[] {
   if (r.kind === "across") return [`Price preview: ${fmtNum(r.data.expectedOut)} received, minimum ${fmtNum(r.data.minimumOut)}; estimated ${r.data.seconds} seconds. ${r.data.blocker}`];
+  if (r.kind === "circle" || r.kind === "lifi") return bridgeReasons(r.data);
   if (r.kind === "error") return quoteFailures({ error: r.error });
   if (r.kind === "xchain") return quoteFailures({ routes: r.routes });
   if (r.kind === "tsd" && r.data.networkErrors?.length) return r.data.networkErrors;
@@ -159,6 +172,8 @@ function failedReasons(r: Result): string[] {
 
 function optionLabel(o: RouteOption): string {
   if (o.kind === "across") return "Across · Ethereum ↔ Base (not enabled)";
+  if (o.kind === "circle") return "Circle CCTP Standard · official USDC bridge (preview)";
+  if (o.kind === "lifi") return "LI.FI · backup bridge aggregator (preview)";
   if (o.kind === "xchain") return "THORChain / Maya";
   if (o.kind === "tsd") return "TSD Bridge + THORChain / Maya";
   if (o.kind === "dex") return `Pools on ${DEX_NETWORKS[o.network].name}`;
@@ -234,6 +249,8 @@ function SwapPage() {
   const fetchSton = useServerFn(quoteTonUsdt);
   const fetchWrapped = useServerFn(quoteWrappedBuySwap);
   const fetchAcross = useServerFn(quoteAcrossPreview);
+  const fetchCircle = useServerFn(quoteCirclePreview);
+  const fetchLifi = useServerFn(quoteLifiPreview);
   const quote = useMutation({
     mutationFn: async (): Promise<Result[]> => {
       const opts = outside ? routeOptions.filter((o) => o.kind === "xchain") : routeOptions;
@@ -244,6 +261,14 @@ function SwapPage() {
             const d = await fetchAcross({ data: { originNetwork: o.originNetwork, destinationNetwork: o.destinationNetwork, tokenIn: o.tokenIn, tokenOut: o.tokenOut, amount } });
             // A preview must never displace a route with a verified send flow.
             return { kind: "across", opt: o, out: null, label, data: d };
+          }
+          if (o.kind === "circle" || o.kind === "lifi") {
+            const input = { data: { originNetwork: o.originNetwork, destinationNetwork: o.destinationNetwork, tokenIn: o.tokenIn, tokenOut: o.tokenOut, amount } };
+            const d = o.kind === "circle" ? await fetchCircle(input) : await fetchLifi(input);
+            // Like Across, an unreviewed provider preview never displaces a verified send flow.
+            return o.kind === "circle"
+              ? { kind: "circle" as const, opt: o, out: null, label: "Circle CCTP Standard · official USDC bridge (preview)", data: d }
+              : { kind: "lifi" as const, opt: o, out: null, label: `${d.rail} (preview)`, data: d };
           }
           if (o.kind === "xchain") {
             const r = await fetchX({ data: { from: o.from, to: o.to, amount, destination: toPocket ? ownAddress ?? "" : destination } });
@@ -438,7 +463,11 @@ function SwapPage() {
               <p className="font-mono text-[11px] text-muted-foreground">{fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network}</p>
               {fromL.network !== toL.network && plan.options.length ? (
                 <p className="text-xs text-muted-foreground">
-                  {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network} needs a bridge. Uniswap pools swap within one network; Across is a separate cross-network connection{plan.options.some((o) => o.kind === "across") ? ", currently being prepared in Seeds and not enabled for transfers" : ""}.
+                  {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network} needs a bridge. Uniswap pools swap within one network. {plan.options.some((o) => o.kind === "circle")
+                    ? "Circle CCTP is the primary native-USDC route and LI.FI is the backup; both currently show prices only, not transfer buttons. Across is another preview connection being prepared."
+                    : plan.options.some((o) => o.kind === "across")
+                      ? "Across is a separate cross-network price preview, not yet a transfer route."
+                      : "THORChain and Maya handle the cross-network routes shown below."}
                 </p>
               ) : null}
             </div>
@@ -562,7 +591,7 @@ function SwapPage() {
 
           {results.length > 0 && best == null ? (
             <div role="alert" className="space-y-3 border-l-2 border-destructive bg-surface p-4 text-sm">
-              <h2 className="font-semibold text-destructive">{results.some((r) => r.kind === "across") ? "No ready-to-send route" : "Couldn’t get a price"}: {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network}</h2>
+              <h2 className="font-semibold text-destructive">{results.some((r) => r.kind === "across" || r.kind === "circle" || r.kind === "lifi") ? "No ready-to-send route" : "Couldn’t get a price"}: {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network}</h2>
               <p>No swap was started by this price request.</p>
               <ul className="space-y-2 text-muted-foreground">
                 {failed.map((r, i) => (
@@ -597,6 +626,7 @@ function SwapPage() {
             <ul className="list-disc space-y-2 pl-5 text-muted-foreground">
               <li>Same network (like ETH → PEPE): Uniswap, PancakeSwap or PulseX, priced straight from the pools.</li>
               <li>Different networks (like BTC → ETH): THORChain or Maya, compared side by side.</li>
+              <li>Native USDC between Ethereum and Base: Circle's official CCTP Standard bridge is primary, with LI.FI as the backup. Their actual provider and every fee are shown separately.</li>
               <li>TSD on one side: TSD Bridge turns it into USDC in your own pocket first (or last).</li>
               <li>When no single network reaches (like PEPE → BTC): two swaps through a plain coin such as ETH or USDC, with one Telegram tap.</li>
               <li>When more than one can do it, every route is asked and the best price is picked for you. You can choose another.</li>
@@ -666,7 +696,7 @@ function SwapPage() {
         {[
           {
             t: "1 · Quote",
-            d: "Seeds asks every route that can do your pair — THORChain, Maya, Uniswap, PancakeSwap, PulseX, plus TSD Bridge when TSD is on one side — and shows every fee up front.",
+            d: "Seeds asks every route that can do your pair — THORChain, Maya, Uniswap, PancakeSwap, PulseX, Circle CCTP and LI.FI, plus TSD Bridge when TSD is on one side — and shows every fee up front.",
           },
           {
             t: "2 · Check",
@@ -685,7 +715,7 @@ function SwapPage() {
       </section>
 
       <p className="max-w-3xl text-xs text-muted-foreground">
-        THORChain, Maya Protocol, Uniswap, PancakeSwap and PulseX are independent networks; Seeds does not run them. Quotes expire within minutes and
+        THORChain, Maya Protocol, Uniswap, PancakeSwap, PulseX, Circle and LI.FI are independent networks or services; Seeds does not run them. Quotes expire within minutes and
         large trades move the price. Anyone can list a coin on the pools — warnings never stop you choosing, they make the risk plain. Tokens such as
         WBTC or USDC on BNB Chain are issued by third parties on those networks. TSD swaps convert through TSD Bridge, the single issuer of Texas Stable Dollar — see{" "}
         <Link to="/tsd" className="text-primary underline-offset-2 hover:underline">TSD</Link>.

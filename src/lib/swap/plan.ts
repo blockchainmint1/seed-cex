@@ -14,6 +14,7 @@ import { routeCoinProblem, TSD_DIRECT_OPEN, TSD_ROUTE_APPROVAL_PAUSE } from "@/l
 import { DEX_NETWORKS, NATIVE, sameAddr, type DexNetwork } from "@/lib/dex/venues";
 import { BRIDGE_USDC_ETH, TSD_DEX, isTsdDex } from "@/lib/dex/swap-rules";
 import { acrossNetwork, type AcrossPair } from "@/lib/across/rules";
+import { isNativeUsdcPair, type EvmBridgePair } from "@/lib/bridge";
 
 export type SwapSide =
   | { kind: "tsd" }
@@ -32,6 +33,8 @@ export type TwoStepDirection = "dex_then_x" | "x_then_dex";
 
 export type RouteOption =
   | ({ kind: "across" } & AcrossPair)
+  | ({ kind: "circle" } & EvmBridgePair)
+  | ({ kind: "lifi" } & EvmBridgePair)
   | { kind: "xchain"; from: SwapCoinId; to: SwapCoinId }
   | { kind: "tsd"; direction: "buy" | "sell"; coin: SwapCoinId }
   | { kind: "dex"; network: DexNetwork; tokenIn: string; tokenOut: string }
@@ -243,7 +246,10 @@ export function planSwap(fromIn: SwapSide, toIn: SwapSide): SwapPlan {
   if (a && b) options.push({ kind: "xchain", from: a.id, to: b.id });
   if (ta && tb && ta.network === tb.network) options.push({ kind: "dex", network: ta.network, tokenIn: ta.address, tokenOut: tb.address });
   if (ta && tb && ta.network !== tb.network && acrossNetwork(ta.network) && acrossNetwork(tb.network)) {
-    options.push({ kind: "across", originNetwork: ta.network, destinationNetwork: tb.network, tokenIn: ta.address, tokenOut: tb.address });
+    const pair = { originNetwork: ta.network, destinationNetwork: tb.network, tokenIn: ta.address, tokenOut: tb.address };
+    // Circle's official fee-free Standard bridge is primary for native USDC; LI.FI is the separately labelled backup.
+    if (isNativeUsdcPair(pair)) options.push({ kind: "circle", ...pair }, { kind: "lifi", ...pair });
+    options.push({ kind: "across", ...pair });
   }
   if (options.length) return { options, problem: null };
 
