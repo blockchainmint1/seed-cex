@@ -1026,4 +1026,4 @@
 ## Omni token studio follow-ups (auditor OT1/OT2, Bobby yes Dec 13 01:33 UTC)
 - [x] OT1: a finished launch releases its fee through the shared `release_asset_capacity` path (migration 0222), which also clears the fenced balance observation the raw update left behind.
 - [x] OT2: a launch whose transaction the node has never seen is rebroadcast only inside `TOKEN_LAUNCH_LOST_TX_MS`, then closed `failed` under the live claim; a node that cannot answer keeps it open (src/lib/tokens/launch-rules.ts, tested).
-- [ ] Independent auditor review of OT1/OT2 at the committed version; TSD stays paused and real launches stay beta-tester only.
+- [ ] Independent auditor review of OT1/OT2 at `272158ec044a6f6c919212fb06c4d6a5be55fb9a` (full suite 2,339 pass, 30 skip, 0 fail); TSD stays paused and real launches stay beta-tester only.
