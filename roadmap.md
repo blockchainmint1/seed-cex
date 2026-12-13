@@ -13,7 +13,7 @@
 
 ## Full-launch restriction inventory (Bobby, Dec 13)
 - [x] Separate launch switches from permanent protections and read live withdrawal/AI settings. Current launch controls are deliberately independent, not one global money-opening switch.
-- [ ] Turn the inventory into an admin-visible launch readiness checklist with current gate, required funded evidence, independent clearance and change history; keep provider-controlled pauses clearly marked as outside Seeds' control.
+- [x] Admin → Launch readiness checklist built (display-only; history and evidence links later). Original: Turn the inventory into an admin-visible launch readiness checklist with current gate, required funded evidence, independent clearance and change history; keep provider-controlled pauses clearly marked as outside Seeds' control.
 - [ ] At full launch, retire the beta banner/copy and tester-only exemptions deliberately, then open each reviewed feature family separately. Do not automatically remove approvals, withdrawal holds, fee caps, reservations, price floors, spending limits or abuse controls at midnight.
 
 ## Funded order-book buy follow-up (Bobby, Dec 13)

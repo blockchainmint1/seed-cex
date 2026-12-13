@@ -1,0 +1,90 @@
+// Admin → Launch readiness checklist. Static, display-only: it changes no switch.
+// Keep it in step with roadmap.md when an item is finished or added.
+export type Status = "done" | "doing" | "waiting" | "todo";
+export type Item = { title: string; status: Status; note?: string };
+export type Section = { id: string; title: string; why: string; items: Item[] };
+
+export const STATUS_LABEL: Record<Status, string> = {
+  done: "Done",
+  doing: "In progress",
+  waiting: "Waiting on Bobby / auditor",
+  todo: "Not started",
+};
+
+export const SECTIONS: Section[] = [
+  { id: "members", title: "Member system", why: "Plans, levels and profiles every other feature hangs off.", items: [
+    { title: "Decide what “member system” covers (levels, profiles, perks, badges)", status: "waiting", note: "Needs Bobby's list." },
+    { title: "Member levels stored on the server and checked on every paid feature", status: "todo" },
+    { title: "Member profile page shows level, plan, renewal date and history", status: "todo" },
+    { title: "Admin view to see and adjust a member's level, with a change log", status: "todo" },
+  ]},
+  { id: "billing", title: "Billing system ($9 / $49 / $99 monthly)", why: "Paid plans renewed with an approval, never a silent charge.", items: [
+    { title: "Monthly billing, 3-day grace period, member picks TSD/TXC/USDT/USDC each bill", status: "done", note: "Rules agreed Dec 13." },
+    { title: "Feature list for each plan", status: "waiting", note: "Bobby's list is on its way." },
+    { title: "Seeds receiving addresses for renewal payments", status: "waiting", note: "Public addresses only." },
+    { title: "Plan catalog, member subscription and invoice history", status: "todo" },
+    { title: "“Your $X is due — approve?” message with exact coin, amount and expiry", status: "todo" },
+    { title: "Paid features switch on only after the payment confirms", status: "todo" },
+    { title: "Auditor review plus small real renewal tests for every coin", status: "todo" },
+  ]},
+  { id: "subaccounts", title: "Sub-accounts", why: "Separate pockets or team members under one membership.", items: [
+    { title: "Decide what sub-accounts are for (own pockets, team logins, or both)", status: "waiting", note: "Needs Bobby's direction." },
+    { title: "Design how coins, approvals and limits work for each sub-account", status: "todo" },
+    { title: "Build, test and send to the auditor", status: "todo" },
+  ]},
+  { id: "ai", title: "Improved AI baskets", why: "Seeds AI buying for every member, safely.", items: [
+    { title: "AI baskets planned for all members and every swappable coin", status: "doing", note: "Dec 5 plan." },
+    { title: "ISK/ZCU daily prices from Uniswap pools; new starter list", status: "done" },
+    { title: "Plain-English explanation for every AI setting", status: "doing" },
+    { title: "Real AI buying for non-testers (currently testers only)", status: "todo", note: "Needs funded tests and auditor clearance." },
+    { title: "Better basket ideas: rebalancing, strategy reviews, subscriber AI tools", status: "todo" },
+  ]},
+  { id: "routes", title: "Additional routes & expert mode", why: "Backup paths when THORChain or Maya are down.", items: [
+    { title: "Full A-to-B route review (2,756 combinations)", status: "done" },
+    { title: "Direct TSD swaps open to all members", status: "done", note: "$250 per swap / $1,000 a day for non-testers." },
+    { title: "Find every route candidate and label unavailable ones honestly", status: "todo" },
+    { title: "TSD → USDC → Uniswap round trip (compound TSD routes)", status: "todo", note: "Still paused; needs review and funded test." },
+    { title: "Base and BNB Chain pool routes; Relay and TON combinations", status: "todo" },
+    { title: "TSD Bridge Base payouts (ask TSD Bridge team)", status: "waiting" },
+    { title: "Across execution (today it is price preview only)", status: "todo" },
+    { title: "Expert-mode backup routes for paying subscribers", status: "todo" },
+  ]},
+  { id: "restrictions", title: "Orderly removal of restrictions", why: "Open each feature on its own, never one big switch.", items: [
+    { title: "Inventory of every beta limit and pause", status: "done", note: "Dec 13." },
+    { title: "Compound TSD routes (paused)", status: "todo" },
+    { title: "Ordinary THORChain/Maya sends, pools, two-step, Relay, HYPE, wrapped, TRON USDT, Monero — testers only", status: "todo", note: "Open one family at a time after its test." },
+    { title: "Omni token launches — testers only", status: "doing", note: "Needs one funded fixed + managed launch." },
+    { title: "Non-tester swap caps $250 / $1,000 a day", status: "todo", note: "Decide new levels for launch." },
+    { title: "Withdrawal tiers and waiting caps", status: "todo", note: "Confirm launch values." },
+    { title: "Seeds Lend (off)", status: "todo", note: "Rules still to be worked out." },
+    { title: "Welcome TXC gift (off)", status: "todo" },
+    { title: "Remove beta banner and beta copy at full launch (Jan 1 2027)", status: "todo" },
+    { title: "Keep forever: approvals, 2FA, withdrawal holds, fee caps, price floors, reservations", status: "done", note: "These are protections, not beta limits." },
+  ]},
+  { id: "classes", title: "Better cryptoU / To the Moon class integration", why: "Classes feed members straight into Seeds.", items: [
+    { title: "Decide what integration means (single sign-in, seats, progress, perks)", status: "waiting", note: "Needs Bobby's direction." },
+    { title: "Spark class Jan 16–17 2027 ready (seats, agenda, handouts)", status: "doing" },
+    { title: "Past classes page and recordings", status: "doing" },
+    { title: "Class attendees get a guided Seeds setup and starter perks", status: "todo" },
+    { title: "Show class progress / certificates on the member's account", status: "todo" },
+  ]},
+  { id: "open", title: "Everything else on the list", why: "Open items still on the roadmap.", items: [
+    { title: "Finish the 100 TSD order-book buy settlement (36.76 TSD unsent, disputed)", status: "doing" },
+    { title: "Two order-book recovery fixes from the auditor", status: "todo" },
+    { title: "One-tap anything → TXC/ISK/ZCU", status: "doing" },
+    { title: "Trade approval choice: PIN, Telegram tap or both (approve-mode links blocked)", status: "doing" },
+    { title: "Remaining coin withdrawals (Stellar, TON, Sui, TRON) and “Confirmed” status for every coin", status: "doing" },
+    { title: "Monero on P2P and Bobby's personal Monero test", status: "waiting" },
+    { title: "Advertiser portal phase 1", status: "doing" },
+    { title: "Coin listings: goal of 1,000 paid listings", status: "doing" },
+    { title: "Whitepaper approval (still unlinked draft)", status: "waiting" },
+    { title: "Phone experience (/mobile) approved before going site-wide", status: "waiting" },
+    { title: "Scaling for 50,000+ members", status: "doing" },
+    { title: "Fresh security scan and auditor sign-off before launch", status: "todo" },
+  ]},
+];
+
+export function progress(items: Item[]) {
+  const done = items.filter((i) => i.status === "done").length;
+  return { done, total: items.length, pct: items.length ? Math.round((done / items.length) * 100) : 0 };
+}

@@ -105,6 +105,7 @@ import { Route as AuthenticatedAdminIgniteAgendaRouteImport } from './routes/_au
 import { Route as AuthenticatedAdminIgniteClassesRouteImport } from './routes/_authenticated/admin.ignite-classes'
 import { Route as AuthenticatedAdminIgniteInterestRouteImport } from './routes/_authenticated/admin.ignite-interest'
 import { Route as AuthenticatedAdminIssuesRouteImport } from './routes/_authenticated/admin.issues'
+import { Route as AuthenticatedAdminLaunchRouteImport } from './routes/_authenticated/admin.launch'
 import { Route as AuthenticatedAdminLessonsRouteImport } from './routes/_authenticated/admin.lessons'
 import { Route as AuthenticatedAdminListingsRouteImport } from './routes/_authenticated/admin.listings'
 import { Route as AuthenticatedAdminMarketingRouteImport } from './routes/_authenticated/admin.marketing'
@@ -685,6 +686,12 @@ const AuthenticatedAdminIssuesRoute =
     path: '/issues',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminLaunchRoute =
+  AuthenticatedAdminLaunchRouteImport.update({
+    id: '/launch',
+    path: '/launch',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminLessonsRoute =
   AuthenticatedAdminLessonsRouteImport.update({
     id: '/lessons',
@@ -1247,6 +1254,7 @@ export interface FileRoutesByFullPath {
   '/admin/ignite-classes': typeof AuthenticatedAdminIgniteClassesRoute
   '/admin/ignite-interest': typeof AuthenticatedAdminIgniteInterestRoute
   '/admin/issues': typeof AuthenticatedAdminIssuesRoute
+  '/admin/launch': typeof AuthenticatedAdminLaunchRoute
   '/admin/lessons': typeof AuthenticatedAdminLessonsRoute
   '/admin/listings': typeof AuthenticatedAdminListingsRoute
   '/admin/marketing': typeof AuthenticatedAdminMarketingRouteWithChildren
@@ -1425,6 +1433,7 @@ export interface FileRoutesByTo {
   '/admin/ignite-classes': typeof AuthenticatedAdminIgniteClassesRoute
   '/admin/ignite-interest': typeof AuthenticatedAdminIgniteInterestRoute
   '/admin/issues': typeof AuthenticatedAdminIssuesRoute
+  '/admin/launch': typeof AuthenticatedAdminLaunchRoute
   '/admin/lessons': typeof AuthenticatedAdminLessonsRoute
   '/admin/listings': typeof AuthenticatedAdminListingsRoute
   '/admin/markets': typeof AuthenticatedAdminMarketsRoute
@@ -1608,6 +1617,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/ignite-classes': typeof AuthenticatedAdminIgniteClassesRoute
   '/_authenticated/admin/ignite-interest': typeof AuthenticatedAdminIgniteInterestRoute
   '/_authenticated/admin/issues': typeof AuthenticatedAdminIssuesRoute
+  '/_authenticated/admin/launch': typeof AuthenticatedAdminLaunchRoute
   '/_authenticated/admin/lessons': typeof AuthenticatedAdminLessonsRoute
   '/_authenticated/admin/listings': typeof AuthenticatedAdminListingsRoute
   '/_authenticated/admin/marketing': typeof AuthenticatedAdminMarketingRouteWithChildren
@@ -1792,6 +1802,7 @@ export interface FileRouteTypes {
     | '/admin/ignite-classes'
     | '/admin/ignite-interest'
     | '/admin/issues'
+    | '/admin/launch'
     | '/admin/lessons'
     | '/admin/listings'
     | '/admin/marketing'
@@ -1970,6 +1981,7 @@ export interface FileRouteTypes {
     | '/admin/ignite-classes'
     | '/admin/ignite-interest'
     | '/admin/issues'
+    | '/admin/launch'
     | '/admin/lessons'
     | '/admin/listings'
     | '/admin/markets'
@@ -2152,6 +2164,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/ignite-classes'
     | '/_authenticated/admin/ignite-interest'
     | '/_authenticated/admin/issues'
+    | '/_authenticated/admin/launch'
     | '/_authenticated/admin/lessons'
     | '/_authenticated/admin/listings'
     | '/_authenticated/admin/marketing'
@@ -3040,6 +3053,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminIssuesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/launch': {
+      id: '/_authenticated/admin/launch'
+      path: '/launch'
+      fullPath: '/admin/launch'
+      preLoaderRoute: typeof AuthenticatedAdminLaunchRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/lessons': {
       id: '/_authenticated/admin/lessons'
       path: '/lessons'
@@ -3738,6 +3758,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminIgniteClassesRoute: typeof AuthenticatedAdminIgniteClassesRoute
   AuthenticatedAdminIgniteInterestRoute: typeof AuthenticatedAdminIgniteInterestRoute
   AuthenticatedAdminIssuesRoute: typeof AuthenticatedAdminIssuesRoute
+  AuthenticatedAdminLaunchRoute: typeof AuthenticatedAdminLaunchRoute
   AuthenticatedAdminLessonsRoute: typeof AuthenticatedAdminLessonsRoute
   AuthenticatedAdminListingsRoute: typeof AuthenticatedAdminListingsRoute
   AuthenticatedAdminMarketingRoute: typeof AuthenticatedAdminMarketingRouteWithChildren
@@ -3766,6 +3787,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminIgniteClassesRoute: AuthenticatedAdminIgniteClassesRoute,
   AuthenticatedAdminIgniteInterestRoute: AuthenticatedAdminIgniteInterestRoute,
   AuthenticatedAdminIssuesRoute: AuthenticatedAdminIssuesRoute,
+  AuthenticatedAdminLaunchRoute: AuthenticatedAdminLaunchRoute,
   AuthenticatedAdminLessonsRoute: AuthenticatedAdminLessonsRoute,
   AuthenticatedAdminListingsRoute: AuthenticatedAdminListingsRoute,
   AuthenticatedAdminMarketingRoute:

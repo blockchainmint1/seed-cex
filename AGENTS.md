@@ -54,3 +54,4 @@
 - Capacity*.ts + asset_capacity_* reserve principal+fees with fenced reads and finality-only release; legacy TSD holds stay projection-only, evidence is immutable/replayed byte-exact, and TSD fee snapshots initialize once. Why: no double spend, repayment or changed budget.
 - PostgreSQL races use only the disposable connection in tsd-database-races.test.ts. Why: never touch member records.
 - /tokens Omni launches: src/lib/tokens/AGENTS.md. Why: exact approved terms, read-back and same-byte recovery.
+- Admin → Launch readiness (/admin/launch) is a display-only checklist from src/lib/launch-readiness.ts; update it with roadmap.md. Why: one place to see what's left before launch without touching any switch.
