@@ -1,3 +1,9 @@
+## Full A-to-B routing review (Bobby, Dec 13)
+- [x] Reviewed planner, quote dispatch, network/asset send support and all eight route families; checked TSD Bridge snapshot 436ac2b0.
+- [x] Enumerated 2,756 directed combinations across 53 listed/special sides; delivered the matrix with explicit candidate-not-executable caveats and a prioritized auditor review. Existing focused route/safety tests: 61 pass, zero fail; two independent read-only reviews completed.
+- [x] Identified route starvation from early returns/Across previews/listed-token normalization, stale Ethereum-only origin restriction, wrapped input-value display mismatch and missing Relay/TON compositions. No routing or money gates changed.
+- [ ] Expansion implementation awaits a scoped follow-up: candidate completeness + truthful eligibility, then audited tester TSD/Uniswap round trip, Base/BSC pool origins, Relay compositions and bounded three-leg routing. New sending paths require independent review and owner-funded tests; never lift a halt or reuse consent on changed terms.
+
 ## Omni token launch studio (Bobby, Dec 13)
 - [x] Studied TXC Tokens and Seeds' real Omni node; added /tokens fixed/managed builder, live preview, exact-term review, icon upload and launch history.
 - [x] Added private launch records, token_launch approvals, node read-back before KMS unlock, fee-capped capacity claims, write-once signed evidence, same-byte recovery and minute-worker confirmations.
