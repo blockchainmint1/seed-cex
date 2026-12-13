@@ -273,6 +273,9 @@ export async function settleEvmLeg(
   }
 
   const isNative = asset.contract === null;
+  const { tsdEvmAsset } = await import("@/lib/xchain/tsd-holds");
+  const sourceAsset = tsdEvmAsset(del.chain,def.symbol,asset.contract);
+  const feeAsset = tsdEvmAsset(del.chain,chain.nativeSymbol,null);
   const value = isNative ? toBaseUnits(amount, asset.decimals) : 0n;
   const data = isNative ? "0x" : erc20TransferData(to, toBaseUnits(amount, asset.decimals));
   const target = isNative ? to : (asset.contract as string);
@@ -293,6 +296,13 @@ export async function settleEvmLeg(
     }),
   ]);
   if (nonce === null || !fees) throw new Error(`${chain.name} RPC did not return fee data`);
+  const gasLimit = ((gas ?? (isNative ? NATIVE_GAS_FALLBACK : GAS_FALLBACK)) * 12n) / 10n;
+  const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+  const { evmRpc } = await import("@/lib/evm.server");
+  await acquireAssetCapacity(sender,{kind:"escrow",id:escrow.id},[
+    ...(sourceAsset ? [{phase:"input",asset:sourceAsset,address:del.address,amount,readBalance:async()=>fetchTokenBalance(del.chain,asset.contract,del.address,asset.decimals)}] : []),
+    ...(feeAsset ? [{phase:"fee_evm",asset:feeAsset,address:del.address,amount:Number(gasLimit*fees.maxFeePerGas)/1e18,readBalance:async()=>{const b=await evmRpc<string>(del.chain,"eth_getBalance",[del.address,"latest"]);return b?Number(BigInt(b))/1e18:null;}}] : []),
+  ]);
 
   // Decrypt last: everything above can fail without ever touching key material.
   const privateKeyHex = await decryptDelegatedKey(del.ciphertext, "delegation:legacy");
@@ -303,7 +313,7 @@ export async function settleEvmLeg(
     nonce,
     maxFeePerGas: fees.maxFeePerGas,
     maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
-    gasLimit: ((gas ?? (isNative ? NATIVE_GAS_FALLBACK : GAS_FALLBACK)) * 12n) / 10n,
+    gasLimit,
     to: target,
     value,
     data,

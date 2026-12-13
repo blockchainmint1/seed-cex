@@ -299,7 +299,15 @@ async function step(r: Row): Promise<boolean> {
           const { assertTsdCoinAvailable } = await import("@/lib/xchain/tsd-holds.server");
           const asset = tsdEvmAsset(evmFrom,SYMBOL[from],null);
           const current = await nativeBalance(evmFrom,r.pocket);
-          if (asset) await assertTsdCoinAvailable(r.user_id,asset,current===null ? null : fromWei(current),fromWei(q.value+RELAY_DEPOSIT_GAS*f.maxFeePerGas));
+          const capacity={kind:"relay_swap",id:r.id};
+          if (asset) {
+            const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+            await acquireAssetCapacity(r.user_id,capacity,[{
+              phase:"input_and_fee",asset,address:r.pocket,amount:fromWei(q.value+RELAY_DEPOSIT_GAS*f.maxFeePerGas),
+              readBalance:async()=>{const value=await nativeBalance(evmFrom,r.pocket);return value===null?null:fromWei(value);},
+            }]);
+            await assertTsdCoinAvailable(r.user_id,asset,current===null ? null : fromWei(current),fromWei(q.value+RELAY_DEPOSIT_GAS*f.maxFeePerGas),undefined,capacity);
+          }
           const sg = await withPocketKey(link, "EVM", link.addresses.EVM!, async (priv) =>
             signEip1559({ privateKeyHex: bytesToHex(priv), chainId: CHAIN_IDS[evmFrom], nonce, ...f, gasLimit: RELAY_DEPOSIT_GAS, to: q.to, value: q.value, data: q.data }));
           if (!sameAddr(sg.from, r.pocket)) throw new Error("The stored key doesn't match your pocket address. Nothing was sent.");

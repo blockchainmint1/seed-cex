@@ -209,6 +209,11 @@ export async function settleUtxoLeg(
         p2pkhVersion: p2pkhVersionOf(chain),
         symbol,
       });
+      const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+      await acquireAssetCapacity(seller,{kind:"escrow",id:leg.id},[
+        {phase:"input",asset:chain === "ltc" ? "LTC.LTC" : symbol,address:auth.address,amount,readBalance:async()=>{const u=await loadUtxosFor(chain,auth.address,{atLeast:amount});return u.reduce((s,x)=>s+x.amount,0);}},
+        {phase:"fee_utxo",asset:chain === "ltc" ? "LTC.LTC" : symbol,address:auth.address,amount:built.feeSats/1e8,readBalance:async()=>{const u=await loadUtxosFor(chain,auth.address,{atLeast:amount});return u.reduce((s,x)=>s+x.amount,0);}},
+      ]);
       const { saveSignedEscrow } = await import("./settle/send-evidence.server");
       await saveSignedEscrow(leg.id, unclaim.claimedAt, { txid: built.txid, raw: built.hex, chain, from: auth.address });
       evidenceSaved = true;

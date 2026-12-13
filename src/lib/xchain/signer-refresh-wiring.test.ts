@@ -11,7 +11,7 @@ describe("SG1 production signing wiring", () => {
     expect(evmStart).toBeGreaterThan(0);
     expect(evmEnd).toBeGreaterThan(evmStart);
     expect(evm.match(/await signWithCurrentSigner\(beforeSign,\(\) => sign\(/g)).toHaveLength(2);
-    expect(evm).toContain("for (const st of steps)");
+    expect(evm).toContain("for (const [stepIndex,st] of steps.entries())");
     expect(evm).toContain('st.reset ? "reset_txid" : st.approve ? "approve_txid" : "txid"');
   });
 
@@ -19,6 +19,6 @@ describe("SG1 production signing wiring", () => {
     expect(source).toContain(
       'supabaseAdmin.rpc("assign_swap_signer", { _id: rowId, _owner: signerToken })',
     );
-    expect(source).toContain("},renewSigner));");
+    expect(source).toContain("},renewSigner,async (feeAmount,readBalance)=>{");
   });
 });

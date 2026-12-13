@@ -324,6 +324,11 @@ export async function wrapBranchBalance(
       feeRate,
       sweep,
     });
+    const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+    await acquireAssetCapacity(userId,{kind:"wrap_order",id:row.id},[{
+      phase:"input_and_fee",asset:"BTC.BTC",address:del.trading_address,amount:amount+signed.feeSats/SATS,
+      readBalance:async()=>{const current=await fetchBtcUtxos(del.trading_address);return current.reduce((s,u)=>s+u.amount,0);},
+    }]);
     const txid = await broadcastBtcTx(signed.hex);
 
     const { data: sentRow, error: upErr } = await supabaseAdmin
@@ -354,6 +359,7 @@ async function sendWrappedToIssuer(
   wrappedSymbol: string,
   amount: number,
   depositAddress: string,
+  orderId: string,
 ): Promise<string> {
   const { omniLegAsset, LEGS, isOmniLeg } = await import("./chains");
   const legEntry = Object.values(LEGS).find((l) => l.symbol === wrappedSymbol);
@@ -405,6 +411,13 @@ async function sendWrappedToIssuer(
   }
 
   const { spendWithin } = await import("./settle-guard.server");
+  const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+  const { loadUtxosFor } = await import("@/lib/utxo/io.server");
+  const { MAX_SEND_FEE } = await import("@/lib/utxo/fee-cap");
+  await acquireAssetCapacity(userId,{kind:"wrap_order",id:orderId},[
+    {phase:"input",asset:wrappedSymbol,address:del.trading_address,amount,readBalance:async()=>{const b=await fetchOmniBalance(del.trading_address,propertyId);return b.online?b.balance:null;}},
+    {phase:"fee_txc",asset:"TXC",address:del.trading_address,amount:MAX_SEND_FEE.txc,readBalance:async()=>{const u=await loadUtxosFor("txc",del.trading_address);return u.reduce((s,x)=>s+x.amount,0);}},
+  ]);
   const sent = await spendWithin(userId, "txc", wrappedSymbol, amount, async () =>
     omniSimpleSend({
       privateKeyHex: await decryptDelegatedKey(del.key_ciphertext, "delegation:legacy"),
@@ -470,6 +483,7 @@ export async function createUnwrapOrder(
       asset.wrappedSymbol,
       amount,
       opened.deposit_address,
+      row.id,
     );
     const { data: sentRow, error: upErr } = await supabaseAdmin
       .from("wrap_orders")

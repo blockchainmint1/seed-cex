@@ -150,7 +150,7 @@ export async function settlePocketLeg(userId: string, tradeId: string, leg: LegI
     const approval = (await reservedApproval(want)) ?? (await spendApproval({ ...want, meta: tapTermsOf(t, sender) }));
     approvalId = approval.id;
     sent = await sendFromPocket({
-      link: s.link, leg, from: s.address, to, amount,
+      link: s.link, leg, from: s.address, to, amount, capacity: { kind: "escrow", id: escrow.id },
       beforeBroadcast: async (evidence) => {
         if (!evidence.raw) throw new Error("The signed payment couldn't be saved. Nothing was sent.");
         await persistBeforeBroadcast(evidence, async (r) => {

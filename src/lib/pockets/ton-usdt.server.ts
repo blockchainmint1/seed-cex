@@ -59,7 +59,7 @@ export async function readUsdtTonSpendable(owner: string): Promise<{ units: bigi
 }
 
 /** USD₮ withdrawal: amount must be held; TON pays the 0.05 jetton gas + fee and keeps a little behind. */
-export async function sendUsdtTon(link: Link, from: string, to: string, units: bigint, record: Recorder, comment = ""): Promise<string> {
+export async function sendUsdtTon(link: Link, from: string, to: string, units: bigint, record: Recorder, comment = "", capacity?: { userId: string; kind: string; id: string }): Promise<string> {
   tonDestination(to);
   if (sameTonAddress(to, from)) throw new Error("That's your own pocket. Nothing was sent.");
   const { wallet, units: held } = await usdtSpendable(from);
@@ -67,7 +67,7 @@ export async function sendUsdtTon(link: Link, from: string, to: string, units: b
   const body = usdtTransferBody({ queryId: BigInt(Date.now()), units, destination: to, response: from, comment });
   return signAndSendTon(link, from, { to: wallet, units: USDT_SEND_GAS, body }, record, (balance, fee) => {
     if (balance < USDT_SEND_GAS + fee + TON_JETTON_KEEP) throw new Error("Your TON pocket needs about 0.1 TON for the USD₮ network fee. Nothing was sent.");
-  });
+  }, capacity);
 }
 
 export async function usdtTonTxStatus(txid: string, from: string, to: string, units: bigint, evidence: unknown) {
@@ -92,9 +92,9 @@ export async function stonQuote(offer: bigint): Promise<bigint> {
 }
 
 /** Sign the STON.fi swap. The pool pays USD₮ to this same pocket or refunds the TON to it. */
-export async function sendStonSwap(link: Link, from: string, offer: bigint, minOut: bigint, record: Recorder): Promise<string> {
+export async function sendStonSwap(link: Link, from: string, offer: bigint, minOut: bigint, record: Recorder, capacity?: { userId: string; kind: string; id: string }): Promise<string> {
   const m = stonSwapMessage({ queryId: BigInt(Date.now()), offer, minOut, member: from });
   return signAndSendTon(link, from, { to: m.to, units: m.value, body: m.body }, record, (balance, fee) => {
     if (balance < m.value + fee + TON_JETTON_KEEP) throw new Error("Not enough TON for this swap plus about 0.22 TON of network fees. Nothing was sent.");
-  });
+  }, capacity);
 }

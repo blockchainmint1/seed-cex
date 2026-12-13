@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { CHAINS, getLeg, getPair, type ChainId, type LegId } from "@/lib/chains";
 import { delivererOf, legAmount, legRole, type TradeShape } from "@/lib/leg-roles";
 import { NOTHING_SET_ASIDE, setAsidesByLeg, spendProblem, type SetAside, type UnsentLeg } from "@/lib/set-asides";
+import { capacityHeldForAsset, type CapacityOwner } from "@/lib/capacity";
 
 /** Trades still settling: one side may not have been sent yet. */
 const ACTIVE_TRADE = ["matched", "maker_funded", "taker_funded", "both_funded", "disputed"] as const;
@@ -24,6 +25,8 @@ export type SetAsideOptions = {
   exceptApprovalId?: string;
   /** Verified internal TSD child only: never omit another route's commitment. */
   exceptTsdRouteId?: string;
+  /** The operation rechecking its own already-acquired capacity. */
+  exceptOwner?: CapacityOwner;
 };
 
 export async function loadSetAsides(userId: string, opts: SetAsideOptions = {}): Promise<Partial<Record<LegId, SetAside>>> {
@@ -115,6 +118,13 @@ export async function loadSetAsides(userId: string, opts: SetAsideOptions = {}):
       if (leg && getLeg(leg).kind !== "evm") add(leg,hold.amount);
     }
   }
+  const { loadAssetCapacityHolds } = await import("@/lib/capacity.server");
+  for (const hold of await loadAssetCapacityHolds(userId)) {
+    if (opts.exceptTsdRouteId && hold.owner_kind === "tsd_route" && hold.owner_id === opts.exceptTsdRouteId) continue;
+    if (opts.exceptOwner && hold.owner_kind === opts.exceptOwner.kind && hold.owner_id === opts.exceptOwner.id) continue;
+    const leg = hold.asset === "TSD" ? "tsd" : hold.asset === "TXC" ? "txc" : legForSwapAsset(hold.asset);
+    if (leg && getLeg(leg).kind !== "evm") add(leg,Number(hold.amount));
+  }
   return setAsidesByLeg({ orders: (orders.data ?? []) as never, unsentLegs: unsent, p2p: p2pRows, goingOut });
 }
 
@@ -184,12 +194,16 @@ export async function pocketSpendProblem(userId: string, leg: LegId, amount: num
   const balances = await pocketLegBalancesByNetwork(at.address, leg).catch(() => null);
   if (!evm) return spendProblem({ symbol: getLeg(leg).symbol, setAside: s, balances, amount, network: at.network ?? null });
   const { loadTsdCoinHolds } = await import("@/lib/xchain/tsd-holds.server");
-  const { tsdHeldForAsset, tsdEvmAsset, tsdHeldSpendProblem, tsdNetworkHoldProblem, tsdUnknownNetworkHoldProblem } = await import("@/lib/xchain/tsd-holds");
-  const routes = await loadTsdCoinHolds(userId);
+  const { loadAssetCapacityHolds } = await import("@/lib/capacity.server");
+  const { tsdHeldForAsset, tsdEvmAsset, tsdHeldSpendProblem } = await import("@/lib/xchain/tsd-holds");
+  const [routes, capacity] = await Promise.all([loadTsdCoinHolds(userId), loadAssetCapacityHolds(userId)]);
+  const heldFor = (asset: string) => tsdHeldForAsset(routes,asset,opts.exceptTsdRouteId)
+    + capacityHeldForAsset(capacity,asset,{exceptRouteId:opts.exceptTsdRouteId,exceptOwner:opts.exceptOwner});
   const possibleAssets = CHAINS.flatMap(c => c.assets.filter(a => a.symbol === getLeg(leg).symbol)
     .map(a => ({asset:tsdEvmAsset(c.id,a.symbol,a.contract ?? null),network:c.id})).filter((a): a is {asset:string;network:ChainId} => Boolean(a.asset)));
-  const unknownNetworkProblem = at.network == null
-    ? tsdUnknownNetworkHoldProblem(routes,possibleAssets,balances,amount,opts.exceptTsdRouteId)
+  const unknownNetworkProblem = at.network == null && possibleAssets.some(({asset,network}) => heldFor(asset) > 0
+    && !balances?.some((b) => b.network === network))
+    ? tsdHeldSpendProblem(null,1,amount)
     : null;
   if (unknownNetworkProblem) return unknownNetworkProblem;
   // Resolve the held asset before reading returned balances: a missing row isn't zero.
@@ -197,14 +211,14 @@ export async function pocketSpendProblem(userId: string, leg: LegId, amount: num
     const c = CHAINS.find(c => c.id === at.network);
     const a = c?.assets.find(a => a.symbol === getLeg(leg).symbol);
     const asset = c && a ? tsdEvmAsset(c.id,a.symbol,a.contract ?? null) : null;
-    const problem = asset ? tsdNetworkHoldProblem(routes,asset,balances,at.network,amount,opts.exceptTsdRouteId) : null;
+    const problem = asset ? tsdHeldSpendProblem(balances?.find((b) => b.network === at.network)?.balance ?? null,heldFor(asset),amount) : null;
     if (problem) return problem;
   }
   const adjusted = balances?.map(b => {
     const c = CHAINS.find(c => c.id === b.network);
     const a = c?.assets.find(a => a.symbol === getLeg(leg).symbol);
     const asset = c && a ? tsdEvmAsset(c.id,a.symbol,a.contract ?? null) : null;
-    const held = asset ? tsdHeldForAsset(routes,asset,opts.exceptTsdRouteId) : 0;
+    const held = asset ? heldFor(asset) : 0;
     return {...b,held,original:b.balance,balance:Math.max(0,b.balance-held)};
   }) ?? null;
   const candidates = adjusted?.filter(b => at.network == null || b.network === at.network) ?? [];

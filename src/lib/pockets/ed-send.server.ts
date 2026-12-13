@@ -103,7 +103,7 @@ export async function readEdSpendable(chain: EdChain, address: string): Promise<
 }
 
 /** Unknown broadcast outcomes always contain 'broadcast' so the existing no-retry watcher holds them. */
-export async function sendEdNative(chain: EdChain, link: Link, from: string, to: string, units: bigint, record: Recorder, tester = false): Promise<string> {
+export async function sendEdNative(chain: EdChain, link: Link, from: string, to: string, units: bigint, record: Recorder, tester = false, capacity?: { userId: string; kind: string; id: string }): Promise<string> {
   const blocked = edSendBlocker(chain, tester);
   if (blocked) throw new Error(blocked);
   if (chain === "XLM") {
@@ -129,7 +129,7 @@ export async function sendEdNative(chain: EdChain, link: Link, from: string, to:
     return tx.txid;
   }
   if (chain === "TON") {
-    return signAndSendTon(link, from, { to, units }, record, (balance, fee) => checkNativeSpend(chain, units, balance, fee, TON_KEEP));
+    return signAndSendTon(link, from, { to, units }, record, (balance, fee) => checkNativeSpend(chain, units, balance, fee, TON_KEEP), capacity, true);
   }
   const client = suiClient();
   const [{ referenceGasPrice }, { systemState }] = await Promise.all([client.getReferenceGasPrice({ signal: AbortSignal.timeout(12_000) }), client.getCurrentSystemState({ signal: AbortSignal.timeout(12_000) })]);
@@ -240,7 +240,7 @@ export async function edTxStatus(chain: EdChain, txid: string, to: string, units
  * (ton-jetton.ts). Two servers must agree on the wallet, the fee is estimated before the KMS unlock,
  * `check` sees the live balance and doubled fee, and the message id is recorded before one broadcast.
  */
-export async function signAndSendTon(link: Link, from: string, msg: { to: string; units: bigint; body?: Cell }, record: Recorder, check: (balance: bigint, fee: bigint) => void): Promise<string> {
+export async function signAndSendTon(link: Link, from: string, msg: { to: string; units: bigint; body?: Cell }, record: Recorder, check: (balance: bigint, fee: bigint) => void, capacity?: { userId: string; kind: string; id: string }, valueIsPrincipal = false): Promise<string> {
   const publicHalf = link.xpubs?.['TON'];
   if (!publicHalf) throw new Error("TON public key is missing. Nothing was sent.");
   const publicKey = parseTonPublicKey(publicHalf);
@@ -254,6 +254,13 @@ export async function signAndSendTon(link: Link, from: string, msg: { to: string
   const fee = names.reduce((n, k) => { const v = estimate.source_fees[k]; if (v === undefined || !/^\d+$/.test(String(v))) throw new Error("TON fee estimate is incomplete"); return n + BigInt(v); }, 0n) * 2n;
   if (fee <= 0n || fee > ED_FEE_CAP.TON) throw new Error("TON fees exceed the safety cap. Nothing was sent.");
   check(BigInt(info.balance), fee);
+  if (capacity) {
+    const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+    await acquireAssetCapacity(capacity.userId,{kind:capacity.kind,id:capacity.id},[{
+      phase:"fee_ton",asset:"TON.TON",address:from,amount:Number((valueIsPrincipal ? 0n : msg.units)+fee)/1e9,
+      readBalance:async()=>Number(BigInt((await tonInfo(from)).balance))/1e9,
+    }]);
+  }
   const tx = await withPocketKey(link, "TON", from, (privateKey) => buildTonTransfer({ ...args, privateKey }));
   await record(tx.txid, { chain: "TON", expiresAt: seqno === 0 ? 0xffffffff : args.expiresAt, seqno, publicKeyHex: Buffer.from(publicKey).toString("hex") });
   try { await tonCall("sendBoc", { boc: tx.boc }); }

@@ -111,8 +111,9 @@ type Recorder = (field: "txid" | "approve_txid" | "reset_txid", value: string, r
 
 async function signAndBroadcast(
   kind: SendKind, priv: Uint8Array, from: SwapCoin, fromAddress: string, amount: bigint, plan: SendPlan, record: Recorder,
-  checkEvmFunds?: (network: string, balance: bigint, amountAndFees: bigint) => Promise<void>,
+  checkEvmFunds?: (network: string, readBalance: () => Promise<bigint>, amountAndFees: bigint, replace?: boolean) => Promise<void>,
   beforeSign?: () => Promise<void>,
+  checkNativeFee?: (amount: number, readBalance: () => Promise<number | null>) => Promise<void>,
 ): Promise<Signed> {
   switch (kind) {
     case "trc20":
@@ -122,6 +123,7 @@ async function signAndBroadcast(
       const { buildAndSignBtcTransfer } = await import("@/lib/btc/tx.server");
       const [utxos, feeRate] = await Promise.all([fetchBtcUtxos(fromAddress), fetchBtcFeeRate()]);
       const tx = buildAndSignBtcTransfer({ privateKeyHex: bytesToHex(priv), fromAddress, toAddress: plan.vault, amount: Number(amount) / 1e8, utxos, feeRate, memo: plan.memo });
+      await checkNativeFee?.(tx.feeSats/1e8,async()=>readSwapInputBalance(from,fromAddress));
       await record("txid", tx.txid, tx.hex);
       await broadcastBtcTx(tx.hex);
       return { txid: tx.txid };
@@ -134,6 +136,7 @@ async function signAndBroadcast(
         privateKeyHex: bytesToHex(priv), fromAddress, toAddress: plan.vault, toScript: ltcScript(plan.vault),
         amount: Number(amount) / 1e8, utxos, feeRate, p2pkhVersion: 48, symbol: "LTC", memo: plan.memo,
       });
+      await checkNativeFee?.(tx.feeSats/1e8,async()=>readSwapInputBalance(from,fromAddress));
       await record("txid", tx.txid, tx.hex);
       await broadcastFor("ltc", tx.hex);
       return { txid: tx.txid };
@@ -146,6 +149,7 @@ async function signAndBroadcast(
       const { buildAndSignUtxoSend } = await import("@/lib/pockets/utxo-sign.server");
       const [utxos, feeRate] = await Promise.all([bookUtxos(fam, fromAddress), bookFeeRate(fam)]);
       const tx = buildAndSignUtxoSend({ family: fam, privateKey: priv, utxos, to: plan.vault, amount, feeRate, memo: plan.memo });
+      await checkNativeFee?.(Number(tx.fee)/1e8,async()=>readSwapInputBalance(from,fromAddress));
       await record("txid", tx.txid, tx.hex);
       await bookBroadcast(fam, tx.hex);
       return { txid: tx.txid };
@@ -157,6 +161,7 @@ async function signAndBroadcast(
       const [acct, fee] = await Promise.all([xrpAccount(fromAddress), xrpFeeDrops()]);
       const reserve = await xrpReserveDrops(acct.ownerCount);
       if (acct.balanceDrops < drops + fee + reserve) throw new Error(`Not enough XRP: the XRP Ledger keeps ${Number(reserve) / 1e6} XRP locked as a reserve.`);
+      await checkNativeFee?.(Number(fee)/1e6,async()=>readSwapInputBalance(from,fromAddress));
       const tx = signXrpPayment({ privateKey: priv, to: plan.vault, drops, feeDrops: fee, sequence: acct.sequence, lastLedgerSequence: acct.currentLedger + 20, memo: plan.memo });
       await record("txid", tx.hash, tx.hex);
       await xrpSubmit(tx.hex);
@@ -168,6 +173,7 @@ async function signAndBroadcast(
       const sun = amount / 100n;
       const [bal, ref] = await Promise.all([tronSun(fromAddress), tronRefBlock()]);
       if (bal < sun + 2_000_000n) throw new Error("Not enough TRX: keep about 2 TRX for TRON's network and memo fees.");
+      await checkNativeFee?.(2,async()=>readSwapInputBalance(from,fromAddress));
       const tx = signTronTransfer({ privateKey: priv, to: plan.vault, sun, refBlockNum: ref.number, refBlockId: ref.id, timestamp: Date.now(), memo: plan.memo });
       await record("txid", tx.txid, tx.hex);
       await tronBroadcast(tx.hex);
@@ -179,6 +185,7 @@ async function signAndBroadcast(
       const lamports = amount * 10n;
       const [bal, blockhash] = await Promise.all([solLamports(fromAddress), solBlockhash()]);
       if (bal < lamports + 2_005_000n) throw new Error("Not enough SOL: keep about 0.002 SOL for fees and Solana's account minimum.");
+      await checkNativeFee?.(0.002005,async()=>readSwapInputBalance(from,fromAddress));
       const tx = signSolTransfer({ privateKey: priv, to: plan.vault, lamports, recentBlockhash: blockhash, memo: plan.memo });
       await record("txid", tx.signature, tx.base64);
       await solSend(tx.base64);
@@ -186,9 +193,10 @@ async function signAndBroadcast(
     }
     case "ada": {
       const { adaUtxos, adaTtl, adaParams, adaSubmit } = await import("@/lib/pockets/cardano-io.server");
-      const { buildCardanoTransfer } = await import("@/lib/pockets/cardano-tx");
+      const { buildCardanoTransfer, ADA_MAX_FEE } = await import("@/lib/pockets/cardano-tx");
       const lovelace = amount / 100n;
       const [utxos, ttl, params] = await Promise.all([adaUtxos(fromAddress), adaTtl(), adaParams()]);
+      await checkNativeFee?.(Number(ADA_MAX_FEE)/1e6,async()=>readSwapInputBalance(from,fromAddress));
       const tx = buildCardanoTransfer({ signingKey: priv, fromAddress, toAddress: plan.vault, lovelace, utxos, params, ttl, memo: plan.memo });
       await record("txid", tx.txid, tx.cborHex);
       const id = await adaSubmit(tx.cborHex);
@@ -232,7 +240,11 @@ async function signAndBroadcast(
         if (strict && !est) throw new Error(`${chain.name} refused the router deposit test. Nothing was sent.`);
         const gas = est ? (est * 12n) / 10n : 120_000n;
         if (ethBal < value + gas * fees.maxFeePerGas) throw new Error(`Not enough ${chain.nativeSymbol} for the amount plus the ${chain.name} network fee.`);
-        await checkEvmFunds?.(network,ethBal,value + gas * fees.maxFeePerGas);
+        await checkEvmFunds?.(network,async () => {
+          const current = await evmRpc<string>(network,"eth_getBalance",[fromAddress,"latest"]);
+          if (!current) throw new Error("Could not recheck the network fee before signing.");
+          return BigInt(current);
+        },gas * fees.maxFeePerGas);
         const nonce = await nextNonce();
         const tx = await signWithCurrentSigner(beforeSign,() => sign(nonce, router, value, data, gas));
         await record("txid", tx.hash, tx.raw, nonce);
@@ -259,12 +271,19 @@ async function signAndBroadcast(
       steps.push({ to: router, data: deposit, gas: depGas, approve: false });
       const totalGas = steps.reduce((s, x) => s + x.gas, 0n);
       if (ethBal < totalGas * fees.maxFeePerGas) throw new Error(`Not enough ${chain.nativeSymbol} in your pocket to pay the ${chain.name} network fee.`);
-      await checkEvmFunds?.(network,ethBal,totalGas * fees.maxFeePerGas);
+      await checkEvmFunds?.(network,async () => {
+        const current = await evmRpc<string>(network,"eth_getBalance",[fromAddress,"latest"]);
+        if (!current) throw new Error("Could not recheck the network fee before signing.");
+        return BigInt(current);
+      },totalGas * fees.maxFeePerGas,true);
       let approveTxid: string | undefined;
-      for (const st of steps) {
-        const currentBalance = await evmRpc<string>(network,"eth_getBalance",[fromAddress,"latest"]);
-        if (!currentBalance) throw new Error("Could not recheck the network fee before signing.");
-        await checkEvmFunds?.(network,BigInt(currentBalance),st.gas*fees.maxFeePerGas);
+      for (const [stepIndex,st] of steps.entries()) {
+        const remainingGas = steps.slice(stepIndex).reduce((sum,step)=>sum+step.gas,0n);
+        await checkEvmFunds?.(network,async () => {
+          const currentBalance = await evmRpc<string>(network,"eth_getBalance",[fromAddress,"latest"]);
+          if (!currentBalance) throw new Error("Could not recheck the network fee before signing.");
+          return BigInt(currentBalance);
+        },remainingGas*fees.maxFeePerGas,true);
         if (strict && !st.approve) {
           if (plan.expiry - Date.now() / 1000 < MIN_SEND_QUOTE_SECONDS) throw new Error("The swap quote expired while approving the token. No swap deposit was sent.");
           if (await ethCall(network, token, allowanceData(fromAddress, router)) < units) throw new Error("Token permission is not confirmed. No swap deposit was sent.");
@@ -366,29 +385,28 @@ export type RouteLegOptions = { routeId: string; tolerance: number };
 /** Member-started sends only: the session's claims (fresh two-factor) and, on the second call, the Telegram approval. */
 export type MemberSendOptions = { claims: unknown; approvalId?: string };
 
-/** Canonical asset identity, including tokens absent from the old trading-leg catalog. */
-export async function assertTsdSwapInput(userId: string, from: SwapCoin, address: string, amount: number, exceptRouteId?: string) {
-  const { loadTsdCoinHolds } = await import("./tsd-holds.server");
-  const { tsdHeldForAsset, tsdHeldSpendProblem } = await import("./tsd-holds");
-  const held = tsdHeldForAsset(await loadTsdCoinHolds(userId),from.asset,exceptRouteId);
-  if (!(held > 0)) return;
-  let balance: number | null = null;
+/** Fresh source balance using the coin's canonical network and contract identity. */
+export async function readSwapInputBalance(from: SwapCoin, address: string): Promise<number | null> {
   const network = swapEvmNetwork(from);
   if (network) {
     const { fetchTokenBalance } = await import("@/lib/evm.server");
     const token = tokenContract(from.asset);
-    balance = await fetchTokenBalance(network,token,address,token ? await tokenDecimals(network,token) : 18);
-  } else {
-    const { WITHDRAW_COINS } = await import("@/lib/withdraw/catalog");
-    const { readBalance } = await import("@/lib/withdraw/send.server");
-    const coin = WITHDRAW_COINS.find(c => c.addressAsset === from.asset || (from.asset === USDT_TRON_ASSET && c.kind === "tron_usdt"));
-    if (coin) {
-      const b = await readBalance(coin,address);
-      balance = b.units === null ? null : Number(b.units) / 10 ** coin.decimals;
-    }
+    return fetchTokenBalance(network,token,address,token ? await tokenDecimals(network,token) : 18);
   }
-  const problem = tsdHeldSpendProblem(balance,held,amount);
-  if (problem) throw new Error(problem);
+  const { WITHDRAW_COINS } = await import("@/lib/withdraw/catalog");
+  const { readBalance, withdrawalTsdAsset } = await import("@/lib/withdraw/send.server");
+  const coin = WITHDRAW_COINS.find(c => withdrawalTsdAsset(c) === from.asset);
+  if (!coin) return null;
+  const b = await readBalance(coin,address);
+  return b.units === null ? null : Number(b.units) / 10 ** coin.decimals;
+}
+
+/** Canonical asset identity, including tokens absent from the old trading-leg catalog. */
+export async function assertTsdSwapInput(userId: string, from: SwapCoin, address: string, amount: number, exceptRouteId?: string, exceptOwner?: { kind: string; id: string }) {
+  const balance = await readSwapInputBalance(from,address);
+  const { assertTsdCoinAvailable } = await import("./tsd-holds.server");
+  await assertTsdCoinAvailable(userId,from.asset,balance,amount,exceptRouteId,exceptOwner);
+  return balance;
 }
 
 /** Returned instead of sending when a swap to an outside address is waiting for the member's Telegram tap. */
@@ -534,18 +552,27 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
     // A TSD route's leg was already held to its route's limits when the route started.
     _per_swap_max_usd: swapLimitsFor(isAdmin || Boolean(leg)).perSwapUsd, _daily_max_usd: swapLimitsFor(isAdmin || Boolean(leg)).dailyUsd, _route_id: leg?.routeId,
   };
+  const isTsdChild = leg ? Boolean((await supabaseAdmin.from("tsd_routes").select("id").eq("id",leg.routeId).eq("user_id",userId).maybeSingle()).data) : false;
+  const { observeAssetCapacity, abortObservedCapacity } = await import("@/lib/capacity.server");
+  const observed = isTsdChild ? [] : await observeAssetCapacity(userId,[{
+    phase:"input",asset:from.asset,address:fromAddress,amount:Number(amount)/1e8,
+    readBalance:()=>readSwapInputBalance(from,fromAddress),
+  }]);
+  const reserveWithCapacity = {...reserveArgs,...(!isTsdChild ? {_capacity:observed} : {})};
   let rowId: string;
   let signerToken: string | undefined;
   let signerUntil: string | undefined;
+  try {
   if (!leg && member?.approvalId) {
-    const { data, error } = await supabaseAdmin.rpc("reserve_approved_swap_owned", {
-      _approval: member.approvalId, _args: reserveArgs as never,
+    const { data, error } = await supabaseAdmin.rpc("reserve_approved_swap_capacity", {
+      _approval: member.approvalId, _args: reserveWithCapacity as never,
       _meta: { from: from.id, to: to.id, protocol, shownOut: input.shownOut },
     });
     const result = data as { id?: string; created?: boolean; token?: string; until?: string } | null;
     if (error || !result?.id) throw new Error(cleanDbError(error?.message ?? "Could not reserve the approved swap."));
     rowId = result.id;
     if (!result.created) {
+      await abortObservedCapacity(userId,observed);
       const { data: old, error: readError } = await supabaseAdmin.from("swap_sends").select("id,txid,status,expected_out,min_out,protocol").eq("id", rowId).eq("user_id", userId).single();
       if (readError || !old) throw new Error("Could not read the earlier approved swap. Do not start another payment.");
       if (!old.txid) throw new Error("Your approved swap already has a payment operation. Its original evidence needs review; no new signature was made.");
@@ -553,10 +580,14 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
     }
     signerToken = result.token; signerUntil = result.until;
   } else {
-    const { data, error } = await supabaseAdmin.rpc("reserve_swap_send_owned", { _args: reserveArgs });
+    const { data, error } = await supabaseAdmin.rpc("reserve_swap_send_capacity", { _args: reserveWithCapacity });
     const result = data as { id?: string; token?: string; until?: string } | null;
     if (error || !result?.id) throw new Error(cleanDbError(error?.message ?? "Could not reserve this swap."));
     rowId = result.id; signerToken = result.token; signerUntil = result.until;
+  }
+  } catch (error) {
+    await abortObservedCapacity(userId,observed);
+    throw error;
   }
   if (!signerToken || !signerUntil || Date.parse(signerUntil)<=Date.now()) throw new Error("This swap has no current signer. Nothing was signed.");
 
@@ -577,7 +608,7 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
   let recordedTxid = false;
   let recordedArtifact = false;
   const record: Recorder = async (field, value, raw, nonce) => {
-    await assertTsdSwapInput(userId,from,fromAddress,Number(amount)/1e8,leg?.routeId);
+    await assertTsdSwapInput(userId,from,fromAddress,Number(amount)/1e8,leg?.routeId,{kind:"swap_send",id:rowId});
     if (raw) {
       const { data: saved, error: saveError } = await supabaseAdmin.rpc("record_swap_payment_owned", {
         _id: rowId, _owner: signerToken, _step: field, _txid: value, _raw: raw,
@@ -595,20 +626,36 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
 
   try {
     if (!link?.ciphertext) throw new Error("Seeds doesn't hold this pocket's key.");
-    await assertTsdSwapInput(userId,from,fromAddress,Number(amount)/1e8,leg?.routeId);
+    await assertTsdSwapInput(userId,from,fromAddress,Number(amount)/1e8,leg?.routeId,{kind:"swap_send",id:rowId});
     let sent: Signed;
     if (src.kind === "trc20") {
       const { sendUsdtTron } = await import("@/lib/pockets/tron-usdt.server");
-      const txid = await sendUsdtTron(link, fromAddress, plan.vault, amount / 100n, async (id) => record("txid", id), tronTester, plan.memo);
+      const txid = await sendUsdtTron(link, fromAddress, plan.vault, amount / 100n, async (id) => record("txid", id), tronTester, plan.memo, { userId, kind: isTsdChild ? "tsd_route" : "swap_send", id: isTsdChild ? leg!.routeId : rowId });
       sent = { txid };
     } else {
-    sent = await withPocketKey(link,src.pocket,fromAddress,priv => signAndBroadcast(src.kind, priv, from, fromAddress, amount, plan, record,async (network,balance,needed) => {
+    sent = await withPocketKey(link,src.pocket,fromAddress,priv => signAndBroadcast(src.kind, priv, from, fromAddress, amount, plan, record,async (network,readBalance,needed,replace) => {
       const { tsdEvmAsset } = await import("./tsd-holds");
       const { getChain } = await import("@/lib/chains");
       const chain = getChain(swapEvmNetwork(from)!);
       const asset = tsdEvmAsset(network,chain.nativeSymbol,null);
-      if (asset) { const { assertTsdCoinAvailable } = await import("./tsd-holds.server"); await assertTsdCoinAvailable(userId,asset,Number(balance)/1e18,Number(needed)/1e18,leg?.routeId); }
-    },renewSigner));
+      if (!asset) return;
+      if (isTsdChild) {
+        const balance = await readBalance();
+        const { assertTsdCoinAvailable } = await import("./tsd-holds.server");
+        await assertTsdCoinAvailable(userId,asset,Number(balance)/1e18,Number(needed)/1e18,leg?.routeId);
+        return;
+      }
+      const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+      await acquireAssetCapacity(userId,{kind:"swap_send",id:rowId},[{
+        phase:`fee_${network}`,asset,address:fromAddress,amount:Number(needed)/1e18,replace,
+        readBalance:async()=>Number(await readBalance())/1e18,
+      }]);
+    },renewSigner,async (feeAmount,readBalance)=>{
+      const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+      await acquireAssetCapacity(userId,{kind:isTsdChild?"tsd_route":"swap_send",id:isTsdChild?leg!.routeId:rowId},[{
+        phase:isTsdChild?`fee_child_${src.kind}`:`fee_${src.kind}`,asset:from.asset,address:fromAddress,amount:feeAmount,readBalance,
+      }]);
+    }));
     }
     await update({ status: "sent", txid: sent.txid, approve_txid: sent.approveTxid ?? null });
     void tellMember(userId, `Swap sent: ${Number(amount) / 1e8} ${from.symbol} → about ${route.expectedOut} ${to.symbol} via ${label}. Tx ${sent.txid}`, [

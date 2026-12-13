@@ -266,11 +266,47 @@ async function startTsdRouteUnlocked(userId: string, isAdmin: boolean, input: St
     ...((opts.parentId ?? opts.dexSwapId) ? { _parent_id: opts.parentId ?? opts.dexSwapId! } : {}),
   };
   const { MAX_SEND_FEE } = await import("@/lib/utxo/fee-cap");
+  const feeTxc = input.direction === "buy" ? MAX_SEND_FEE.txc : 0;
+  const { observeAssetCapacity, abortObservedCapacity } = await import("@/lib/capacity.server");
+  const observed = await observeAssetCapacity(userId,[
+    {
+      phase:"input",asset:input.direction === "buy" ? "TSD" : coin.asset,
+      address:input.direction === "buy" ? txc : coinAddress,amount:q.amountIn,
+      readBalance:async()=>{
+        if (input.direction === "sell") {
+          const { readSwapInputBalance } = await import("./send.server");
+          return readSwapInputBalance(coin,coinAddress);
+        }
+        const { fetchOmniBalance } = await import("@/lib/omni.server");
+        const b = await fetchOmniBalance(txc);
+        return b.online ? b.balance : null;
+      },
+    },
+    ...(feeEthHold>0 ? [{
+      phase:"fee_eth",asset:"ETH.ETH",address:evm,amount:feeEthHold,
+      readBalance:async()=>{
+        const { evmRpc } = await import("@/lib/evm.server");
+        const hex = await evmRpc<string>(ETH,"eth_getBalance",[evm,"latest"]);
+        return hex ? Number(BigInt(hex))/1e18 : null;
+      },
+    }] : []),
+    ...(feeTxc>0 ? [{
+      phase:"fee_txc",asset:"TXC",address:txc,amount:feeTxc,
+      readBalance:async()=>{
+        const { loadUtxosFor } = await import("@/lib/utxo/io.server");
+        const utxos = await loadUtxosFor("txc",txc).catch(()=>null);
+        return utxos ? utxos.reduce((sum,u)=>sum+u.amount,0) : null;
+      },
+    }] : []),
+  ]);
   const { data: id, error } = await supabaseAdmin.rpc("reserve_tsd_with_holds", {
-    _args: args, _fee_eth: feeEthHold, _fee_txc: input.direction === "buy" ? MAX_SEND_FEE.txc : 0,
+    _args: args, _fee_eth: feeEthHold, _fee_txc: feeTxc, _capacity: observed,
     ...(opts.aiMoveId ? { _ai_move: opts.aiMoveId } : {}),
   });
-  if (error || !id) throw new Error(clean(error?.message ?? "Could not start this swap."));
+  if (error || !id) {
+    await abortObservedCapacity(userId,observed);
+    throw new Error(clean(error?.message ?? "Could not start this swap."));
+  }
   if (!opts.parentId && !opts.aiMoveId && !opts.dexSwapId) {
     const { requestTsdOwnerApproval } = await import("./tsd-approval.server");
     try {
@@ -386,6 +422,8 @@ async function save(id: string, patch: Patch, lease?: string | null) {
   const { data, error } = await query.select("id");
   if (error) throw new Error(`Could not record the swap: ${error.message}`);
   if (!data?.length) throw new Error("This TSD step is now owned by another worker. Nothing more will be sent.");
+  const { reconcileTsdRouteCapacity } = await import("./tsd-holds.server");
+  await reconcileTsdRouteCapacity(id);
 }
 
 const move = (stage: RouteStage, extra: Patch = {}): Patch => ({ stage, step_at: new Date().toISOString(), error: null, ...extra });
@@ -667,6 +705,10 @@ async function step(r: Row): Promise<boolean> {
           void notify(r, `Done: ${fmt(paid, 2)} USDC is in your EVM pocket. Tx ${o.releaseTxHash}`);
           return go(move("done", { usdc_amount: paid, amount_out: paid, bridge_out_txid: o.releaseTxHash ?? null }));
         }
+        const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+        await acquireAssetCapacity(r.user_id,{kind:"tsd_route",id:r.id},[{
+          phase:"usdc",asset:usdc().asset,address:r.evm_address,amount:paid,readBalance:()=>usdcBalance(r.evm_address),
+        }]);
         const nextStage = observedTsdNextStage(r.authorized_at, "swapping");
         if (nextStage === "swapping") {
           const { tsdRoutePaymentAllowed } = await import("./tsd-approval.server");
@@ -851,6 +893,12 @@ async function followLeg(r: Row, coin: SwapCoin, go: (p: Patch) => Promise<boole
       return go(move("done", { child_final_at: r.child_final_at ?? new Date().toISOString(), amount_out: paid ?? s.expected_out }));
     }
     const out = await legOutputUsdc(legProtocol(r), s.txid!);
+    if (out !== null) {
+      const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+      await acquireAssetCapacity(r.user_id,{kind:"tsd_route",id:r.id},[{
+        phase:"usdc",asset:usdc().asset,address:r.evm_address,amount:out,readBalance:()=>usdcBalance(r.evm_address),
+      }]);
+    }
     const nextStage = observedTsdNextStage(r.authorized_at, "minting");
     if (nextStage === "minting") {
       const { tsdRoutePaymentAllowed } = await import("./tsd-approval.server");

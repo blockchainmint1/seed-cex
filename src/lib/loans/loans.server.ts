@@ -224,6 +224,11 @@ export async function escrowPayout(loanId: string, purpose: R.EscrowPurpose, why
     const memberPubHex = memberRole === "borrower" ? l.borrower_pub : l.lender_pub;
     const pocket = await txcPocket(memberId);
     if (!pocket) throw new Error(`The ${memberRole}'s pocket key isn't available to Seeds (link revoked?)`);
+    const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+    await acquireAssetCapacity(memberId,{kind:"loan",id:l.id},[{
+      phase:"lockbox_payout",asset:"TXC",address:l.escrow_address,amount:Number(total)/R.SATS,
+      readBalance:async()=>{const current=await escrowCoins(l);return Number(current.reduce((n,c)=>n+c.value,0n))/R.SATS;},
+    }]);
     const { withPocketKey } = await import("@/lib/xchain/send.server");
     const memberSigs = await withPocketKey(pocket.link, "TXC", pocket.address, async (priv) => {
       if (bytesToHex(secp256k1.getPublicKey(priv, true)) !== memberPubHex) throw new Error(`The ${memberRole}'s pocket key no longer matches the lockbox`);
@@ -357,7 +362,7 @@ export async function continueLoanSend(r: ApprovalRow) {
         const { error } = await supabaseAdmin.from("send_approvals").update({ txid }).eq("id", spent.id).is("txid", null);
         if (error) throw new Error("Couldn't record the send, so nothing was sent.");
       };
-      const sent = await sendFromPocket({ link: s.link, leg, from: s.address, to: r.to_address, amount: r.amount, record });
+      const sent = await sendFromPocket({ link: s.link, leg, from: s.address, to: r.to_address, amount: r.amount, capacity: { kind: "loan", id: l.id }, record });
       await recordApprovalTx(spent.id, sent.txid);
       if (kind === "loan_funding") {
         await supabaseAdmin.from("loans").update({

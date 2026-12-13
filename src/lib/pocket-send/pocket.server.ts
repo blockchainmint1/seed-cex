@@ -265,7 +265,16 @@ export async function sendFromPocket(p: {
   record?: (txid: string) => Promise<void>;
   /** Full signed evidence must be durable before an exchange leg is broadcast. */
   beforeBroadcast?: (sent: PocketSendResult) => Promise<void>;
+  capacity?: { kind: string; id: string };
 }): Promise<PocketSendResult> {
+  if (!p.capacity) throw new Error("Every pocket payment needs its own capacity reservation. Nothing was sent.");
+  const { data: owner, error: ownerError } = await supabaseAdmin.from("hme_links").select("user_id").eq("id",p.link.id).single();
+  if (ownerError || !owner) throw new Error("Could not verify the pocket owner. Nothing was sent.");
+  const capacity = p.capacity;
+  const reserve = async (phase: string, asset: string, amount: number, readBalance: () => Promise<number | null>) => {
+    const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+    await acquireAssetCapacity(owner.user_id,capacity,[{phase,asset,address:p.from,amount,readBalance}]);
+  };
   const def = getLeg(p.leg);
   const pocket = pocketForLeg(p.leg);
   if (!(await validDestination(p.leg, p.to))) throw new Error(`Not a valid ${def.symbol} address: ${p.to}`);
@@ -275,8 +284,13 @@ export async function sendFromPocket(p: {
 
   if (isOmniLeg(p.leg)) {
     const b = await pocketLegBalance(p.from,p.leg,p.amount);
-    if (p.leg === "tsd") await assertTsdLinkSpend(p.link.id,"TSD",b.balance,p.amount);
-    await assertTsdLinkSpend(p.link.id,"TXC",b.feeBalance,MAX_SEND_FEE.txc);
+    const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+    await acquireAssetCapacity(owner.user_id,capacity,[
+      {phase:"input",asset:def.symbol,address:p.from,amount:p.amount,readBalance:async()=>(await pocketLegBalance(p.from,p.leg,p.amount)).balance},
+      {phase:"fee_txc",asset:"TXC",address:p.from,amount:MAX_SEND_FEE.txc,readBalance:async()=>(await pocketLegBalance(p.from,p.leg,p.amount)).feeBalance},
+    ]);
+    await assertTsdLinkSpend(p.link.id,def.symbol,b.balance,p.amount,undefined,capacity);
+    await assertTsdLinkSpend(p.link.id,"TXC",b.feeBalance,MAX_SEND_FEE.txc,undefined,capacity);
     const { omniSimpleSend } = await import("@/lib/omni.server");
     const { propertyId } = omniLegAsset(p.leg);
     const sent = await withPocketKey(p.link, pocket, p.from, (priv) =>
@@ -295,14 +309,22 @@ export async function sendFromPocket(p: {
     const { buildAndSignTransfer } = await import("@/lib/txc/tx.server");
     const [utxos, feeRate] = await Promise.all([loadUtxosFor(chain, p.from, { atLeast: p.amount }), feeRateFor(chain)]);
     const sourceAsset = p.leg === "txc" ? "TXC" : p.leg === "ltc" ? "LTC.LTC" : "ISK";
-    await assertTsdLinkSpend(p.link.id,sourceAsset,utxos.reduce((s,u)=>s+u.amount,0),p.amount);
+    await reserve("input",sourceAsset,p.amount,async()=>{
+      const current=await loadUtxosFor(chain,p.from,{atLeast:p.amount});
+      return current.reduce((s,u)=>s+u.amount,0);
+    });
+    await assertTsdLinkSpend(p.link.id,sourceAsset,utxos.reduce((s,u)=>s+u.amount,0),p.amount,undefined,capacity);
     const built = await withPocketKey(p.link, pocket, p.from, async (priv) =>
       buildAndSignTransfer({
         privateKeyHex: bytesToHex(priv), fromAddress: p.from, toAddress: p.to, amount: p.amount,
         utxos, feeRate, p2pkhVersion: p2pkhVersionOf(chain), symbol: def.symbol,
       }),
     );
-    await assertTsdLinkSpend(p.link.id,sourceAsset,utxos.reduce((s,u)=>s+u.amount,0),p.amount+built.feeSats/1e8);
+    await reserve("fee_utxo",sourceAsset,built.feeSats/1e8,async()=>{
+      const current=await loadUtxosFor(chain,p.from,{atLeast:p.amount});
+      return current.reduce((s,u)=>s+u.amount,0);
+    });
+    await assertTsdLinkSpend(p.link.id,sourceAsset,utxos.reduce((s,u)=>s+u.amount,0),p.amount+built.feeSats/1e8,undefined,capacity);
     await p.beforeBroadcast?.({ txid: built.txid, raw: built.hex, chain, from: p.from });
     if (p.record) await p.record(built.txid);
     const txid = await broadcastFor(chain, built.hex);
@@ -311,8 +333,13 @@ export async function sendFromPocket(p: {
 
   if (def.kind === "xmr") {
     if (!p.record) throw new Error("A Monero transaction id must be recorded before broadcast. Nothing was sent.");
-    const { xmrToUnits } = await import("@/lib/monero/rules");
+    const { xmrToUnits, XMR_MAX_FEE } = await import("@/lib/monero/rules");
     const { sendMonero } = await import("@/lib/monero/wallet.server");
+    const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+    await acquireAssetCapacity(owner.user_id,capacity,[
+      {phase:"input",asset:"XMR.XMR",address:p.from,amount:p.amount,readBalance:async()=>(await pocketLegBalance(p.from,p.leg,p.amount)).balance},
+      {phase:"fee_xmr",asset:"XMR.XMR",address:p.from,amount:XMR_MAX_FEE,readBalance:async()=>(await pocketLegBalance(p.from,p.leg,p.amount)).balance},
+    ]);
     const txid = await sendMonero(p.link, p.from, p.to, xmrToUnits(p.amount), p.record);
     return { txid, chain: "xmr", from: p.from };
   }
@@ -325,7 +352,7 @@ export async function sendFromPocket(p: {
   const chain = getChain(chainId);
   const asset = evmAssetFor(chainId, p.leg);
   if (!asset) throw new Error(`${def.symbol} is not listed on ${chain.name}`);
-  const { estimateGas, sendRawTransaction, suggestFees } = await import("@/lib/evm.server");
+  const { estimateGas, sendRawTransaction, suggestFees, evmRpc } = await import("@/lib/evm.server");
   const { erc20TransferData, signEip1559, toBaseUnits } = await import("@/lib/evm/tx.server");
   const isNative = asset.contract === null;
   const units = toBaseUnits(p.amount, asset.decimals);
@@ -351,8 +378,17 @@ export async function sendFromPocket(p: {
     const { tsdEvmAsset } = await import("@/lib/xchain/tsd-holds");
     const sourceAsset = tsdEvmAsset(chainId,def.symbol,asset.contract);
     const feeAsset = tsdEvmAsset(chainId,chain.nativeSymbol,null);
-    if (sourceAsset) await assertTsdLinkSpend(p.link.id,sourceAsset,bal.balance,p.amount);
-    if (feeAsset) await assertTsdLinkSpend(p.link.id,feeAsset,feeHave,maxFee);
+    if (sourceAsset) {
+      await reserve("input",sourceAsset,p.amount,async()=>(await pocketLegBalance(p.from,p.leg,p.amount)).balance);
+      await assertTsdLinkSpend(p.link.id,sourceAsset,bal.balance,p.amount,undefined,capacity);
+    }
+    if (feeAsset) {
+      await reserve("fee_evm",feeAsset,maxFee,async()=>{
+        const current=await evmRpc<string>(chainId,"eth_getBalance",[p.from,"latest"]);
+        return current?Number(BigInt(current))/1e18:null;
+      });
+      await assertTsdLinkSpend(p.link.id,feeAsset,feeHave,maxFee,undefined,capacity);
+    }
     const signed = await withPocketKey(p.link, "EVM", p.from, async (priv) =>
       signEip1559({
         privateKeyHex: bytesToHex(priv), chainId: chain.evmChainId as number, nonce,

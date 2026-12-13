@@ -1464,6 +1464,83 @@
       "when": 1797117480716,
       "tag": "0208_op1_private_route_legacy_exclusion",
       "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1797118765231,
+      "tag": "0209_asset_capacity_reservations",
+      "breakpoints": true
+    },
+    {
+      "idx": 210,
+      "version": "7",
+      "when": 1797118929954,
+      "tag": "0210_asset_capacity_reservation_rpcs",
+      "breakpoints": true
+    },
+    {
+      "idx": 211,
+      "version": "7",
+      "when": 1797119347037,
+      "tag": "0211_capacity_final_releases",
+      "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1797119407141,
+      "tag": "0212_ton_capacity_final_releases",
+      "breakpoints": true
+    },
+    {
+      "idx": 213,
+      "version": "7",
+      "when": 1797119474994,
+      "tag": "0213_independent_child_signer_renewal",
+      "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "7",
+      "when": 1797119626116,
+      "tag": "0214_child_renewal_requires_live_parent",
+      "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1797119890152,
+      "tag": "0215_capacity_identity_fee_reconciliation",
+      "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1797119939318,
+      "tag": "0216_adopt_existing_capacity_fees",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1797119975969,
+      "tag": "0217_require_owned_fresh_swap_evidence",
+      "breakpoints": true
+    },
+    {
+      "idx": 218,
+      "version": "7",
+      "when": 1797120068949,
+      "tag": "0218_prepare_legacy_capacity_interface_retirement",
+      "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1797120225475,
+      "tag": "0219_retire_legacy_tsd_capacity_overload",
+      "breakpoints": true
     }
   ]
 }

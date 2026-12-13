@@ -396,7 +396,7 @@ async function sendOne(r: Row): Promise<"sent" | "failed" | "unknown"> {
       if (recErr) throw new Error(`Could not record the withdrawal: ${recErr.message}`);
       if (!rec?.length) throw new Error("This withdrawal was closed while it was being prepared. Nothing was sent.");
       txid = id;
-    }, r.destination_tag, tester, comment);
+    }, r.destination_tag, tester, comment, { kind: "withdrawal", id: r.id });
     txid = sent;
     await update({ status: "sent", txid: sent, sent_at: new Date().toISOString(), confirmations: 0 });
     void tell(r.user_id, `✅ <b>Withdrawal sent</b>\n${r.amount} ${coin.symbol} on ${coin.networkLabel} to ${r.to_address}\nTx ${sent}`, "Withdrawal sent",

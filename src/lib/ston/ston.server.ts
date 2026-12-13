@@ -96,7 +96,7 @@ export async function startTonToUsdt(userId: string, tester: boolean, input: { a
       await sendStonSwap(link, pocket, offer, minOut, async (txid, meta) => {
         const { error: e } = await supabaseAdmin.from("ton_swaps").update({ txid, send_meta: meta ?? null }).eq("id", row.id).eq("status", "signing").is("txid", null);
         if (e) throw new Error("Couldn't record the swap before sending. Nothing was sent.");
-      });
+      }, { userId, kind: "ton_swap", id: row.id });
       await supabaseAdmin.from("ton_swaps").update({ status: "sent" }).eq("id", row.id).eq("status", "signing");
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);

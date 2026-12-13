@@ -61,7 +61,7 @@ export async function readUsdtTronSpendable(address: string): Promise<{ units: b
 
 type Account = { address?: string; balance?: number; owner_permission?: { threshold?: number; keys?: Array<{ address?: string; weight?: number }> } };
 /** Full burn budget, simulated for this exact destination/amount, before codes or keys. */
-export async function prepareUsdtTronSend(from: string, to: string, units: bigint, tester = false, memo = ""): Promise<TronUsdtParams> {
+export async function prepareUsdtTronSend(from: string, to: string, units: bigint, tester = false, memo = ""): Promise<TronUsdtParams & { totalSun: bigint }> {
   const gate = tronUsdtBlocker(tester);
   if (gate) throw new Error(gate);
   const why = tronUsdtDestinationProblem(to, from);
@@ -95,12 +95,19 @@ export async function prepareUsdtTronSend(from: string, to: string, units: bigin
   if (balance.feeUnits < budget.totalSun) throw new Error(`Your TRON pocket needs up to ${Number(budget.totalSun) / 1e6} TRX available for this USDT send's network fee. Nothing was sent.`);
   // A block timestamp is shared by every send in that block; use preparation time instead.
   // The transaction-id indexes also refuse an identical concurrent record before broadcast.
-  const params: TronUsdtParams = { from, to, units, refBlockNum: a.block.number, refBlockId: a.block.id, timestamp: Date.now(), feeLimit: budget.feeLimit, ...(memo ? { memo } : {}) };
+  const params: TronUsdtParams & { totalSun: bigint } = { from, to, units, refBlockNum: a.block.number, refBlockId: a.block.id, timestamp: Date.now(), feeLimit: budget.feeLimit, totalSun: budget.totalSun, ...(memo ? { memo } : {}) };
   return params;
 }
 
-export async function sendUsdtTron(link: KeyedLink, from: string, to: string, units: bigint, record: (txid: string, meta?: EdSendMeta) => Promise<void>, tester = false, memo = "") {
+export async function sendUsdtTron(link: KeyedLink, from: string, to: string, units: bigint, record: (txid: string, meta?: EdSendMeta) => Promise<void>, tester = false, memo = "", capacity?: { userId: string; kind: string; id: string }) {
   const params = await prepareUsdtTronSend(from, to, units, tester, memo);
+  if (capacity) {
+    const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+    await acquireAssetCapacity(capacity.userId,{kind:capacity.kind,id:capacity.id},[{
+      phase:capacity.kind === "tsd_route" ? "fee_child_trc20" : "fee_tron",asset:"TRON.TRX",address:from,amount:Number(params.totalSun)/1e6,
+      readBalance:async()=>Number((await readUsdtTronSpendable(from)).feeUnits)/1e6,
+    }]);
+  }
   const { withPocketKey } = await import("@/lib/xchain/send.server");
   const signed = await withPocketKey(link, "TRX", from, async (key) => signTronUsdt(params, key));
   if (Date.now() > params.timestamp + 120_000) throw new Error("TRON's block reference expired while preparing the send. Nothing was sent.");

@@ -958,6 +958,80 @@ export type Database = {
         }
         Relationships: []
       }
+      asset_capacity_holds: {
+        Row: {
+          amount: number
+          asset: string
+          created_at: string
+          id: string
+          observed_balance: number
+          owner_id: string
+          owner_kind: string
+          phase: string
+          release_reason: string | null
+          released_at: string | null
+          source_address: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          asset: string
+          created_at?: string
+          id?: string
+          observed_balance: number
+          owner_id: string
+          owner_kind: string
+          phase: string
+          release_reason?: string | null
+          released_at?: string | null
+          source_address: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          asset?: string
+          created_at?: string
+          id?: string
+          observed_balance?: number
+          owner_id?: string
+          owner_kind?: string
+          phase?: string
+          release_reason?: string | null
+          released_at?: string | null
+          source_address?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      asset_capacity_sessions: {
+        Row: {
+          asset: string
+          expires_at: string
+          source_address: string
+          token: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          asset: string
+          expires_at: string
+          source_address: string
+          token: string
+          user_id: string
+        }
+        Update: {
+          asset?: string
+          expires_at?: string
+          source_address?: string
+          token?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       balance_snapshot_lease: {
         Row: {
           held_until: string
@@ -7192,6 +7266,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      abort_asset_capacity: {
+        Args: {
+          _asset: string
+          _source_address: string
+          _token: string
+          _user_id: string
+        }
+        Returns: undefined
+      }
+      acquire_asset_capacity: {
+        Args: {
+          _holds: Json
+          _owner_id: string
+          _owner_kind: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      acquire_swap_reservation_capacity: {
+        Args: { _args: Json; _swap_id: string }
+        Returns: undefined
+      }
       ad_intake_accept: {
         Args: { _hash: string; _user: string }
         Returns: string
@@ -7324,12 +7420,31 @@ export type Database = {
         Args: { _approval_id: string; _id: string }
         Returns: boolean
       }
+      assert_tsd_child_capacity: {
+        Args: {
+          _amount: number
+          _asset: string
+          _route_id: string
+          _source_address: string
+        }
+        Returns: undefined
+      }
       assign_swap_signer: {
         Args: { _id: string; _owner?: string }
         Returns: Json
       }
       authorize_tsd_route: {
         Args: { _id: string; _user_id: string }
+        Returns: boolean
+      }
+      begin_asset_capacity: {
+        Args: {
+          _asset: string
+          _source_address: string
+          _token: string
+          _ttl_seconds?: number
+          _user_id: string
+        }
         Returns: boolean
       }
       begin_pin_attempt: {
@@ -7378,6 +7493,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      capacity_address: { Args: { _address: string }; Returns: string }
       claim_class_chat_tg: {
         Args: { _n: number; _student: boolean }
         Returns: number
@@ -7611,6 +7727,10 @@ export type Database = {
         Returns: number
       }
       qa_admin_delete_report: { Args: { _id: string }; Returns: string[] }
+      reconcile_tsd_route_capacity: {
+        Args: { _expected: Json; _route_id: string }
+        Returns: undefined
+      }
       record_client_error: {
         Args: {
           _account: string
@@ -7685,6 +7805,15 @@ export type Database = {
         Returns: boolean
       }
       redeem_legacy_claim: { Args: { _token_hash: string }; Returns: string }
+      release_asset_capacity: {
+        Args: {
+          _owner_id: string
+          _owner_kind: string
+          _phase?: string
+          _reason: string
+        }
+        Returns: undefined
+      }
       release_balance_snapshot_lease: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -7711,6 +7840,10 @@ export type Database = {
         Returns: string
       }
       reserve_approved_swap: {
+        Args: { _approval: string; _args: Json; _meta: Json }
+        Returns: Json
+      }
+      reserve_approved_swap_capacity: {
         Args: { _approval: string; _args: Json; _meta: Json }
         Returns: Json
       }
@@ -7797,6 +7930,7 @@ export type Database = {
         }
         Returns: string
       }
+      reserve_swap_send_capacity: { Args: { _args: Json }; Returns: Json }
       reserve_swap_send_owned: { Args: { _args: Json }; Returns: Json }
       reserve_ton_swap: {
         Args: { _daily_max_usd: number; _per_swap_max_usd: number; _row: Json }
@@ -7824,15 +7958,26 @@ export type Database = {
         }
         Returns: string
       }
-      reserve_tsd_with_holds: {
-        Args: {
-          _ai_move?: string
-          _args: Json
-          _fee_eth: number
-          _fee_txc: number
-        }
-        Returns: string
-      }
+      reserve_tsd_with_holds:
+        | {
+            Args: {
+              _ai_move?: string
+              _args: Json
+              _fee_eth: number
+              _fee_txc: number
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              _ai_move?: string
+              _args: Json
+              _capacity?: Json
+              _fee_eth: number
+              _fee_txc: number
+            }
+            Returns: string
+          }
       reserve_two_step_swap: {
         Args: { _daily_max_usd: number; _per_swap_max_usd: number; _row: Json }
         Returns: string
@@ -7864,6 +8009,10 @@ export type Database = {
       resume_trade_finish_request: {
         Args: { _approval: string; _trade: string }
         Returns: boolean
+      }
+      retire_capacity_free_swap_interfaces: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       retry_ai_unstarted_day: {
         Args: { _check: string; _user: string }

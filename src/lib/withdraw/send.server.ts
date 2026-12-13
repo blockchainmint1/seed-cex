@@ -30,6 +30,13 @@ export function withdrawalTsdAsset(c: WithdrawCoin) {
   if (c.kind === "omni") return "TSD";
   if (c.kind === "utxo" && c.utxoChain === "txc") return "TXC";
   if (c.kind === "tron_usdt") return USDT_TRON_ASSET;
+  if (c.kind === "xlm") return "XLM.XLM";
+  if (c.kind === "ton") return "TON.TON";
+  if (c.kind === "sui") return "SUI.SUI";
+  if (c.kind === "ton_usdt") return "TON.USDT";
+  if (c.kind === "xmr") return "XMR.XMR";
+  if (c.utxoChain === "txc") return "TXC";
+  if (c.utxoChain === "isk") return "ISK";
   return c.addressAsset ?? null;
 }
 
@@ -200,29 +207,53 @@ export type Recorder = (txid: string, meta?: EdSendMeta, raw?: string) => Promis
  * Sign and broadcast one transfer of `units` from the pocket at `from` to `to`.
  * Re-reads balances and fees first and refuses (nothing sent) if the pocket can't cover them.
  */
-export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, to: string, units: bigint, record: Recorder, destinationTag?: number | null, tester = false, comment = ""): Promise<string> {
+export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, to: string, units: bigint, record: Recorder, destinationTag?: number | null, tester = false, comment = "", capacity?: { kind: string; id: string }): Promise<string> {
+  if (!capacity) throw new Error("This payment has no capacity owner. Nothing was sent.");
   const { withPocketKey } = await import("@/lib/xchain/send.server");
   const coins = Number(units) / 10 ** c.decimals;
   const assetId = withdrawalTsdAsset(c);
+  if (!assetId) throw new Error("This payment has no canonical capacity asset. Nothing was sent.");
+  let capacityUserId = "";
+  const reserveFee = async (phase: string, asset: string, amount: number, read: () => Promise<number | null>) => {
+    const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+    await acquireAssetCapacity(capacityUserId,capacity,[{phase,asset,address:from,amount,readBalance:read}]);
+  };
   if (assetId) {
-    const b = await readBalance(c,from);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: owner, error: ownerError } = await supabaseAdmin.from("hme_links").select("user_id").eq("id",link.id).single();
+    if (ownerError || !owner) throw new Error("Could not verify this payment's owner. Nothing was sent.");
+    capacityUserId = owner.user_id;
+    const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+    await acquireAssetCapacity(owner.user_id,capacity,[{
+      phase:"input",asset:assetId,address:from,amount:coins,
+      readBalance:async()=>{
+        const b = await readBalance(c,from);
+        return b.units===null ? null : Number(b.units)/10**c.decimals;
+      },
+    }]);
     const { assertTsdLinkSpend } = await import("@/lib/xchain/tsd-holds.server");
-    await assertTsdLinkSpend(link.id,assetId,b.units===null ? null : Number(b.units)/10**c.decimals,coins);
+    await assertTsdLinkSpend(link.id,assetId,await readBalance(c,from).then(b=>b.units===null ? null : Number(b.units)/10**c.decimals),coins,undefined,capacity);
   }
   switch (c.kind) {
     case "xlm":
     case "ton":
     case "sui": {
       const { sendEdNative } = await import("@/lib/pockets/ed-send.server");
-      return sendEdNative(c.pocket as "XLM" | "TON" | "SUI", link, from, to, units, record, tester);
+      const { ED_FEE_CAP } = await import("@/lib/pockets/ed-send-rules");
+      const chain = c.pocket as "XLM" | "TON" | "SUI";
+      if (assetId && chain !== "TON") await reserveFee("fee_native",assetId,Number(ED_FEE_CAP[chain])/10**c.decimals,async()=>{
+        const current = await readBalance(c,from);
+        return current.units===null ? null : Number(current.units)/10**c.decimals;
+      });
+      return sendEdNative(chain, link, from, to, units, record, tester, { userId: capacityUserId, kind: capacity.kind, id: capacity.id });
     }
     case "ton_usdt": {
       const { sendUsdtTon } = await import("@/lib/pockets/ton-usdt.server");
-      return sendUsdtTon(link, from, to, units, record, comment);
+      return sendUsdtTon(link, from, to, units, record, comment, { userId: capacityUserId, kind: capacity.kind, id: capacity.id });
     }
     case "tron_usdt": {
       const { sendUsdtTron } = await import("@/lib/pockets/tron-usdt.server");
-      return sendUsdtTron(link, from, to, units, record, tester);
+      return sendUsdtTron(link, from, to, units, record, tester, "", { userId: capacityUserId, kind: capacity.kind, id: capacity.id });
     }
     case "evm": {
       const { chain, asset } = evmAsset(c);
@@ -250,7 +281,14 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
         if (gasHave < feeWei) throw new Error(`Not enough ${native} left in your pocket on ${chain.name} for the network fee. Nothing was sent.`);
         const { tsdEvmAsset } = await import("@/lib/xchain/tsd-holds");
         const feeAsset = tsdEvmAsset(id,chain.nativeSymbol,null);
-        if (feeAsset) { const { assertTsdLinkSpend } = await import("@/lib/xchain/tsd-holds.server"); await assertTsdLinkSpend(link.id,feeAsset,Number(gasHave)/1e18,Number(feeWei)/1e18); }
+        if (feeAsset) {
+          await reserveFee(`fee_${id}`,feeAsset,Number(feeWei)/1e18,async()=>{
+            const current = await evmRaw(id,null,from);
+            return current===null ? null : Number(current)/1e18;
+          });
+          const { assertTsdLinkSpend } = await import("@/lib/xchain/tsd-holds.server");
+          await assertTsdLinkSpend(link.id,feeAsset,Number(gasHave)/1e18,Number(feeWei)/1e18,undefined,capacity);
+        }
         const signed = await withPocketKey(link, "EVM", from, async (priv) =>
           signEip1559({ privateKeyHex: bytesToHex(priv), chainId: chain.evmChainId!, nonce, ...fees, gasLimit, to: target, value, data }));
         if (signed.from.toLowerCase() !== from.toLowerCase()) throw new Error("The stored key doesn't match your pocket address. Nothing was sent.");
@@ -263,7 +301,11 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
       const b = await readBalance(c,from);
       const { assertTsdLinkSpend } = await import("@/lib/xchain/tsd-holds.server");
       const { MAX_SEND_FEE } = await import("@/lib/utxo/fee-cap");
-      await assertTsdLinkSpend(link.id,"TXC",b.feeUnits===null ? null : Number(b.feeUnits)/1e8,MAX_SEND_FEE.txc);
+      await reserveFee("fee_txc","TXC",MAX_SEND_FEE.txc,async()=>{
+        const current = await readBalance(c,from);
+        return current.feeUnits===null ? null : Number(current.feeUnits)/1e8;
+      });
+      await assertTsdLinkSpend(link.id,"TXC",b.feeUnits===null ? null : Number(b.feeUnits)/1e8,MAX_SEND_FEE.txc,undefined,capacity);
       const { omniSimpleSend } = await import("@/lib/omni.server");
       const sent = await withPocketKey(link, "TXC", from, (priv) =>
         omniSimpleSend({ privateKeyHex: bytesToHex(priv), fromAddress: from, toAddress: to, amount: coins, propertyId: omniLegAsset("tsd").propertyId, beforeBroadcast: record }));
@@ -278,7 +320,14 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
         privateKeyHex: bytesToHex(priv), fromAddress: from, toAddress: to, toScript: chain === "ltc" ? ltcScript(to) : undefined,
         amount: coins, utxos, feeRate, p2pkhVersion: p2pkhVersionOf(chain), symbol: c.symbol,
       }));
-      if (assetId) { const { assertTsdLinkSpend } = await import("@/lib/xchain/tsd-holds.server"); await assertTsdLinkSpend(link.id,assetId,utxos.reduce((s,u)=>s+u.amount,0),coins+tx.feeSats/1e8); }
+      if (assetId) {
+        await reserveFee("fee_utxo",assetId,tx.feeSats/1e8,async()=>{
+          const current = await readBalance(c,from);
+          return current.units===null ? null : Number(current.units)/1e8;
+        });
+        const { assertTsdLinkSpend } = await import("@/lib/xchain/tsd-holds.server");
+        await assertTsdLinkSpend(link.id,assetId,utxos.reduce((s,u)=>s+u.amount,0),coins+tx.feeSats/1e8,undefined,capacity);
+      }
       await record(tx.txid, undefined, tx.hex);
       const id = await broadcastFor(chain, tx.hex);
       return id || tx.txid;
@@ -291,7 +340,11 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
         buildAndSignBtcTransfer({ privateKeyHex: bytesToHex(priv), fromAddress: from, toAddress: to, amount: coins, utxos, feeRate }));
       const { assertTsdLinkSpend } = await import("@/lib/xchain/tsd-holds.server");
       const b = await readBalance(c,from);
-      await assertTsdLinkSpend(link.id,"BTC.BTC",b.units===null ? null : Number(b.units)/1e8,coins+tx.feeSats/1e8);
+      await reserveFee("fee_btc","BTC.BTC",tx.feeSats/1e8,async()=>{
+        const current = await readBalance(c,from);
+        return current.units===null ? null : Number(current.units)/1e8;
+      });
+      await assertTsdLinkSpend(link.id,"BTC.BTC",b.units===null ? null : Number(b.units)/1e8,coins+tx.feeSats/1e8,undefined,capacity);
       await record(tx.txid);
       await broadcastBtcTx(tx.hex);
       return tx.txid;
@@ -304,6 +357,10 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
       const { buildAndSignUtxoSend } = await import("@/lib/pockets/utxo-sign.server");
       const [utxos, feeRate] = await Promise.all([bookUtxos(fam, from), bookFeeRate(fam)]);
       const tx = await withPocketKey(link, fam, from, async (priv) => buildAndSignUtxoSend({ family: fam, privateKey: priv, utxos, to, amount: units, feeRate }));
+      if (assetId) await reserveFee("fee_utxo",assetId,Number(tx.fee)/1e8,async()=>{
+        const current = await readBalance(c,from);
+        return current.units===null ? null : Number(current.units)/1e8;
+      });
       await record(tx.txid);
       await bookBroadcast(fam, tx.hex);
       return tx.txid;
@@ -314,6 +371,7 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
       const [acct, fee] = await Promise.all([xrpAccount(from), xrpFeeDrops()]);
       const reserve = await xrpReserveDrops(acct.ownerCount);
       if (acct.balanceDrops < units + fee + reserve) throw new Error(`Not enough XRP: the XRP Ledger keeps ${Number(reserve) / 1e6} XRP locked as a reserve. Nothing was sent.`);
+      if (assetId) await reserveFee("fee_xrp",assetId,Number(fee)/1e6,async()=>Number((await xrpAccount(from)).balanceDrops)/1e6);
       const tx = await withPocketKey(link, "XRP", from, async (priv) => signXrpPayment({
         privateKey: priv, to, drops: units, feeDrops: fee, sequence: acct.sequence, lastLedgerSequence: acct.currentLedger + 20,
         destinationTag: destinationTag ?? undefined,
@@ -327,6 +385,7 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
       const { signTronTransfer } = await import("@/lib/pockets/tron-sign.server");
       const [bal, ref] = await Promise.all([tronSun(from), tronRefBlock()]);
       if (bal < units + 1_000_000n) throw new Error("Not enough TRX: keep about 1 TRX for TRON's network fee. Nothing was sent.");
+      if (assetId) await reserveFee("fee_trx",assetId,1,async()=>Number(await tronSun(from))/1e6);
       const tx = await withPocketKey(link, "TRX", from, async (priv) =>
         signTronTransfer({ privateKey: priv, to, sun: units, refBlockNum: ref.number, refBlockId: ref.id, timestamp: Date.now() }));
       await record(tx.txid);
@@ -338,6 +397,7 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
       const { signSolTransfer } = await import("@/lib/pockets/sol-sign.server");
       const [bal, blockhash] = await Promise.all([solLamports(from), solBlockhash()]);
       if (bal < units + 2_005_000n) throw new Error("Not enough SOL: keep about 0.002 SOL for fees and Solana's account minimum. Nothing was sent.");
+      if (assetId) await reserveFee("fee_sol",assetId,0.002005,async()=>Number(await solLamports(from))/1e9);
       const tx = await withPocketKey(link, "SOL", from, async (priv) => signSolTransfer({ privateKey: priv, to, lamports: units, recentBlockhash: blockhash }));
       await record(tx.signature);
       await solSend(tx.base64);
@@ -345,7 +405,11 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
     }
     case "ada": {
       const { adaUtxos, adaTtl, adaParams, adaSubmit } = await import("@/lib/pockets/cardano-io.server");
-      const { buildCardanoTransfer } = await import("@/lib/pockets/cardano-tx");
+      const { buildCardanoTransfer, ADA_MAX_FEE } = await import("@/lib/pockets/cardano-tx");
+      if (assetId) await reserveFee("fee_ada",assetId,Number(ADA_MAX_FEE)/1e6,async()=>{
+        const current = await readBalance(c,from);
+        return current.units===null ? null : Number(current.units)/1e6;
+      });
       const [utxos, ttl, params] = await Promise.all([adaUtxos(from), adaTtl(), adaParams()]);
       const tx = await withPocketKey(link, "ADA", from, async (priv) =>
         buildCardanoTransfer({ signingKey: priv, fromAddress: from, toAddress: to, lovelace: units, utxos, params, ttl }));
@@ -356,6 +420,11 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
     }
     case "xmr": {
       const { sendMonero } = await import("@/lib/monero/wallet.server");
+      const { XMR_MAX_FEE } = await import("@/lib/monero/rules");
+      if (assetId) await reserveFee("fee_xmr",assetId,XMR_MAX_FEE,async()=>{
+        const current = await readBalance(c,from);
+        return current.units===null ? null : Number(current.units)/1e12;
+      });
       return sendMonero(link, from, to, units, record);
     }
   }

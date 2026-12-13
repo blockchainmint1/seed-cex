@@ -165,7 +165,7 @@ export async function nativeSellStep(r: Row): Promise<boolean> {
       if (!raw) throw new Error("The signed payment couldn't be saved. Nothing was sent.");
       const result = await db.from("wrapped_chains").update({ send_txid: hash, send_raw: raw }).eq("id", r.id).eq("status", "approved").is("send_txid", null).select("id");
       if (result.error || !result.data?.length) throw new Error("This payment has already been recorded. Nothing else was sent.");
-    });
+    }, undefined, false, "", { kind: "wrapped_sell", id: r.id });
     return save("unwrapping");
   }
   if (r.status === "unwrapping") {

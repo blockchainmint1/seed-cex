@@ -31,6 +31,13 @@ async function blockedByRowLock() {
 
 const user = "33333333-3333-3333-3333-333333333333";
 const link = "44444444-4444-4444-4444-444444444444";
+async function beginCapacity(client: NonNullable<typeof control>, token: string, balance = 100) {
+  expect((await client.unsafe("SELECT public.begin_asset_capacity($1,'BTC.BTC','pocket',$2) AS ok",[user,token]))[0]?.ok).toBe(true);
+  return [{phase:"input",asset:"BTC.BTC",source_address:"pocket",amount:"60",observed_balance:String(balance),session:token}];
+}
+async function acquireCapacity(client: NonNullable<typeof control>, owner: string, holds: unknown[], kind = "race_test") {
+  return client.unsafe("SELECT public.acquire_asset_capacity($1,$2,$3,$4)",[user,kind,owner,client.json(holds)]);
+}
 async function fixture(sell = false) {
   const rid = crypto.randomUUID(), approval = crypto.randomUUID();
   await control!.unsafe(`INSERT INTO public.tsd_routes(id,user_id,link_id,approval_origin,stage,direction,coin,coin_asset,amount_in,amount_usd,shown_usdc,shown_out,bridge_fee_bps,txc_address,evm_address,coin_address,created_at,updated_at)
@@ -61,9 +68,18 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
       CREATE UNIQUE INDEX swap_nonce_once ON public.swap_payment_evidence(network,lower(source_address),nonce) WHERE nonce IS NOT NULL;
       CREATE UNIQUE INDEX approval_once ON public.swap_sends(approval_id) WHERE approval_id IS NOT NULL;
       INSERT INTO public.hme_links(id,user_id,status) VALUES('${link}','${user}','active');`);
+    await control!.unsafe(`CREATE TABLE public.pocket_withdrawals(id uuid PRIMARY KEY,user_id uuid,status text,txid text,confirmations integer);
+      CREATE TABLE public.relay_swaps(id uuid PRIMARY KEY,user_id uuid,status text,deposit_txid text);`);
+    await control!.unsafe(readFileSync("drizzle/migrations/0209_asset_capacity_reservations.sql","utf8"));
+    await control!.unsafe(readFileSync("drizzle/migrations/0210_asset_capacity_reservation_rpcs.sql","utf8"));
+    await control!.unsafe("CREATE TABLE public.p2p_trades(id uuid PRIMARY KEY,status text,released_at timestamptz,cancelled_at timestamptz,release_txid text)");
+    await control!.unsafe(readFileSync("drizzle/migrations/0215_capacity_identity_fee_reconciliation.sql","utf8"));
   });
   afterAll(async () => { await Promise.all([control?.end(),a?.end(),b?.end()]); });
-  afterEach(async () => { await Promise.all([a!.unsafe("ROLLBACK"),b!.unsafe("ROLLBACK")]); });
+  afterEach(async () => {
+    await Promise.all([a!.unsafe("ROLLBACK"),b!.unsafe("ROLLBACK")]);
+    await control!.unsafe("DELETE FROM public.asset_capacity_holds; DELETE FROM public.asset_capacity_sessions");
+  });
 
   test("duplicate owner callbacks serialize and consume exactly one approval", async () => {
     const f = await fixture();
@@ -159,12 +175,14 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     const id = crypto.randomUUID();
     await control!.unsafe("INSERT INTO public.swap_sends(id,user_id,status,from_asset,from_address) VALUES($1,$2,'signing','ETH.USDC','step-pocket')",[id,user]);
     const expires = new Date(Date.now()+900_000).toISOString();
+    await expect(control!.unsafe("SELECT public.record_swap_payment($1,'txid','unowned','bytes','ethereum','step-pocket',$2,99)",[id,expires])).rejects.toThrow();
+    const signer=(await control!.unsafe("SELECT public.assign_swap_signer($1) AS result",[id]))[0]?.result;
     for (const [i,step] of ["reset_txid","approve_txid","txid"].entries()) {
-      expect((await control!.unsafe("SELECT public.record_swap_payment($1,$2,$3,$4,'ethereum','step-pocket',$5,$6) AS ok",[id,step,`hash-${i}`,`bytes-${i}`,expires,100+i]))[0]?.ok).toBe(true);
+      expect((await control!.unsafe("SELECT public.record_swap_payment_owned($1,$2,$3,$4,$5,'ethereum','step-pocket',$6,$7) AS ok",[id,signer.token,step,`hash-${i}`,`bytes-${i}`,expires,100+i]))[0]?.ok).toBe(true);
     }
     const rows = await control!.unsafe("SELECT step,raw FROM public.swap_payment_evidence WHERE swap_id=$1 ORDER BY nonce",[id]);
     expect(rows.map(r => r.raw)).toEqual(["bytes-0","bytes-1","bytes-2"]);
-    expect((await control!.unsafe("SELECT public.record_swap_payment($1,'txid','new-hash','new-bytes','ethereum','step-pocket',$2,102) AS ok",[id,expires]))[0]?.ok).toBe(false);
+    expect((await control!.unsafe("SELECT public.record_swap_payment_owned($1,$2,'txid','new-hash','new-bytes','ethereum','step-pocket',$3,102) AS ok",[id,signer.token,expires]))[0]?.ok).toBe(false);
     await expect(control!.unsafe("UPDATE public.swap_payment_evidence SET raw='replacement' WHERE swap_id=$1",[id])).rejects.toThrow("cannot change");
   });
 
@@ -174,10 +192,11 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     await control!.unsafe("SELECT public.authorize_tsd_route($1,$2)",[f.rid,user]);
     await control!.unsafe("UPDATE public.tsd_routes SET stage='minting',working_until=$1,usdc_amount=350 WHERE id=$2",[lease,f.rid]);
     await control!.unsafe("INSERT INTO public.swap_sends(id,user_id,status,from_asset,from_address) VALUES($1,$2,'signing','ETH.USDC','evm-pocket')",[id,user]);
+    const signer=(await control!.unsafe("SELECT public.assign_swap_signer($1) AS result",[id]))[0]?.result;
     const nonce = tsdFirst ? 1001 : 1002;
     const tsdSql = "SELECT public.record_tsd_signed_payment($1,$2,$3,'usdc','usdc-hash','usdc-bytes',$4) AS ok";
-    const swapSql = "SELECT public.record_swap_payment($1,'txid','swap-hash','swap-bytes','ethereum','evm-pocket',$2,$3) AS ok";
-    const tsdArgs = [f.rid,user,lease,nonce], swapArgs = [id,expires,nonce];
+    const swapSql = "SELECT public.record_swap_payment_owned($1,$4,'txid','swap-hash','swap-bytes','ethereum','evm-pocket',$2,$3) AS ok";
+    const tsdArgs = [f.rid,user,lease,nonce], swapArgs = [id,expires,nonce,signer.token];
     await a!.unsafe("BEGIN");
     expect((await a!.unsafe(tsdFirst ? tsdSql : swapSql,tsdFirst ? tsdArgs : swapArgs))[0]?.ok).toBe(true);
     const second = b!.unsafe(tsdFirst ? swapSql : tsdSql,tsdFirst ? swapArgs : tsdArgs).then(()=>false,()=>true);
@@ -208,12 +227,14 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     const args={_user_id:user,_link_id:link,_protocol:"thorchain",_pocket:"CHILD_TEST",_from_asset:"ETH.USDC",_to_asset:"BTC.BTC",_amount_in:350,_amount_usd:350,_expected_out:0.007,_min_out:0.0069,_from_address:"evm-pocket",_destination:"coin-pocket",_vault:"vault",_router:"",_memo:"memo",_per_swap_max_usd:1000,_daily_max_usd:10000,_route_id:f.rid};
     const first=(await control!.unsafe("SELECT public.reserve_swap_send_owned($1) AS result",[args]))[0]?.result;
     expect(first.created).toBe(true);
-    expect(first.until).toBe(lease);
+    expect(Date.parse(first.until)).toBe(Date.parse(lease));
     const child=(await control!.unsafe("SELECT parent_working_until FROM public.swap_sends WHERE id=$1",[first.id]))[0];
-    expect(child?.parent_working_until).toBe(lease);
+    expect(Math.abs(Date.parse(String(child?.parent_working_until))-Date.parse(lease))).toBeLessThan(1000);
     const renewed=(await control!.unsafe("SELECT public.assign_swap_signer($1,$2) AS result",[first.id,first.token]))[0]?.result;
     expect(renewed.token).toBe(first.token);
-    expect(renewed.until).toBe(lease);
+    expect(Date.parse(renewed.until)).toBeGreaterThan(Date.parse(lease));
+    await control!.unsafe("UPDATE public.tsd_routes SET stage='failed' WHERE id=$1",[f.rid]);
+    await expect(control!.unsafe("SELECT public.assign_swap_signer($1,$2)",[first.id,first.token])).rejects.toThrow("no live approved parent");
   });
 
   test("SG1 renews only the same live signer and never revives an expired one", async () => {
@@ -325,5 +346,55 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
       expect(other.error).toBe("TSD authorization evidence is invalid");
       expect((await control!.unsafe("SELECT status FROM public.send_approvals WHERE id=$1",[rev]))[0]?.status).toBe("approved");
     } else { expect(first[0]?.ok).toBe(true); expect(other.error).toBeNull(); expect(other.rows?.length).toBe(0); }
+  });
+
+  test("capacity: two 60-coin payments cannot both claim 100, but the exact 40 remainder succeeds", async () => {
+    const first=crypto.randomUUID(),second=crypto.randomUUID(),sessionA=crypto.randomUUID(),sessionB=crypto.randomUUID();
+    const holdsA=await beginCapacity(a!,sessionA);
+    await a!.unsafe("BEGIN");
+    await acquireCapacity(a!,first,holdsA);
+    const competingObservation=b!.unsafe("SELECT public.begin_asset_capacity($1,'BTC.BTC','pocket',$2) AS ok",[user,sessionB]).execute();
+    await blockedByRowLock();
+    await a!.unsafe("COMMIT");
+    expect((await competingObservation)[0]?.ok).toBe(true);
+    const holdsB=[{phase:"input",asset:"BTC.BTC",source_address:"pocket",amount:"60",observed_balance:"100",session:sessionB}];
+    await expect(acquireCapacity(b!,second,holdsB)).rejects.toThrow("already committed");
+    await acquireCapacity(b!,second,holdsB.map(h=>({...h,amount:"40"})));
+    expect(Number((await control!.unsafe("SELECT sum(amount) total FROM public.asset_capacity_holds WHERE released_at IS NULL"))[0]?.total)).toBe(100);
+  });
+
+  test("capacity: principal and fees on the same owner are summed, and final release invalidates stale observations", async () => {
+    const owner=crypto.randomUUID();
+    const input=await beginCapacity(control!,crypto.randomUUID());
+    await acquireCapacity(control!,owner,input);
+    const fee=await beginCapacity(control!,crypto.randomUUID());
+    await acquireCapacity(control!,owner,fee.map(h=>({...h,phase:"fee",amount:"40"})));
+    const extra=await beginCapacity(control!,crypto.randomUUID());
+    await expect(acquireCapacity(control!,owner,extra.map(h=>({...h,phase:"extra_fee",amount:"1"})))).rejects.toThrow("already committed");
+    expect(Number((await control!.unsafe("SELECT sum(amount) total FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL",[owner]))[0]?.total)).toBe(100);
+
+    const other=crypto.randomUUID();
+    await control!.unsafe("SELECT public.release_asset_capacity('race_test',$1,'final outcome')",[owner]);
+    await expect(acquireCapacity(control!,other,extra)).rejects.toThrow("observation expired");
+    expect(Number((await control!.unsafe("SELECT coalesce(sum(amount),0) total FROM public.asset_capacity_holds WHERE released_at IS NULL"))[0]?.total)).toBe(0);
+  });
+
+  test("capacity: mixed-case EVM parent identity and replaceable remaining gas", async () => {
+    const f=await fixture(),session=crypto.randomUUID();
+    await control!.unsafe("SELECT public.begin_asset_capacity($1,'ETH.ETH','0xABCDEF',$2)",[user,session]);
+    const holds=[{phase:"fee_eth",asset:"ETH.ETH",source_address:"0xABCDEF",amount:"0.02",observed_balance:"0.1",session}];
+    await acquireCapacity(control!,f.rid,holds,"tsd_route");
+    await expect(control!.unsafe("SELECT public.assert_tsd_child_capacity($1,'ETH.ETH','0xabcdef',0.01)",[f.rid])).resolves.toBeDefined();
+    const next=crypto.randomUUID();
+    await control!.unsafe("SELECT public.begin_asset_capacity($1,'ETH.ETH','0xabcdef',$2)",[user,next]);
+    await acquireCapacity(control!,f.rid,holds.map(h=>({...h,amount:"0.005",observed_balance:"0.08",session:next,replace:true})),"tsd_route");
+    expect(Number((await control!.unsafe("SELECT amount FROM public.asset_capacity_holds WHERE owner_id=$1 AND phase='fee_eth'",[f.rid]))[0]?.amount)).toBe(0.005);
+
+    const p2p=crypto.randomUUID(),p2pSession=crypto.randomUUID();
+    await control!.unsafe("INSERT INTO public.p2p_trades(id,status) VALUES($1,'open')",[p2p]);
+    await control!.unsafe("SELECT public.begin_asset_capacity($1,'BTC.BTC','pocket',$2)",[user,p2pSession]);
+    await acquireCapacity(control!,p2p,[{phase:"input",asset:"BTC.BTC",source_address:"pocket",amount:"1",observed_balance:"2",session:p2pSession}]);
+    await control!.unsafe("UPDATE public.p2p_trades SET status='released',released_at=now(),release_txid='hash' WHERE id=$1",[p2p]);
+    expect(Number((await control!.unsafe("SELECT coalesce(sum(amount),0) total FROM public.asset_capacity_holds WHERE owner_kind='p2p_trade' AND owner_id=$1 AND released_at IS NULL",[p2p]))[0]?.total)).toBe(0);
   });
 });

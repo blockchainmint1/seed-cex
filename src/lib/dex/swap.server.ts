@@ -443,14 +443,28 @@ async function signAndSend(r: Row, field: "reset_txid" | "approve_txid" | "swap_
   const { tsdEvmAsset } = await import("@/lib/xchain/tsd-holds");
   const { assertTsdCoinAvailable } = await import("@/lib/xchain/tsd-holds.server");
   const feeAsset = tsdEvmAsset(chain(net(r)),DEX_NETWORKS[net(r)].nativeSymbol,null);
+  const capacity = {kind:"dex_swap",id:r.id};
+  const { acquireAssetCapacity } = await import("@/lib/capacity.server");
   if (feeAsset) {
     const have = await fetchTokenBalance(chain(net(r)),null,r.from_address,18);
-    await assertTsdCoinAvailable(r.user_id,feeAsset,have,Number(tx.value+tx.gas*fees.maxFeePerGas)/1e18,r.tsd_route_id ?? undefined);
+    const feeAmount = Number(tx.gas*fees.maxFeePerGas)/1e18;
+    if (!r.tsd_route_id) await acquireAssetCapacity(r.user_id,capacity,[{
+      phase:`fee_${field}`,asset:feeAsset,address:r.from_address,amount:feeAmount,
+      readBalance:async()=>fetchTokenBalance(chain(net(r)),null,r.from_address,18),
+    }]);
+    await assertTsdCoinAvailable(r.user_id,feeAsset,have,Number(tx.value+tx.gas*fees.maxFeePerGas)/1e18,r.tsd_route_id ?? undefined,r.tsd_route_id ? undefined : capacity);
   }
   if (field === "swap_txid") {
     const { legForEvmToken } = await import("@/lib/set-asides");
     const held = legForEvmToken(net(r),isNative(legInToken(r)) ? null : legInToken(r));
-    if (held) { const { pocketSpendProblem } = await import("@/lib/set-asides.server"); const why = await pocketSpendProblem(r.user_id,held,Number(r.amount_in_units)/10**(r.tsd_side==="buy" ? USDC_DECIMALS : r.decimals_in),{address:r.from_address,network:chain(net(r))},{exceptApprovalId:r.approval_id ?? undefined,exceptTsdRouteId:r.tsd_route_id ?? undefined}); if (why) throw new Error(why); }
+    if (held) { const { pocketSpendProblem } = await import("@/lib/set-asides.server"); const why = await pocketSpendProblem(r.user_id,held,Number(r.amount_in_units)/10**(r.tsd_side==="buy" ? USDC_DECIMALS : r.decimals_in),{address:r.from_address,network:chain(net(r))},{exceptApprovalId:r.approval_id ?? undefined,exceptTsdRouteId:r.tsd_route_id ?? undefined,...(r.tsd_route_id ? {} : {exceptOwner:capacity})}); if (why) throw new Error(why); }
+    if (!r.tsd_route_id) {
+      const inputAsset=tsdEvmAsset(chain(net(r)),r.tsd_side==="buy"?"USDC":r.symbol_in,isNative(legInToken(r))?null:legInToken(r));
+      if (inputAsset) await acquireAssetCapacity(r.user_id,capacity,[{
+        phase:"input",asset:inputAsset,address:r.from_address,amount:Number(r.amount_in_units)/10**(r.tsd_side==="buy"?USDC_DECIMALS:r.decimals_in),
+        readBalance:async()=>fetchTokenBalance(chain(net(r)),isNative(legInToken(r))?null:legInToken(r),r.from_address,r.tsd_side==="buy"?USDC_DECIMALS:r.decimals_in),
+      }]);
+    }
   }
   const signed = await withPocketKey(link, "EVM", link.addresses.EVM!, async (priv) =>
     signEip1559({ privateKeyHex: bytesToHex(priv), chainId, nonce, ...fees, gasLimit: tx.gas, to: tx.to, value: tx.value, data: tx.data }));
@@ -651,12 +665,20 @@ async function step(r: Row): Promise<boolean> {
         const rr = await receipt(n, r.reset_txid);
         if (!rr) return go(minutesSince(r.step_at) > LOST_TX_MINUTES ? move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: `The pool permission reset never reached the network. ${stayNote} The team will double-check.` }) : {});
         if (rr.status !== "0x1") return go(move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: `The network refused the pool permission reset. ${stayNote}` }));
+        if (!r.tsd_route_id) {
+          const { releaseAssetCapacity } = await import("@/lib/capacity.server");
+          await releaseAssetCapacity({kind:"dex_swap",id:r.id},"Pool permission reset confirmed","fee_reset_txid");
+        }
         if (!r.approve_txid) return go(move("ready"));
       }
       if (!r.approve_txid) return go(move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: `The pool permission is missing. ${stayNote}` }));
       const rc = await receipt(n, r.approve_txid);
       if (!rc) return go(minutesSince(r.step_at) > LOST_TX_MINUTES ? move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: `The pool permission never reached the network. ${stayNote} The team will double-check.` }) : {});
       if (rc.status !== "0x1") return go(move(r.tsd_side === "buy" ? "kept_usdc" : "failed", { error: `The network refused the pool permission. ${stayNote}` }));
+      if (!r.tsd_route_id) {
+        const { releaseAssetCapacity } = await import("@/lib/capacity.server");
+        await releaseAssetCapacity({kind:"dex_swap",id:r.id},"Pool permission confirmed","fee_approve_txid");
+      }
       return go(move("ready"));
     }
 

@@ -476,7 +476,7 @@ async function step(r: Row): Promise<boolean> {
           const { data: rec, error: recErr } = await supabaseAdmin.from("wrapped_chains").update({ send_txid: hash, updated_at: new Date().toISOString() })
             .eq("id", r.id).eq("status", "wrapped").is("send_txid", null).select("id");
           if (recErr || !rec?.length) throw new Error("This swap changed while the send was being prepared. Nothing was sent.");
-        });
+        }, undefined, false, "", { kind: "wrapped_chain", id: r.id });
         return go(move("unwrapping", { send_txid: txid }));
       } catch (e) {
         const { data: now } = await supabaseAdmin.from("wrapped_chains").select("send_txid").eq("id", r.id).maybeSingle();

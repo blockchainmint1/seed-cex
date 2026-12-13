@@ -10,25 +10,26 @@ export type TsdHoldRoute = {
   child_has_artifacts?: boolean; child_outcome_final?: boolean;
   child_usdc_amount?: number;
 };
-export function tsdCoinHolds(r: TsdHoldRoute): Array<{ asset: string; amount: number }> {
+export type TsdCoinHold = { asset: string; amount: number; role: "input" | "usdc" | "fee_eth" | "fee_txc" };
+export function tsdCoinHolds(r: TsdHoldRoute): TsdCoinHold[] {
   if (["done", "refunded"].includes(r.stage) && (r.bridge_out_txid || r.child_final_at || r.child_outcome_final)) return [];
   const signed = Boolean(r.tsd_txid || r.usdc_txid || r.swap_send_id || r.child_has_artifacts);
   if (r.stage === "failed" && !signed) return [];
   if (r.stage === "failed" && r.child_final_at) return [];
   if (r.stage === "failed" && (r.usdc_final_at || (r.input_final_at && !r.bridge_out_txid && !r.usdc_txid && !r.swap_send_id))) return [];
   if (r.stage === "kept_usdc" && ((!r.swap_send_id && !r.child_has_artifacts) || r.child_final_at || r.child_outcome_final)) return [];
-  const holds: Array<{ asset: string; amount: number }> = [];
-  const add = (asset: string, amount: number) => { if (amount > 0 && Number.isFinite(amount)) holds.push({ asset, amount }); };
+  const holds: TsdCoinHold[] = [];
+  const add = (asset: string, amount: number, role: TsdCoinHold["role"]) => { if (amount > 0 && Number.isFinite(amount)) holds.push({ asset, amount, role }); };
   const buy = r.direction === "buy";
   // A bridge payout is also evidence its TSD input completed (historical rows included).
   if (!r.input_final_at && !(buy && r.bridge_out_txid && Number(r.usdc_amount) > 0)) {
-    add(buy ? "TSD" : r.coin_asset, Number(r.amount_in));
+    add(buy ? "TSD" : r.coin_asset, Number(r.amount_in), "input");
   }
   // Quoted future proceeds are not an encumbrance on pre-existing USDC.
   const usdc = Math.max(Number(r.usdc_amount ?? 0),r.child_usdc_amount ?? 0);
   if (buy ? r.coin !== "USDC" && !r.child_final_at && !r.child_outcome_final : !r.usdc_final_at) {
     // Direct USDC sells are already represented by their input hold.
-    if (buy || r.coin !== "USDC" || r.input_final_at) add(TSD_USDC_ASSET, usdc);
+    if (buy || r.coin !== "USDC" || r.input_final_at) add(TSD_USDC_ASSET, usdc, "usdc");
   }
   let ethHold = Number(r.fee_eth_hold);
   if (buy && (r.child_final_at || r.child_outcome_final)) ethHold = 0;
@@ -37,8 +38,8 @@ export function tsdCoinHolds(r: TsdHoldRoute): Array<{ asset: string; amount: nu
   if (!buy && r.input_final_at && !r.usdc_final_at && r.coin_asset.startsWith("ETH.") && r.coin !== "USDC") {
     ethHold *= 80_000 / (r.coin_asset.includes("-") ? 440_000 : 200_000);
   }
-  add("ETH.ETH", ethHold);
-  if (!r.input_final_at && !r.bridge_out_txid) add("TXC", Number(r.fee_txc_hold));
+  add("ETH.ETH", ethHold, "fee_eth");
+  if (!r.input_final_at && !r.bridge_out_txid) add("TXC", Number(r.fee_txc_hold), "fee_txc");
   return holds;
 }
 

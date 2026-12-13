@@ -210,7 +210,7 @@ export async function continueP2pRelease(tradeId: string) {
   if (!spent) return null; // another worker already took it
   let sent: { txid: string };
   try {
-    sent = await sendFromPocket({ link: s.link, leg, from: s.address, to: t.buyer_address, amount, record: (txid) => recordApprovalTx(spent.id, txid) });
+    sent = await sendFromPocket({ link: s.link, leg, from: s.address, to: t.buyer_address, amount, capacity: { kind: "p2p_trade", id: t.id }, record: (txid) => recordApprovalTx(spent.id, txid) });
     await recordApprovalTx(spent.id, sent.txid);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Send failed";
