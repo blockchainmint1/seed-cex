@@ -523,6 +523,13 @@ async function approveBlocker(row: ApprovalRow): Promise<string | null> {
     const { withdrawalApproveBlocker } = await import("@/lib/withdraw/withdraw.server");
     return withdrawalApproveBlocker(row);
   }
+  if (row.purpose === "token_launch") {
+    // A launch pays its fee from the pocket's own TXC address (leg "omni:*" is not a coin leg).
+    const { loadLink } = await import("@/lib/xchain/send.server");
+    const link = await loadLink(row.user_id);
+    if (!link || link.id !== row.link_id || !link.hasKey || link.addresses.TXC !== row.from_address) return "Your wallet link changed since this request.";
+    return null;
+  }
   if (row.purpose === "swap_out" || row.purpose === "dex_swap" || row.purpose === "two_step" || row.purpose === "relay_swap" || row.purpose === "hype_chain" || row.purpose === "wrapped_chain") {
     const { loadLink } = await import("@/lib/xchain/send.server");
     const link = await loadLink(row.user_id);
