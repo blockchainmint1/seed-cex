@@ -27,7 +27,8 @@
 - [x] Tester-only funded-test path cleared for publication at 475e634: direct TSD routes open only for server-verified beta/admin testers; every non-tester and compound/AI/DEX/wrapped/HYPE start remains paused. This is not general TSD reopening.
 - [x] Funded two-same-coin test: the 66-TSD and 77-TSD tester buys both reached done, and every TSD principal and TXC fee hold was released at finality. No holds were edited by hand.
 - [ ] One funded TSD sell on a tester remains. Use a bridge-minimum amount and verify every route hold is released at finality; general reopening still needs a fresh audit after that test.
-- [x] LR1 three legacy routes closed as kept-USDC by Bobby (Dec 13, migration 0223, private invocation). - [ ] LR1 remainder: reconcile the 24 failed legacy routes (blocked: Bobby's admin authenticator and case decisions).
+- [x] LR1 three legacy routes closed as kept-USDC by Bobby (Dec 13, migration 0223, private invocation).
+- [ ] LR1 remainder: the 24 failed legacy routes are inventoried and a strict service-role-only review-certification function is prepared without identifiers in scripts/tsd-legacy-failed-reconciliation.sql. Awaiting independent review and Bobby's explicit installation/invocation approval; no live route was changed.
 - [x] Independent review of the completed OP1 follow-ups and capacity change is complete; SH1/SG1 closed at dbd3cef and OP1 at 475e634. General TSD reopening remains blocked pending funded tests and a fresh review.
 
 ## AI baskets for all members and swap-wide coins (Bobby, Dec 5)

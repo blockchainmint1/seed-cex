@@ -95,6 +95,19 @@ SELECT public.admin_close_unsigned_route(
 
 Run this only in the reviewed service-role session, substituting the private case's route id and expected member id. The function returns the single closed record or raises without changing an ineligible record. Record the invocation and result privately. If a bridge order was created, record its id in the team case and confirm it remains unused. Do not pay into it after closure.
 
+## 4A. Permitted reconciliation C: artifact-free terminal legacy route
+
+This is limited to an already-`failed` legacy route whose route and children have no payment hashes, signed bytes, payment evidence, approvals, live workers or active reserves. It preserves the original stop reason, adds a review-complete note and leaves the stage `failed`. Only `error`, `working_until`, `checked_at` and `updated_at` may change; every other route and child field must remain identical. It does not release a reserve, alter evidence, invent finality, retry a bridge order or create a replacement payment. Any ambiguous condition makes it raise without changing the route.
+
+```sql
+SELECT public.admin_reconcile_legacy_failed_route(
+  '00000000-0000-0000-0000-000000000000'::uuid,
+  '00000000-0000-0000-0000-000000000000'::uuid
+);
+```
+
+Keep this SQL outside migrations. Do not install or invoke it until both the auditor and Bobby explicitly approve the reviewed version. Installation must run the whole script atomically with a runner that stops on errors, followed by an effective-privilege check. Invoke it from a service-role session with one private case's route id and expected member id, and record the invocation and result privately. It must not be installed or invoked merely because the code was published. A route with any artifact, direct or referenced approval, active reserve or uncertain child remains in its existing state for separate evidence-led review.
+
 ## 5. Cases that must remain held
 
 No generic manual `UPDATE` is authorized for:

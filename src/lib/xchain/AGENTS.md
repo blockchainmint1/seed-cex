@@ -18,3 +18,4 @@
 - OP1: followLeg closes a non-legacy failed child’s parent only with no hashes, evidence or live signer; uncertain reads/legacy stay held. attachChildren marks child_artifact_free_failed only when all checked children pass; tsdCoinHolds releases only after parent closure so reconciliation retires holds. admin_close_unsigned_* stay service-role-only with private ids. Why: free unsigned holds without releasing ambiguity.
 
 - Keep reconciliation SQL aliases distinct from PL/pgSQL variables (CP5, migration 0224); review live function replacements because workers may resume approved payments. Why: the collision stalled routes.
+- LR1 failed legacy reconciliation stays in scripts/, outside migrations, until auditor + owner approval. It only marks review on terminal artifact-free routes with no approvals/workers/active holds; never releases, retries or invents finality. Why: paperwork must not settle coins.

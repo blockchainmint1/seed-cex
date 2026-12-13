@@ -10,15 +10,22 @@ const control = url ? postgres(url, { max: 1, connection: { application_name: "t
 const a = url ? postgres(url, { max: 1, connection: { application_name: "tp1-a" } }) : null;
 const b = url ? postgres(url, { max: 1, connection: { application_name: "tp1-b" } }) : null;
 
+function sourceFunction(source: string, name: string) {
+  let result = "";
+  const pattern = new RegExp(`CREATE(?: OR REPLACE)? FUNCTION public\\.${name}\\([\\s\\S]*?AS (\\$[a-zA-Z_]*\\$)[\\s\\S]*?\\1;`, "g");
+  for (const match of source.matchAll(pattern)) result = match[0];
+  if (!result) throw new Error(`Missing production function ${name}`);
+  return result.replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION");
+}
+
 function productionFunction(name: string) {
   let result = "";
   for (const file of readdirSync("drizzle/migrations").filter(f => f.endsWith(".sql")).sort()) {
     const source = readFileSync(`drizzle/migrations/${file}`, "utf8");
-    const pattern = new RegExp(`CREATE(?: OR REPLACE)? FUNCTION public\\.${name}\\([\\s\\S]*?AS (\\$[a-zA-Z_]*\\$)[\\s\\S]*?\\1;`, "g");
-    for (const match of source.matchAll(pattern)) result = match[0];
+    try { result = sourceFunction(source, name); } catch { /* Keep looking through migration history. */ }
   }
   if (!result) throw new Error(`Missing production function ${name}`);
-  return result.replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION");
+  return result;
 }
 
 async function blockedByRowLock() {
@@ -48,6 +55,18 @@ async function fixture(sell = false) {
   return { rid, approval };
 }
 
+async function legacyFailedFixture() {
+  const rid = crypto.randomUUID();
+  await control!.unsafe("ALTER TABLE public.tsd_routes DISABLE TRIGGER tsd_route_approval_guard");
+  try {
+    await control!.unsafe(`INSERT INTO public.tsd_routes(id,user_id,link_id,approval_origin,stage,direction,coin,coin_asset,amount_in,amount_usd,shown_usdc,shown_out,bridge_fee_bps,txc_address,evm_address,coin_address,error,created_at,updated_at)
+      VALUES($1,$2,$3,'legacy','failed','buy','USDC','ETH.USDC',10,10,10,10,0,'txc-pocket','evm-pocket','evm-pocket','Original insufficient-fee stop',now(),now())`, [rid,user,link]);
+  } finally {
+    await control!.unsafe("ALTER TABLE public.tsd_routes ENABLE TRIGGER tsd_route_approval_guard");
+  }
+  return rid;
+}
+
 suite("TP1 real two-connection PostgreSQL races (isolated schema, exact production functions)", () => {
   beforeAll(async () => {
     await control!.unsafe("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
@@ -59,6 +78,13 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
       await control!.unsafe(productionFunction(name));
     }
     await control!.unsafe(productionFunction("tsd_hold_evidence_guard"));
+    await control!.unsafe(`DO $roles$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
+    END $roles$;
+    GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;`);
+    await control!.unsafe(readFileSync("scripts/tsd-legacy-failed-reconciliation.sql", "utf8"));
     await control!.unsafe(`CREATE TRIGGER tsd_route_approval_guard BEFORE INSERT OR UPDATE ON public.tsd_routes FOR EACH ROW EXECUTE FUNCTION public.tsd_route_approval_guard();
       CREATE TRIGGER tsd_signed_evidence_guard BEFORE INSERT OR UPDATE ON public.tsd_routes FOR EACH ROW EXECUTE FUNCTION public.tsd_signed_evidence_guard();
       CREATE TRIGGER send_approvals_guard BEFORE UPDATE OR DELETE ON public.send_approvals FOR EACH ROW EXECUTE FUNCTION public.send_approvals_guard();
@@ -69,7 +95,8 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
       CREATE UNIQUE INDEX approval_once ON public.swap_sends(approval_id) WHERE approval_id IS NOT NULL;
       INSERT INTO public.hme_links(id,user_id,status) VALUES('${link}','${user}','active');`);
     await control!.unsafe(`CREATE TABLE public.pocket_withdrawals(id uuid PRIMARY KEY,user_id uuid,status text,txid text,confirmations integer);
-      CREATE TABLE public.relay_swaps(id uuid PRIMARY KEY,user_id uuid,status text,deposit_txid text);`);
+      CREATE TABLE public.relay_swaps(id uuid PRIMARY KEY,user_id uuid,status text,deposit_txid text);
+      CREATE TABLE public.gas_topups(route_id uuid,status text,txid text);`);
     await control!.unsafe(readFileSync("drizzle/migrations/0209_asset_capacity_reservations.sql","utf8"));
     await control!.unsafe(readFileSync("drizzle/migrations/0210_asset_capacity_reservation_rpcs.sql","utf8"));
     await control!.unsafe("CREATE TABLE public.p2p_trades(id uuid PRIMARY KEY,status text,released_at timestamptz,cancelled_at timestamptz,release_txid text)");
@@ -396,6 +423,113 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     await acquireCapacity(control!,p2p,[{phase:"input",asset:"BTC.BTC",source_address:"pocket",amount:"1",observed_balance:"2",session:p2pSession}]);
     await control!.unsafe("UPDATE public.p2p_trades SET status='released',released_at=now(),release_txid='hash' WHERE id=$1",[p2p]);
     expect(Number((await control!.unsafe("SELECT coalesce(sum(amount),0) total FROM public.asset_capacity_holds WHERE owner_kind='p2p_trade' AND owner_id=$1 AND released_at IS NULL",[p2p]))[0]?.total)).toBe(0);
+  });
+
+  test("LR1: an artifact-free failed legacy route changes only its four documented review fields", async () => {
+    const rid = await legacyFailedFixture();
+    const child = crypto.randomUUID();
+    await control!.unsafe("INSERT INTO public.swap_sends(id,user_id,parent_id,status,from_asset,from_address) VALUES($1,$2,$3,'failed','BTC.BTC','child-pocket')", [child,user,rid]);
+    const stableRoute = "SELECT to_jsonb(r) - 'working_until' - 'checked_at' - 'updated_at' - 'error' AS stable FROM public.tsd_routes r WHERE id=$1";
+    const before = (await control!.unsafe(stableRoute, [rid]))[0]?.stable;
+    const childBefore = (await control!.unsafe("SELECT to_jsonb(s) AS stable FROM public.swap_sends s WHERE id=$1", [child]))[0]?.stable;
+    const result = (await control!.unsafe("SELECT public.admin_reconcile_legacy_failed_route($1,$2) AS result", [rid,user]))[0]?.result;
+    expect(result.id).toBe(rid);
+    expect(result.stage).toBe("failed");
+    expect((await control!.unsafe(stableRoute, [rid]))[0]?.stable).toEqual(before);
+    const first = (await control!.unsafe("SELECT stage,error,working_until,input_final_at,child_final_at FROM public.tsd_routes WHERE id=$1", [rid]))[0];
+    expect(first?.stage).toBe("failed");
+    expect(first?.error).toContain("Review complete: no recorded payment artifacts or active reserves were found.");
+    expect(first?.error).toContain("Original stop: Original insufficient-fee stop");
+    expect(first?.working_until).toBeNull();
+    expect(first?.input_final_at).toBeNull();
+    expect(first?.child_final_at).toBeNull();
+    expect((await control!.unsafe("SELECT to_jsonb(s) AS stable FROM public.swap_sends s WHERE id=$1", [child]))[0]?.stable).toEqual(childBefore);
+    await control!.unsafe("SELECT public.admin_reconcile_legacy_failed_route($1,$2)", [rid,user]);
+    expect((await control!.unsafe("SELECT error FROM public.tsd_routes WHERE id=$1", [rid]))[0]?.error).toBe(first?.error);
+    expect((await control!.unsafe("SELECT count(*)::int AS n FROM public.asset_capacity_holds WHERE owner_id=$1", [rid]))[0]?.n).toBe(0);
+  });
+
+  test("LR1: installation has effective service-role-only execution privileges", async () => {
+    const signature = "public.admin_reconcile_legacy_failed_route(uuid,uuid)";
+    for (const role of ["anon","authenticated","service_role"]) {
+      const allowed = (await control!.unsafe("SELECT has_function_privilege($1,$2,'EXECUTE') AS allowed", [role,signature]))[0]?.allowed;
+      expect(allowed).toBe(role === "service_role");
+    }
+    for (const role of ["anon","authenticated"]) {
+      const rid = await legacyFailedFixture();
+      await control!.unsafe(`SET ROLE ${role}`);
+      try {
+        await expect(control!.unsafe("SELECT public.admin_reconcile_legacy_failed_route($1,$2)", [rid,user])).rejects.toThrow("permission denied");
+      } finally { await control!.unsafe("RESET ROLE"); }
+      expect((await control!.unsafe("SELECT error FROM public.tsd_routes WHERE id=$1", [rid]))[0]?.error).toBe("Original insufficient-fee stop");
+    }
+    const rid = await legacyFailedFixture();
+    await control!.unsafe("SET ROLE service_role");
+    try {
+      expect((await control!.unsafe("SELECT public.admin_reconcile_legacy_failed_route($1,$2) AS result", [rid,user]))[0]?.result.id).toBe(rid);
+    } finally { await control!.unsafe("RESET ROLE"); }
+  });
+
+  test("LR1: route artifacts, approvals, gas, active reserves, workers and wrong members are refused", async () => {
+    const wrongMember = await legacyFailedFixture();
+    await expect(control!.unsafe("SELECT public.admin_reconcile_legacy_failed_route($1,$2)", [wrongMember,crypto.randomUUID()])).rejects.toThrow("not eligible");
+
+    for (const kind of ["hash","raw","worker"] as const) {
+      const artifact = await legacyFailedFixture();
+      await control!.unsafe("ALTER TABLE public.tsd_routes DISABLE TRIGGER tsd_route_approval_guard");
+      await control!.unsafe("ALTER TABLE public.tsd_routes DISABLE TRIGGER tsd_signed_evidence_guard");
+      try {
+        if (kind === "hash") await control!.unsafe("UPDATE public.tsd_routes SET tsd_txid='historical-hash' WHERE id=$1", [artifact]);
+        if (kind === "raw") await control!.unsafe("UPDATE public.tsd_routes SET tsd_raw='historical-signed-bytes' WHERE id=$1", [artifact]);
+        if (kind === "worker") await control!.unsafe("UPDATE public.tsd_routes SET working_until=now()+interval '1 minute' WHERE id=$1", [artifact]);
+      } finally {
+        await control!.unsafe("ALTER TABLE public.tsd_routes ENABLE TRIGGER tsd_signed_evidence_guard");
+        await control!.unsafe("ALTER TABLE public.tsd_routes ENABLE TRIGGER tsd_route_approval_guard");
+      }
+      const before = (await control!.unsafe("SELECT to_jsonb(r) AS stable FROM public.tsd_routes r WHERE id=$1", [artifact]))[0]?.stable;
+      await expect(control!.unsafe("SELECT public.admin_reconcile_legacy_failed_route($1,$2)", [artifact,user])).rejects.toThrow("not eligible");
+      expect((await control!.unsafe("SELECT to_jsonb(r) AS stable FROM public.tsd_routes r WHERE id=$1", [artifact]))[0]?.stable).toEqual(before);
+    }
+
+    const approved = await legacyFailedFixture();
+    await control!.unsafe("INSERT INTO public.send_approvals(id,user_id,ref_id,status) VALUES($1,$2,$3,'cancelled')", [crypto.randomUUID(),user,approved]);
+    await expect(control!.unsafe("SELECT public.admin_reconcile_legacy_failed_route($1,$2)", [approved,user])).rejects.toThrow("not eligible");
+
+    const gas = await legacyFailedFixture();
+    await control!.unsafe("INSERT INTO public.gas_topups(route_id,status) VALUES($1,'sent')", [gas]);
+    await expect(control!.unsafe("SELECT public.admin_reconcile_legacy_failed_route($1,$2)", [gas,user])).rejects.toThrow("not eligible");
+
+    const held = await legacyFailedFixture();
+    await control!.unsafe("INSERT INTO public.asset_capacity_holds(user_id,owner_kind,owner_id,phase,asset,source_address,amount,observed_balance) VALUES($1,'tsd_route',$2,'input','BTC.BTC','pocket',10,10)", [user,held]);
+    await expect(control!.unsafe("SELECT public.admin_reconcile_legacy_failed_route($1,$2)", [held,user])).rejects.toThrow("not eligible");
+    expect((await control!.unsafe("SELECT released_at FROM public.asset_capacity_holds WHERE owner_id=$1", [held]))[0]?.released_at).toBeNull();
+  });
+
+  test("LR1: any child hash, evidence, direct or referenced approval, reserve or live signer blocks certification", async () => {
+    for (const kind of ["hash","evidence","approval","direct_approval","live","token","hold"] as const) {
+      const rid = await legacyFailedFixture(), child = crypto.randomUUID();
+      const directApproval = kind === "direct_approval" ? crypto.randomUUID() : null;
+      if (directApproval) await control!.unsafe("INSERT INTO public.send_approvals(id,user_id,ref_id,status) VALUES($1,$2,$3,'cancelled')", [directApproval,user,crypto.randomUUID()]);
+      await control!.unsafe("INSERT INTO public.swap_sends(id,user_id,parent_id,status,from_asset,from_address,signing_until,signing_token,txid,approval_id) VALUES($1,$2,$3,'failed','BTC.BTC','child-pocket',$4,$5,$6,$7)", [child,user,rid,kind==="live" ? new Date(Date.now()+60_000).toISOString() : null,kind==="token" ? crypto.randomUUID() : null,kind==="hash" ? "child-hash" : null,directApproval]);
+      if (kind === "evidence") await control!.unsafe("INSERT INTO public.swap_payment_evidence(swap_id,step,txid,raw) VALUES($1,'txid','child-hash','signed-bytes')", [child]);
+      if (kind === "approval") await control!.unsafe("INSERT INTO public.send_approvals(id,user_id,ref_id,status) VALUES($1,$2,$3,'cancelled')", [crypto.randomUUID(),user,child]);
+      if (kind === "hold") await control!.unsafe("INSERT INTO public.asset_capacity_holds(user_id,owner_kind,owner_id,phase,asset,source_address,amount,observed_balance) VALUES($1,'swap_send',$2,'input','BTC.BTC','child-pocket',10,10)", [user,child]);
+      const before = (await control!.unsafe("SELECT to_jsonb(r) AS stable FROM public.tsd_routes r WHERE id=$1", [rid]))[0]?.stable;
+      await expect(control!.unsafe("SELECT public.admin_reconcile_legacy_failed_route($1,$2)", [rid,user])).rejects.toThrow("not eligible");
+      expect((await control!.unsafe("SELECT to_jsonb(r) AS stable FROM public.tsd_routes r WHERE id=$1", [rid]))[0]?.stable).toEqual(before);
+      if (kind === "hold") expect((await control!.unsafe("SELECT released_at FROM public.asset_capacity_holds WHERE owner_id=$1", [child]))[0]?.released_at).toBeNull();
+    }
+  });
+
+  test("LR1: certification waits for the route-creation advisory lock", async () => {
+    const rid = await legacyFailedFixture();
+    await a!.unsafe("BEGIN");
+    await a!.unsafe("SELECT pg_advisory_xact_lock(hashtext('swap_send:'||$1::text))", [user]);
+    const second = b!.unsafe("SELECT public.admin_reconcile_legacy_failed_route($1,$2) AS result", [rid,user]).execute();
+    await blockedByRowLock();
+    expect((await control!.unsafe("SELECT error FROM public.tsd_routes WHERE id=$1", [rid]))[0]?.error).toBe("Original insufficient-fee stop");
+    await a!.unsafe("COMMIT");
+    expect((await second)[0]?.result.id).toBe(rid);
   });
 
   test("CP4: reproduced alias ambiguity is fixed without allowing missing or increased capacity", async () => {
