@@ -1022,3 +1022,8 @@
 - [x] Read-only historical inventory: 163 legacy routes, no consent references; 133 marked done, 24 unsigned failed, three kept-USDC, one BTC needs_ok, two XRP swap_sent with signing/hashless children. No historical row was changed or retroactively authorized.
 - [ ] Complete authoritative historical outcomes and decide the three legacy recoveries (blocked: owner/admin authenticator and recovery decision; inventory alone is not on-chain reconciliation).
 - [ ] Final independent review and owner-approved funded tests before unpausing; no publishing without clearance.
+
+## Omni token studio follow-ups (auditor OT1/OT2, Bobby yes Dec 13 01:33 UTC)
+- [x] OT1: a finished launch releases its fee through the shared `release_asset_capacity` path (migration 0222), which also clears the fenced balance observation the raw update left behind.
+- [x] OT2: a launch whose transaction the node has never seen is rebroadcast only inside `TOKEN_LAUNCH_LOST_TX_MS`, then closed `failed` under the live claim; a node that cannot answer keeps it open (src/lib/tokens/launch-rules.ts, tested).
+- [ ] Independent auditor review of OT1/OT2 at the committed version; TSD stays paused and real launches stay beta-tester only.

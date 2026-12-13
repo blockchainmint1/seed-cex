@@ -1555,6 +1555,13 @@
       "when": 1797121425279,
       "tag": "0221_fence_token_launch_workers_and_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 222,
+      "version": "7",
+      "when": 1797125680372,
+      "tag": "0222_token_launch_capacity_release_clears_session",
+      "breakpoints": true
     }
   ]
 }

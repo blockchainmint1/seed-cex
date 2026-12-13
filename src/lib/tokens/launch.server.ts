@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { canonicalTermsForHash, normalizeTokenTerms, type TokenTerms, type TokenTermsInput } from "./rules";
 import { buildUnsignedIssuance, broadcastIssuance, signIssuance } from "./omni-issuance.server";
+import { launchLostTxDecision } from "./launch-rules";
 
 export const TOKEN_LAUNCH_MAX_FEE = 0.01;
 type Row = Database["public"]["Tables"]["token_launches"]["Row"];
@@ -118,6 +119,17 @@ async function assertUsedLaunchApproval(r: Row) {
     || (data.meta as Record<string, unknown> | null)?.termsHash !== r.terms_hash) throw new Error("The owner approval does not match this token launch. Nothing was signed.");
 }
 
+/** True unless the node answers that it has never seen this transaction. A node that cannot answer keeps the launch open. */
+async function rawTxKnownToNode(txid: string): Promise<boolean> {
+  const { rpc } = await import("@/lib/rpc.server");
+  try {
+    await rpc("txc", "getrawtransaction", [txid, true]);
+    return true;
+  } catch (error) {
+    return (error as { code?: number }).code !== -5;
+  }
+}
+
 async function advanceClaimedLaunch(input: Row): Promise<void> {
   let r = input;
   if (r.status === "awaiting_approval") {
@@ -186,6 +198,19 @@ async function advanceClaimedLaunch(input: Row): Promise<void> {
       tx = await rpc("txc", "omni_gettransaction", [persisted.creation_txid], 12_000, await omniPath());
     } catch (error) {
       if ((error as { code?: number }).code === -5) {
+        const decision = launchLostTxDecision({
+          rawTxKnown: await rawTxKnownToNode(persisted.creation_txid),
+          sentAt: r.sent_at,
+          now: Date.now(),
+        });
+        if (decision === "wait") return;
+        if (decision === "fail") {
+          await updateOwned(r, {
+            status: "failed",
+            error: "The network no longer has this launch's transaction, so no token was created. You can start a new launch.",
+          }, "sent");
+          return;
+        }
         await broadcastIssuance(persisted.creation_hex);
         return;
       }
