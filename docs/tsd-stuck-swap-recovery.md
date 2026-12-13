@@ -106,7 +106,16 @@ SELECT public.admin_reconcile_legacy_failed_route(
 );
 ```
 
-Keep this SQL outside migrations. Do not install or invoke it until both the auditor and Bobby explicitly approve the reviewed version. Installation must run the whole script atomically with a runner that stops on errors, followed by an effective-privilege check. Invoke it from a service-role session with one private case's route id and expected member id, and record the invocation and result privately. It must not be installed or invoked merely because the code was published. A route with any artifact, direct or referenced approval, active reserve or uncertain child remains in its existing state for separate evidence-led review.
+Keep this SQL outside migrations until installation is separately approved. Do not install or invoke it until both the auditor and Bobby explicitly approve the reviewed version. Installation must run the whole script atomically with a runner that stops on errors, followed by an effective-privilege check. Invoke it from a service-role session with one private case's route id and expected member id, and record the invocation and result privately. It must not be invoked merely because the code was published. A route with any artifact, direct or referenced approval, active reserve or uncertain child remains in its existing state for separate evidence-led review.
+
+Before each invocation, run both LR3 provenance checks with the private route id and record the result in the case file. A non-zero count means the historical route was an AI or DEX leg, not a standalone route; certify it only after reading the linked parent and confirming it is terminal. These checks are deliberately outside the cleared function so its reviewed bytes and hash do not change.
+
+```sql
+SELECT count(*) FROM public.ai_plan_moves WHERE route_id = '<private route id>';
+SELECT count(*) FROM public.dex_swaps WHERE tsd_route_id = '<private route id>';
+```
+
+The 2026-12-13 live re-read found 17 failed DEX parents (F05–F14 and F17–F23), one failed AI parent (F24), and no back-reference for F01–F04, F15 or F16. Re-read immediately before every invocation; do not rely on that historical classification if a count changes.
 
 ## 5. Cases that must remain held
 
