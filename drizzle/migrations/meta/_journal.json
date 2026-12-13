@@ -1569,6 +1569,13 @@
       "when": 1797128928349,
       "tag": "0223_lr1_owner_close_legacy_kept_usdc",
       "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1797164004397,
+      "tag": "0224_repair_tsd_capacity_reconcile_alias",
+      "breakpoints": true
     }
   ]
 }

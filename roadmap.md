@@ -1,7 +1,7 @@
-## Funded TSD test: CP4 alias repair (Bobby, Dec 13)
-- [x] Confirmed the live reconciliation function has a record/query-alias collision; prepared an alias-only replacement in scripts/tsd-capacity-alias-repair.sql, not a migration and not applied live.
-- [x] Disposable PostgreSQL regression: reproduced the exact original failure; preserved equal claims, rejected growth/missing claims, invalidated sessions on shrink and isolated other routes on release. All 23 database tests pass; no Cloud connection used.
-- [ ] Independent auditor clearance and explicit owner approval before applying: existing approved routes may resume automatically through the current worker. No live route retries, closure, release or edits authorized in this preparation.
+## Funded TSD test: CP5 alias repair installed (Bobby, Dec 13)
+- [x] Confirmed the live reconciliation function had a record/query-alias collision; prepared the auditor-cleared alias-only replacement in scripts/tsd-capacity-alias-repair.sql.
+- [x] Bobby approved installation after both funded test swaps completed and every TSD/TXC route hold was released; no in-flight routes could resume. Migration 0224 applied the reviewed SQL byte-for-byte without changing swap records.
+- [x] Live verification: repaired body present; anon/authenticated execution false and service-role execution true. Disposable PostgreSQL: all 23 database tests pass, including the exact original failure and repaired behavior; platform build OK.
 
 ## Full A-to-B routing review (Bobby, Dec 13)
 - [x] Reviewed planner, quote dispatch, network/asset send support and all eight route families; checked TSD Bridge snapshot 436ac2b0.
@@ -25,7 +25,8 @@
 - [x] CS1/capacity P1 accepted by the auditor: durable per-member/asset/address reservations cover TSD routes, cross-chain sends, withdrawals, pool/Relay/TON swaps, exchange/P2P/loan settlement and legacy wrap paths; fenced balance observations include principal and network fees, with finality-only releases and independent child-signer renewal. Deployment retirement and all six privilege checks are complete.
 - [x] Post-publish capacity retirement invoked and verified: all four old service-role interfaces and both client capacity entry points return privilege false.
 - [x] Tester-only funded-test path cleared for publication at 475e634: direct TSD routes open only for server-verified beta/admin testers; every non-tester and compound/AI/DEX/wrapped/HYPE start remains paused. This is not general TSD reopening.
-- [ ] Funded two-same-coin-swap test plus one funded TSD buy and sell on a tester (blocked: publication of 475e634 and Bobby's Telegram approvals). Use bridge-minimum amounts; after finality verify every route hold is released and report any CP4 reconciliation refusal rather than editing holds. General reopening needs a fresh audit after these tests.
+- [x] Funded two-same-coin test: the 66-TSD and 77-TSD tester buys both reached done, and every TSD principal and TXC fee hold was released at finality. No holds were edited by hand.
+- [ ] One funded TSD sell on a tester remains. Use a bridge-minimum amount and verify every route hold is released at finality; general reopening still needs a fresh audit after that test.
 - [x] LR1 three legacy routes closed as kept-USDC by Bobby (Dec 13, migration 0223, private invocation). - [ ] LR1 remainder: reconcile the 24 failed legacy routes (blocked: Bobby's admin authenticator and case decisions).
 - [x] Independent review of the completed OP1 follow-ups and capacity change is complete; SH1/SG1 closed at dbd3cef and OP1 at 475e634. General TSD reopening remains blocked pending funded tests and a fresh review.
 
