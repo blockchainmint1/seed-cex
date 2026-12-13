@@ -371,7 +371,8 @@ function SwapPage() {
             <div className="space-y-3" data-testid="swap-quote-line">
               <div className="space-y-3 rounded-lg border border-border bg-background p-5">
                 <label htmlFor="swap-amount" className="block text-lg font-semibold">You send</label>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+                  <SideButton label="Coin you send" side={from} onClick={() => setPicking("from")} />
                   <input
                     id="swap-amount"
                     aria-label="Amount you send"
@@ -379,9 +380,8 @@ function SwapPage() {
                     placeholder="0"
                     value={amountText}
                     onChange={(e) => { setAmount(e.target.value.replace(/[^0-9.,\s]/g, "")); reset(); }}
-                    className="h-16 w-full min-w-0 bg-transparent num text-4xl font-bold outline-none placeholder:text-muted-foreground/50 md:text-5xl"
+                    className="h-16 w-full min-w-0 bg-transparent num text-right text-4xl font-bold outline-none placeholder:text-muted-foreground/50 md:text-5xl"
                   />
-                  <SideButton label="Coin you send" side={from} onClick={() => setPicking("from")} />
                 </div>
               </div>
               <div className="flex justify-center">
@@ -396,18 +396,17 @@ function SwapPage() {
               </div>
               <div className="space-y-3 rounded-lg border border-border bg-background p-5">
                 <p className="text-lg font-semibold">You receive</p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                  <p className="min-w-0 text-base text-muted-foreground">Get a quote to see exactly how much each route pays you.</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
                   <SideButton label="Coin you receive" side={to} onClick={() => setPicking("to")} />
+                  <button
+                    type="submit"
+                    disabled={quote.isPending || !validAmount || !routeOptions.length || Boolean(tsdOnlyPause)}
+                    className="h-14 w-full shrink-0 rounded-full bg-action px-8 text-lg font-bold text-action-foreground transition-opacity hover:opacity-90 disabled:opacity-50 sm:w-auto sm:justify-self-end"
+                  >
+                    {quote.isPending ? "Checking every route…" : "Get quote"}
+                  </button>
                 </div>
               </div>
-              <button
-                type="submit"
-                disabled={quote.isPending || !validAmount || !routeOptions.length || Boolean(tsdOnlyPause)}
-                className="h-16 w-full rounded-lg bg-action px-4 text-xl font-bold text-action-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
-                {quote.isPending ? "Checking every route…" : "Get quote"}
-              </button>
             </div>
             <div className="space-y-2">
               <p className="font-mono text-[11px] text-muted-foreground">
