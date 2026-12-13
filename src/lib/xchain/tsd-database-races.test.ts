@@ -397,4 +397,41 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     await control!.unsafe("UPDATE public.p2p_trades SET status='released',released_at=now(),release_txid='hash' WHERE id=$1",[p2p]);
     expect(Number((await control!.unsafe("SELECT coalesce(sum(amount),0) total FROM public.asset_capacity_holds WHERE owner_kind='p2p_trade' AND owner_id=$1 AND released_at IS NULL",[p2p]))[0]?.total)).toBe(0);
   });
+
+  test("CP4: reproduced alias ambiguity is fixed without allowing missing or increased capacity", async () => {
+    const f = await fixture();
+    const input = await beginCapacity(control!, crypto.randomUUID());
+    await acquireCapacity(control!, f.rid, input, "tsd_route");
+    const expected = [{ phase: "input", asset: "BTC.BTC", source_address: "pocket", amount: "60" }];
+    // The final existence query collides even though this hold was acquired correctly.
+    await expect(control!.unsafe("SELECT public.reconcile_tsd_route_capacity($1,$2)", [f.rid, control!.json(expected)]))
+      .rejects.toThrow('column reference "h.owner_kind" is ambiguous');
+    const original = productionFunction("reconcile_tsd_route_capacity");
+    try {
+      await control!.unsafe(readFileSync("scripts/tsd-capacity-alias-repair.sql", "utf8"));
+      await expect(control!.unsafe("SELECT public.reconcile_tsd_route_capacity($1,$2)", [f.rid, control!.json(expected)]))
+        .resolves.toBeDefined();
+      expect(Number((await control!.unsafe("SELECT amount FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL", [f.rid]))[0]?.amount)).toBe(60);
+      await expect(control!.unsafe("SELECT public.reconcile_tsd_route_capacity($1,$2)", [f.rid, control!.json(expected.map(h => ({ ...h, amount: "61" })))]))
+        .rejects.toThrow("must be acquired before reconciliation");
+      await expect(control!.unsafe("SELECT public.reconcile_tsd_route_capacity($1,$2)", [f.rid, control!.json([...expected, { ...expected[0]!, phase: "missing_fee", amount: "1" }])]))
+        .rejects.toThrow("capacity is missing");
+      // Failed checks are atomic and must not release or enlarge the input hold.
+      expect(Number((await control!.unsafe("SELECT amount FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL", [f.rid]))[0]?.amount)).toBe(60);
+      const observer = crypto.randomUUID();
+      await control!.unsafe("SELECT public.begin_asset_capacity($1,'BTC.BTC','pocket',$2)", [user, observer]);
+      await control!.unsafe("SELECT public.reconcile_tsd_route_capacity($1,$2)", [f.rid, control!.json(expected.map(h => ({ ...h, amount: "40" })))]);
+      expect(Number((await control!.unsafe("SELECT amount FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL", [f.rid]))[0]?.amount)).toBe(40);
+      expect((await control!.unsafe("SELECT count(*)::int AS n FROM public.asset_capacity_sessions WHERE token=$1", [observer]))[0]?.n).toBe(0);
+      const other = await fixture();
+      const otherInput = await beginCapacity(control!, crypto.randomUUID());
+      await acquireCapacity(control!, other.rid, otherInput.map(h => ({ ...h, amount: "10" })), "tsd_route");
+      await control!.unsafe("SELECT public.reconcile_tsd_route_capacity($1,'[]'::jsonb)", [f.rid]);
+      expect((await control!.unsafe("SELECT count(*)::int AS n FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL", [f.rid]))[0]?.n).toBe(0);
+      expect(Number((await control!.unsafe("SELECT amount FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL", [other.rid]))[0]?.amount)).toBe(10);
+    } finally {
+      await control!.unsafe(original);
+    }
+  });
+
 });

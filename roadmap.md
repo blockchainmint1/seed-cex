@@ -1,3 +1,8 @@
+## Funded TSD test: CP4 alias repair (Bobby, Dec 13)
+- [x] Confirmed the live reconciliation function has a record/query-alias collision; prepared an alias-only replacement in scripts/tsd-capacity-alias-repair.sql, not a migration and not applied live.
+- [x] Disposable PostgreSQL regression: reproduced the exact original failure; preserved equal claims, rejected growth/missing claims, invalidated sessions on shrink and isolated other routes on release. All 23 database tests pass; no Cloud connection used.
+- [ ] Independent auditor clearance and explicit owner approval before applying: existing approved routes may resume automatically through the current worker. No live route retries, closure, release or edits authorized in this preparation.
+
 ## Full A-to-B routing review (Bobby, Dec 13)
 - [x] Reviewed planner, quote dispatch, network/asset send support and all eight route families; checked TSD Bridge snapshot 436ac2b0.
 - [x] Enumerated 2,756 directed combinations across 53 listed/special sides; delivered the matrix with explicit candidate-not-executable caveats and a prioritized auditor review. Existing focused route/safety tests: 61 pass, zero fail; two independent read-only reviews completed.
