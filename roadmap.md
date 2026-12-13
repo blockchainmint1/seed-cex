@@ -1,3 +1,17 @@
+## Plan B routes without Across (Bobby, Dec 13)
+- [x] Bobby doubts the Across team will approve a small integrator. Verified two rails that need nobody's approval: LI.FI quoted 300 USDC on Ethereum → 299.25 USDC on Base live with no API key and returned a ready-to-sign Ethereum transaction with the member's pocket as both sender and recipient; Circle's CCTP is permissionless and needs no key at all.
+- [ ] Decide the Plan B rail, then build its execution path to the same standard as the Across gate: pinned provider terms, the member's own pocket as sender/payout/refund, capacity reservations, one Telegram approval bound to the exact quote, evidence before broadcast, and payout verification on the destination chain.
+- [ ] Independent security review and owner-funded small Ethereum↔Base transfers before opening to members.
+
+## Across cross-chain execution (Bobby, Dec 13)
+- [x] Confirmed Uniswap's one-click cross-chain swaps are powered by Across; Seeds' Across module already calls the correct v1 endpoints (capabilities + quotes) and is quote-only by design.
+- [x] Verified the blocker: api.across.to returns 401 without a key, no ACROSS_API_KEY secret exists in the project, and Across keys are issued by the Across team through an access form rather than self-serve signup.
+- [x] Confirmed no alternative Ethereum→Base USDC path today: THORChain/Maya are halted or have no USDC pool, and the TSD bridge pays out only on Ethereum (BRIDGE_CHAIN = "ethereum").
+- [ ] Bobby requests an Across API key through the access form; the key goes in as ACROSS_API_KEY so the existing quote code activates unchanged.
+- [ ] Build the execution path: quote → nextActions walked in order → approvals and sends bound to the exact quote → POST /v1/quotes/{orderId}/executions → GET /v1/transfers/{orderId} until settled, with capacity reservations, evidence before broadcast, and payout verification to the member's own pocket.
+- [x] Execution safety core built and tested: checkAcrossExecution (src/lib/across/execution-rules.ts) verifies the pinned attestation signer against the recovered address, rejects unknown or off-origin steps, caps the approval at the signed amount, and requires the member's own pocket as sender, payout and refund target. 25 tests pass. The orchestration (reservations, approval binding, broadcast, evidence, transfer polling) still needs the key and the pinned signer issued during onboarding.
+- [ ] Independent security review and owner-funded small Ethereum↔Base transfers before opening to members.
+
 ## Paid subscriptions and approval-based crypto renewals (Bobby, Dec 13)
 - [x] Record the proposed $9 / $49 / $99 plan prices, subscriber-only expert-route direction and renewal payment choices of TSD, TXC, USDT or USDC. Final tier benefits await Bobby's separate list.
 - [x] Inventory the existing approval, scheduled-job, live-price, capacity-reservation, transaction-evidence and server-side access controls that a renewal system can reuse. No subscription or billing tables exist yet.
