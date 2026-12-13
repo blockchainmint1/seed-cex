@@ -1,3 +1,7 @@
+## Funded order-book buy follow-up (Bobby, Dec 13)
+- [x] Bobby's 100 TSD market buy filled completely for 1,302.75563557 TXC across two trades.
+- [ ] Settlement is not yet complete: one 63.237825 TSD first side was sent; the other 36.762175 TSD first side remains unsigned and unsent. No manual retry or live-record change; verify the built-in stalled-start recovery and final settlement before calling the buy test passed.
+
 ## Funded TSD test: CP5 alias repair installed (Bobby, Dec 13)
 - [x] Confirmed the live reconciliation function had a record/query-alias collision; prepared the auditor-cleared alias-only replacement in scripts/tsd-capacity-alias-repair.sql.
 - [x] Bobby approved installation after both funded test swaps completed and every TSD/TXC route hold was released; no in-flight routes could resume. Migration 0224 applied the reviewed SQL byte-for-byte without changing swap records.
@@ -26,7 +30,8 @@
 - [x] Post-publish capacity retirement invoked and verified: all four old service-role interfaces and both client capacity entry points return privilege false.
 - [x] Tester-only funded-test path cleared for publication at 475e634: direct TSD routes open only for server-verified beta/admin testers; every non-tester and compound/AI/DEX/wrapped/HYPE start remains paused. This is not general TSD reopening.
 - [x] Funded two-same-coin test: the 66-TSD and 77-TSD tester buys both reached done, and every TSD principal and TXC fee hold was released at finality. No holds were edited by hand.
-- [ ] One funded TSD sell on a tester remains. Use a bridge-minimum amount and verify every route hold is released at finality; general reopening still needs a fresh audit after that test.
+- [x] Funded tester sell passed Dec 13: 33 USDC became 33 TSD, the route reached done with both transaction IDs recorded, and its USDC principal and ETH fee holds were released at finality. Live verification found zero active TSD-route holds and no open TSD routes. No records were edited by hand.
+- [ ] Fresh auditor review remains before reopening direct TSD routes to non-testers; compound TSD routes remain paused regardless.
 - [x] LR1 three legacy routes closed as kept-USDC by Bobby (Dec 13, migration 0223, private invocation).
 - [ ] LR1 remainder: the 24 failed legacy routes are inventoried and a strict service-role-only review-certification function is prepared without identifiers in scripts/tsd-legacy-failed-reconciliation.sql. Awaiting independent review and Bobby's explicit installation/invocation approval; no live route was changed.
 - [x] Independent review of the completed OP1 follow-ups and capacity change is complete; SH1/SG1 closed at dbd3cef and OP1 at 475e634. General TSD reopening remains blocked pending funded tests and a fresh review.
