@@ -13,7 +13,7 @@
 - [ ] OP1 final independent closure after review of the new automatic exit, private functions and updated runbook; no generic release or admin button added.
 - [ ] CS1/capacity P1: durable per-member/asset/address reservations now cover TSD routes, cross-chain sends, withdrawals, pool/Relay/TON swaps, exchange/P2P/loan settlement and legacy wrap paths; fenced balance observations include principal and network fees, with finality-only releases and independent child-signer renewal. Full suite 2,317 pass/0 fail; all 22 disposable PostgreSQL races pass; final focused re-review found no blockers in the last fixes. Awaiting auditor clearance, then publish → invoke legacy-interface retirement → verify privileges before funded tests or TSD reopening. TSD pause unchanged and no live swap record altered.
 - [ ] Funded two-same-coin-swap test plus one funded TSD buy and sell on a tester (blocked: owner-authorized funds/taps and auditor clearance).
-- [ ] LR1: resolve the three legacy routes and reconcile the 24 failed legacy routes (blocked: Bobby's admin authenticator and case decisions).
+- [x] LR1 three legacy routes closed as kept-USDC by Bobby (Dec 13, migration 0223, private invocation). - [ ] LR1 remainder: reconcile the 24 failed legacy routes (blocked: Bobby's admin authenticator and case decisions).
 - [ ] Independent review of the completed OP1 follow-ups and later capacity change; SH1/SG1 are closed at dbd3cef. No TSD reopening or publication from this follow-up alone.
 
 ## AI baskets for all members and swap-wide coins (Bobby, Dec 5)

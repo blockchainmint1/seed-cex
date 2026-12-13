@@ -7490,6 +7490,10 @@ export type Database = {
           trades: number
         }[]
       }
+      admin_close_legacy_kept_usdc: {
+        Args: { _id: string; _member: string }
+        Returns: Json
+      }
       admin_close_unsigned_route: {
         Args: { _id: string; _member: string }
         Returns: Json

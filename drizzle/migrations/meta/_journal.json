@@ -1562,6 +1562,13 @@
       "when": 1797125680372,
       "tag": "0222_token_launch_capacity_release_clears_session",
       "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "7",
+      "when": 1797128928349,
+      "tag": "0223_lr1_owner_close_legacy_kept_usdc",
+      "breakpoints": true
     }
   ]
 }
