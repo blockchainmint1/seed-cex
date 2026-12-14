@@ -5,7 +5,7 @@ export const EVM_BRIDGE_EXECUTION_OPEN = false;
 export const EVM_BRIDGE_SIGNING_OPEN = false;
 export const LIFI_EXECUTION_OPEN = false;
 /** Tester-only Circle opening. Flip to true only after the auditor clears this exact candidate. */
-export const CIRCLE_TESTER_OPEN = false;
+export const CIRCLE_TESTER_OPEN = true;
 export const CIRCLE_TESTER_ONLY = "Circle transfers are open to Seeds beta testers only for now. No coins were sent.";
 export const LIFI_EXECUTION_PAUSED = "LI.FI execution remains disabled until its exact Across deposit can be matched to the destination fill event. Price previews remain available.";
 export const EVM_BRIDGE_PAUSED = "Circle and LI.FI transfers are built but remain paused for independent review and small funded tests. No coins were sent.";

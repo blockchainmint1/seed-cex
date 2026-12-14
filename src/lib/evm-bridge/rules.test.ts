@@ -23,9 +23,11 @@ describe("EVM bridge gates", () => {
 import { CIRCLE_TESTER_ONLY, CIRCLE_TESTER_OPEN, bridgeAdmissionProblem, bridgeSigningProblem } from "./rules";
 const testerOpening = { memberOpen: false, signingOpen: false, testerOpen: true, lifiOpen: false };
 describe("tester-only Circle opening", () => {
-  test("ships closed until the auditor clears it", () => {
-    expect(CIRCLE_TESTER_OPEN).toBe(false);
-    expect(bridgeAdmissionProblem("circle", true)).not.toBeNull();
+  test("open to testers only, as the auditor cleared", () => {
+    expect(CIRCLE_TESTER_OPEN).toBe(true);
+    expect(bridgeAdmissionProblem("circle", true)).toBeNull();
+    expect(bridgeAdmissionProblem("circle", false)).toBe(CIRCLE_TESTER_ONLY);
+    expect(bridgeAdmissionProblem("lifi", true)).not.toBeNull();
   });
   test("only testers may start Circle; LI.FI stays off", () => {
     expect(bridgeAdmissionProblem("circle", true, testerOpening)).toBeNull();
@@ -37,6 +39,6 @@ describe("tester-only Circle opening", () => {
     expect(bridgeSigningProblem("circle", "approve", false, testerOpening)).toBe(CIRCLE_TESTER_ONLY);
     expect(bridgeSigningProblem("circle", "destination", false, testerOpening)).toBeNull();
     expect(bridgeSigningProblem("lifi", "origin", true, testerOpening)).not.toBeNull();
-    expect(bridgeSigningProblem("circle", "destination", true)).not.toBeNull();
+    expect(bridgeSigningProblem("circle", "destination", true)).toBeNull();
   });
 });
