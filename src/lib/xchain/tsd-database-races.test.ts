@@ -114,7 +114,7 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     await control!.unsafe(readFileSync("drizzle/migrations/0215_capacity_identity_fee_reconciliation.sql","utf8"));
     await control!.unsafe("CREATE TABLE public.evm_sign_locks(lock_key text PRIMARY KEY,token uuid NOT NULL,expires_at timestamptz NOT NULL)");
     await control!.unsafe("ALTER TABLE public.send_approvals ADD CONSTRAINT send_approvals_purpose_check CHECK (true)");
-    for (const file of ["0226_evm_bridge_execution.sql","0227_evm_bridge_nonce_and_capacity_hardening.sql","0228_evm_bridge_attestation_and_init_hardening.sql","0229_evm_bridge_recovery_fencing.sql"]) {
+    for (const file of ["0226_evm_bridge_execution.sql","0227_evm_bridge_nonce_and_capacity_hardening.sql","0228_evm_bridge_attestation_and_init_hardening.sql","0229_evm_bridge_recovery_fencing.sql","0230_evm_bridge_review_recovery_state.sql"]) {
       await control!.unsafe(readFileSync(`drizzle/migrations/${file}`,"utf8"));
     }
   });
@@ -623,6 +623,37 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     await control!.unsafe("INSERT INTO public.swap_payment_evidence(swap_id,step,user_id,network,source_address,txid,raw,nonce,quote_expires_at) VALUES($1,'txid',$2,'ethereum',$3,$4,'0xswap',88,now()+interval '1 minute')",[swap,user,f.from,`0x${"d".repeat(64)}`]);
     await expect(control!.unsafe("SELECT public.record_evm_bridge_payment($1,$2,'origin','ethereum',$3,'0x1234','0','300000','2','1',88,$4,'0xraw',$5,$6)",[f.id,f.claim,f.from,`0x${"e".repeat(64)}`,f.key,signer])).rejects.toThrow("Nonce already carries payment evidence");
     expect((await control!.unsafe("SELECT count(*)::int n FROM public.evm_bridge_payment_evidence WHERE transfer_id=$1",[f.id]))[0]?.n).toBe(0);
+  });
+
+
+  test("EVM bridge: review and fenced resume keep capacity until verified terminal settlement", async () => {
+    const f = await bridgeFixture(), session = crypto.randomUUID();
+    const holds = await beginCapacity(control!,session);
+    await control!.unsafe("SELECT public.acquire_evm_bridge_capacity($1,$2,$3)",[f.id,f.claim,control!.json(holds)]);
+    await control!.unsafe("UPDATE public.evm_bridge_transfers SET status='needs_review',review_resume_stage='ready',read_retry='{\"requote\":3}',error='Temporary service failure' WHERE id=$1",[f.id]);
+    expect((await control!.unsafe("SELECT released_at FROM public.asset_capacity_holds WHERE owner_id=$1",[f.id]))[0]?.released_at).toBeNull();
+    const resumed = await control!.unsafe("UPDATE public.evm_bridge_transfers SET status='ready',review_resume_stage=NULL,read_retry='{}',attempt_count=0,next_attempt_at=now() WHERE id=$1 AND claim_token=$2 AND status='needs_review' AND working_until>now() RETURNING id",[f.id,f.claim]);
+    expect(resumed.length).toBe(1);
+    expect((await control!.unsafe("SELECT released_at FROM public.asset_capacity_holds WHERE owner_id=$1",[f.id]))[0]?.released_at).toBeNull();
+    await control!.unsafe("UPDATE public.evm_bridge_transfers SET status='done' WHERE id=$1",[f.id]);
+    expect((await control!.unsafe("SELECT released_at FROM public.asset_capacity_holds WHERE owner_id=$1",[f.id]))[0]?.released_at).not.toBeNull();
+  });
+
+  test("EVM bridge: a superseded or expired review worker cannot resume the row", async () => {
+    const f = await bridgeFixture(), next = crypto.randomUUID();
+    await control!.unsafe("UPDATE public.evm_bridge_transfers SET status='needs_review',review_resume_stage='origin_sent' WHERE id=$1",[f.id]);
+    await a!.unsafe("BEGIN");
+    await a!.unsafe("SELECT id FROM public.evm_bridge_transfers WHERE id=$1 FOR UPDATE",[f.id]);
+    const stale = b!.unsafe("UPDATE public.evm_bridge_transfers SET status='origin_sent' WHERE id=$1 AND claim_token=$2 AND status='needs_review' AND working_until>now() RETURNING id",[f.id,f.claim]).execute();
+    await blockedByRowLock();
+    await a!.unsafe("UPDATE public.evm_bridge_transfers SET claim_token=$2,working_until=now()+interval '2 minutes' WHERE id=$1",[f.id,next]);
+    await a!.unsafe("COMMIT");
+    expect((await stale).length).toBe(0);
+    const row = (await control!.unsafe("SELECT status,claim_token FROM public.evm_bridge_transfers WHERE id=$1",[f.id]))[0];
+    expect(row?.status).toBe("needs_review");
+    expect(row?.claim_token).toBe(next);
+    await control!.unsafe("UPDATE public.evm_bridge_transfers SET working_until=now()-interval '1 second' WHERE id=$1",[f.id]);
+    expect((await control!.unsafe("UPDATE public.evm_bridge_transfers SET status='origin_sent' WHERE id=$1 AND claim_token=$2 AND status='needs_review' AND working_until>now() RETURNING id",[f.id,next])).length).toBe(0);
   });
 
 });

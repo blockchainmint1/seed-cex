@@ -8,7 +8,7 @@ import { approvalSteps } from "@/lib/dex/swap-rules";
 import type { CapacityItem } from "@/lib/capacity";
 import { messageFromLogs, usdcPaidFromLogs, type BridgeLog } from "@/lib/circle/execution-rules";
 import { EVM_BRIDGE_EXECUTION_OPEN, EVM_BRIDGE_FINAL_CONFIRMATIONS, EVM_BRIDGE_NATIVE_ASSET, EVM_BRIDGE_OPEN_STATUSES, EVM_BRIDGE_PAUSED, EVM_BRIDGE_SIGNING_OPEN, EVM_BRIDGE_USDC_ASSET, LIFI_EXECUTION_OPEN, LIFI_EXECUTION_PAUSED, isEvmBridgeTerminal, nextBridgeAttemptDelayMs, requoteAllowed, type EvmBridgeTransactionKind } from "./rules";
-import { BridgeReadUnavailable, bridgeClaimError, bridgeDestinationRecovery, bridgeEvidenceState, bridgeRead } from "./recovery";
+import { BridgeReadUnavailable, bridgeClaimError, bridgeDestinationRecovery, bridgeDisplayError, bridgeEvidenceState, bridgeRead, loadBridgeReviewStates, resumeBridgeReview, type BridgeResumeStage } from "./recovery";
 import { evmBridgeJson, type EvmBridgeCall, type EvmBridgePlan, type EvmBridgeProvider } from "./plan";
 
 type Row = Database["public"]["Tables"]["evm_bridge_transfers"]["Row"];
@@ -193,7 +193,9 @@ async function updateOwned(r: Row, patch: Patch, expected = r.status): Promise<R
   if (error || !data?.length) throw new Error("This bridge worker's ownership ended. No new transaction was broadcast.");
   return data[0]!;
 }
-const move = (status: string, extra: Patch = {}): Patch => ({ status, step_at: nowIso(), error: null, ...extra });
+const move = (status: string, extra: Patch = {}): Patch => ({ status, step_at: nowIso(), error: null,
+  attempt_count: 0, next_attempt_at: nowIso(), read_retry: {}, review_resume_stage: null, ...extra });
+const reviewMove = (stage: BridgeResumeStage, error: string, extra: Patch = {}): Patch => move("needs_review", { error, review_resume_stage: stage, ...extra });
 
 async function evidence(r: Row, kind: EvmBridgeTransactionKind): Promise<Evidence | null> {
   const { data, error } = await supabaseAdmin.from("evm_bridge_payment_evidence").select("*").eq("transfer_id", r.id).eq("kind", kind).maybeSingle();
@@ -210,15 +212,15 @@ async function receipt(network: EvmBridgeNetwork, txid: string) {
 }
 
 /** Confirmed, still pending, finally refused, or unsafe to assume anything about. */
-async function followEvidence(r: Row, e: Evidence): Promise<"pending" | "confirmed" | "failed" | "review"> {
+async function followEvidence(r: Row, e: Evidence, replay = true): Promise<"pending" | "confirmed" | "failed" | "review"> {
   const { evmTxLookupEach } = await import("@/lib/evm.server");
   const answer = await evmTxLookupEach(e.network as EvmBridgeNetwork, e.txid);
   const finalConfirmations = EVM_BRIDGE_FINAL_CONFIRMATIONS[e.network as EvmBridgeNetwork];
-  const rc = (answer.confirmations ?? 0) >= finalConfirmations ? await receipt(e.network as EvmBridgeNetwork, e.txid) : null;
+  const rc = (answer.confirmations ?? 0) > 0 ? await receipt(e.network as EvmBridgeNetwork, e.txid) : null;
   const state = bridgeEvidenceState({ ageMinutes: minutesSince(e.created_at), confirmations: answer.confirmations,
     required: finalConfirmations, canonical: rc?.canonical === true, success: answer.success });
   if (state !== "pending") return state;
-  if (answer.answers.length > 0 && answer.answers.every((a) => a === "missing")) {
+  if (replay && answer.answers.length > 0 && answer.answers.every((a) => a === "missing")) {
     // Replay only the exact persisted bytes; never sign a replacement.
     const { sendRawTransaction } = await import("@/lib/evm.server");
     await sendRawTransaction(e.network as EvmBridgeNetwork, e.raw).catch(() => undefined);
@@ -323,8 +325,34 @@ async function reconcileCircleMint(r: Row): Promise<"none" | "pending" | "done">
   return done ? "done" : "pending";
 }
 
+/** Evidence-only recovery: no signing/rebroadcast/term changes; only verified final payout may finish and release holds. */
+async function resumeReviewedBridge(r: Row): Promise<boolean> {
+  if (!r.review_resume_stage) return false; // validation/refused-payment reviews require independent intervention
+  await assertUsedApproval(r);
+  return resumeBridgeReview(r.review_resume_stage, {
+    readStates: () => loadBridgeReviewStates(r.review_resume_stage!, (kind) => evidence(r, kind), (saved) => followEvidence(r, saved, false)),
+    readyReads: async () => {
+      if (!(await sameLink(r))) return false;
+      const pair = pairOf(r);
+      const { evmRpc } = await import("@/lib/evm.server");
+      const { encAllowance, decUint } = await import("@/lib/dex/abi");
+      const spender = z.string().regex(/^0x[0-9a-f]{40}$/i).parse((r.terms as Record<string, unknown>)["approvalAddress"]);
+      const allowance = await evmRpc<string>(r.origin_network as EvmBridgeNetwork, "eth_call", [{ to: r.token_in, data: encAllowance(r.from_address, spender) }, "latest"]);
+      if (allowance == null) return false;
+      decUint(allowance); // malformed replies must not count as recovered
+      const fresh = await planFor(r.provider as EvmBridgeProvider, pair, String(r.amount_in), r.from_address);
+      if (fresh.tool !== r.tool || !requoteAllowed(BigInt(r.min_out_units), BigInt(fresh.minimumUnits))) return false;
+      if (fresh.originCall.to.toLowerCase() !== originCall(r).to.toLowerCase() || fresh.originCall.data !== originCall(r).data || fresh.originCall.value !== originCall(r).value) return false;
+      return true;
+    },
+    reconcilePayout: () => reconcileCircleMint(r),
+    resume: async (target) => { await updateOwned(r, move(target)); },
+  });
+}
+
 async function step(input: Row): Promise<boolean> {
   let r = input;
+  if (r.status === "needs_review") return resumeReviewedBridge(r);
   if (r.status === "initializing") {
     if (r.approval_id) {
       const { cancelApprovals } = await import("@/lib/pocket-send/approvals.server");
@@ -362,7 +390,7 @@ async function step(input: Row): Promise<boolean> {
       const state = await followEvidence(r, saved);
       if (state === "pending") return false;
       if (state === "failed") { await updateOwned(r, move("failed", { error: `The ${kind} transaction was refused. No bridge payment was sent.` })); return true; }
-      if (state === "review") { await updateOwned(r, move("needs_review", { error: `The ${kind} transaction has not reached final confirmation within 20 minutes. Saved signed evidence and reserved coins need review.` })); return true; }
+      if (state === "review") { await updateOwned(r, reviewMove("ready", `The ${kind} transaction is still missing or waiting to enter a block after 20 minutes. Saved signed evidence and reserved coins need review.`)); return true; }
       const { releaseAssetCapacity } = await import("@/lib/capacity.server");
       await releaseAssetCapacity(capacityFor(r.id), `${kind} confirmed`, `fee_${kind}`);
     }
@@ -372,30 +400,32 @@ async function step(input: Row): Promise<boolean> {
     const terms = r.terms as Record<string, unknown>;
     storedCall.parse(terms["originCall"]);
     const approvalAddress = z.string().regex(/^0x[0-9a-f]{40}$/i).parse(terms["approvalAddress"]);
-    const allowance = await bridgeRead("allowance", r.error, async () => {
+    const allowance = await bridgeRead("allowance", r.read_retry, async () => {
       const answer = await evmRpc<string>(r.origin_network as EvmBridgeNetwork, "eth_call", [{ to: r.token_in, data: encAllowance(r.from_address, approvalAddress) }, "latest"]);
       if (answer == null) throw new BridgeReadUnavailable("The USDC allowance is temporarily unavailable.");
       return answer;
     });
     if (allowance.kind !== "ok") {
-      await updateOwned(r, allowance.kind === "retry" ? { error: allowance.error, next_attempt_at: new Date(Date.now() + allowance.delayMs).toISOString() }
-        : move("needs_review", { error: allowance.error }));
+      await updateOwned(r, allowance.kind === "retry" ? { error: allowance.error, read_retry: allowance.readRetry, next_attempt_at: new Date(Date.now() + allowance.delayMs).toISOString() }
+        : reviewMove("ready", allowance.error, { read_retry: allowance.readRetry }));
       return false;
     }
+    r = await updateOwned(r, { read_retry: allowance.readRetry });
     const needed = BigInt(r.amount_in_units);
     const steps = approvalSteps(r.token_in, approvalAddress, decUint(allowance.value), needed);
     for (const kind of ["reset", "approve"] as const) {
       const wanted = steps.find((s) => s.reset === (kind === "reset"));
       if (await evidence(r, kind)) continue;
-      if (wanted) { await signAndBroadcast(r, kind, { to: wanted.to, data: wanted.data, value: 0n }); return false; }
+      if (wanted) { await signAndBroadcast(r, kind, { to: wanted.to, data: wanted.data, value: 0n }); await updateOwned(r, { attempt_count: 0, next_attempt_at: new Date(Date.now() + 5_000).toISOString() }); return false; }
     }
     try {
-      const checked = await bridgeRead("requote", r.error, () => planFor(r.provider as EvmBridgeProvider, pair, String(r.amount_in), r.from_address));
+      const checked = await bridgeRead("requote", r.read_retry, () => planFor(r.provider as EvmBridgeProvider, pair, String(r.amount_in), r.from_address));
       if (checked.kind !== "ok") {
-        await updateOwned(r, checked.kind === "retry" ? { error: checked.error, next_attempt_at: new Date(Date.now() + checked.delayMs).toISOString() }
-          : move("needs_review", { error: checked.error }));
+        await updateOwned(r, checked.kind === "retry" ? { error: checked.error, read_retry: checked.readRetry, next_attempt_at: new Date(Date.now() + checked.delayMs).toISOString() }
+          : reviewMove("ready", checked.error, { read_retry: checked.readRetry }));
         return false;
       }
+      r = await updateOwned(r, { read_retry: checked.readRetry });
       const fresh = checked.value;
       if (fresh.tool !== r.tool || !requoteAllowed(BigInt(r.min_out_units), BigInt(fresh.minimumUnits))) throw new Error("The bridge route or price changed. Request a fresh quote and approval; the origin payment was not sent.");
       if (r.provider === "circle" && fresh.originCall.data !== originCall(r).data) throw new Error("Circle's approved burn terms changed. Request a fresh approval; the origin payment was not sent.");
@@ -416,7 +446,7 @@ async function step(input: Row): Promise<boolean> {
     const state = await followEvidence(r, saved);
     if (state === "pending") return false;
     if (state === "failed") { await updateOwned(r, move("needs_review", { error: "The origin transaction was refused after signing. Saved evidence and any later replacement need review." })); return true; }
-    if (state === "review") { await updateOwned(r, move("needs_review", { error: "The origin transaction has not reached final confirmation within 20 minutes. Saved signed evidence and reserved coins need review." })); return true; }
+    if (state === "review") { await updateOwned(r, reviewMove("origin_sent", "The origin transaction is still missing or waiting to enter a block after 20 minutes. Saved signed evidence and reserved coins need review.")); return true; }
     await releaseOriginHolds(r);
     if (r.provider === "circle") r = await updateOwned(r, move("attesting"));
     else r = await updateOwned(r, move("tracking"));
@@ -427,19 +457,19 @@ async function step(input: Row): Promise<boolean> {
     if (!message) {
       const saved = await evidence(r, "origin");
       if (!saved) throw new Error("Circle burn evidence is missing.");
-      const checked = await bridgeRead("burn_receipt", r.error, async () => {
+      const checked = await bridgeRead("burn_receipt", r.read_retry, async () => {
         const answer = await receipt(r.origin_network as EvmBridgeNetwork, saved.txid);
         if (!answer?.canonical) throw new BridgeReadUnavailable("The confirmed burn receipt is temporarily unavailable.");
         return answer;
       });
       if (checked.kind !== "ok") {
-        await updateOwned(r, checked.kind === "retry" ? { error: checked.error, next_attempt_at: new Date(Date.now() + checked.delayMs).toISOString() }
-          : move("needs_review", { error: checked.error }));
+        await updateOwned(r, checked.kind === "retry" ? { error: checked.error, read_retry: checked.readRetry, next_attempt_at: new Date(Date.now() + checked.delayMs).toISOString() }
+          : reviewMove("attesting", checked.error, { read_retry: checked.readRetry }));
         return false;
       }
       message = checked.value.logs ? messageFromLogs(checked.value.logs) : null;
       if (!message) { await updateOwned(r, move("needs_review", { error: "Circle's MessageSent event was not found in the confirmed burn." })); return true; }
-      r = await updateOwned(r, { message, error: null });
+      r = await updateOwned(r, { message, error: null, read_retry: checked.readRetry });
     }
     const saved = await evidence(r, "origin");
     if (!saved) throw new Error("Circle burn evidence is missing.");
@@ -475,7 +505,7 @@ async function step(input: Row): Promise<boolean> {
       const recovery = await bridgeDestinationRecovery(state, () => reconcileCircleMint(r));
       if (recovery === "done") return true;
       if (recovery === "pending") return false;
-      await updateOwned(r, move("needs_review", { error: "The destination mint did not confirm successfully. Circle's idempotent mint and payout need review." })); return true;
+      await updateOwned(r, state === "review" ? reviewMove("destination_sent", "The destination mint is still missing or waiting to enter a block after 20 minutes. Saved evidence will keep being checked.") : move("needs_review", { error: "The destination mint was refused on-chain. Circle's idempotent mint and payout need review." })); return true;
     }
     const rc = await receipt(r.destination_network as EvmBridgeNetwork, saved.txid);
     if (!rc?.logs) return false;
@@ -509,7 +539,7 @@ export async function advanceEvmBridge(id: string, userId?: string): Promise<voi
     } catch (error) {
       const message = clean(error instanceof Error ? error.message : String(error)).slice(0, 500);
       console.error("EVM bridge step failed", id, claimed.status, message);
-      await supabaseAdmin.from("evm_bridge_transfers").update({ error: message, updated_at: nowIso() })
+      await supabaseAdmin.from("evm_bridge_transfers").update({ error: claimed.status === "needs_review" ? claimed.error : message, updated_at: nowIso() })
         .eq("id", id).eq("claim_token", claimed.claim_token!).gt("working_until", nowIso());
     } finally {
       await supabaseAdmin.from("evm_bridge_transfers").update({ claim_token: null, working_until: null, updated_at: nowIso() }).eq("id", id).eq("claim_token", claimed.claim_token!);
@@ -535,7 +565,7 @@ export async function listEvmBridges(userId: string) {
   if (error) throw new Error(clean(error.message));
   const ids = (data ?? []).map((r) => r.id);
   const { data: payments } = ids.length ? await supabaseAdmin.from("evm_bridge_payment_evidence").select("transfer_id,kind,network,txid,created_at").in("transfer_id", ids) : { data: [] };
-  return (data ?? []).map((r) => ({ ...r, payments: (payments ?? []).filter((p) => p.transfer_id === r.id) }));
+  return (data ?? []).map((r) => ({ ...r, error: bridgeDisplayError(r.error), payments: (payments ?? []).filter((p) => p.transfer_id === r.id) }));
 }
 
 export async function cancelEvmBridge(id: string, userId: string) {

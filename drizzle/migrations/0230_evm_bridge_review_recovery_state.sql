@@ -1,0 +1,4 @@
+ALTER TABLE public.evm_bridge_transfers ADD COLUMN read_retry jsonb NOT NULL DEFAULT '{}'::jsonb, ADD COLUMN review_resume_stage text;
+ALTER TABLE public.evm_bridge_transfers ADD CONSTRAINT evm_bridge_read_retry_object CHECK (jsonb_typeof(read_retry)='object'), ADD CONSTRAINT evm_bridge_review_resume_stage CHECK (review_resume_stage IS NULL OR review_resume_stage IN ('ready','origin_sent','attesting','destination_sent'));
+COMMENT ON COLUMN public.evm_bridge_transfers.read_retry IS 'Server-only per-stage consecutive unavailable-read counters; independent of free-text error messages.';
+COMMENT ON COLUMN public.evm_bridge_transfers.review_resume_stage IS 'Only temporary unavailable-read or missing/mempool payment reviews may resume this original stage after evidence checks; validation and on-chain failures leave NULL.';

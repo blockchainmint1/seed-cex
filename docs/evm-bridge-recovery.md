@@ -1,40 +1,47 @@
-# Disabled EVM bridge recovery — BX4/BX5
+# Disabled EVM bridge recovery — BX4/BX5/BX7/BX8
 
-This is an operator review procedure, not permission to activate or replace a payment. Admission, signing and LI.FI execution stay false. No database migration or live-row change accompanies this repair.
+This is a repair candidate, not activation or payment-replacement permission. Admission, signing and LI.FI execution remain false. Recovery state is stored alongside each transfer in server-only `read_retry` and `review_resume_stage` fields. No transfer records, balances or approvals were edited during preparation; the bridge table was empty.
 
-## Payment deadline
+## Payment deadline and late confirmation
 
-Every saved reset, approve, burn or mint is checked against its own evidence creation time. After 20 minutes without a final canonical outcome, it moves to `needs_review`, even if a node still sees it in the mempool or reports partial confirmations. A verified final Circle payout can still complete the bridge before the review transition. An unavailable or nonfinal third-party mint lookup cannot hide that deadline.
+Saved reset, approve, burn and mint payments are followed from their original signed evidence. Only missing or mempool-pending transactions (no positive confirmation count) reach `needs_review` at 20 minutes from evidence creation. Mined transactions continue toward final canonical confirmation; a noncanonical answer never confirms a payment or frees capacity. Review is non-terminal: input/fee holds, both USDC lanes and nonce ownership remain.
 
-`needs_review` is not terminal. Input and fee reservations, both USDC lanes, and saved nonce ownership remain. This prevents a second send; it does not make reserved coins available. The member sees “Needs a team check”. There is no automatic replacement, cancellation transaction or fee bump.
+Temporary deadline and unavailable-read reviews carry a restricted original-stage tag. The same fenced worker used by the minute job, Telegram continuation and My swaps keeps checking the ORIGINAL saved transactions without rebroadcasting, signing or replacing evidence. Recovery itself retains holds, except when the existing verified final-payout path completes the transfer:
 
-Saved origin evidence is adopted before fresh reads. Saved reset/approval evidence is followed before allowance reads. Saved destination evidence is adopted before third-party mint discovery. Thus a process interrupted after evidence persistence cannot bypass its deadline or sign a different payment.
+- Late successful final burn → `origin_sent`; the normal watcher then releases origin holds only on finality, fetches the attestation and follows mint/payout verification.
+- Late successful final mint → `destination_sent`; normal verified native-USDC receipt/payout rules still decide completion. A verified final third-party mint can also complete it; pending or unavailable discovery cannot substitute for delivery.
+- Late successful reset/approval → `ready` only after all relevant saved evidence is final and current allowance, pocket link, pinned contracts, provider, minimum and exact original calldata/value remain acceptable. No saved origin is bypassed: if present, its confirmation controls the target stage instead.
+- An exhausted unavailable-read review with no signed payment may return to `ready` only after those same fresh checks recover; an attestation-stage receipt outage may return to `attesting` only after the saved burn is successful, final and canonical.
 
-## Explicit unavailable-read retries
+Validation mismatch, refused on-chain payment and untagged reviews do NOT automatically resume. Unknown targets, absent/nonfinal/refused evidence, changed links or changed terms leave the review and holds unchanged. A later signature, if needed by the next normal stage, still requires the unchanged signing gate, original spent owner approval, same linked pocket, fresh fee/capacity checks and signer lease. The review branch has no signing capability.
 
-Only `BridgeReadUnavailable` can use the durable retry path: absent contract RPC answers, absent implementation-code answers, missing market valuation, fetch failures or HTTP 408/429/5xx, unavailable allowance, and a temporarily unavailable canonical burn receipt. Requote/allowance/burn-receipt retries persist a stage-specific counter in the existing error field. The first three failures schedule 15, 30 and 60 second delays; the fourth failure enters `needs_review`, not `failed`. Delays are earliest eligible times, not promises about the minute job's timing.
+Saved origin evidence is adopted before allowance/requote; saved reset/approve evidence before allowance; saved destination evidence before third-party lookup. This avoids a second transaction after interrupted evidence persistence.
 
-Both owner polling and the minute job respect `next_attempt_at`; claims preserve the retry marker. Known wrong contracts, invalid fee terms, insufficient known dollar input, changed route, changed minimum or changed burn calldata remain hard refusals. A valid canonical receipt without a MessageSent event still needs immediate review. This does not create a general retry mechanism for all provider errors; the attestation and other existing tracking paths retain their existing behavior.
+## Durable retries and progress
 
-## Manual handling of a stuck transaction
+Only typed unavailable reads retry: absent RPC contract/implementation/messenger answers, absent market valuation, fetch failures/HTTP 408/429/5xx, unavailable allowance or canonical burn receipt. Requote/allowance/burn-receipt counters live in `read_retry`, independently of error messages. The first three failures schedule 15, 30 and 60 seconds earliest eligibility; fourth enters a tagged review. Successful reads clear their own counter; successful stage transitions clear counters and reset backoff. Owner polls and jobs both honor scheduled retry delays.
 
-1. Keep the transfer in `needs_review`; do not close it or release holds merely because it timed out. Do not start a new bridge provider or use a new nonce.
-2. Privately inspect the original saved signed transaction, sender, chain, nonce, exact calldata, gas parameters, capacity reservations and approval terms. Read independent network answers and canonical receipts. Do not put member ids, addresses or signed raw bytes in public migrations or reports.
-3. Check both the original transaction and any Circle destination nonce/event/payout. An attestation or increased balance alone is not proof of delivery. Record the operator's observations privately.
-4. If finality is established, recovery must continue using the original evidence and normal verified-payout rules. No ad-hoc status/hold edits are authorized by this document.
-5. If the original is genuinely underpriced and requires replacement, stop here: this release has no audited replacement recorder or signing action. A later, separately reviewed replacement mechanism must use the SAME nonce and exact authorized payment calldata/value/recipient (only permitted fee parameters change), retain the original evidence immutably, persist the replacement bytes BEFORE broadcast, verify signer and worker leases and capacity, and track both hashes so at most one payment is credited. Never overwrite the original evidence or use a new nonce as a “retry”. Owner approval for any increased fee beyond the authorized budget is required. Do not run a manual wallet send outside those controls.
+Known wrong contracts, malformed fee information, insufficient known dollar input, changed routes/minimums/calldata and missing MessageSent in a valid canonical burn receipt remain refusals/review, never unavailable-read retries. Iris attestation and LI.FI tracking keep their previous read-only retry cadence.
 
-The deadline portion of BX4 is prepared; actual replacement support is deliberately not supplied. Ask the auditor whether this restricted procedure is acceptable for a tester-only release. It is not general activation clearance.
+Every successful status transition makes the next normal stage immediately eligible, allowing the existing bounded five-step loop to advance. Successfully signed reset/approve payments reset the waiting backoff too. Pending network responses still back off up to five minutes. Internal retry counters are omitted from the member response; legacy message markers are stripped by the owner list formatter. Unrelated exception logging cannot erase counters or review reasons.
 
-## BX6 investigation
+## Checked entry points and safety rule
 
-Live read-only investigation on 2026-12-14: zero rows in `wallet_delegations`; zero active EVM delegation rows and zero matching saved pocket addresses. The installed `wallet_delegations_no_new` BEFORE INSERT trigger calls `wallet_delegations_retired`, which always raises. The `grantAuthorization` server function also always refuses. Therefore the older `settleEvmLeg` delegated-key branch cannot currently load an authorization; it uses the HME pocket path instead. The legacy signer is unchanged. If delegation creation is ever restored, BX6 must be reopened before use; zero current rows is not a permanent architectural guarantee.
+The rule is: a slow original payment must remain recoverable, without paying twice or freeing coins before confirmation.
 
-## Remaining activation conditions
+Read this turn: Swap previews (no request wiring), My swaps owner listing/cancel flow, authenticated bridge request/list/cancel functions, Telegram continuation, the existing authenticated minute job, shared bridge worker, lane loader, shared EVM nonce evidence checks, capacity acquisition/payment recorder functions (0229), permanent transfer/evidence guards and terminal-only hold-release trigger (0226/0227). They use the same worker or retain their existing gates/fences. Only the worker/recovery rules and owner message formatting needed behavioral changes; no schedule, permissions, signing gate or other engine was changed.
 
-- Independent review of this repair candidate (the previous clearance applies to 0a8940a with all switches false).
-- Tester-only admission/signing and UI presenting the exact hashed route terms, separately reviewed.
-- Owner-funded Circle transfers both directions with a manual check of real Iris v2 message offsets and verified final payouts.
-- BX3 daily-limit scope decision before non-tester admission; no limit changes are included here.
-- Circle implementation-upgrade monitoring/maintenance procedure.
-- Separate member clearance; LI.FI stays disabled until exact origin deposit/destination fill correlation is reviewed and funded-tested.
+## Manual handling and replacement boundary
+
+1. Do not close a reviewed transfer, release holds, switch providers, or use a new nonce because it timed out.
+2. Inspect original evidence privately: sender, chain, nonce, exact calldata/value, approval terms and gas/capacity budget. Compare independent node answers and canonical receipts. Never publish member ids, addresses or signed bytes in migrations/reports.
+3. Let the tagged worker recover late final evidence through the normal stages. Validation/refused-payment reviews require separately approved investigation, not an ad-hoc status edit.
+4. If a transaction is truly underpriced, this candidate STILL has no fee-bump/replacement recorder or signing action. Do not send a replacement manually outside the controls. A future separately audited mechanism must use the SAME nonce and exact authorized payment calldata/value/recipient, retain original evidence immutably, persist replacement bytes BEFORE broadcast, verify worker/signer leases and capacity, track both hashes and credit at most one payment. Increased fees outside the approved budget need owner approval.
+
+BX4 replacement support remains absent. The owner must accept the restricted procedure in writing for any tester release, with auditor approval; no general activation clearance is implied.
+
+## BX6 and remaining activation requirements
+
+BX6 is closed by the auditor: legacy delegation creation always refuses through both the installed INSERT trigger and `grantAuthorization`; the table was empty in the preceding read-only investigation. The older signer remains unchanged. Reopen BX6 before restoring delegation creation.
+
+Still required: independent review of this BX7/BX8 candidate; tester-only UI/admission/signing showing exact hashed terms; owner-funded Circle transfers BOTH ways with manual real-Iris-offset checks and final payouts; BX3 daily-limit scope decision; written owner acceptance of the restricted replacement procedure; Circle implementation-upgrade monitoring; separate member clearance. LI.FI stays disabled until exact deposit/fill correlation is reviewed and funded-tested.

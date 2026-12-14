@@ -75,9 +75,9 @@ describe("BX4/BX5 worker recovery integration", () => {
   });
   test("requotes and missing canonical burn receipt use durable read retries", () => {
     const source = read("./execution.server.ts");
-    expect(source).toContain('bridgeRead("requote", r.error');
-    expect(source).toContain('bridgeRead("burn_receipt", r.error');
-    expect(source).toContain('move("needs_review", { error: checked.error })');
+    expect(source).toContain('bridgeRead("requote", r.read_retry');
+    expect(source).toContain('bridgeRead("burn_receipt", r.read_retry');
+    expect(source).toContain('reviewMove("attesting", checked.error, { read_retry: checked.readRetry })');
   });
 });
 
@@ -87,4 +87,28 @@ test("interrupted destination signing adopts saved evidence before third-party l
   const ready = source.slice(source.indexOf('if (r.status === "destination_ready")'), source.indexOf('if (r.status === "destination_sent")'));
   expect(ready.indexOf('evidence(r, "destination")')).toBeGreaterThan(-1);
   expect(ready.indexOf('evidence(r, "destination")')).toBeLessThan(ready.indexOf("reconcileCircleMint(r)"));
+});
+
+
+describe("BX7/BX8 progress and recovery integration", () => {
+  test("review uses read-only evidence recovery without signing or releasing holds", () => {
+    const source = read("./execution.server.ts");
+    expect(source).toContain('if (r.status === "needs_review") return resumeReviewedBridge(r)');
+    const recover = source.slice(source.indexOf("async function resumeReviewedBridge"), source.indexOf("async function step"));
+    expect(recover).toContain("followEvidence(r, saved, false)");
+    expect(recover).toContain("resumeBridgeReview(r.review_resume_stage");
+    expect(recover).not.toContain("signAndBroadcast(");
+    expect(recover).not.toContain("releaseAssetCapacity(");
+  });
+  test("stage progress resets backoff and makes the next advancement eligible immediately", () => {
+    const source = read("./execution.server.ts");
+    expect(source).toContain("attempt_count: 0, next_attempt_at: nowIso(), read_retry: {}, review_resume_stage: null");
+    expect(source).toContain("error: bridgeDisplayError(r.error)");
+  });
+  test("unrelated error logging cannot alter the durable read counter", () => {
+    const source = read("./execution.server.ts");
+    const catchBlock = source.slice(source.indexOf('console.error("EVM bridge step failed"'), source.indexOf("export async function advanceOpenEvmBridges"));
+    expect(catchBlock).not.toContain("read_retry:");
+    expect(catchBlock).toContain('claimed.status === "needs_review" ? claimed.error : message');
+  });
 });

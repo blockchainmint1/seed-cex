@@ -1,84 +1,152 @@
 import { describe, expect, test } from "bun:test";
-import { BridgeReadUnavailable, bridgeClaimError, bridgeDestinationRecovery, bridgeEvidenceState, bridgeFetch, bridgeRead, isBridgeReadRetry } from "./recovery";
+import { BridgeReadUnavailable, bridgeClaimError, bridgeDestinationRecovery, bridgeDisplayError, bridgeEvidenceState, bridgeFetch, bridgeRead, bridgeReviewTarget, loadBridgeReviewStates, resumeBridgeReview, type BridgeRetryState, type BridgeResumeStage, type BridgeEvidenceState } from "./recovery";
 
 const pending = { ageMinutes: 19.99, confirmations: 0, required: 12, canonical: false, success: null };
-describe("BX4 bounded signed-payment recovery", () => {
-  test("mempool pending moves to review at 20 minutes, not a terminal release", () => {
+describe("BX4/BX7 payment deadline", () => {
+  test("mempool and missing payments reach review at 20 minutes", () => {
     expect(bridgeEvidenceState(pending)).toBe("pending");
     expect(bridgeEvidenceState({ ...pending, ageMinutes: 20 })).toBe("review");
-  });
-  test("missing and partially confirmed transactions also have a review deadline", () => {
     expect(bridgeEvidenceState({ ...pending, ageMinutes: 20, confirmations: null })).toBe("review");
-    expect(bridgeEvidenceState({ ...pending, ageMinutes: 20, confirmations: 11, canonical: true, success: true })).toBe("review");
   });
-  test("final canonical outcomes take precedence over the deadline", () => {
+  test("mined payments keep being followed to finality, even beyond 20 minutes", () => {
+    expect(bridgeEvidenceState({ ...pending, ageMinutes: 30, confirmations: 11, canonical: true, success: true })).toBe("pending");
+    expect(bridgeEvidenceState({ ...pending, ageMinutes: 30, confirmations: 12, success: true })).toBe("pending");
+  });
+  test("final canonical outcomes require a known outcome", () => {
     expect(bridgeEvidenceState({ ...pending, ageMinutes: 30, confirmations: 12, canonical: true, success: true })).toBe("confirmed");
     expect(bridgeEvidenceState({ ...pending, ageMinutes: 30, confirmations: 12, canonical: true, success: false })).toBe("failed");
-    expect(bridgeEvidenceState({ ...pending, ageMinutes: 30, confirmations: 12, success: true })).toBe("review");
+    expect(bridgeEvidenceState({ ...pending, ageMinutes: 30, confirmations: 12, canonical: true })).toBe("pending");
   });
 });
-describe("BX5 durable unavailable-read retries", () => {
+describe("BX5/BX8 separate durable retries", () => {
   const unavailable = async () => { throw new BridgeReadUnavailable("unavailable"); };
-  test("three scheduled retries survive separate worker calls, fourth goes to review", async () => {
-    let previous: string | null = null;
+  test("three scheduled retries survive unrelated message changes, fourth needs review", async () => {
+    let previous: BridgeRetryState = {};
     for (const delay of [15_000, 30_000, 60_000]) {
       const answer = await bridgeRead("requote", previous, unavailable);
-      expect(answer.kind).toBe("retry");
       if (answer.kind !== "retry") throw new Error("expected retry");
       expect(answer.delayMs).toBe(delay);
-      expect(isBridgeReadRetry(answer.error)).toBe(true);
-      previous = answer.error;
+      expect(answer.error).not.toContain("[bridge-read:");
+      previous = answer.readRetry; // unrelated error messages cannot change this state
     }
     expect((await bridgeRead("requote", previous, unavailable)).kind).toBe("review");
   });
-  test("a recovered read returns its value without re-approval or signing", async () => {
-    const retry = await bridgeRead("burn_receipt", null, unavailable);
-    if (retry.kind !== "retry") throw new Error("expected retry");
-    expect(await bridgeRead("burn_receipt", retry.error, async () => ({ canonical: true }))).toEqual({ kind: "ok", value: { canonical: true } });
+  test("a recovered read clears only its own counter", async () => {
+    expect(await bridgeRead("burn_receipt", { burn_receipt: 2, requote: 1 }, async () => "receipt")).toEqual({ kind: "ok", value: "receipt", readRetry: { requote: 1 } });
   });
-  test("stage changes start their own counter and unrelated errors do not count", async () => {
-    const answer = await bridgeRead("burn_receipt", "[bridge-read:requote:3] unavailable", unavailable);
+  test("different read stages do not share counters", async () => {
+    const answer = await bridgeRead("burn_receipt", { requote: 3 }, unavailable);
     expect(answer.kind === "retry" && answer.delayMs).toBe(15_000);
-    expect(isBridgeReadRetry("contract mismatch")).toBe(false);
   });
   test("contract, price and evidence validation failures never become retries", async () => {
     for (const message of ["wrong contract", "price changed", "burn evidence mismatch", "invalid fee response"]) {
-      await expect(bridgeRead("requote", null, async () => { throw new Error(message); })).rejects.toThrow(message);
+      await expect(bridgeRead("requote", {}, async () => { throw new Error(message); })).rejects.toThrow(message);
     }
   });
   test("only network failures and HTTP 408, 429 or 5xx are typed unavailable", async () => {
-    for (const status of [408, 429, 500, 503]) {
-      await expect(bridgeFetch("https://example.invalid", {}, (async () => new Response(null, { status })) as typeof fetch)).rejects.toBeInstanceOf(BridgeReadUnavailable);
-    }
+    for (const status of [408, 429, 500, 503]) await expect(bridgeFetch("https://example.invalid", {}, (async () => new Response(null, { status })) as typeof fetch)).rejects.toBeInstanceOf(BridgeReadUnavailable);
     await expect(bridgeFetch("https://example.invalid", {}, (async () => { throw new TypeError("network"); }) as typeof fetch)).rejects.toBeInstanceOf(BridgeReadUnavailable);
-    for (const status of [200, 400, 401, 403]) {
-      expect((await bridgeFetch("https://example.invalid", {}, (async () => new Response(null, { status })) as typeof fetch)).status).toBe(status);
+    for (const status of [200, 400, 401, 403]) expect((await bridgeFetch("https://example.invalid", {}, (async () => new Response(null, { status })) as typeof fetch)).status).toBe(status);
+  });
+});
+describe("BX7 read-only review recovery", () => {
+  const harness = (states: Partial<Record<"origin" | "destination" | "approve" | "reset", BridgeEvidenceState>>, ready = false, payout: "none" | "pending" | "done" = "none") => {
+    const resumed: BridgeResumeStage[] = [];
+    let reads = 0;
+    return { resumed, get reads() { return reads; }, actions: {
+      readStates: async () => { reads++; return states; }, readyReads: async () => ready,
+      reconcilePayout: async () => payout, resume: async (stage: BridgeResumeStage) => { resumed.push(stage); },
+    } };
+  };
+  test("a timed-out burn that later confirms resumes the original origin stage", async () => {
+    expect(bridgeEvidenceState({ ...pending, ageMinutes: 21 })).toBe("review");
+    const h = harness({ origin: bridgeEvidenceState({ ...pending, ageMinutes: 40, confirmations: 12, canonical: true, success: true }) });
+    expect(await resumeBridgeReview("origin_sent", h.actions)).toBe(true);
+    expect(h.resumed).toEqual(["origin_sent"]);
+  });
+  test("pending or refused burns stay in review without a resume write", async () => {
+    for (const state of ["pending", "failed", "review"] as const) {
+      const h = harness({ origin: state });
+      expect(await resumeBridgeReview("origin_sent", h.actions)).toBe(false);
+      expect(h.resumed).toEqual([]);
+    }
+  });
+  test("late reset/approval require successful final evidence and fresh ready checks", async () => {
+    const h = harness({ reset: "confirmed", approve: "confirmed" }, true);
+    expect(await resumeBridgeReview("ready", h.actions)).toBe(true);
+    expect(h.resumed).toEqual(["ready"]);
+    expect(await resumeBridgeReview("ready", harness({ approve: "pending" }, true).actions)).toBe(false);
+    expect(await resumeBridgeReview("ready", harness({ approve: "confirmed" }, false).actions)).toBe(false);
+  });
+  test("unavailable-read review without signed evidence resumes only after fresh checks", async () => {
+    expect(await resumeBridgeReview("ready", harness({}, true).actions)).toBe(true);
+    expect(await resumeBridgeReview("ready", harness({}, false).actions)).toBe(false);
+  });
+  test("interrupted burn receipt read resumes attesting only from a successful final burn", async () => {
+    expect(bridgeReviewTarget("attesting", { origin: "confirmed" })).toBe("attesting");
+    expect(bridgeReviewTarget("attesting", {})).toBeNull();
+  });
+  test("confirmed saved mint wins without depending on third-party service availability", async () => {
+    const h = harness({ destination: "confirmed" });
+    h.actions.reconcilePayout = async () => { throw new Error("offline"); };
+    expect(await resumeBridgeReview("destination_sent", h.actions)).toBe(true);
+    expect(h.resumed).toEqual(["destination_sent"]);
+  });
+  test("only verified final third-party payout can resolve a missing reviewed mint", async () => {
+    expect(await resumeBridgeReview("destination_sent", harness({ destination: "review" }, false, "done").actions)).toBe(true);
+    expect(await resumeBridgeReview("destination_sent", harness({ destination: "review" }, false, "pending").actions)).toBe(false);
+    const h = harness({ destination: "review" });
+    h.actions.reconcilePayout = async () => { throw new Error("offline"); };
+    expect(await resumeBridgeReview("destination_sent", h.actions)).toBe(false);
+  });
+  test("untagged validation reviews and unknown stages never resume or inspect evidence", async () => {
+    for (const stage of [null, "invalid"]) {
+      const h = harness({ origin: "confirmed" }, true);
+      expect(await resumeBridgeReview(stage, h.actions)).toBe(false);
+      expect(h.reads).toBe(0);
+      expect(h.resumed).toEqual([]);
     }
   });
 });
-
-
-describe("BX4 destination deadline is not hidden by third-party recovery", () => {
-  test("expired signed mint stays in review on nonfinal third-party mint or lookup error", async () => {
-    expect(await bridgeDestinationRecovery("review", async () => "pending")).toBe("review");
-    expect(await bridgeDestinationRecovery("review", async () => { throw new Error("RPC offline"); })).toBe("review");
-    expect(await bridgeDestinationRecovery("review", async () => "none")).toBe("review");
-  });
-  test("only a verified final payout overrides the expired signed-payment deadline", async () => {
-    expect(await bridgeDestinationRecovery("review", async () => "done")).toBe("done");
-    expect(await bridgeDestinationRecovery("failed", async () => "pending")).toBe("pending");
-  });
+test("expired signed mint review is not hidden by a nonfinal third-party lookup", async () => {
+  expect(await bridgeDestinationRecovery("review", async () => "pending")).toBe("review");
+  expect(await bridgeDestinationRecovery("review", async () => { throw new Error("offline"); })).toBe("review");
+  expect(await bridgeDestinationRecovery("review", async () => "done")).toBe("done");
+});
+test("member messages hide old retry markers and retain review explanations", () => {
+  expect(bridgeDisplayError("[bridge-read:requote:2] Retrying shortly")).toBe("Retrying shortly");
+  expect(bridgeDisplayError("Waiting for confirmation")).toBe("Waiting for confirmation");
+  expect(bridgeDisplayError(null)).toBeNull();
+  expect(bridgeClaimError("needs_review", "Review reason")).toBe("Review reason");
+  expect(bridgeClaimError("ready", "old unrelated error")).toBeNull();
 });
 
 
-test("later claims preserve exhausted-retry and signed-deadline review reasons", async () => {
-  const exhausted = await bridgeRead("requote", "[bridge-read:requote:3] unavailable", async () => { throw new BridgeReadUnavailable("unavailable"); });
-  if (exhausted.kind !== "review") throw new Error("expected review");
-  for (const reason of [exhausted.error, "The origin transaction has not reached final confirmation within 20 minutes."]) {
-    let stored: string | null = reason;
-    for (let poll = 0; poll < 3; poll++) stored = bridgeClaimError("needs_review", stored);
-    expect(stored).toBe(reason);
-  }
-  expect(bridgeClaimError("ready", "[bridge-read:requote:2] unavailable")).toBe("[bridge-read:requote:2] unavailable");
-  expect(bridgeClaimError("ready", "old unrelated error")).toBeNull();
+describe("BX7 recovery reads only relevant payment evidence", () => {
+  test("destination recovery does not depend on origin RPC, and origin ignores approvals", async () => {
+    for (const stage of ["destination_sent", "origin_sent", "attesting", "ready"]) {
+      const expected = stage === "destination_sent" ? "destination" : "origin";
+      const read: string[] = [];
+      expect(await loadBridgeReviewStates(stage, async (kind) => {
+        read.push(kind);
+        if (kind !== expected) throw new Error("unrelated network unavailable");
+        return kind;
+      }, async () => "confirmed")).toEqual({ [expected]: "confirmed" });
+      expect(read).toEqual([expected]);
+    }
+  });
+  test("ready with no saved burn checks approvals in order", async () => {
+    const read: string[] = [];
+    expect(await loadBridgeReviewStates("ready", async (kind) => { read.push(kind); return kind === "origin" ? null : kind; }, async () => "confirmed")).toEqual({ reset: "confirmed", approve: "confirmed" });
+    expect(read).toEqual(["origin", "reset", "approve"]);
+  });
+  test("unavailable destination evidence may fall back only to a verified final payout", async () => {
+    const resumed: string[] = [];
+    const actions = { readStates: async () => { throw new Error("destination lookup unavailable"); }, readyReads: async () => true,
+      reconcilePayout: async () => "done" as const, resume: async (stage: BridgeResumeStage) => { resumed.push(stage); } };
+    expect(await resumeBridgeReview("destination_sent", actions)).toBe(true);
+    expect(resumed).toEqual([]);
+    expect(await resumeBridgeReview("origin_sent", actions)).toBe(false);
+    expect(await resumeBridgeReview("destination_sent", { ...actions, reconcilePayout: async () => "pending" })).toBe(false);
+  });
 });

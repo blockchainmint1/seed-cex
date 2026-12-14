@@ -2040,6 +2040,8 @@ export type Database = {
           payout_txid: string | null
           payout_units: string | null
           provider: string
+          read_retry: NonNullable<Json>
+          review_resume_stage: string | null
           shown_out: number
           status: string
           step_at: string
@@ -2076,6 +2078,8 @@ export type Database = {
           payout_txid?: string | null
           payout_units?: string | null
           provider: string
+          read_retry?: NonNullable<Json>
+          review_resume_stage?: string | null
           shown_out: number
           status?: string
           step_at?: string
@@ -2111,6 +2115,8 @@ export type Database = {
           payout_txid?: string | null
           payout_units?: string | null
           provider?: string
+          read_retry?: NonNullable<Json>
+          review_resume_stage?: string | null
           shown_out?: number
           status?: string
           step_at?: string
