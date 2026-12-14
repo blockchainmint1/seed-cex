@@ -27,7 +27,8 @@ describe("tester-only Circle opening", () => {
     expect(CIRCLE_TESTER_OPEN).toBe(true);
     expect(bridgeAdmissionProblem("circle", true)).toBeNull();
     expect(bridgeAdmissionProblem("circle", false)).toBe(CIRCLE_TESTER_ONLY);
-    expect(bridgeAdmissionProblem("lifi", true)).not.toBeNull();
+    expect(bridgeAdmissionProblem("lifi", true)).toBeNull();
+    expect(bridgeAdmissionProblem("lifi", false)).not.toBeNull();
   });
   test("only testers may start Circle; LI.FI stays off", () => {
     expect(bridgeAdmissionProblem("circle", true, testerOpening)).toBeNull();
