@@ -532,6 +532,13 @@ async function step(input: Row): Promise<boolean> {
     const rc = await receipt(r.destination_network as EvmBridgeNetwork, receiving.txHash);
     if (!rc?.blockNumber) return false;
     if (rc.status !== "0x1") { await updateOwned(r, move("needs_review", { error: "LI.FI's destination payment was refused on-chain. The transfer needs review." })); return true; }
+    // LI.FI's answer only points at a payment; prove on-chain that it is Across' fill of this exact deposit.
+    const originRc = await receipt(r.origin_network as EvmBridgeNetwork, saved.txid);
+    if (!originRc?.logs || !originRc.canonical || originRc.status !== "0x1") return false;
+    const { acrossDepositFromLogs, matchAcrossFill } = await import("@/lib/lifi/across-fill");
+    const deposit = acrossDepositFromLogs(originRc.logs, r.origin_network as EvmBridgeNetwork, r.destination_network as EvmBridgeNetwork);
+    matchAcrossFill({ logs: rc.logs ?? [], deposit, origin: r.origin_network as EvmBridgeNetwork, destination: r.destination_network as EvmBridgeNetwork,
+      tokenIn: r.token_in, tokenOut: r.token_out, pocket: r.from_address, minimumUnits: BigInt(r.min_out_units) });
     const done = await finishPayout(r, receiving.txHash, rc.logs ?? [], rc.canonical); return done != null;
   }
   return false;

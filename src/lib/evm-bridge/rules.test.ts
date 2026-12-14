@@ -20,7 +20,7 @@ describe("EVM bridge gates", () => {
   });
 });
 
-import { CIRCLE_TESTER_ONLY, CIRCLE_TESTER_OPEN, bridgeAdmissionProblem, bridgeSigningProblem } from "./rules";
+import { CIRCLE_TESTER_ONLY, LIFI_TESTER_ONLY, CIRCLE_TESTER_OPEN, bridgeAdmissionProblem, bridgeSigningProblem } from "./rules";
 const testerOpening = { memberOpen: false, signingOpen: false, testerOpen: true, lifiOpen: false };
 describe("tester-only Circle opening", () => {
   test("open to testers only, as the auditor cleared", () => {
@@ -40,5 +40,19 @@ describe("tester-only Circle opening", () => {
     expect(bridgeSigningProblem("circle", "destination", false, testerOpening)).toBeNull();
     expect(bridgeSigningProblem("lifi", "origin", true, testerOpening)).not.toBeNull();
     expect(bridgeSigningProblem("circle", "destination", true)).toBeNull();
+  });
+});
+
+describe("tester-only LI.FI opening", () => {
+  const lifiTesters = { memberOpen: false, signingOpen: false, testerOpen: true, lifiOpen: false, lifiTesterOpen: true };
+  test("ships closed", async () => {
+    const { LIFI_TESTER_OPEN } = await import("./rules");
+    expect(LIFI_TESTER_OPEN).toBe(false);
+  });
+  test("when opened, only current testers may start or sign LI.FI", () => {
+    expect(bridgeAdmissionProblem("lifi", true, lifiTesters)).toBeNull();
+    expect(bridgeAdmissionProblem("lifi", false, lifiTesters)).toBe(LIFI_TESTER_ONLY);
+    expect(bridgeSigningProblem("lifi", "origin", true, lifiTesters)).toBeNull();
+    expect(bridgeSigningProblem("lifi", "approve", false, lifiTesters)).toBe(LIFI_TESTER_ONLY);
   });
 });
