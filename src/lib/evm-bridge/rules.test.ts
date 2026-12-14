@@ -19,3 +19,24 @@ describe("EVM bridge gates", () => {
     expect(isEvmBridgeTerminal("needs_review")).toBe(false);
   });
 });
+
+import { CIRCLE_TESTER_ONLY, CIRCLE_TESTER_OPEN, bridgeAdmissionProblem, bridgeSigningProblem } from "./rules";
+const testerOpening = { memberOpen: false, signingOpen: false, testerOpen: true, lifiOpen: false };
+describe("tester-only Circle opening", () => {
+  test("ships closed until the auditor clears it", () => {
+    expect(CIRCLE_TESTER_OPEN).toBe(false);
+    expect(bridgeAdmissionProblem("circle", true)).not.toBeNull();
+  });
+  test("only testers may start Circle; LI.FI stays off", () => {
+    expect(bridgeAdmissionProblem("circle", true, testerOpening)).toBeNull();
+    expect(bridgeAdmissionProblem("circle", false, testerOpening)).toBe(CIRCLE_TESTER_ONLY);
+    expect(bridgeAdmissionProblem("lifi", true, testerOpening)).not.toBeNull();
+  });
+  test("burn needs a current tester, but an admitted mint is never refused", () => {
+    expect(bridgeSigningProblem("circle", "origin", true, testerOpening)).toBeNull();
+    expect(bridgeSigningProblem("circle", "approve", false, testerOpening)).toBe(CIRCLE_TESTER_ONLY);
+    expect(bridgeSigningProblem("circle", "destination", false, testerOpening)).toBeNull();
+    expect(bridgeSigningProblem("lifi", "origin", true, testerOpening)).not.toBeNull();
+    expect(bridgeSigningProblem("circle", "destination", true)).not.toBeNull();
+  });
+});

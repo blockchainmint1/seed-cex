@@ -4,6 +4,9 @@ import type { EvmBridgeNetwork } from "@/lib/bridge";
 export const EVM_BRIDGE_EXECUTION_OPEN = false;
 export const EVM_BRIDGE_SIGNING_OPEN = false;
 export const LIFI_EXECUTION_OPEN = false;
+/** Tester-only Circle opening. Flip to true only after the auditor clears this exact candidate. */
+export const CIRCLE_TESTER_OPEN = false;
+export const CIRCLE_TESTER_ONLY = "Circle transfers are open to Seeds beta testers only for now. No coins were sent.";
 export const LIFI_EXECUTION_PAUSED = "LI.FI execution remains disabled until its exact Across deposit can be matched to the destination fill event. Price previews remain available.";
 export const EVM_BRIDGE_PAUSED = "Circle and LI.FI transfers are built but remain paused for independent review and small funded tests. No coins were sent.";
 export const EVM_BRIDGE_REQUOTE_TOLERANCE_BPS = 100;
@@ -52,3 +55,26 @@ export const EVM_BRIDGE_STATUS_LABEL: Record<EvmBridgeStatus, string> = {
   expired: "Not approved in time",
   cancelled: "Cancelled",
 };
+
+type Gates = { memberOpen: boolean; signingOpen: boolean; testerOpen: boolean; lifiOpen: boolean };
+const LIVE_GATES: Gates = { memberOpen: EVM_BRIDGE_EXECUTION_OPEN, signingOpen: EVM_BRIDGE_SIGNING_OPEN, testerOpen: CIRCLE_TESTER_OPEN, lifiOpen: LIFI_EXECUTION_OPEN };
+
+/** Who may start a bridge: LI.FI only when its own switch is on; Circle for everyone, or testers only under the tester opening. */
+export function bridgeAdmissionProblem(provider: "circle" | "lifi", tester: boolean, g: Gates = LIVE_GATES): string | null {
+  if (provider === "lifi") return g.lifiOpen && g.memberOpen ? null : LIFI_EXECUTION_PAUSED;
+  if (g.memberOpen) return null;
+  if (!g.testerOpen) return EVM_BRIDGE_PAUSED;
+  return tester ? null : CIRCLE_TESTER_ONLY;
+}
+
+/** Who may sign: reset/approve/burn need a current tester under the tester opening; the destination mint of an admitted Circle row is never refused for a later role change, so a burned coin is never stranded. */
+export function bridgeSigningProblem(provider: string, kind: EvmBridgeTransactionKind, tester: boolean, g: Gates = LIVE_GATES): string | null {
+  const paused = "Bridge signing is paused. Existing payments will still be tracked; no new transaction was signed.";
+  if (provider !== "circle") return g.lifiOpen && g.signingOpen ? null : paused;
+  if (g.signingOpen) return null;
+  if (!g.testerOpen) return paused;
+  return kind === "destination" || tester ? null : CIRCLE_TESTER_ONLY;
+}
+
+/** Short form of the approved terms hash shown on Swap and in the Telegram approval so both can be matched. */
+export const shortTermsHash = (hash: string) => `${hash.slice(0, 8)}…${hash.slice(-8)}`;

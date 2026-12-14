@@ -7,7 +7,7 @@ import { isNativeUsdcPair, type EvmBridgeNetwork, type EvmBridgePair } from "@/l
 import { approvalSteps } from "@/lib/dex/swap-rules";
 import type { CapacityItem } from "@/lib/capacity";
 import { messageFromLogs, usdcPaidFromLogs, type BridgeLog } from "@/lib/circle/execution-rules";
-import { EVM_BRIDGE_EXECUTION_OPEN, EVM_BRIDGE_FINAL_CONFIRMATIONS, EVM_BRIDGE_NATIVE_ASSET, EVM_BRIDGE_OPEN_STATUSES, EVM_BRIDGE_PAUSED, EVM_BRIDGE_SIGNING_OPEN, EVM_BRIDGE_USDC_ASSET, LIFI_EXECUTION_OPEN, LIFI_EXECUTION_PAUSED, isEvmBridgeTerminal, nextBridgeAttemptDelayMs, requoteAllowed, type EvmBridgeTransactionKind } from "./rules";
+import { bridgeAdmissionProblem, bridgeSigningProblem, shortTermsHash, EVM_BRIDGE_FINAL_CONFIRMATIONS, EVM_BRIDGE_NATIVE_ASSET, EVM_BRIDGE_OPEN_STATUSES, EVM_BRIDGE_USDC_ASSET, LIFI_EXECUTION_OPEN, LIFI_EXECUTION_PAUSED, isEvmBridgeTerminal, nextBridgeAttemptDelayMs, requoteAllowed, type EvmBridgeTransactionKind } from "./rules";
 import { BridgeReadUnavailable, bridgeClaimError, bridgeDestinationRecovery, bridgeDisplayError, bridgeEvidenceState, bridgeRead, loadBridgeReviewStates, resumeBridgeReview, type BridgeResumeStage } from "./recovery";
 import { evmBridgeJson, type EvmBridgeCall, type EvmBridgePlan, type EvmBridgeProvider } from "./plan";
 
@@ -98,7 +98,8 @@ async function reserveOriginFees(r: Row) {
 }
 
 export async function requestEvmBridge(userId: string, tester: boolean, provider: EvmBridgeProvider, pair: EvmBridgePair, amount: string, shownOut: number) {
-  if (!EVM_BRIDGE_EXECUTION_OPEN) throw new Error(EVM_BRIDGE_PAUSED);
+  const admission = bridgeAdmissionProblem(provider, tester);
+  if (admission) throw new Error(admission);
   if (!isNativeUsdcPair(pair)) throw new Error("This bridge supports native USDC between Ethereum and Base only.");
   const { withPocketSpendLock } = await import("@/lib/set-asides.server");
   return withPocketSpendLock(userId, async () => {
@@ -151,7 +152,7 @@ export async function requestEvmBridge(userId: string, tester: boolean, provider
         userId, linkId: link.id, purpose: "evm_bridge", refId: id, leg: `${provider}:${pair.originNetwork}`,
         asset: "USDC", amount: Number(amount), from: pocket, to: pocket,
         what: `${provider === "circle" ? "Circle CCTP Standard" : `LI.FI via ${plan.tool}`}: ${amount} USDC ${pair.originNetwork} → ${pair.destinationNetwork}`,
-        meta: { termsHash }, text: `🌱 <b>Approve this USDC bridge?</b>\n<b>${amount} USDC</b> on ${pair.originNetwork} → at least <b>${plan.minimumUnits ? Number(plan.minimumUnits) / 1e6 : 0} USDC</b> on ${pair.destinationNetwork}\nProvider: ${provider === "circle" ? "Circle CCTP v2 Standard" : `LI.FI via ${plan.tool}`}\nYour own pocket is sender and recipient: <code>${pocket}</code>\nNetwork fees are separate. Nothing is signed until you approve.`,
+        meta: { termsHash }, text: `🌱 <b>Approve this USDC bridge?</b>\n<b>${amount} USDC</b> on ${pair.originNetwork} → at least <b>${plan.minimumUnits ? Number(plan.minimumUnits) / 1e6 : 0} USDC</b> on ${pair.destinationNetwork}\nProvider: ${provider === "circle" ? "Circle CCTP v2 Standard" : `LI.FI via ${plan.tool}`}\nYour own pocket is sender and recipient: <code>${pocket}</code>\nTerms: <code>${shortTermsHash(termsHash)}</code> (matches the Swap page)\nNetwork fees are separate. Nothing is signed until you approve.`,
       });
       const { data: initialized, error: initError } = await supabaseAdmin.from("evm_bridge_transfers")
         .update({ approval_id: approval.id, status: "awaiting_approval", claim_token: null, working_until: null, updated_at: nowIso() }).eq("id", id).eq("status", "initializing").eq("claim_token", initializationClaim).gt("working_until", nowIso()).select("id");
@@ -160,7 +161,7 @@ export async function requestEvmBridge(userId: string, tester: boolean, provider
         await cancelApprovals({ purpose: "evm_bridge", refId: id }, "Bridge initialization ended before the approval could be attached.");
         throw new Error("Bridge initialization ended before the approval could be attached. Nothing was signed.");
       }
-      return { id, approvalExpiresAt: approval.expires_at };
+      return { id, approvalExpiresAt: approval.expires_at, termsHash, minimumOut: Number(plan.minimumUnits) / 1e6, pocket };
     } catch (error) {
       await supabaseAdmin.from("evm_bridge_transfers").update({ status: "cancelled", error: clean(error instanceof Error ? error.message : String(error)).slice(0, 500), updated_at: nowIso() }).eq("id", id).eq("status", "initializing").eq("claim_token", initializationClaim).gt("working_until", nowIso());
       throw error;
@@ -239,7 +240,9 @@ async function assertUsedApproval(r: Row) {
 }
 
 async function signAndBroadcast(r: Row, kind: EvmBridgeTransactionKind, call: EvmBridgeCall): Promise<Evidence> {
-  if (!EVM_BRIDGE_SIGNING_OPEN) throw new Error("Bridge signing is paused. Existing payments will still be tracked; no new transaction was signed.");
+  const { isTesterUser } = await import("@/lib/ai/execute.server");
+  const signing = bridgeSigningProblem(r.provider, kind, kind === "destination" ? false : await isTesterUser(r.user_id));
+  if (signing) throw new Error(signing);
   await assertUsedApproval(r);
   const link = await sameLink(r);
   if (!link) throw new Error("Your trading pocket changed. This bridge stopped before signing.");
@@ -565,7 +568,7 @@ export async function listEvmBridges(userId: string) {
   const { data: open } = await supabaseAdmin.from("evm_bridge_transfers").select("id").eq("user_id", userId).in("status", [...EVM_BRIDGE_OPEN_STATUSES]).limit(3);
   for (const row of open ?? []) await advanceEvmBridge(row.id, userId).catch(() => undefined);
   const { data, error } = await supabaseAdmin.from("evm_bridge_transfers")
-    .select("id,provider,tool,origin_network,destination_network,token_in,token_out,amount_in,expected_out_units,min_out_units,status,error,payout_txid,payout_units,created_at,updated_at")
+    .select("id,provider,tool,terms_hash,origin_network,destination_network,token_in,token_out,amount_in,expected_out_units,min_out_units,status,error,payout_txid,payout_units,created_at,updated_at")
     .eq("user_id", userId).order("created_at", { ascending: false }).limit(20);
   if (error) throw new Error(clean(error.message));
   const ids = (data ?? []).map((r) => r.id);

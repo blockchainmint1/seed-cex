@@ -49,6 +49,7 @@ import { quoteAcrossPreview } from "@/lib/across/across.functions";
 import { quoteCirclePreview } from "@/lib/circle/circle.functions";
 import { quoteLifiPreview } from "@/lib/lifi/lifi.functions";
 import type { BridgePreview } from "@/lib/bridge";
+import { CircleTesterStart } from "@/components/swap/CircleTesterStart";
 
 type SwapSearch = { from?: string; to?: string; amount?: string; sw?: string };
 const sideOk = (v: unknown): v is string => v === "TSD" || v === "TXC" || v === "ISK" || v === "ZCU" || v === "HYPE" || v === "TON" || v === "USDT_TON" || (typeof v === "string" && (Boolean(sideFromTokenParam(v)) || Boolean(swapCoin(v as SwapCoinId)) || ECOSYSTEM_TOKENS.some((t) => t.symbol === v)));
@@ -602,6 +603,7 @@ function SwapPage() {
                         {failedReasons(r).map((reason) => <li key={reason}>{reason}</li>)}
                       </ul>
                     ) : "The route did not return a price or a reason."}
+                    {r.kind === "circle" ? <CircleTesterStart pair={{ originNetwork: r.opt.originNetwork, destinationNetwork: r.opt.destinationNetwork, tokenIn: r.opt.tokenIn, tokenOut: r.opt.tokenOut }} amount={amount} preview={r.data} signedIn={Boolean(user)} /> : null}
                   </li>
                 ))}
               </ul>

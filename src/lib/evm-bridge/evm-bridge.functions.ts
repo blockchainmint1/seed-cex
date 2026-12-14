@@ -8,7 +8,7 @@ const pair = z.object({
   tokenIn: z.string().regex(/^0x[0-9a-f]{40}$/i), tokenOut: z.string().regex(/^0x[0-9a-f]{40}$/i),
 });
 
-/** Deliberately not wired to the public preview cards while execution is paused. */
+/** Admission is re-checked server-side (bridgeAdmissionProblem); the Swap card only offers it when circleStartStatus says so. */
 export const requestMyEvmBridge = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ provider: z.enum(["circle", "lifi"]), pair, amount: z.string().regex(/^\d{1,12}(\.\d{1,6})?$/), shownOut: z.number().positive() }).parse(input))
@@ -31,4 +31,12 @@ export const cancelMyEvmBridge = createServerFn({ method: "POST" })
     const { cancelEvmBridge } = await import("./execution.server");
     await cancelEvmBridge(data.id, context.userId);
     return { ok: true };
+  });
+
+export const getCircleStartStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { bridgeAdmissionProblem } = await import("./rules");
+    const problem = bridgeAdmissionProblem("circle", await isTesterUser(context.userId));
+    return { canStart: problem === null, reason: problem };
   });
