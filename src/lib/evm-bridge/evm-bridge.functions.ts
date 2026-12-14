@@ -37,6 +37,7 @@ export const getCircleStartStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { bridgeAdmissionProblem } = await import("./rules");
-    const problem = bridgeAdmissionProblem("circle", await isTesterUser(context.userId));
-    return { canStart: problem === null, reason: problem };
+    const tester = await isTesterUser(context.userId);
+    const problem = bridgeAdmissionProblem("circle", tester);
+    return { canStart: problem === null, reason: problem, lifiCanStart: bridgeAdmissionProblem("lifi", tester) === null };
   });

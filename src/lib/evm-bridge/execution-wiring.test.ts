@@ -49,6 +49,15 @@ describe("EVM bridge execution wiring", () => {
     expect(pending.indexOf("reconcileCircleMint(r)")).toBeLessThan(pending.indexOf("return thirdParty"));
   });
 
+  test("LF1: a definitive LI.FI/Across mismatch moves to team review instead of retrying forever", () => {
+    const source = read("./execution.server.ts");
+    const tracking = source.slice(source.indexOf('if (r.status === "tracking")'), source.indexOf("export async function advanceEvmBridge"));
+    expect(tracking.slice(tracking.indexOf('answer.status !== "DONE"'))).not.toContain("throw new Error(");
+    expect(tracking).toContain('move("needs_review", { error })');
+    const caught = tracking.slice(tracking.indexOf("} catch (error)"));
+    expect(caught.indexOf("if (!rc.canonical) return false")).toBeLessThan(caught.indexOf("return review("));
+  });
+
   test("owner taps and the minute job share the same fenced worker", () => {
     expect(read("../pocket-send/approvals.server.ts")).toContain('r.purpose === "evm_bridge"');
     expect(read("../../routes/api/public/jobs/tsd-routes.ts")).toContain("advanceOpenEvmBridges");

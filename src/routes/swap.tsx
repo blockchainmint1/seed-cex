@@ -338,6 +338,7 @@ function SwapPage() {
 
   const results = (quote.data ?? []).map((r) => withMinimum(r, allowUnknownDollarValue));
   const circleCanStart = Boolean(user && circleStart.data?.canStart && results.some((r) => r.kind === "circle" && r.data.minimumOut > 0));
+  const lifiCanStart = Boolean(user && circleStart.data?.lifiCanStart && results.some((r) => r.kind === "lifi" && r.data.minimumOut > 0));
   const missingDexDollarValue = (quote.data ?? []).some((r) => r.kind === "dex" && r.opt.network === "ethereum" && r.data.best && r.data.valueInUsd == null);
   const best = bestIndex(results.map((r) => r.out));
   const pickIdx = chosen ?? best;
@@ -571,6 +572,12 @@ function SwapPage() {
               <CircleTesterStart pair={{ originNetwork: c.opt.originNetwork, destinationNetwork: c.opt.destinationNetwork, tokenIn: c.opt.tokenIn, tokenOut: c.opt.tokenOut }} amount={amount} preview={c.data} signedIn={Boolean(user)} />
             ) : null;
           })()}
+          {(() => {
+            const l = results.find((r) => r.kind === "lifi");
+            return l && l.kind === "lifi" && l.data.minimumOut ? (
+              <CircleTesterStart provider="lifi" pair={{ originNetwork: l.opt.originNetwork, destinationNetwork: l.opt.destinationNetwork, tokenIn: l.opt.tokenIn, tokenOut: l.opt.tokenOut }} amount={amount} preview={l.data} signedIn={Boolean(user)} />
+            ) : null;
+          })()}
 
           {results.length > 1 ? (
             <div className="rounded-sm border border-border bg-surface">
@@ -589,7 +596,7 @@ function SwapPage() {
                       <span className="min-w-0">
                         <span className="block font-semibold">{r.label}</span>
                         {r.out == null ? (
-                          <span className="block text-xs text-muted-foreground">{r.kind === "circle" && circleCanStart ? `${fmtNum(r.data.minimumOut)} ${toL.symbol} received, no Circle fee. Use the Send with Circle box above.` : failedReasons(r).join(" ") || "This route did not return a price. Try Get quote again shortly."}</span>
+                          <span className="block text-xs text-muted-foreground">{r.kind === "circle" && circleCanStart ? `${fmtNum(r.data.minimumOut)} ${toL.symbol} received, no Circle fee. Use the Send with Circle box above.` : r.kind === "lifi" && lifiCanStart ? `At least ${fmtNum(r.data.minimumOut)} ${toL.symbol} received. Use the Send with LI.FI box above.` : failedReasons(r).join(" ") || "This route did not return a price. Try Get quote again shortly."}</span>
                         ) : null}
                       </span>
                       <span className="shrink-0 text-right font-mono text-xs tabular-nums">
@@ -603,7 +610,7 @@ function SwapPage() {
             </div>
           ) : null}
 
-          {results.length > 0 && best == null && !circleCanStart ? (
+          {results.length > 0 && best == null && !circleCanStart && !lifiCanStart ? (
             <div role="alert" className="space-y-3 border-l-2 border-destructive bg-surface p-4 text-sm">
               <h2 className="font-semibold text-destructive">{results.some((r) => r.kind === "across" || r.kind === "circle" || r.kind === "lifi") ? "No ready-to-send route" : "Couldn’t get a price"}: {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network}</h2>
               <p>No swap was started by this price request.</p>

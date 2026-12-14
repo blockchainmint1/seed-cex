@@ -526,9 +526,11 @@ async function step(input: Row): Promise<boolean> {
     if (answer.status === "FAILED") { await updateOwned(r, move("needs_review", { error: "LI.FI reports a failed route. Any payout or refund must be checked before this record is closed." })); return true; }
     if (answer.status !== "DONE") return false;
     const receiving = answer.receiving;
-    if (!receiving?.txHash || !receiving.amount || !receiving.token) throw new Error("LI.FI says the route is done but supplied no verifiable payout. The transfer needs review.");
-    if (receiving.token.chainId !== (r.destination_network === "ethereum" ? 1 : 8453) || receiving.token.address.toLowerCase() !== r.token_out.toLowerCase() || receiving.token.decimals !== 6) throw new Error("LI.FI reported the wrong payout coin or network. The transfer needs review.");
-    if (BigInt(receiving.amount) < BigInt(r.min_out_units)) throw new Error("LI.FI reported less than the agreed minimum. The transfer needs review.");
+    // LF1: a definitive mismatch goes to the team review queue instead of retrying forever.
+    const review = async (error: string) => { await updateOwned(r, move("needs_review", { error })); return true; };
+    if (!receiving?.txHash || !receiving.amount || !receiving.token) return review("LI.FI says the route is done but supplied no verifiable payout. The transfer needs review.");
+    if (receiving.token.chainId !== (r.destination_network === "ethereum" ? 1 : 8453) || receiving.token.address.toLowerCase() !== r.token_out.toLowerCase() || receiving.token.decimals !== 6) return review("LI.FI reported the wrong payout coin or network. The transfer needs review.");
+    if (BigInt(receiving.amount) < BigInt(r.min_out_units)) return review("LI.FI reported less than the agreed minimum. The transfer needs review.");
     const rc = await receipt(r.destination_network as EvmBridgeNetwork, receiving.txHash);
     if (!rc?.blockNumber) return false;
     if (rc.status !== "0x1") { await updateOwned(r, move("needs_review", { error: "LI.FI's destination payment was refused on-chain. The transfer needs review." })); return true; }
@@ -536,9 +538,15 @@ async function step(input: Row): Promise<boolean> {
     const originRc = await receipt(r.origin_network as EvmBridgeNetwork, saved.txid);
     if (!originRc?.logs || !originRc.canonical || originRc.status !== "0x1") return false;
     const { acrossDepositFromLogs, matchAcrossFill } = await import("@/lib/lifi/across-fill");
-    const deposit = acrossDepositFromLogs(originRc.logs, r.origin_network as EvmBridgeNetwork, r.destination_network as EvmBridgeNetwork);
-    matchAcrossFill({ logs: rc.logs ?? [], deposit, origin: r.origin_network as EvmBridgeNetwork, destination: r.destination_network as EvmBridgeNetwork,
-      tokenIn: r.token_in, tokenOut: r.token_out, pocket: r.from_address, minimumUnits: BigInt(r.min_out_units) });
+    try {
+      const deposit = acrossDepositFromLogs(originRc.logs, r.origin_network as EvmBridgeNetwork, r.destination_network as EvmBridgeNetwork);
+      matchAcrossFill({ logs: rc.logs ?? [], deposit, origin: r.origin_network as EvmBridgeNetwork, destination: r.destination_network as EvmBridgeNetwork,
+        tokenIn: r.token_in, tokenOut: r.token_out, pocket: r.from_address, minimumUnits: BigInt(r.min_out_units) });
+    } catch (error) {
+      // Only settled receipts are definitive; a destination block that may still reorg is retried.
+      if (!rc.canonical) return false;
+      return review(clean(error instanceof Error ? error.message : "The Across deposit and fill do not match. The transfer needs review.").slice(0, 500));
+    }
     const done = await finishPayout(r, receiving.txHash, rc.logs ?? [], rc.canonical); return done != null;
   }
   return false;

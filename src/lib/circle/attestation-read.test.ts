@@ -2,11 +2,11 @@ import { describe, expect, it, afterEach } from "bun:test";
 import { NATIVE_USDC } from "@/lib/bridge";
 import { readCircleAttestation } from "./execution.server";
 
-const BURN_TXID = "0xd83a30e4b09b0ba0473b9506674369021b7b75cd8fd732d5e602fa4c524024f6";
+const BURN_TXID = "0xabababababababababababababababababababababababababababababababab";
 const SOURCE_MESSAGE = `0x${"00".repeat(400)}`;
 const EXPECTED = {
   burnToken: NATIVE_USDC.base,
-  pocket: "0x90C75cd3F9880b2Ce09b4FF620181c7c31d3b781",
+  pocket: "0x1111111111111111111111111111111111111111",
   amountUnits: 23_000_000n,
   maxFeeUnits: 0n,
 };
@@ -26,7 +26,7 @@ describe("Circle attestation read", () => {
     answer({
       messages: [{
         attestation: "PENDING", message: null,
-        eventNonce: "0xd4089faa6341397eccefb0d3b5c8fcc8d6995f093e347010d7639e78fe23869d",
+        eventNonce: "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
         cctpVersion: 2, status: "pending_confirmations", decodedMessage: null, delayReason: null,
       }],
       sourceTxHash: BURN_TXID,
