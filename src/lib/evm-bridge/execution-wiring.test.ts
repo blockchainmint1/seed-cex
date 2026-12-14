@@ -55,3 +55,36 @@ describe("EVM bridge execution wiring", () => {
     expect(read("../evm/sign-lock.server.ts")).toContain("evm_bridge_payment_evidence");
   });
 });
+
+describe("BX4/BX5 worker recovery integration", () => {
+  test("owner polling honors the retry schedule and claiming retains the durable retry counter", () => {
+    const source = read("./execution.server.ts");
+    const claim = source.slice(source.indexOf("async function claim("), source.indexOf("async function updateOwned("));
+    expect(claim).toContain('read = read.lte("next_attempt_at", now.toISOString())');
+    expect(claim).not.toContain('else read =');
+    expect(claim).toContain('error: bridgeClaimError(current.status, current.error)');
+  });
+  test("the worker uses the tested deadline before any rebroadcast and review retains holds", () => {
+    const source = read("./execution.server.ts");
+    const follow = source.slice(source.indexOf("async function followEvidence("), source.indexOf("async function assertUsedApproval("));
+    expect(follow.indexOf("bridgeEvidenceState(")).toBeGreaterThan(-1);
+    expect(follow.indexOf('if (state !== "pending") return state')).toBeLessThan(follow.indexOf("sendRawTransaction("));
+    const migration = read("../../../drizzle/migrations/0226_evm_bridge_execution.sql");
+    expect(migration).toContain("('done','failed','declined','expired','cancelled')");
+    expect(migration).not.toContain("('done','failed','declined','expired','cancelled','needs_review')");
+  });
+  test("requotes and missing canonical burn receipt use durable read retries", () => {
+    const source = read("./execution.server.ts");
+    expect(source).toContain('bridgeRead("requote", r.error');
+    expect(source).toContain('bridgeRead("burn_receipt", r.error');
+    expect(source).toContain('move("needs_review", { error: checked.error })');
+  });
+});
+
+
+test("interrupted destination signing adopts saved evidence before third-party lookup", () => {
+  const source = read("./execution.server.ts");
+  const ready = source.slice(source.indexOf('if (r.status === "destination_ready")'), source.indexOf('if (r.status === "destination_sent")'));
+  expect(ready.indexOf('evidence(r, "destination")')).toBeGreaterThan(-1);
+  expect(ready.indexOf('evidence(r, "destination")')).toBeLessThan(ready.indexOf("reconcileCircleMint(r)"));
+});

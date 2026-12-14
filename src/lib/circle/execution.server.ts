@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BridgeReadUnavailable } from "@/lib/evm-bridge/recovery";
 import type { EvmBridgeNetwork, EvmBridgePair } from "@/lib/bridge";
 import type { EvmBridgePlan } from "@/lib/evm-bridge/plan";
 import { previewCircle } from "./quote.server";
@@ -10,9 +11,11 @@ async function verifyCircleNetwork(network: EvmBridgeNetwork): Promise<void> {
   const { evmRpc } = await import("@/lib/evm.server");
   const implementationCode = async (contract: string) => {
     const answer = await evmRpc<string>(network, "eth_call", [{ to: contract, data: IMPLEMENTATION_CALL }, "latest"]);
+    if (answer == null) throw new BridgeReadUnavailable("Circle contract lookup is temporarily unavailable.");
     const implementation = answer ? `0x${answer.slice(-40)}` : null;
     if (!implementation || BigInt(implementation) === 0n) return { implementation: null, code: null };
     const code = await evmRpc<string>(network, "eth_getCode", [implementation, "latest"]);
+    if (code == null) throw new BridgeReadUnavailable("Circle implementation code lookup is temporarily unavailable.");
     return { implementation, code };
   };
   const [tokenMessengerCode, messageTransmitterCode, localMessageTransmitter] = await Promise.all([
@@ -20,6 +23,7 @@ async function verifyCircleNetwork(network: EvmBridgeNetwork): Promise<void> {
     implementationCode(MESSAGE_TRANSMITTER_V2),
     evmRpc<string>(network, "eth_call", [{ to: TOKEN_MESSENGER_V2, data: LOCAL_MESSAGE_TRANSMITTER_CALL }, "latest"]),
   ]);
+  if (localMessageTransmitter == null) throw new BridgeReadUnavailable("Circle messenger lookup is temporarily unavailable.");
   if (!circleContractAnswersOk({
     tokenMessengerCode: tokenMessengerCode?.code ?? null, messageTransmitterCode: messageTransmitterCode?.code ?? null,
     tokenMessengerImplementation: tokenMessengerCode?.implementation ?? null, messageTransmitterImplementation: messageTransmitterCode?.implementation ?? null,
@@ -38,7 +42,7 @@ function circleFeeUnitsFromPreview(amountUnits: bigint, expectedOut: number): bi
 export async function circleExecutionPlan(pair: EvmBridgePair, amount: string, pocket: string): Promise<EvmBridgePlan> {
   await Promise.all([verifyCircleNetwork(pair.originNetwork), verifyCircleNetwork(pair.destinationNetwork)]);
   const preview = await previewCircle(pair, amount);
-  if (preview.inputUsd == null || preview.inputUsd <= 0) throw new Error("Circle could not value this transfer. Nothing was sent.");
+  if (preview.inputUsd == null || preview.inputUsd <= 0) throw new BridgeReadUnavailable("Circle could not value this transfer. Nothing was sent.");
   const amountUnits = BigInt(circleUnits(amount));
   if (amountUnits > 10_000_000_000_000n) throw new Error("Circle's single-transfer maximum is 10 million USDC. Use a smaller amount.");
   const expectedUnits = amountUnits - circleFeeUnitsFromPreview(amountUnits, preview.expectedOut);
