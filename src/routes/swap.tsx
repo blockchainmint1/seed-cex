@@ -50,6 +50,7 @@ import { quoteCirclePreview } from "@/lib/circle/circle.functions";
 import { quoteLifiPreview } from "@/lib/lifi/lifi.functions";
 import type { BridgePreview } from "@/lib/bridge";
 import { CircleTesterStart } from "@/components/swap/CircleTesterStart";
+import { getCircleStartStatus } from "@/lib/evm-bridge/evm-bridge.functions";
 
 type SwapSearch = { from?: string; to?: string; amount?: string; sw?: string };
 const sideOk = (v: unknown): v is string => v === "TSD" || v === "TXC" || v === "ISK" || v === "ZCU" || v === "HYPE" || v === "TON" || v === "USDT_TON" || (typeof v === "string" && (Boolean(sideFromTokenParam(v)) || Boolean(swapCoin(v as SwapCoinId)) || ECOSYSTEM_TOKENS.some((t) => t.symbol === v)));
@@ -251,6 +252,8 @@ function SwapPage() {
   const fetchWrapped = useServerFn(quoteWrappedBuySwap);
   const fetchAcross = useServerFn(quoteAcrossPreview);
   const fetchCircle = useServerFn(quoteCirclePreview);
+  const circleStatus = useServerFn(getCircleStartStatus);
+  const circleStart = useQuery({ queryKey: ["circle-start-status"], queryFn: () => circleStatus(), enabled: Boolean(user), staleTime: 60_000 });
   const fetchLifi = useServerFn(quoteLifiPreview);
   const quote = useMutation({
     mutationFn: async (): Promise<Result[]> => {
@@ -334,6 +337,7 @@ function SwapPage() {
   }
 
   const results = (quote.data ?? []).map((r) => withMinimum(r, allowUnknownDollarValue));
+  const circleCanStart = Boolean(user && circleStart.data?.canStart && results.some((r) => r.kind === "circle" && r.data.minimumOut > 0));
   const missingDexDollarValue = (quote.data ?? []).some((r) => r.kind === "dex" && r.opt.network === "ethereum" && r.data.best && r.data.valueInUsd == null);
   const best = bestIndex(results.map((r) => r.out));
   const pickIdx = chosen ?? best;
@@ -464,7 +468,9 @@ function SwapPage() {
               <p className="font-mono text-[11px] text-muted-foreground">{fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network}</p>
               {fromL.network !== toL.network && plan.options.length ? (
                 <p className="text-xs text-muted-foreground">
-                  {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network} needs a bridge. Uniswap pools swap within one network. {plan.options.some((o) => o.kind === "circle")
+                  {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network} needs a bridge. Uniswap pools swap within one network. {plan.options.some((o) => o.kind === "circle") && circleStart.data?.canStart
+                    ? "As a beta tester you can send this with Circle's official bridge, 1 USDC for 1 USDC. Get a quote to see the Send button."
+                    : plan.options.some((o) => o.kind === "circle")
                     ? "Circle CCTP is the primary native-USDC route and LI.FI is the backup; both currently show prices only, not transfer buttons. Across is another preview connection being prepared."
                     : plan.options.some((o) => o.kind === "across")
                       ? "Across is a separate cross-network price preview, not yet a transfer route."
@@ -559,6 +565,13 @@ function SwapPage() {
             {tsdOnlyPause ? <p role="alert" className="rounded-sm border border-warn bg-warn/10 p-3 text-sm text-foreground">{tsdOnlyPause}</p> : null}
           </form>
 
+          {(() => {
+            const c = results.find((r) => r.kind === "circle");
+            return c && c.kind === "circle" && c.data.minimumOut ? (
+              <CircleTesterStart pair={{ originNetwork: c.opt.originNetwork, destinationNetwork: c.opt.destinationNetwork, tokenIn: c.opt.tokenIn, tokenOut: c.opt.tokenOut }} amount={amount} preview={c.data} signedIn={Boolean(user)} />
+            ) : null;
+          })()}
+
           {results.length > 1 ? (
             <div className="rounded-sm border border-border bg-surface">
               <h2 className="border-b border-border px-4 py-3 font-mono text-[11px] tracking-[0.2em] uppercase">Quotes</h2>
@@ -576,7 +589,7 @@ function SwapPage() {
                       <span className="min-w-0">
                         <span className="block font-semibold">{r.label}</span>
                         {r.out == null ? (
-                          <span className="block text-xs text-muted-foreground">{failedReasons(r).join(" ") || "This route did not return a price. Try Get quote again shortly."}</span>
+                          <span className="block text-xs text-muted-foreground">{r.kind === "circle" && circleCanStart ? `${fmtNum(r.data.minimumOut)} ${toL.symbol} received, no Circle fee. Use the Send with Circle box above.` : failedReasons(r).join(" ") || "This route did not return a price. Try Get quote again shortly."}</span>
                         ) : null}
                       </span>
                       <span className="shrink-0 text-right font-mono text-xs tabular-nums">
@@ -590,7 +603,7 @@ function SwapPage() {
             </div>
           ) : null}
 
-          {results.length > 0 && best == null ? (
+          {results.length > 0 && best == null && !circleCanStart ? (
             <div role="alert" className="space-y-3 border-l-2 border-destructive bg-surface p-4 text-sm">
               <h2 className="font-semibold text-destructive">{results.some((r) => r.kind === "across" || r.kind === "circle" || r.kind === "lifi") ? "No ready-to-send route" : "Couldn’t get a price"}: {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network}</h2>
               <p>No swap was started by this price request.</p>
@@ -603,7 +616,6 @@ function SwapPage() {
                         {failedReasons(r).map((reason) => <li key={reason}>{reason}</li>)}
                       </ul>
                     ) : "The route did not return a price or a reason."}
-                    {r.kind === "circle" ? <CircleTesterStart pair={{ originNetwork: r.opt.originNetwork, destinationNetwork: r.opt.destinationNetwork, tokenIn: r.opt.tokenIn, tokenOut: r.opt.tokenOut }} amount={amount} preview={r.data} signedIn={Boolean(user)} /> : null}
                   </li>
                 ))}
               </ul>

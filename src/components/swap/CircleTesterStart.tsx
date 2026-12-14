@@ -22,7 +22,7 @@ export function CircleTesterStart({ pair, amount, preview, signedIn }: { pair: P
   if (!signedIn || !data?.canStart) return null;
   if (run.data) {
     return (
-      <div className="mt-2 space-y-1 rounded-sm border border-primary/40 bg-primary/10 p-3 text-xs text-foreground">
+      <div className="space-y-1 rounded-sm border-2 border-primary bg-primary/10 p-5 text-sm text-foreground">
         <p className="font-semibold">Waiting for your Approve tap in Telegram.</p>
         <p>{amount} USDC on {pair.originNetwork} → at least {run.data.minimumOut} USDC on {pair.destinationNetwork}, from and to your own pocket <span className="font-mono">{run.data.pocket}</span>.</p>
         <p>Terms code: <span className="font-mono">{shortTermsHash(run.data.termsHash)}</span> — the Telegram message must show the same code. Full: <span className="break-all font-mono">{run.data.termsHash}</span></p>
@@ -31,17 +31,25 @@ export function CircleTesterStart({ pair, amount, preview, signedIn }: { pair: P
     );
   }
   return (
-    <div className="mt-2 space-y-2 rounded-sm border border-border p-3 text-xs">
-      <p className="font-semibold text-foreground">Beta testers: send this through Circle</p>
-      <p className="text-muted-foreground">Circle burns your USDC on {pair.originNetwork} and Seeds mints it to your own pocket on {pair.destinationNetwork}. Once burned it can't be undone; it arrives after Circle's confirmation (usually 15–20 minutes from Ethereum). Network fees are separate.</p>
-      <label className="flex items-start gap-2 text-foreground">
-        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5" />
-        I understand this is a beta-tester transfer of real coins.
+    <section aria-label="Circle transfer" className="space-y-4 rounded-sm border-2 border-primary bg-surface p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold">Send with Circle <span className="ml-1 rounded-sm bg-primary/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase text-primary">Beta testers</span></h2>
+        <span className="text-xs text-muted-foreground">Official USDC bridge · no Circle fee</span>
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 font-mono tabular-nums">
+        <div className="min-w-0"><p className="text-xs text-muted-foreground capitalize">{pair.originNetwork}</p><p className="truncate text-2xl font-semibold">{amount} USDC</p></div>
+        <span aria-hidden className="text-muted-foreground">→</span>
+        <div className="min-w-0 text-right"><p className="text-xs text-muted-foreground capitalize">{pair.destinationNetwork}</p><p className="truncate text-2xl font-semibold text-primary">{preview.minimumOut} USDC</p></div>
+      </div>
+      <p className="text-xs text-muted-foreground">From and to your own pocket. Arrives in about 15–20 minutes. Only the network fee is extra. Once sent it can't be undone.</p>
+      <label className="flex items-start gap-2 text-sm text-foreground">
+        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1" />
+        I understand this moves real coins.
       </label>
-      <Button type="button" size="sm" disabled={!agreed || run.isPending} onClick={() => run.mutate()}>
-        {run.isPending ? "Preparing…" : `Start Circle transfer of ${amount} USDC`}
+      <Button type="button" size="lg" className="h-12 w-full rounded-full text-base font-bold" disabled={!agreed || run.isPending} onClick={() => run.mutate()}>
+        {run.isPending ? "Preparing…" : `Send ${amount} USDC with Circle`}
       </Button>
-      {run.error ? <p role="alert" className="text-destructive">{run.error instanceof Error ? run.error.message : "Could not start. Nothing was sent."}</p> : null}
-    </div>
+      {run.error ? <p role="alert" className="text-sm text-destructive">{run.error instanceof Error ? run.error.message : "Could not start. Nothing was sent."}</p> : null}
+    </section>
   );
 }
