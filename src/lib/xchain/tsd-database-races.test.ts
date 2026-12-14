@@ -112,6 +112,7 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     await control!.unsafe(readFileSync("drizzle/migrations/0210_asset_capacity_reservation_rpcs.sql","utf8"));
     await control!.unsafe("CREATE TABLE public.p2p_trades(id uuid PRIMARY KEY,status text,released_at timestamptz,cancelled_at timestamptz,release_txid text)");
     await control!.unsafe(readFileSync("drizzle/migrations/0215_capacity_identity_fee_reconciliation.sql","utf8"));
+    await control!.unsafe(readFileSync("scripts/unsigned-trade-cancellation-capacity.sql","utf8"));
     await control!.unsafe("CREATE TABLE public.evm_sign_locks(lock_key text PRIMARY KEY,token uuid NOT NULL,expires_at timestamptz NOT NULL)");
     await control!.unsafe("ALTER TABLE public.send_approvals ADD CONSTRAINT send_approvals_purpose_check CHECK (true)");
     for (const file of ["0226_evm_bridge_execution.sql","0227_evm_bridge_nonce_and_capacity_hardening.sql","0228_evm_bridge_attestation_and_init_hardening.sql","0229_evm_bridge_recovery_fencing.sql","0230_evm_bridge_review_recovery_state.sql"]) {
@@ -121,7 +122,7 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
   afterAll(async () => { await Promise.all([control?.end(),a?.end(),b?.end()]); });
   afterEach(async () => {
     await Promise.all([a!.unsafe("ROLLBACK"),b!.unsafe("ROLLBACK")]);
-    await control!.unsafe("DELETE FROM public.asset_capacity_holds; DELETE FROM public.asset_capacity_sessions");
+    await control!.unsafe("DELETE FROM public.asset_capacity_holds; DELETE FROM public.asset_capacity_sessions; DELETE FROM public.trades; DELETE FROM public.escrows");
   });
 
   test("duplicate owner callbacks serialize and consume exactly one approval", async () => {
@@ -670,6 +671,145 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     expect(row?.claim_token).toBe(next);
     await control!.unsafe("UPDATE public.evm_bridge_transfers SET working_until=now()-interval '1 second' WHERE id=$1",[f.id]);
     expect((await control!.unsafe("UPDATE public.evm_bridge_transfers SET status='origin_sent' WHERE id=$1 AND claim_token=$2 AND status='needs_review' AND working_until>now() RETURNING id",[f.id,next])).length).toBe(0);
+  });
+
+  async function unsignedTradeFixture() {
+    const trade = crypto.randomUUID(), token = crypto.randomUUID();
+    const escrows = [crypto.randomUUID(), crypto.randomUUID()];
+    const claim = new Date().toISOString();
+    await control!.unsafe("INSERT INTO public.trades(id,status,maker_id,taker_id,settle_started_at,issue_action_token,issue_action_until) VALUES($1,'disputed',$2,$3,now(),$4,now()+interval '10 minutes')", [trade, user, user, token]);
+    for (const [index, id] of escrows.entries()) {
+      await control!.unsafe("INSERT INTO public.escrows(id,trade_id,leg,funded_amount,claimed_at) VALUES($1,$2,$3,0,$4)", [id, trade, index === 0 ? "tsd" : "usdc", claim]);
+      for (const phase of ["input", "fee"]) {
+        await control!.unsafe("INSERT INTO public.asset_capacity_holds(user_id,owner_kind,owner_id,phase,asset,source_address,amount,observed_balance) VALUES($1,'escrow',$2,$3,'BTC.BTC','pocket',1,10)", [user, id, phase]);
+      }
+    }
+    return { trade, token, escrows, claim };
+  }
+
+  test("QA-0121: unsigned call-off releases only its own principal and fee holds", async () => {
+    const f = await unsignedTradeFixture(), unrelated = crypto.randomUUID();
+    await control!.unsafe("INSERT INTO public.asset_capacity_holds(user_id,owner_kind,owner_id,phase,asset,source_address,amount,observed_balance) VALUES($1,'race_test',$2,'input','BTC.BTC','pocket',1,10)", [user, unrelated]);
+    expect((await control!.unsafe("SELECT public.transition_trade_issue_action($1,$2,'timed_out') AS moved", [f.trade, f.token]))[0]?.moved).toBe(true);
+    expect((await control!.unsafe("SELECT status FROM public.trades WHERE id=$1", [f.trade]))[0]?.status).toBe("timed_out");
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.escrows WHERE trade_id=$1 AND claimed_at IS NOT NULL", [f.trade]))[0]?.n).toBe(0);
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=ANY($1) AND released_at IS NOT NULL", [f.escrows]))[0]?.n).toBe(4);
+    expect((await control!.unsafe("SELECT released_at FROM public.asset_capacity_holds WHERE owner_id=$1", [unrelated]))[0]?.released_at).toBeNull();
+    expect((await control!.unsafe("SELECT public.transition_trade_issue_action($1,$2,'timed_out') AS moved", [f.trade, f.token]))[0]?.moved).toBe(false);
+  });
+
+  test("QA-0121: signed or funded evidence refuses cancellation and retains every hold", async () => {
+    for (const column of ["release_txid", "sent_raw", "sent_at", "funding_txid", "confirmed_at"]) {
+      const f = await unsignedTradeFixture();
+      const value = column.endsWith("_at") ? "now()" : "'evidence'";
+      await control!.unsafe(`UPDATE public.escrows SET ${column}=${value} WHERE id=$1`, [f.escrows[0]]);
+      expect((await control!.unsafe("SELECT public.transition_trade_issue_action($1,$2,'timed_out') AS moved", [f.trade, f.token]))[0]?.moved).toBe(false);
+      expect((await control!.unsafe("SELECT status FROM public.trades WHERE id=$1", [f.trade]))[0]?.status).toBe("disputed");
+      // The confirmed-leg trigger releases that leg normally; cancellation must not release the other leg.
+      expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=ANY($1) AND released_at IS NULL", [f.escrows]))[0]?.n).toBe(column === "confirmed_at" ? 2 : 4);
+      expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL", [f.escrows[1]]))[0]?.n).toBe(2);
+      await control!.unsafe("DELETE FROM public.trades; DELETE FROM public.escrows; DELETE FROM public.asset_capacity_holds");
+    }
+  });
+
+  test("QA-0121: cancellation and a late signer are serialized by the evidence row lock", async () => {
+    const f = await unsignedTradeFixture();
+    await a!.unsafe("BEGIN");
+    await a!.unsafe("SELECT id FROM public.escrows WHERE id=$1 FOR UPDATE", [f.escrows[0]]);
+    const cancelling = b!.unsafe("SELECT public.transition_trade_issue_action($1,$2,'timed_out') AS moved", [f.trade, f.token]).execute();
+    await blockedByRowLock();
+    await a!.unsafe("UPDATE public.escrows SET release_txid='signed-first',sent_raw='raw',sent_at=now() WHERE id=$1", [f.escrows[0]]);
+    await a!.unsafe("COMMIT");
+    expect((await cancelling)[0]?.moved).toBe(false);
+    expect((await control!.unsafe("SELECT status FROM public.trades WHERE id=$1", [f.trade]))[0]?.status).toBe("disputed");
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=ANY($1) AND released_at IS NULL", [f.escrows]))[0]?.n).toBe(4);
+  });
+
+  test("QA-0121: a fenced late signer cannot save evidence after unsigned cancellation", async () => {
+    const f = await unsignedTradeFixture();
+    expect((await control!.unsafe("SELECT public.transition_trade_issue_action($1,$2,'timed_out') AS moved", [f.trade, f.token]))[0]?.moved).toBe(true);
+    const saved = await a!.unsafe("UPDATE public.escrows SET release_txid='too-late',sent_raw='raw',sent_at=now() WHERE id=$1 AND claimed_at=$2 AND release_txid IS NULL RETURNING id", [f.escrows[0], f.claim]);
+    expect(saved.length).toBe(0);
+    expect((await control!.unsafe("SELECT release_txid FROM public.escrows WHERE id=$1", [f.escrows[0]]))[0]?.release_txid).toBeNull();
+  });
+
+  test("QA-0121: private reconciliation releases an existing unsigned cancelled trade only for its member", async () => {
+    const f = await unsignedTradeFixture();
+    await control!.unsafe("UPDATE public.trades SET status='timed_out',issue_action_token=NULL,issue_action_until=NULL WHERE id=$1", [f.trade]);
+    await control!.unsafe("UPDATE public.escrows SET claimed_at=NULL WHERE trade_id=$1", [f.trade]);
+    expect((await control!.unsafe("SELECT public.admin_release_unsigned_escrow_capacity($1,$2) AS released", [f.trade, crypto.randomUUID()]))[0]?.released).toBe(false);
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=ANY($1) AND released_at IS NULL", [f.escrows]))[0]?.n).toBe(4);
+    expect((await control!.unsafe("SELECT public.admin_release_unsigned_escrow_capacity($1,$2) AS released", [f.trade, user]))[0]?.released).toBe(true);
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=ANY($1) AND released_at IS NOT NULL", [f.escrows]))[0]?.n).toBe(4);
+    expect((await control!.unsafe("SELECT public.admin_release_unsigned_escrow_capacity($1,$2) AS released", [f.trade, user]))[0]?.released).toBe(true);
+  });
+
+  test("QA-0121: private reconciliation refuses a live claim or payment evidence", async () => {
+    const claimed = await unsignedTradeFixture();
+    await control!.unsafe("UPDATE public.trades SET status='timed_out' WHERE id=$1", [claimed.trade]);
+    expect((await control!.unsafe("SELECT public.admin_release_unsigned_escrow_capacity($1,$2) AS released", [claimed.trade, user]))[0]?.released).toBe(false);
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=ANY($1) AND released_at IS NULL", [claimed.escrows]))[0]?.n).toBe(4);
+    await control!.unsafe("DELETE FROM public.trades; DELETE FROM public.escrows; DELETE FROM public.asset_capacity_holds");
+    const signed = await unsignedTradeFixture();
+    await control!.unsafe("UPDATE public.trades SET status='timed_out' WHERE id=$1", [signed.trade]);
+    await control!.unsafe("UPDATE public.escrows SET claimed_at=NULL WHERE trade_id=$1", [signed.trade]);
+    await control!.unsafe("UPDATE public.escrows SET sent_raw='raw' WHERE id=$1", [signed.escrows[0]]);
+    expect((await control!.unsafe("SELECT public.admin_release_unsigned_escrow_capacity($1,$2) AS released", [signed.trade, user]))[0]?.released).toBe(false);
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=ANY($1) AND released_at IS NULL", [signed.escrows]))[0]?.n).toBe(4);
+  });
+
+  test("QA-0121: an active settlement may claim once, a disputed trade may not", async () => {
+    const f = await unsignedTradeFixture();
+    await control!.unsafe("UPDATE public.trades SET status='matched' WHERE id=$1", [f.trade]);
+    await control!.unsafe("UPDATE public.escrows SET claimed_at=NULL WHERE trade_id=$1", [f.trade]);
+    expect((await control!.unsafe("SELECT public.claim_escrow_for_send($1,now()) AS claimed", [f.escrows[0]]))[0]?.claimed).toBe(true);
+    expect((await control!.unsafe("SELECT public.claim_escrow_for_send($1,now()) AS claimed", [f.escrows[0]]))[0]?.claimed).toBe(false);
+    await control!.unsafe("UPDATE public.trades SET status='disputed' WHERE id=$1", [f.trade]);
+    await control!.unsafe("UPDATE public.escrows SET claimed_at=NULL WHERE trade_id=$1", [f.trade]);
+    expect((await control!.unsafe("SELECT public.claim_escrow_for_send($1,now()) AS claimed", [f.escrows[0]]))[0]?.claimed).toBe(false);
+  });
+
+  test("QA-0121: a fresh sender claim blocked behind cancellation is refused", async () => {
+    const f = await unsignedTradeFixture();
+    await a!.unsafe("BEGIN");
+    await a!.unsafe("SELECT id FROM public.escrows WHERE id=$1 FOR UPDATE", [f.escrows[0]]);
+    const cancelling = b!.unsafe("SELECT public.transition_trade_issue_action($1,$2,'timed_out') AS moved", [f.trade, f.token]).execute();
+    await blockedByRowLock();
+    const claiming = control!.unsafe("SELECT public.claim_escrow_for_send($1,now()) AS claimed", [f.escrows[0]]).execute();
+    await a!.unsafe("ROLLBACK");
+    expect((await cancelling)[0]?.moved).toBe(true);
+    expect((await claiming)[0]?.claimed).toBe(false);
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.escrows WHERE trade_id=$1 AND release_txid IS NOT NULL", [f.trade]))[0]?.n).toBe(0);
+  });
+
+  test("QA-0121: a fenced sender cannot recreate capacity after cancellation", async () => {
+    const trade=crypto.randomUUID(), token=crypto.randomUUID(), escrows=[crypto.randomUUID(),crypto.randomUUID()], claim=new Date().toISOString();
+    await control!.unsafe("INSERT INTO public.trades(id,status,maker_id,taker_id,settle_started_at,issue_action_token,issue_action_until) VALUES($1,'matched',$2,$2,now(),$3,now()+interval '10 minutes')",[trade,user,token]);
+    for (const [index,id] of escrows.entries()) await control!.unsafe("INSERT INTO public.escrows(id,trade_id,leg,funded_amount,claimed_at) VALUES($1,$2,$3,0,$4)",[id,trade,index===0?"tsd":"usdc",claim]);
+    const session=crypto.randomUUID();
+    await control!.unsafe("SELECT public.begin_asset_capacity($1,'BTC.BTC','pocket',$2)",[user,session]);
+    const holds=[{phase:"input",asset:"BTC.BTC",source_address:"pocket",amount:"1",observed_balance:"10",session}];
+    await control!.unsafe("SELECT public.acquire_escrow_capacity($1,$2,$3,$4)",[user,escrows[0],claim,control!.json(holds)]);
+    expect(Number((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL",[escrows[0]]))[0]?.n)).toBe(1);
+    await control!.unsafe("UPDATE public.trades SET status='disputed' WHERE id=$1",[trade]);
+    expect((await control!.unsafe("SELECT public.transition_trade_issue_action($1,$2,'timed_out') AS moved",[trade,token]))[0]?.moved).toBe(true);
+    const staleSession=crypto.randomUUID();
+    await control!.unsafe("SELECT public.begin_asset_capacity($1,'BTC.BTC','pocket',$2)",[user,staleSession]);
+    await expect(control!.unsafe("SELECT public.acquire_escrow_capacity($1,$2,$3,$4)",[user,escrows[0],claim,control!.json([{...holds[0],session:staleSession}])])).rejects.toThrow("ownership ended");
+    expect(Number((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL",[escrows[0]]))[0]?.n)).toBe(0);
+  });
+
+  test("QA-0121: funded, unknown-funded or missing-leg rows never release unsigned holds", async () => {
+    for (const kind of ["positive", "null", "missing_leg"]) {
+      const f = await unsignedTradeFixture();
+      if (kind === "positive") await control!.unsafe("UPDATE public.escrows SET funded_amount=1 WHERE id=$1", [f.escrows[0]]);
+      if (kind === "null") await control!.unsafe("UPDATE public.escrows SET funded_amount=NULL WHERE id=$1", [f.escrows[0]]);
+      if (kind === "missing_leg") await control!.unsafe("DELETE FROM public.escrows WHERE id=$1", [f.escrows[1]]);
+      expect((await control!.unsafe("SELECT public.transition_trade_issue_action($1,$2,'timed_out') AS moved", [f.trade, f.token]))[0]?.moved).toBe(false);
+      expect((await control!.unsafe("SELECT status FROM public.trades WHERE id=$1", [f.trade]))[0]?.status).toBe("disputed");
+      expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=ANY($1) AND released_at IS NULL", [f.escrows]))[0]?.n).toBe(4);
+      await control!.unsafe("DELETE FROM public.trades; DELETE FROM public.escrows; DELETE FROM public.asset_capacity_holds");
+    }
   });
 
 });

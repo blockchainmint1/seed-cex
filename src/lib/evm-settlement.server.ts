@@ -297,9 +297,9 @@ export async function settleEvmLeg(
   ]);
   if (nonce === null || !fees) throw new Error(`${chain.name} RPC did not return fee data`);
   const gasLimit = ((gas ?? (isNative ? NATIVE_GAS_FALLBACK : GAS_FALLBACK)) * 12n) / 10n;
-  const { acquireAssetCapacity } = await import("@/lib/capacity.server");
+  const { acquireEscrowAssetCapacity } = await import("@/lib/capacity.server");
   const { evmRpc } = await import("@/lib/evm.server");
-  await acquireAssetCapacity(sender,{kind:"escrow",id:escrow.id},[
+  await acquireEscrowAssetCapacity(sender,escrow.id,unclaim.claimedAt,[
     ...(sourceAsset ? [{phase:"input",asset:sourceAsset,address:del.address,amount,readBalance:async()=>fetchTokenBalance(del.chain,asset.contract,del.address,asset.decimals)}] : []),
     ...(feeAsset ? [{phase:"fee_evm",asset:feeAsset,address:del.address,amount:Number(gasLimit*fees.maxFeePerGas)/1e18,readBalance:async()=>{const b=await evmRpc<string>(del.chain,"eth_getBalance",[del.address,"latest"]);return b?Number(BigInt(b))/1e18:null;}}] : []),
   ]);

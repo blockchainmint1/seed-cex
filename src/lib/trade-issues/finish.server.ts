@@ -261,8 +261,8 @@ async function callOffClaimed(adminId: string, tradeId: string, token: string): 
   if (sent?.length || txs?.length) return { ok: false, message: "A payment reference exists for this trade, so it can't be called off. Check payments first." };
   const { data: moved, error: moveError } = await supabaseAdmin.rpc("transition_trade_issue_action", { _trade: tradeId, _token: token, _status: "timed_out" });
   if (moveError) throw new Error("Couldn't call this trade off. Refresh and check its status.");
-  if (!moved) return { ok: false, message: "The trade changed meanwhile. Refresh and look again." };
-  await supabaseAdmin.from("escrows").update({ claimed_at: null }).eq("trade_id", tradeId).is("release_txid", null);
+  if (!moved) return { ok: false, message: "The trade changed meanwhile, or payment evidence needs review. Refresh and look again." };
+  // The fenced transition also cleared unsigned worker claims and released this trade's reservations.
   // Audit CO1: same cleanup as every other cancel path — give the fill back to both orders, end the trade's approvals.
   const t = c.trade as unknown as { maker_order_id: string | null; taker_order_id: string | null; amount: number | string };
   const { restoreFills } = await import("@/lib/autosettle.server");

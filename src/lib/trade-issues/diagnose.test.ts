@@ -35,7 +35,26 @@ describe("diagnoseTrade", () => {
   test("first payment still clearing → wait, never ask yet", () => {
     expect(diagnoseTrade([leg({ sent: true }), leg({ leg: "txc" })], []).action).toEqual({ kind: "wait" });
   });
+  test("QA-0123: a slow first payment can finish after it later confirms", () => {
+    const events = [{ event: "settlement_stuck", detail: { leg: "zcu" } }];
+    const paid = leg({ leg: "zcu", symbol: "ZCU", sent: true, confirmed: true });
+    const owed = leg({ leg: "tsd", payer: "Boo", amount: 24 });
+    expect(diagnoseTrade([paid, owed], events).action).toEqual({ kind: "ask_to_finish", leg: "tsd" });
+    expect(diagnoseTrade([{ ...paid, confirmed: false }, owed], events).action).toEqual({ kind: "wait" });
+    expect(diagnoseTrade([paid, owed], [{ event: "settlement_stuck", detail: { leg: "tsd" } }]).action).toEqual({ kind: "review" });
+    expect(diagnoseTrade([paid, owed], [{ event: "settlement_stuck", detail: { leg: "other" } }]).action).toEqual({ kind: "review" });
+  });
   test("vanished payment → review, never ask", () => {
     expect(diagnoseTrade([leg({ sent: true, confirmed: true }), leg({ leg: "txc" })], [{ event: "payment_vanished", detail: null }]).action).toEqual({ kind: "review" });
+  });
+  test("hard review evidence wins over newer errors in either event order", () => {
+    const legs = [leg({ leg: "zcu", sent: true, confirmed: true }), leg({ leg: "tsd" })];
+    const slow = { event: "settlement_stuck", detail: { leg: "zcu", error: "fetch failed" } };
+    const vanished = { event: "payment_vanished", detail: null };
+    expect(diagnoseTrade(legs, [slow, vanished]).action).toEqual({ kind: "review" });
+    expect(diagnoseTrade(legs, [vanished, slow]).action).toEqual({ kind: "review" });
+  });
+  test("payment review evidence blocks call-off even without a transaction reference", () => {
+    expect(diagnoseTrade([leg({}), leg({ leg: "txc" })], [{ event: "payment_needs_review", detail: null }]).action).toEqual({ kind: "review" });
   });
 });

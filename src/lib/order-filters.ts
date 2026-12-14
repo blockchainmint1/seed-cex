@@ -45,3 +45,11 @@ export function orderEntryProblem(f: OrderFilters, price: number, qty: number): 
 export function belowPublishedMinimum(f: OrderFilters, price: number, qty: number): boolean {
   return qty < Number(f.minQty) || price * qty < Number(f.minNotional);
 }
+
+/** A valid maker fill may still leave a tail that is too small ever to trade or rest. */
+export function makerFillOutcome(f: OrderFilters, price: number, amount: number, filled: number) {
+  const remainder = Math.max(0, amount - filled);
+  if (remainder <= 1e-8) return { status: "filled" as const, remainder, belowMinimum: false };
+  const belowMinimum = belowPublishedMinimum(f, price, remainder);
+  return { status: belowMinimum ? "cancelled" as const : "partial" as const, remainder, belowMinimum };
+}

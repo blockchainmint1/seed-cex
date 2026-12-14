@@ -158,6 +158,13 @@ describe("paused swap routes", () => { const it = test;
   it("fails other errors straight away", () => {
     expect(pauseDecision("Not enough TSD.", t0, t0 + 60_000)).toBe("fail");
   });
+  it("does not mistake Seeds or bridge pauses for a provider outage", () => {
+    expect(pauseDecision("TSD Bridge is paused right now.", t0, t0 + 60_000)).toBe("fail");
+    expect(pauseDecision("New pool swaps are paused for review.", t0, t0 + 60_000)).toBe("fail");
+  });
+  it("waits on an identified Maya halt", () => {
+    expect(pauseDecision("Maya has halted Ethereum trading.", t0, t0 + 60_000)).toBe("wait");
+  });
   it("PX1: Seeds' TSD owner-approval stop fails now instead of retrying for 24 hours", () => {
     expect(TSD_ROUTE_APPROVAL_PAUSE).toBeTruthy();
     expect(pauseDecision(TSD_ROUTE_APPROVAL_PAUSE!, t0, t0 + 60_000)).toBe("fail");

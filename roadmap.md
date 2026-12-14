@@ -1,3 +1,10 @@
+## QA bug-fix batch (Bobby, Dec 14)
+- [x] QA-0123: a leg-specific slow-payment hold no longer blocks Ask to finish after that exact payment confirms; malformed, mismatched, vanished or other stopped evidence still fails closed.
+- [x] QA-0100: AI retries only identified THORChain/Maya pauses, not Seeds' own bridge or route pauses.
+- [x] QA-0113 prevention: a valid maker fill now cancels its below-minimum remainder while keeping its parent approval available for recovery under existing expiry rules; exact 15.00005 − 15 regression and real worker wiring tested.
+- [x] QA-0121 repair candidate prepared: parent-trade-fenced sender claims and capacity acquisition, atomic unsigned cancellation, existing-case private reconciliation and temporary contention retry. All 44 disposable PostgreSQL races pass. Full suite: 2,451 pass, 52 existing skips, zero failures. The SQL remains uninstalled and no live trade, payment or reservation was changed.
+- [ ] Independent review, then install the QA-0121 SQL byte-for-byte and publish the reviewed batch; only then run the private reconciliation for the already-cancelled blocker and use normal guarded recovery for trades 72bf0613 and 49237a96. No live recovery has been attempted.
+
 ## Ethereum ↔ Base: Circle CCTP + LI.FI (Bobby, Dec 13)
 - [x] Bobby chose both independent rails: Circle's official CCTP Standard bridge is the primary route because Circle charges no transfer fee (network gas still applies; Fast Transfer has a fee), and LI.FI is the backup. Neither may be presented as though it were the other. LI.FI quoted 300 USDC on Ethereum → 299.25 USDC on Base live with no API key and returned a ready-to-sign Ethereum transaction with the member's pocket as both sender and recipient; Circle's CCTP is permissionless and needs no key at all.
 - [x] Bobby added LIFI_KEY; the server uses it for LI.FI quotes without exposing it to the browser. Keyless Circle CCTP fee quotes need no credential.

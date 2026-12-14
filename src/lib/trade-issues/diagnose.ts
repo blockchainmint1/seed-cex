@@ -110,10 +110,16 @@ export function diagnoseTrade(legs: CaseLeg[], events: CaseEvent[]): CaseFile {
   const owed = legs.filter((l) => !l.sent);
   const fromEvents = eventCause(events);
 
-  if (fromEvents === "payment_vanished") {
+  // Hard evidence always wins, regardless of which newer diagnostic error eventCause found.
+  if (events.some((e) => e.event === "payment_vanished")) {
     return { cause: "payment_vanished", action: { kind: "review" },
       summary: "A payment that Seeds recorded is no longer on its network. The payer's trading is frozen until the team reviews it.",
       nextStep: "Check the payment evidence below, contact the payer, and decide on a refund or ruling. Don't ask anyone to pay again until it's clear." };
+  }
+  if (events.some((e) => e.event === "payment_needs_review")) {
+    return { cause: fromEvents ?? "other", action: { kind: "review" },
+      summary: "Settlement stopped before both payments were confirmed.",
+      nextStep: "Check payment evidence and recorded errors. A saved payment reference is not proof of network delivery; do not send again without review." };
   }
 
   if (sent.length === 0) {
@@ -123,7 +129,11 @@ export function diagnoseTrade(legs: CaseLeg[], events: CaseEvent[]): CaseFile {
       nextStep: "Call the trade off. Both members keep their coins and can place the order again." };
   }
 
-  if (events.some((e) => e.event === "settlement_stuck" || e.event === "payment_needs_review")) {
+  // A slow first payment may have been held for hours and confirmed since. In that one case,
+  // fall through to the normal confirmed/owed decision so the team can finish the other side.
+  // Every other stopped payment remains fail-closed for evidence review.
+  if (events.some((e) => e.event === "settlement_stuck" && !(typeof e.detail?.["leg"] === "string"
+      && legs.some((leg) => leg.leg === e.detail?.["leg"] && leg.sent)))) {
     return {
       cause: fromEvents ?? "other",
       action: { kind: "review" },

@@ -266,14 +266,21 @@ export async function sendFromPocket(p: {
   /** Full signed evidence must be durable before an exchange leg is broadcast. */
   beforeBroadcast?: (sent: PocketSendResult) => Promise<void>;
   capacity?: { kind: string; id: string };
+  /** Exchange legs must prove the same fenced claim for every capacity acquisition. */
+  escrowClaim?: string;
 }): Promise<PocketSendResult> {
   if (!p.capacity) throw new Error("Every pocket payment needs its own capacity reservation. Nothing was sent.");
+  if (p.capacity.kind === "escrow" && !p.escrowClaim) throw new Error("Exchange capacity needs its fenced worker claim. Nothing was sent.");
   const { data: owner, error: ownerError } = await supabaseAdmin.from("hme_links").select("user_id").eq("id",p.link.id).single();
   if (ownerError || !owner) throw new Error("Could not verify the pocket owner. Nothing was sent.");
   const capacity = p.capacity;
+  const acquire = async (items: Array<{ phase: string; asset: string; address: string; amount: number; readBalance: () => Promise<number | null> }>) => {
+    const { acquireAssetCapacity, acquireEscrowAssetCapacity } = await import("@/lib/capacity.server");
+    if (capacity.kind === "escrow") await acquireEscrowAssetCapacity(owner.user_id,capacity.id,p.escrowClaim!,items);
+    else await acquireAssetCapacity(owner.user_id,capacity,items);
+  };
   const reserve = async (phase: string, asset: string, amount: number, readBalance: () => Promise<number | null>) => {
-    const { acquireAssetCapacity } = await import("@/lib/capacity.server");
-    await acquireAssetCapacity(owner.user_id,capacity,[{phase,asset,address:p.from,amount,readBalance}]);
+    await acquire([{phase,asset,address:p.from,amount,readBalance}]);
   };
   const def = getLeg(p.leg);
   const pocket = pocketForLeg(p.leg);
@@ -284,8 +291,7 @@ export async function sendFromPocket(p: {
 
   if (isOmniLeg(p.leg)) {
     const b = await pocketLegBalance(p.from,p.leg,p.amount);
-    const { acquireAssetCapacity } = await import("@/lib/capacity.server");
-    await acquireAssetCapacity(owner.user_id,capacity,[
+    await acquire([
       {phase:"input",asset:def.symbol,address:p.from,amount:p.amount,readBalance:async()=>(await pocketLegBalance(p.from,p.leg,p.amount)).balance},
       {phase:"fee_txc",asset:"TXC",address:p.from,amount:MAX_SEND_FEE.txc,readBalance:async()=>(await pocketLegBalance(p.from,p.leg,p.amount)).feeBalance},
     ]);
@@ -335,8 +341,7 @@ export async function sendFromPocket(p: {
     if (!p.record) throw new Error("A Monero transaction id must be recorded before broadcast. Nothing was sent.");
     const { xmrToUnits, XMR_MAX_FEE } = await import("@/lib/monero/rules");
     const { sendMonero } = await import("@/lib/monero/wallet.server");
-    const { acquireAssetCapacity } = await import("@/lib/capacity.server");
-    await acquireAssetCapacity(owner.user_id,capacity,[
+    await acquire([
       {phase:"input",asset:"XMR.XMR",address:p.from,amount:p.amount,readBalance:async()=>(await pocketLegBalance(p.from,p.leg,p.amount)).balance},
       {phase:"fee_xmr",asset:"XMR.XMR",address:p.from,amount:XMR_MAX_FEE,readBalance:async()=>(await pocketLegBalance(p.from,p.leg,p.amount)).balance},
     ]);

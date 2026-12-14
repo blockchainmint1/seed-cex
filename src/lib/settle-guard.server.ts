@@ -39,18 +39,12 @@ export async function spendWithin<T>(
 
 /** Claim a leg for broadcasting. Throws when another caller already holds it. */
 export async function claimLeg(escrowId: string): Promise<(() => Promise<void>) & { claimedAt: string }> {
-  // Claims older than 10 minutes are considered abandoned (crashed worker).
-  const stale = new Date(Date.now() - 10 * 60_000).toISOString();
+  // The RPC locks the parent trade before the escrow and rejects terminal/disputed trades.
   const claimedAt = new Date().toISOString();
-  const { data, error } = await supabaseAdmin
-    .from("escrows")
-    .update({ claimed_at: claimedAt })
-    .eq("id", escrowId)
-    .is("release_txid", null)
-    .or(`claimed_at.is.null,claimed_at.lt.${stale}`)
-    .select("id");
+  // Installed with the reviewed QA-0121 migration; generated function types update then.
+  const { data, error } = await supabaseAdmin.rpc("claim_escrow_for_send" as never, { _escrow: escrowId, _claim: claimedAt } as never);
   if (error) throw new Error(error.message);
-  if (!data || data.length === 0) throw new Error("This leg is already being sent");
+  if (data !== true) throw new Error("This leg is already being sent or the trade is no longer settling");
   return Object.assign(async () => {
     await supabaseAdmin.from("escrows").update({ claimed_at: null }).eq("id", escrowId).eq("claimed_at", claimedAt).is("release_txid", null);
   }, { claimedAt });

@@ -65,6 +65,19 @@ export async function acquireAssetCapacity(userId: string, owner: CapacityOwner,
   }
 }
 
+export async function acquireEscrowAssetCapacity(userId: string, escrowId: string, claimedAt: string, items: CapacityItem[]) {
+  const observed = await observeAssetCapacity(userId, items);
+  if (!observed.length) return;
+  // Installed with the reviewed QA-0121 migration; generated function types update then.
+  const { error } = await supabaseAdmin.rpc("acquire_escrow_capacity" as never, {
+    _user_id: userId, _escrow: escrowId, _claim: claimedAt, _holds: observed,
+  } as never);
+  if (error) {
+    await abortObservedCapacity(userId, observed);
+    throw new Error(clean(error.message));
+  }
+}
+
 export async function releaseAssetCapacity(owner: CapacityOwner, reason: string, phase?: string) {
   const { error } = await supabaseAdmin.rpc("release_asset_capacity", {
     _owner_kind: owner.kind, _owner_id: owner.id, _reason: reason, ...(phase ? { _phase: phase } : {}),

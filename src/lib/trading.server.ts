@@ -86,7 +86,7 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
     price = input.price;
   }
 
-  const { belowPublishedMinimum, filtersForQuote, orderEntryProblem } = await import("@/lib/order-filters");
+  const { belowPublishedMinimum, filtersForQuote, makerFillOutcome, orderEntryProblem } = await import("@/lib/order-filters");
   const filters = filtersForQuote(getPair(pair).quote);
   const filterProblem = orderEntryProblem(filters, price, input.amount);
   if (filterProblem) throw new Error(filterProblem);
@@ -153,17 +153,20 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
     // Compare-and-set on the maker's fill (security audit H5): if another taker
     // got there first, the row no longer matches and we skip this maker.
     const makerFilled = Number(maker.filled) + fillAmount;
+    const makerOutcome = makerFillOutcome(filters, fillPrice, Number(maker.amount), makerFilled);
     const { data: claimed } = await supabaseAdmin
       .from("orders")
       .update({
         filled: makerFilled,
-        status: makerFilled >= Number(maker.amount) - 1e-8 ? "filled" : "partial",
+        status: makerOutcome.status,
+        ...(makerOutcome.belowMinimum ? { cancel_reason: "below_minimum" } : {}),
       })
       .eq("id", maker.id)
       .eq("filled", maker.filled)
       .in("status", ["open", "partial"])
       .select("id");
     if (!claimed || claimed.length === 0) continue;
+    // Keep the parent approval available for this committed fill and any guarded recovery.
 
     const { data: trade, error: tradeError } = await supabaseAdmin
       .from("trades")
@@ -230,6 +233,7 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
     })
     .eq("id", taker.id);
 
+  // Old dust closed before any new fill needs no further fill approval and can end now.
   if (dustOrderIds.length) {
     const { endOrderApprovals } = await import("@/lib/order-approval/order-approval.server");
     await endOrderApprovals(dustOrderIds, "The remaining amount was below the pair's published minimum, so Seeds closed it.");

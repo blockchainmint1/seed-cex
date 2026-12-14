@@ -249,17 +249,17 @@ export async function settleTsdLeg(
     );
   }
 
-  const { acquireAssetCapacity } = await import("@/lib/capacity.server");
   const { loadUtxosFor } = await import("@/lib/utxo/io.server");
   const { MAX_SEND_FEE } = await import("@/lib/utxo/fee-cap");
-  await acquireAssetCapacity(sender,{kind:"escrow",id:escrowLeg.id},[
-    {phase:"input",asset:symbol,address:del.address,amount,readBalance:async()=>{const b=await fetchOmniBalance(del.address,propertyId);return b.online?b.balance:null;}},
-    {phase:"fee_txc",asset:"TXC",address:del.address,amount:MAX_SEND_FEE.txc,readBalance:async()=>{const u=await loadUtxosFor("txc",del.address);return u.reduce((s,x)=>s+x.amount,0);}},
-  ]);
   const unclaim = await claimLeg(escrowLeg.id);
   let evidenceSaved = false;
   let sent: Awaited<ReturnType<typeof omniSimpleSend>>;
   try {
+    const { acquireEscrowAssetCapacity } = await import("@/lib/capacity.server");
+    await acquireEscrowAssetCapacity(sender,escrowLeg.id,unclaim.claimedAt,[
+      {phase:"input",asset:symbol,address:del.address,amount,readBalance:async()=>{const b=await fetchOmniBalance(del.address,propertyId);return b.online?b.balance:null;}},
+      {phase:"fee_txc",asset:"TXC",address:del.address,amount:MAX_SEND_FEE.txc,readBalance:async()=>{const u=await loadUtxosFor("txc",del.address);return u.reduce((s,x)=>s+x.amount,0);}},
+    ]);
     sent = await spendWithin(sender, "txc", symbol, amount, async () =>
       // Decrypt last: everything above can fail without touching key material.
       omniSimpleSend({

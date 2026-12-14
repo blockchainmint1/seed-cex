@@ -167,6 +167,9 @@ describe("secondSendFailure (Bobby: never give up on a busy pocket)", () => {
     expect(ssf("This leg is already being sent", 60_000)).toBe("retry");
     expect(ssf("Another send from your pocket is going out right now. Nothing was sent yet; retrying.", 60_000)).toBe("retry");
   });
+  test("temporary capacity contention retries instead of disputing immediately", () => {
+    expect(ssf("Some USDC coins are already committed to another payment. Nothing was sent.", 60_000)).toBe("retry");
+  });
   test("clear refusals go to the team", () => {
     expect(ssf("Insufficient balance on the authorized branch", 60_000)).toBe("dispute");
   });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { belowPublishedMinimum, filtersForQuote, orderEntryProblem, quantityProblem } from "./order-filters";
+import { belowPublishedMinimum, filtersForQuote, makerFillOutcome, orderEntryProblem, quantityProblem } from "./order-filters";
 
 const f = filtersForQuote("TSD");
 
@@ -18,5 +18,14 @@ describe("published order and fill minimums (QA-0113)", () => {
   test("a valid large order may still leave a below-minimum remainder to cancel", () => {
     expect(orderEntryProblem(f, 0.06, 4796.93)).toBeNull();
     expect(belowPublishedMinimum(f, 0.06, 0.92994548)).toBe(true);
+  });
+
+  test("the maker's own below-minimum tail is cancelled after a valid fill", () => {
+    const crumb = makerFillOutcome(f, 1, 15.00005, 15);
+    expect(crumb.status).toBe("cancelled");
+    expect(crumb.remainder).toBeCloseTo(0.00005, 8);
+    expect(crumb.belowMinimum).toBe(true);
+    expect(makerFillOutcome(f, 1, 15, 15).status).toBe("filled");
+    expect(makerFillOutcome(f, 1, 20, 15).status).toBe("partial");
   });
 });

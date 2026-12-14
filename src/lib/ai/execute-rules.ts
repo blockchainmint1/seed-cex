@@ -261,7 +261,9 @@ export function routePausedReason(reason: string): boolean {
   // QA-0118 is a Seeds owner-approval stop, not a THORChain/Maya network pause.
   // It must fail the unstarted move now rather than retry it for 24 hours.
   if (TSD_ROUTE_APPROVAL_PAUSE && reason === TSD_ROUTE_APPROVAL_PAUSE) return false;
-  return /paused|halted|trading.*halt/i.test(reason);
+  // Only an identified provider outage may wait. Seeds' own pauses and unrelated
+  // failures must keep their real error instead of spending 24 hours under PAUSE_NOTE.
+  return /\b(?:THORChain|Maya)\b/i.test(reason) && /paused|halted|trading.*halt/i.test(reason);
 }
 
 /** What to do with an unstarted trade whose start just failed: wait for the pause to lift, or fail it. */
