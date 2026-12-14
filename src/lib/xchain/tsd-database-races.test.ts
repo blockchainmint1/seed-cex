@@ -639,6 +639,22 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     expect((await control!.unsafe("SELECT released_at FROM public.asset_capacity_holds WHERE owner_id=$1",[f.id]))[0]?.released_at).not.toBeNull();
   });
 
+  test("EVM bridge: BX9 fenced no-burn failure releases every reservation", async () => {
+    const f = await bridgeFixture(), session = crypto.randomUUID();
+    await control!.unsafe("SELECT public.begin_asset_capacity($1,'BTC.BTC','pocket',$2)", [user, session]);
+    const holds = ["input", "fee_reset", "fee_approve", "fee_origin", "fee_destination"].map((phase) => ({ phase, asset: "BTC.BTC", source_address: "pocket", amount: "1", observed_balance: "10", session }));
+    await control!.unsafe("SELECT public.acquire_evm_bridge_capacity($1,$2,$3)", [f.id, f.claim, control!.json(holds)]);
+    await control!.unsafe("UPDATE public.evm_bridge_transfers SET status='needs_review',review_resume_stage='ready' WHERE id=$1", [f.id]);
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL", [f.id]))[0]?.n).toBe(5);
+    const stale = await control!.unsafe("UPDATE public.evm_bridge_transfers SET status='failed',review_resume_stage=NULL WHERE id=$1 AND claim_token=$2 AND status='needs_review' AND working_until>now() RETURNING id", [f.id, crypto.randomUUID()]);
+    expect(stale.length).toBe(0);
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL", [f.id]))[0]?.n).toBe(5);
+    const stopped = await control!.unsafe("UPDATE public.evm_bridge_transfers SET status='failed',review_resume_stage=NULL WHERE id=$1 AND claim_token=$2 AND status='needs_review' AND working_until>now() RETURNING id", [f.id, f.claim]);
+    expect(stopped.length).toBe(1);
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL", [f.id]))[0]?.n).toBe(0);
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=$1 AND release_reason='EVM bridge final: failed'", [f.id]))[0]?.n).toBe(5);
+  });
+
   test("EVM bridge: a superseded or expired review worker cannot resume the row", async () => {
     const f = await bridgeFixture(), next = crypto.randomUUID();
     await control!.unsafe("UPDATE public.evm_bridge_transfers SET status='needs_review',review_resume_stage='origin_sent' WHERE id=$1",[f.id]);

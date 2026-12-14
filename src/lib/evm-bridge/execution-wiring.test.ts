@@ -91,7 +91,7 @@ test("interrupted destination signing adopts saved evidence before third-party l
 
 
 describe("BX7/BX8 progress and recovery integration", () => {
-  test("review uses read-only evidence recovery without signing or releasing holds", () => {
+  test("review uses read-only evidence recovery without signing or direct hold release", () => {
     const source = read("./execution.server.ts");
     expect(source).toContain('if (r.status === "needs_review") return resumeReviewedBridge(r)');
     const recover = source.slice(source.indexOf("async function resumeReviewedBridge"), source.indexOf("async function step"));
@@ -99,6 +99,14 @@ describe("BX7/BX8 progress and recovery integration", () => {
     expect(recover).toContain("resumeBridgeReview(r.review_resume_stage");
     expect(recover).not.toContain("signAndBroadcast(");
     expect(recover).not.toContain("releaseAssetCapacity(");
+  });
+  test("BX9 no-burn failures use the fenced terminal transition that releases reservations", () => {
+    const source = read("./execution.server.ts");
+    const recover = source.slice(source.indexOf("async function resumeReviewedBridge"), source.indexOf("async function step"));
+    expect(recover).toContain('failWithoutBurn: async (error) => { await updateOwned(r, move("failed"');
+    expect(recover).toContain('Your wallet link changed. No bridge payment was sent.');
+    expect(recover).toContain('The bridge route or price changed.');
+    expect(recover).toContain('The approved bridge calldata changed.');
   });
   test("stage progress resets backoff and makes the next advancement eligible immediately", () => {
     const source = read("./execution.server.ts");

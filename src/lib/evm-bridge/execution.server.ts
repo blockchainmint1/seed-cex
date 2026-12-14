@@ -332,19 +332,24 @@ async function resumeReviewedBridge(r: Row): Promise<boolean> {
   return resumeBridgeReview(r.review_resume_stage, {
     readStates: () => loadBridgeReviewStates(r.review_resume_stage!, (kind) => evidence(r, kind), (saved) => followEvidence(r, saved, false)),
     readyReads: async () => {
-      if (!(await sameLink(r))) return false;
+      if (!(await sameLink(r))) return { kind: "failed" as const, error: "Your wallet link changed. No bridge payment was sent." };
       const pair = pairOf(r);
       const { evmRpc } = await import("@/lib/evm.server");
       const { encAllowance, decUint } = await import("@/lib/dex/abi");
       const spender = z.string().regex(/^0x[0-9a-f]{40}$/i).parse((r.terms as Record<string, unknown>)["approvalAddress"]);
       const allowance = await evmRpc<string>(r.origin_network as EvmBridgeNetwork, "eth_call", [{ to: r.token_in, data: encAllowance(r.from_address, spender) }, "latest"]);
-      if (allowance == null) return false;
+      if (allowance == null) return { kind: "retry" as const };
       decUint(allowance); // malformed replies must not count as recovered
       const fresh = await planFor(r.provider as EvmBridgeProvider, pair, String(r.amount_in), r.from_address);
-      if (fresh.tool !== r.tool || !requoteAllowed(BigInt(r.min_out_units), BigInt(fresh.minimumUnits))) return false;
-      if (fresh.originCall.to.toLowerCase() !== originCall(r).to.toLowerCase() || fresh.originCall.data !== originCall(r).data || fresh.originCall.value !== originCall(r).value) return false;
-      return true;
+      if (fresh.tool !== r.tool || !requoteAllowed(BigInt(r.min_out_units), BigInt(fresh.minimumUnits))) {
+        return { kind: "failed" as const, error: "The bridge route or price changed. Request a fresh quote and approval; the origin payment was not sent." };
+      }
+      if (fresh.originCall.to.toLowerCase() !== originCall(r).to.toLowerCase() || fresh.originCall.data !== originCall(r).data || fresh.originCall.value !== originCall(r).value) {
+        return { kind: "failed" as const, error: "The approved bridge calldata changed. Request a fresh quote and approval; the origin payment was not sent." };
+      }
+      return { kind: "ready" as const };
     },
+    failWithoutBurn: async (error) => { await updateOwned(r, move("failed", { error: clean(error).slice(0, 500) })); },
     reconcilePayout: () => reconcileCircleMint(r),
     resume: async (target) => { await updateOwned(r, move(target)); },
   });

@@ -1,4 +1,4 @@
-# Disabled EVM bridge recovery — BX4/BX5/BX7/BX8
+# Disabled EVM bridge recovery — BX4/BX5/BX7/BX8/BX9
 
 This is a repair candidate, not activation or payment-replacement permission. Admission, signing and LI.FI execution remain false. Recovery state is stored alongside each transfer in server-only `read_retry` and `review_resume_stage` fields. No transfer records, balances or approvals were edited during preparation; the bridge table was empty.
 
@@ -13,7 +13,9 @@ Temporary deadline and unavailable-read reviews carry a restricted original-stag
 - Late successful reset/approval → `ready` only after all relevant saved evidence is final and current allowance, pocket link, pinned contracts, provider, minimum and exact original calldata/value remain acceptable. No saved origin is bypassed: if present, its confirmation controls the target stage instead.
 - An exhausted unavailable-read review with no signed payment may return to `ready` only after those same fresh checks recover; an attestation-stage receipt outage may return to `attesting` only after the saved burn is successful, final and canonical.
 
-Validation mismatch, refused on-chain payment and untagged reviews do NOT automatically resume. Unknown targets, absent/nonfinal/refused evidence, changed links or changed terms leave the review and holds unchanged. A later signature, if needed by the next normal stage, still requires the unchanged signing gate, original spent owner approval, same linked pocket, fresh fee/capacity checks and signer lease. The review branch has no signing capability.
+Validation mismatch, refused on-chain payment and untagged reviews do NOT automatically resume. Unknown targets and absent/nonfinal/refused burn evidence leave the review and holds unchanged. A later signature, if needed by the next normal stage, still requires the unchanged signing gate, original spent owner approval, same linked pocket, fresh fee/capacity checks and signer lease. The review branch has no signing capability.
+
+BX9 adds one bounded exception for a tagged `ready` review with NO saved origin payment: a final canonical refused reset/approval, a changed wallet link, changed provider/minimum, or changed approved calldata/value ends as `failed` through the same fenced worker transition as the live ready branch. That normal terminal transition releases input, origin/destination fees and both swap lanes through the existing database trigger; recovery never releases holds directly. Any saved origin payment, including a refused one, prevents this automatic exit and keeps the original evidence under review. Missing allowance and other unavailable reads stay in review.
 
 Saved origin evidence is adopted before allowance/requote; saved reset/approve evidence before allowance; saved destination evidence before third-party lookup. This avoids a second transaction after interrupted evidence persistence.
 

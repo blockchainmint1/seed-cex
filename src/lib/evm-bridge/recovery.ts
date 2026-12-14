@@ -71,10 +71,13 @@ export async function bridgeDestinationRecovery(state: "review" | "failed", reco
   return state !== "review" && payout === "pending" ? "pending" : "review";
 }
 
-/** No signing, hold-release or replacement capabilities are supplied to review recovery. */
+export type BridgeReadyCheck = { kind: "ready" } | { kind: "retry" } | { kind: "failed"; error: string };
+
+/** No signing or replacement capability is supplied; only a no-burn definitive failure may become terminal. */
 export async function resumeBridgeReview(stage: string | null, actions: {
   readStates: () => Promise<Partial<Record<"reset" | "approve" | "origin" | "destination", BridgeEvidenceState>>>;
-  readyReads: () => Promise<boolean>;
+  readyReads: () => Promise<BridgeReadyCheck>;
+  failWithoutBurn: (error: string) => Promise<void>;
   reconcilePayout: () => Promise<"none" | "pending" | "done">;
   resume: (target: BridgeResumeStage) => Promise<void>;
 }): Promise<boolean> {
@@ -85,9 +88,22 @@ export async function resumeBridgeReview(stage: string | null, actions: {
     if (stage !== "destination_sent") return false;
     try { return await actions.reconcilePayout() === "done"; } catch { return false; }
   }
-  let ready = false;
-  if (stage === "ready" && !states.origin && Object.values(states).every((state) => state === "confirmed")) ready = await actions.readyReads();
-  const target = bridgeReviewTarget(stage, states, ready);
+  let readyCheck: BridgeReadyCheck = { kind: "retry" };
+  if (stage === "ready" && !states.origin) {
+    const refused = (["reset", "approve"] as const).find((kind) => states[kind] === "failed");
+    if (refused) {
+      await actions.failWithoutBurn(`The ${refused} transaction was refused. No bridge payment was sent.`);
+      return true;
+    }
+    if (Object.values(states).every((state) => state === "confirmed")) {
+      readyCheck = await actions.readyReads();
+      if (readyCheck.kind === "failed") {
+        await actions.failWithoutBurn(readyCheck.error);
+        return true;
+      }
+    }
+  }
+  const target = bridgeReviewTarget(stage, states, readyCheck.kind === "ready");
   if (target) { await actions.resume(target); return true; }
   if (stage === "destination_sent") {
     try { return await actions.reconcilePayout() === "done"; } catch { return false; }
