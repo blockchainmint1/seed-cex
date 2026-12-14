@@ -56,8 +56,10 @@ export async function circleExecutionPlan(pair: EvmBridgePair, amount: string, p
   };
 }
 
+// Circle answers a still-confirming burn with attestation "PENDING" and message null.
+const hexOrPending = z.string().regex(/^(0x[0-9a-f]+|pending)$/i);
 const attestationAnswer = z.object({ messages: z.array(z.object({
-  status: z.string(), message: z.string().regex(/^0x[0-9a-f]+$/i).optional(), attestation: z.string().regex(/^0x[0-9a-f]+$/i).optional(),
+  status: z.string(), message: z.string().regex(/^0x[0-9a-f]+$/i).nullable().optional(), attestation: hexOrPending.nullable().optional(),
   eventNonce: z.string().optional(),
 })) });
 
@@ -80,7 +82,7 @@ export async function readCircleAttestation(origin: EvmBridgeNetwork, destinatio
   if (matches.length !== 1) throw new Error("Circle returned duplicate messages for this burn. The transfer needs review.");
   const match = matches[0]!;
   if (match.status !== "complete") return { status: "pending" };
-  if (!match.attestation || !match.message || match.attestation.toLowerCase() === "0xpending") throw new Error("Circle says the message is complete but supplied no attestation. The transfer needs review.");
+  if (!match.attestation || !match.message || !/^0x[0-9a-f]+$/i.test(match.attestation)) throw new Error("Circle says the message is complete but supplied no attestation. The transfer needs review.");
   const bound = bindCircleAttestedMessage(sourceMessage, match.message, { originDomain: CCTP_DOMAIN[origin], destinationDomain: CCTP_DOMAIN[destination], ...expected });
   return { status: "complete", attestation: match.attestation, attestedMessage: bound.attestedMessage, nonce: bound.nonce };
 }
