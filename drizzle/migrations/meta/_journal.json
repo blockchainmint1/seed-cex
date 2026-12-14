@@ -1583,6 +1583,34 @@
       "when": 1797166535841,
       "tag": "0225_lr1_private_legacy_failed_reconciliation",
       "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1797207426252,
+      "tag": "0226_evm_bridge_execution",
+      "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1797207860803,
+      "tag": "0227_evm_bridge_nonce_and_capacity_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1797208125763,
+      "tag": "0228_evm_bridge_attestation_and_init_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "7",
+      "when": 1797208517358,
+      "tag": "0229_evm_bridge_recovery_fencing",
+      "breakpoints": true
     }
   ]
 }

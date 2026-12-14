@@ -55,6 +55,17 @@ async function fixture(sell = false) {
   return { rid, approval };
 }
 
+async function bridgeFixture() {
+  const id = crypto.randomUUID(), approval = crypto.randomUUID(), claim = crypto.randomUUID();
+  const from = `0x${id.replaceAll("-", "").slice(0, 40).padEnd(40, "0")}`;
+  const key = `ethereum:${from}`;
+  await control!.unsafe(`INSERT INTO public.evm_bridge_transfers(id,user_id,link_id,provider,tool,origin_network,destination_network,token_in,token_out,from_address,amount_in,amount_in_units,expected_out_units,min_out_units,shown_out,amount_usd,terms,terms_hash,status,approval_id,claim_token,working_until)
+    VALUES($1,$2,$3,'circle','CCTP v2 Standard','ethereum','base','0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48','0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',$4,10,'10000000','10000000','10000000',10,10,'{}','terms','ready',$5,$6,now()+interval '2 minutes')`, [id,user,link,from,approval,claim]);
+  await control!.unsafe(`INSERT INTO public.send_approvals(id,user_id,link_id,purpose,ref_id,leg,asset,amount,from_address,to_address,status,meta,needs_pin,needs_tap,tap_verified_at,expires_at,created_at)
+    VALUES($1,$2,$3,'evm_bridge',$4,'circle:ethereum','USDC',10,$5,$5,'used','{"termsHash":"terms"}',false,true,now(),now()+interval '15 minutes',now())`, [approval,user,link,id,from]);
+  return { id, approval, claim, from, key };
+}
+
 async function legacyFailedFixture() {
   const rid = crypto.randomUUID();
   await control!.unsafe("ALTER TABLE public.tsd_routes DISABLE TRIGGER tsd_route_approval_guard");
@@ -101,6 +112,11 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     await control!.unsafe(readFileSync("drizzle/migrations/0210_asset_capacity_reservation_rpcs.sql","utf8"));
     await control!.unsafe("CREATE TABLE public.p2p_trades(id uuid PRIMARY KEY,status text,released_at timestamptz,cancelled_at timestamptz,release_txid text)");
     await control!.unsafe(readFileSync("drizzle/migrations/0215_capacity_identity_fee_reconciliation.sql","utf8"));
+    await control!.unsafe("CREATE TABLE public.evm_sign_locks(lock_key text PRIMARY KEY,token uuid NOT NULL,expires_at timestamptz NOT NULL)");
+    await control!.unsafe("ALTER TABLE public.send_approvals ADD CONSTRAINT send_approvals_purpose_check CHECK (true)");
+    for (const file of ["0226_evm_bridge_execution.sql","0227_evm_bridge_nonce_and_capacity_hardening.sql","0228_evm_bridge_attestation_and_init_hardening.sql","0229_evm_bridge_recovery_fencing.sql"]) {
+      await control!.unsafe(readFileSync(`drizzle/migrations/${file}`,"utf8"));
+    }
   });
   afterAll(async () => { await Promise.all([control?.end(),a?.end(),b?.end()]); });
   afterEach(async () => {
@@ -566,6 +582,47 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     } finally {
       await control!.unsafe(original);
     }
+  });
+
+  test("EVM bridge: signed evidence needs both live claims, then adopts only identical bytes", async () => {
+    const f = await bridgeFixture(), signer = crypto.randomUUID();
+    const txid = `0x${"a".repeat(64)}`;
+    const args = [f.id,f.claim,"ethereum",f.from,"0","300000","2","1",77,txid,"0xraw",f.key,signer];
+    const sql = "SELECT public.record_evm_bridge_payment($1,$2,'origin',$3,$4,'0x1234',$5,$6,$7,$8,$9,$10,$11,$12,$13) AS ok";
+    await expect(control!.unsafe(sql,args)).rejects.toThrow("signer ownership ended");
+    await control!.unsafe("INSERT INTO public.evm_sign_locks(lock_key,token,expires_at) VALUES($1,$2,now()+interval '1 minute')",[f.key,signer]);
+    expect((await control!.unsafe(sql,args))[0]?.ok).toBe(true);
+    expect((await control!.unsafe(sql,args))[0]?.ok).toBe(true);
+    const changed=[...args]; changed[9]=`0x${"b".repeat(64)}`; changed[10]="0xchanged";
+    expect((await control!.unsafe(sql,changed))[0]?.ok).toBe(false);
+    await control!.unsafe("UPDATE public.evm_sign_locks SET expires_at=now()-interval '1 second' WHERE lock_key=$1",[f.key]);
+    const second=await bridgeFixture();
+    const stale=[second.id,second.claim,"ethereum",second.from,"0","300000","2","1",78,`0x${"c".repeat(64)}`,"0xraw",second.key,signer];
+    await expect(control!.unsafe(sql,stale)).rejects.toThrow("signer ownership ended");
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.evm_bridge_payment_evidence WHERE transfer_id=$1",[second.id]))[0]?.n).toBe(0);
+  });
+
+  test("EVM bridge: a stale worker cannot recreate a released capacity hold", async () => {
+    const f=await bridgeFixture(), session=crypto.randomUUID();
+    expect((await control!.unsafe("SELECT public.begin_asset_capacity($1,'ETH.ETH',$2,$3) AS ok",[user,f.from,session]))[0]?.ok).toBe(true);
+    const holds=[{phase:"fee_origin",asset:"ETH.ETH",source_address:f.from,amount:"1",observed_balance:"10",session}];
+    await expect(control!.unsafe("SELECT public.acquire_evm_bridge_capacity($1,$2,$3)",[f.id,crypto.randomUUID(),control!.json(holds)])).rejects.toThrow("ownership ended");
+    await control!.unsafe("SELECT public.acquire_evm_bridge_capacity($1,$2,$3)",[f.id,f.claim,control!.json(holds)]);
+    expect(Number((await control!.unsafe("SELECT amount FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL",[f.id]))[0]?.amount)).toBe(1);
+    await control!.unsafe("UPDATE public.evm_bridge_transfers SET status='failed' WHERE id=$1",[f.id]);
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL",[f.id]))[0]?.n).toBe(0);
+    const nextSession=crypto.randomUUID();
+    await control!.unsafe("SELECT public.begin_asset_capacity($1,'ETH.ETH',$2,$3)",[user,f.from,nextSession]);
+    await expect(control!.unsafe("SELECT public.acquire_evm_bridge_capacity($1,$2,$3)",[f.id,f.claim,control!.json([{...holds[0],session:nextSession}])])).rejects.toThrow("ownership ended");
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.asset_capacity_holds WHERE owner_id=$1 AND released_at IS NULL",[f.id]))[0]?.n).toBe(0);
+  });
+
+  test("EVM bridge: existing swap evidence blocks the same pocket nonce", async () => {
+    const f=await bridgeFixture(), swap=crypto.randomUUID(), signer=crypto.randomUUID();
+    await control!.unsafe("INSERT INTO public.evm_sign_locks(lock_key,token,expires_at) VALUES($1,$2,now()+interval '1 minute')",[f.key,signer]);
+    await control!.unsafe("INSERT INTO public.swap_payment_evidence(swap_id,step,user_id,network,source_address,txid,raw,nonce,quote_expires_at) VALUES($1,'txid',$2,'ethereum',$3,$4,'0xswap',88,now()+interval '1 minute')",[swap,user,f.from,`0x${"d".repeat(64)}`]);
+    await expect(control!.unsafe("SELECT public.record_evm_bridge_payment($1,$2,'origin','ethereum',$3,'0x1234','0','300000','2','1',88,$4,'0xraw',$5,$6)",[f.id,f.claim,f.from,`0x${"e".repeat(64)}`,f.key,signer])).rejects.toThrow("Nonce already carries payment evidence");
+    expect((await control!.unsafe("SELECT count(*)::int n FROM public.evm_bridge_payment_evidence WHERE transfer_id=$1",[f.id]))[0]?.n).toBe(0);
   });
 
 });

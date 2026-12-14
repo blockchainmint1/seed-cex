@@ -32,11 +32,20 @@ export async function assertEvmNonceAvailable(chain: string, address: string, no
     if (tsdError) throw new Error("Couldn't check earlier TSD payment evidence. Nothing was sent.");
     if (tsd?.length) throw new EvmSignBusy();
   }
+  const { data: bridges, error: bridgeError } = await supabaseAdmin.from("evm_bridge_payment_evidence").select("transfer_id")
+    .eq("network", chain).ilike("source_address", address).eq("nonce", nonce).limit(1);
+  if (bridgeError) throw new Error("Couldn't check earlier bridge payment evidence. Nothing was sent.");
+  if (bridges?.length) throw new EvmSignBusy();
 }
 
 export type EvmSignSession = {
+  /** Database lease identity, for engines whose payment recorder checks it atomically. */
+  key: string;
+  token: string;
   /** The next provider nonce, refused when Seeds already has payment evidence for it. */
   nextNonce: () => Promise<number>;
+  /** Fail if this worker's signer lease expired or was replaced before a critical write/broadcast. */
+  assertOwner: () => Promise<void>;
 };
 
 export async function withEvmSignLock<T>(chain: ChainId, address: string, fn: (session: EvmSignSession) => Promise<T>): Promise<T> {
@@ -58,10 +67,16 @@ export async function withEvmSignLock<T>(chain: ChainId, address: string, fn: (s
     if (first == null) throw new EvmSignBusy();
     let next = first;
     return await fn({
+      key,
+      token,
       nextNonce: async () => {
         const nonce = next++;
         await assertEvmNonceAvailable(chain, address, nonce);
         return nonce;
+      },
+      assertOwner: async () => {
+        const { data, error } = await supabaseAdmin.rpc("assert_evm_sign_lock", { _key: key, _token: token });
+        if (error || data !== true) throw new EvmSignBusy();
       },
     });
   } finally {

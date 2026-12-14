@@ -6,7 +6,7 @@
  * track their own exact amounts (TSD swaps, THORChain/Maya sends, pool swaps) may share
  * lanes with each other. Pure; tested in lanes.test.ts.
  */
-export type SwapKind = "tsd" | "send" | "dex" | "two_step" | "relay" | "ston" | "hype_chain" | "wrapped_chain";
+export type SwapKind = "tsd" | "send" | "dex" | "two_step" | "relay" | "ston" | "hype_chain" | "wrapped_chain" | "evm_bridge";
 /** lanes = coins the swap holds or watches; passes = coins it only hands through by exact amount (block watching swaps only). */
 export type OpenSwap = { kind: SwapKind; lanes: string[]; passes?: string[] };
 

@@ -20,6 +20,8 @@ import { RELAY_STATUS_LABEL, type RelayStatus } from "@/lib/relay/rules";
 import { getChain } from "@/lib/chains";
 import { TWO_STEP_LABEL, twoStepIndex, twoStepSteps, type TwoStepStatus } from "@/lib/two-step/rules";
 import { canReviseTsdRoute } from "@/lib/xchain/tsd-approval";
+import { cancelMyEvmBridge, getMyEvmBridges } from "@/lib/evm-bridge/evm-bridge.functions";
+import { EVM_BRIDGE_STATUS_LABEL, isEvmBridgeTerminal } from "@/lib/evm-bridge/rules";
 
 type SendRow = Awaited<ReturnType<typeof getSwapSendContext>>["sends"][number];
 type RouteRow = Awaited<ReturnType<typeof getTsdRoutes>>["routes"][number];
@@ -29,6 +31,7 @@ type WrappedRow = Awaited<ReturnType<typeof getWrappedChainSwaps>>["swaps"][numb
 type ChainRow = Awaited<ReturnType<typeof getHypeChainSwaps>>["swaps"][number];
 type TonRow = Awaited<ReturnType<typeof getTonSwaps>>["swaps"][number];
 type RelayRow = Awaited<ReturnType<typeof getRelaySwaps>>["swaps"][number];
+type BridgeRow = Awaited<ReturnType<typeof getMyEvmBridges>>[number];
 
 const num = (n: number | null | undefined, d = 8) => (n == null || !Number.isFinite(n) ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d }));
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { dateStyle: "short", timeStyle: "short" });
@@ -114,6 +117,10 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
   const { data: wrappedData } = useQuery({ queryKey: ["wrapped-chains"], queryFn: () => fetchWrapped(), enabled: signedIn, refetchInterval: (q) => (q.state.data?.swaps.some((x) => !x.terminal) ? 15_000 : 60_000) });
   const cancelWrapped = useServerFn(cancelMyWrappedChain);
   const stopWrapped = useMutation({ mutationFn: (id: string) => cancelWrapped({ data: { id } }), onSettled: () => qc.invalidateQueries({ queryKey: ["wrapped-chains"] }) });
+  const fetchBridges = useServerFn(getMyEvmBridges);
+  const { data: bridgeData } = useQuery({ queryKey: ["evm-bridges"], queryFn: () => fetchBridges(), enabled: signedIn, refetchInterval: (q) => (q.state.data?.some((x) => !isEvmBridgeTerminal(x.status)) ? 15_000 : 60_000) });
+  const cancelBridge = useServerFn(cancelMyEvmBridge);
+  const stopBridge = useMutation({ mutationFn: (id: string) => cancelBridge({ data: { id } }), onSettled: () => qc.invalidateQueries({ queryKey: ["evm-bridges"] }) });
   const fetchTon = useServerFn(getTonSwaps);
   const { data: tonData } = useQuery({ queryKey: ["ton-swaps", "mine"], queryFn: () => fetchTon(), enabled: signedIn, refetchInterval: (q) => (q.state.data?.swaps.some((t) => ["signing", "sent", "unknown"].includes(t.status)) ? 5_000 : 30_000) });
   const cancelRelay = useServerFn(cancelMyRelaySwap);
@@ -129,6 +136,7 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
     ...routes.map((r) => ({ kind: "tsd" as const, at: r.created_at, r })),
     ...sends.filter((s) => !legIds.has(s.id)).map((s) => ({ kind: "send" as const, at: s.created_at, s })),
     ...dexRows.map((d) => ({ kind: "dex" as const, at: d.created_at, d })),
+    ...(bridgeData ?? []).map((b) => ({ kind: "bridge" as const, at: b.created_at, b })),
     ...(twoData?.swaps ?? []).map((t) => ({ kind: "two" as const, at: t.created_at, t })),
     ...(relayData?.swaps ?? []).map((x) => ({ kind: "relay" as const, at: x.created_at, x })),
     ...(chainData?.swaps ?? []).map((x) => ({ kind: "chain" as const, at: x.created_at, x })),
@@ -176,6 +184,7 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
       <h2 className="border-b border-border px-4 py-3 font-mono text-[11px] tracking-[0.2em] uppercase">My swaps</h2>
       <ul className="divide-y divide-border">
         {rows.map((row) => {
+          if (row.kind === "bridge") return <BridgeItem key={`bridge-${row.b.id}`} b={row.b} onCancel={() => stopBridge.mutate(row.b.id)} cancelling={stopBridge.isPending} />;
           if (row.kind === "wrapped") return <WrappedItem key={`x-${row.x.id}`} x={row.x} onCancel={() => stopWrapped.mutate(row.x.id)} cancelling={stopWrapped.isPending} />;
           if (row.kind === "chain") return <ChainItem key={`h-${row.x.id}`} x={row.x} onCancel={() => stopChain.mutate(row.x.id)} cancelling={stopChain.isPending} focus={focusKey === `chain-${row.x.id}`} />;
           if (row.kind === "ton") return <TonItem key={`n-${row.n.id}`} n={row.n} focus={focusKey === `ton-${row.n.id}`} />;
@@ -417,6 +426,34 @@ function RelayItem({ x, onCancel, cancelling, focus }: { x: RelayRow; onCancel: 
           <button type="button" disabled={cancelling} onClick={onCancel} className="h-8 rounded-md border border-border px-3 disabled:opacity-50">Cancel</button>
         </div>
       ) : null}
+    </li>
+  );
+}
+
+const BRIDGE_AT: Record<string, number> = { awaiting_approval: 0, approved: 1, ready: 1, origin_sent: 2, attesting: 2, tracking: 2, destination_ready: 3, destination_sent: 3, needs_review: 0 };
+
+/** One native-USDC bridge with every payment nested under the same operation. */
+function BridgeItem({ b, onCancel, cancelling }: { b: BridgeRow; onCancel: () => void; cancelling: boolean }) {
+  const stopped = (isEvmBridgeTerminal(b.status) && b.status !== "done") || b.status === "needs_review";
+  const circle = b.provider === "circle";
+  const steps = circle ? ["Approved", "USDC approval + burn", "Circle attestation", "Destination mint", "USDC verified"] : ["Approved", "USDC approval + LI.FI payment", "LI.FI route", "USDC verified"];
+  const at = circle ? (BRIDGE_AT[b.status] ?? 0) : b.status === "destination_ready" || b.status === "destination_sent" ? 3 : (BRIDGE_AT[b.status] ?? 0);
+  const explorer = (network: string, txid: string) => `${network === "base" ? "https://basescan.org" : "https://etherscan.io"}/tx/${txid}`;
+  return (
+    <li data-swap={`bridge-${b.id}`} className="space-y-2 px-4 py-3 text-xs">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-semibold">{num(b.amount_in, 6)} USDC → USDC<span className="ml-2 font-mono text-[10px] font-normal text-muted-foreground">{b.origin_network} → {b.destination_network} · {circle ? "Circle CCTP Standard" : `LI.FI via ${b.tool}`}</span></span>
+        <span className={`font-mono text-[11px] ${b.status === "done" ? "text-primary" : stopped || b.status === "needs_review" ? "text-destructive" : ""}`}>{EVM_BRIDGE_STATUS_LABEL[b.status as keyof typeof EVM_BRIDGE_STATUS_LABEL] ?? b.status}</span>
+      </div>
+      <StepTrack steps={steps} status={b.status} stopped={stopped} at={at} />
+      <p className="font-mono text-[11px] text-muted-foreground">{b.status === "done" && b.payout_units ? `Got ${num(Number(b.payout_units) / 1e6, 6)} USDC` : `At least ${num(Number(b.min_out_units) / 1e6, 6)} USDC`} · {when(b.created_at)}</p>
+      {b.error ? <p className="text-[11px] text-muted-foreground">{b.error}</p> : null}
+      <SwapDetails entries={log(
+        { at: b.created_at, text: `Bridge started: ${num(b.amount_in, 6)} USDC` },
+        ...b.payments.map((p) => ({ at: p.created_at, text: `${p.kind} payment`, txid: p.txid, url: explorer(p.network, p.txid) })),
+        b.status === "done" ? { at: b.updated_at, text: "Destination payout independently verified" } : null,
+      )} />
+      {b.status === "awaiting_approval" ? <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2"><span className="flex-1 text-[11px]">Approve the exact route in Telegram or with your Seeds PIN. Nothing moves until you do.</span><button type="button" disabled={cancelling} onClick={onCancel} className="h-8 rounded-md border border-border px-3 disabled:opacity-50">Cancel</button></div> : null}
     </li>
   );
 }

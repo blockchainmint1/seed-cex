@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isNativeUsdcPair, type BridgePreview, type EvmBridgePair } from "@/lib/bridge";
+import { checkAcrossLifiCalldata } from "./across-calldata";
 
 export const LIFI_API = "https://li.quest";
 export const LIFI_EXECUTION_BLOCKER = "LI.FI is price-preview only while its approval, transaction, status and independent payout checks undergo independent review. No coins were sent.";
@@ -35,6 +36,43 @@ const finite = (value: string | undefined): number | null => {
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 ? n : null;
 };
+
+export const LIFI_EXECUTION_TOOLS = new Set(["across"]);
+export const LIFI_DIAMOND: Record<EvmBridgePair["originNetwork"], string> = {
+  ethereum: "0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE",
+  base: "0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE",
+};
+
+export type LifiExecutionTerms = {
+  tool: string;
+  approvalAddress: string;
+  call: { to: string; data: string; value: bigint };
+  minimumUnits: bigint;
+  expectedUnits: bigint;
+};
+
+/** A separately validated execution offer; a display preview is never consent. */
+export function checkedLifiExecution(raw: unknown, pair: EvmBridgePair, amountUnits: string, pocket: string): LifiExecutionTerms {
+  const preview = checkedLifiPreview(raw, pair, amountUnits, pocket);
+  const q = quote.parse(raw);
+  if (!LIFI_EXECUTION_TOOLS.has(q.tool)) throw new Error(`LI.FI selected ${q.tool}, which Seeds has not qualified for execution. Nothing was sent.`);
+  if (q.transactionRequest.value !== "0x0") throw new Error("LI.FI asked for native coins in addition to USDC. Nothing was sent.");
+  const target = q.transactionRequest.to.toLowerCase();
+  const spender = q.estimate.approvalAddress.toLowerCase();
+  const own = pocket.toLowerCase();
+  const qualifiedTarget = LIFI_DIAMOND[pair.originNetwork].toLowerCase();
+  if (target !== qualifiedTarget || spender !== qualifiedTarget) throw new Error("LI.FI returned an unqualified transaction target or approval spender. Nothing was sent.");
+  if (q.transactionRequest.data.length < 10 || q.transactionRequest.data.length > 40_002) throw new Error("LI.FI returned transaction instructions Seeds cannot safely check. Nothing was sent.");
+  if (q.tool === "across") checkAcrossLifiCalldata({ data: q.transactionRequest.data, pair, amountUnits: BigInt(amountUnits), minimumUnits: BigInt(q.estimate.toAmountMin), pocket, nowSeconds: Math.floor(Date.now() / 1000) });
+  else throw new Error("LI.FI's non-Across execution calldata has not been qualified yet. Nothing was sent.");
+  void preview;
+  return {
+    tool: q.tool,
+    approvalAddress: q.estimate.approvalAddress,
+    call: { to: q.transactionRequest.to, data: q.transactionRequest.data, value: 0n },
+    minimumUnits: BigInt(q.estimate.toAmountMin), expectedUnits: BigInt(q.estimate.toAmount),
+  };
+}
 
 export function lifiUnits(amount: string): string {
   if (!/^\d{1,12}(\.\d{1,6})?$/.test(amount)) throw new Error("Enter a valid USDC amount with at most 6 decimal places.");

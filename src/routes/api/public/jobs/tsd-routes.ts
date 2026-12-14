@@ -31,7 +31,10 @@ export const Route = createFileRoute("/api/public/jobs/tsd-routes")({
         // Omni token launches (owner-approved creation, confirmation and property id).
         const { advanceOpenTokenLaunches } = await import("@/lib/tokens/launch.server");
         const tokenLaunches = await advanceOpenTokenLaunches().catch((e) => { console.error("[token-launch] job failed", e); return null; });
-        return Response.json({ ok: true, ...result, ai, dex, twoStep, relay, tokenLaunches });
+        // Native-USDC Circle/LI.FI transfers; the execution gate stays closed until review and funded tests.
+        const { advanceOpenEvmBridges } = await import("@/lib/evm-bridge/execution.server");
+        const evmBridges = await advanceOpenEvmBridges().catch((e) => { console.error("[evm-bridge] job failed", e); return null; });
+        return Response.json({ ok: true, ...result, ai, dex, twoStep, relay, tokenLaunches, evmBridges });
       },
     },
   },

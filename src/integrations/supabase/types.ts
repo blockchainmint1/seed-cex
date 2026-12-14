@@ -1953,6 +1953,178 @@ export type Database = {
           },
         ]
       }
+      evm_bridge_payment_evidence: {
+        Row: {
+          created_at: string
+          data: string
+          gas_limit: string
+          kind: string
+          max_fee_wei: string
+          max_priority_fee_wei: string
+          network: string
+          nonce: number
+          raw: string
+          rebroadcast_at: string | null
+          source_address: string
+          target_address: string
+          transfer_id: string
+          txid: string
+          value_wei: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data: string
+          gas_limit: string
+          kind: string
+          max_fee_wei: string
+          max_priority_fee_wei: string
+          network: string
+          nonce: number
+          raw: string
+          rebroadcast_at?: string | null
+          source_address: string
+          target_address: string
+          transfer_id: string
+          txid: string
+          value_wei: string
+        }
+        Update: {
+          created_at?: string
+          data?: string
+          gas_limit?: string
+          kind?: string
+          max_fee_wei?: string
+          max_priority_fee_wei?: string
+          network?: string
+          nonce?: number
+          raw?: string
+          rebroadcast_at?: string | null
+          source_address?: string
+          target_address?: string
+          transfer_id?: string
+          txid?: string
+          value_wei?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "evm_bridge_payment_evidence_transfer_id_fkey"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "evm_bridge_transfers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      evm_bridge_transfers: {
+        Row: {
+          amount_in: number
+          amount_in_units: string
+          amount_usd: number
+          approval_id: string | null
+          attempt_count: number
+          attestation: string | null
+          attested_message: string | null
+          claim_token: string | null
+          created_at: string
+          destination_network: string
+          error: string | null
+          expected_out_units: string
+          from_address: string
+          id: string
+          link_id: string
+          message: string | null
+          min_out_units: string
+          next_attempt_at: string
+          origin_network: string
+          payout_txid: string | null
+          payout_units: string | null
+          provider: string
+          shown_out: number
+          status: string
+          step_at: string
+          terms: NonNullable<Json>
+          terms_hash: string
+          token_in: string
+          token_out: string
+          tool: string
+          updated_at: string
+          user_id: string
+          working_until: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_in: number
+          amount_in_units: string
+          amount_usd: number
+          approval_id?: string | null
+          attempt_count?: number
+          attestation?: string | null
+          attested_message?: string | null
+          claim_token?: string | null
+          created_at?: string
+          destination_network: string
+          error?: string | null
+          expected_out_units: string
+          from_address: string
+          id?: string
+          link_id: string
+          message?: string | null
+          min_out_units: string
+          next_attempt_at?: string
+          origin_network: string
+          payout_txid?: string | null
+          payout_units?: string | null
+          provider: string
+          shown_out: number
+          status?: string
+          step_at?: string
+          terms: NonNullable<Json>
+          terms_hash: string
+          token_in: string
+          token_out: string
+          tool: string
+          updated_at?: string
+          user_id: string
+          working_until?: string | null
+        }
+        Update: {
+          amount_in?: number
+          amount_in_units?: string
+          amount_usd?: number
+          approval_id?: string | null
+          attempt_count?: number
+          attestation?: string | null
+          attested_message?: string | null
+          claim_token?: string | null
+          created_at?: string
+          destination_network?: string
+          error?: string | null
+          expected_out_units?: string
+          from_address?: string
+          id?: string
+          link_id?: string
+          message?: string | null
+          min_out_units?: string
+          next_attempt_at?: string
+          origin_network?: string
+          payout_txid?: string | null
+          payout_units?: string | null
+          provider?: string
+          shown_out?: number
+          status?: string
+          step_at?: string
+          terms?: NonNullable<Json>
+          terms_hash?: string
+          token_in?: string
+          token_out?: string
+          tool?: string
+          updated_at?: string
+          user_id?: string
+          working_until?: string | null
+        }
+        Relationships: []
+      }
       evm_sign_locks: {
         Row: {
           expires_at: string
@@ -7384,6 +7556,10 @@ export type Database = {
         }
         Returns: Json
       }
+      acquire_evm_bridge_capacity: {
+        Args: { _claim: string; _holds: Json; _id: string }
+        Returns: undefined
+      }
       acquire_swap_reservation_capacity: {
         Args: { _args: Json; _swap_id: string }
         Returns: undefined
@@ -7526,6 +7702,10 @@ export type Database = {
       apply_due_pin_hold: { Args: { _user_id: string }; Returns: string }
       approve_pocket_withdrawal: {
         Args: { _approval_id: string; _id: string }
+        Returns: boolean
+      }
+      assert_evm_sign_lock: {
+        Args: { _key: string; _token: string }
         Returns: boolean
       }
       assert_tsd_child_capacity: {
@@ -7855,6 +8035,26 @@ export type Database = {
         }
         Returns: string
       }
+      record_evm_bridge_payment: {
+        Args: {
+          _claim: string
+          _data: string
+          _gas: string
+          _id: string
+          _kind: string
+          _max_fee: string
+          _max_priority: string
+          _network: string
+          _nonce: number
+          _raw: string
+          _signer_key: string
+          _signer_token: string
+          _target: string
+          _txid: string
+          _value: string
+        }
+        Returns: boolean
+      }
       record_swap_payment: {
         Args: {
           _expires: string
@@ -7969,6 +8169,10 @@ export type Database = {
         Returns: string
       }
       reserve_dex_swap: {
+        Args: { _daily_max_usd: number; _per_swap_max_usd: number; _row: Json }
+        Returns: string
+      }
+      reserve_evm_bridge: {
         Args: { _daily_max_usd: number; _per_swap_max_usd: number; _row: Json }
         Returns: string
       }
