@@ -1618,6 +1618,13 @@
       "when": 1797211212964,
       "tag": "0230_evm_bridge_review_recovery_state",
       "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1797258355060,
+      "tag": "0231_unsigned_trade_cancellation_capacity",
+      "breakpoints": true
     }
   ]
 }

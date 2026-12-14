@@ -7562,6 +7562,15 @@ export type Database = {
         }
         Returns: Json
       }
+      acquire_escrow_capacity: {
+        Args: {
+          _claim: string
+          _escrow: string
+          _holds: Json
+          _user_id: string
+        }
+        Returns: Json
+      }
       acquire_evm_bridge_capacity: {
         Args: { _claim: string; _holds: Json; _id: string }
         Returns: undefined
@@ -7699,6 +7708,10 @@ export type Database = {
         Args: { _id: string; _member: string }
         Returns: Json
       }
+      admin_release_unsigned_escrow_capacity: {
+        Args: { _member: string; _trade: string }
+        Returns: boolean
+      }
       ai_sync_ingest: { Args: Record<PropertyKey, never>; Returns: number }
       ai_sync_request: { Args: { _with_markets?: boolean }; Returns: number }
       api_bump_rate: {
@@ -7791,6 +7804,10 @@ export type Database = {
       claim_class_chat_tg: {
         Args: { _n: number; _student: boolean }
         Returns: number
+      }
+      claim_escrow_for_send: {
+        Args: { _claim: string; _escrow: string }
+        Returns: boolean
       }
       claim_evm_sign_lock: {
         Args: { _key: string; _token: string; _ttl_seconds: number }
