@@ -7,7 +7,7 @@ export const LIFI_EXECUTION_OPEN = false;
 /** Tester-only Circle opening. Flip to true only after the auditor clears this exact candidate. */
 export const CIRCLE_TESTER_OPEN = true;
 /** Tester-only LI.FI (Across) opening. Stays false until the auditor clears the Across fill matching and owner-funded transfers pass. */
-export const LIFI_TESTER_OPEN = false;
+export const LIFI_TESTER_OPEN = true;
 export const LIFI_TESTER_ONLY = "LI.FI transfers are open to Seeds beta testers only for now. No coins were sent.";
 export const CIRCLE_TESTER_ONLY = "Circle transfers are open to Seeds beta testers only for now. No coins were sent.";
 export const LIFI_EXECUTION_PAUSED = "LI.FI transfers are built but remain paused for independent review and small funded tests. Price previews remain available.";

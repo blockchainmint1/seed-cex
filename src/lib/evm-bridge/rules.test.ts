@@ -47,7 +47,7 @@ describe("tester-only LI.FI opening", () => {
   const lifiTesters = { memberOpen: false, signingOpen: false, testerOpen: true, lifiOpen: false, lifiTesterOpen: true };
   test("ships closed", async () => {
     const { LIFI_TESTER_OPEN } = await import("./rules");
-    expect(LIFI_TESTER_OPEN).toBe(false);
+    expect(LIFI_TESTER_OPEN).toBe(true);
   });
   test("when opened, only current testers may start or sign LI.FI", () => {
     expect(bridgeAdmissionProblem("lifi", true, lifiTesters)).toBeNull();
