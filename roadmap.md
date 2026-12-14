@@ -15,7 +15,7 @@
 - [x] Review audit BX4/BX5 and investigate BX6: prepare a bounded review deadline for missing/mempool signed payments and durable retries for explicitly unavailable reads, with no automatic replacement, no released holds, and all signing/execution switches off. Legacy delegation records are empty and new inserts are blocked; the older signer is unchanged.
 - [x] Auditor cleared e1b15f9 disabled; BX5/BX6 closed, BX4 narrowed to replacement support. Prepared BX7/BX8: missing/mempool-only deadline, continued mined/final evidence tracking, tagged evidence-checked resume, separate read counters, reset stage backoff and clean member messages. All bridge switches remain off; no live transfer records changed.
 - [x] Auditor cleared b098db8 for publication with admission, signing and LI.FI execution still off; BX9 is closed with no new findings. The later QA batch at 9b5058f remains outside that clearance and unpublished pending its own review.
-- [ ] Tester-only Circle wiring, owner-funded transfers both ways (real message-offset verification), and separate member activation clearance. LI.FI remains off pending exact deposit/fill correlation. BX3 combined cap prepared, awaiting auditor review; Bobby accepted the tester-period replacement procedure.
+- [ ] Tester-only Circle wiring, owner-funded transfers both ways (real message-offset verification), and separate member activation clearance. LI.FI remains off pending exact deposit/fill correlation. BX3 combined cap installed (0232); Bobby accepted the tester-period replacement procedure.
 
 ## Independent native-Bitcoin rail: Chainflip (Bobby, Dec 14)
 - [x] Investigate Chainflip as a protocol and liquidity venue independent of THORChain/Maya. Official documentation supports native BTC ↔ ETH and BTC ↔ Ethereum USDC/USDT, with deposit-channel and vault-swap integration options.
@@ -1105,5 +1105,5 @@
 
 - Auditor cleared `0b2999d` for publish (pause kept). Open before TSD reopen: OP1 hold-release fix; a tester-only exception to the TSD pause so Bobby can run the funded tests (awaiting Bobby).
 
-- [ ] BX3: combined $1,000/day for swaps, TSD routes and bridges prepared as uninstalled scripts/bx3-combined-daily-cap.sql (one per-member lock, race test passes) → auditor review → install; then tester-only Circle opening → auditor review
+- [x] BX3: combined $1,000/day for swaps, TSD routes and bridges — cleared by auditor at 60835d0, installed byte-for-byte as migration 0232 (Dec 14). Next: tester-only Circle opening → auditor review
 - [x] BX4 owner acceptance written (/mnt/documents/Seeds-BX4-Owner-Acceptance-2026-12-14.md)

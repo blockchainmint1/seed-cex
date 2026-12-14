@@ -1625,6 +1625,13 @@
       "when": 1797258355060,
       "tag": "0231_unsigned_trade_cancellation_capacity",
       "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1797269045951,
+      "tag": "0232_bx3_combined_daily_cap",
+      "breakpoints": true
     }
   ]
 }

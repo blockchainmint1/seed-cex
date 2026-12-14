@@ -8428,6 +8428,10 @@ export type Database = {
           visitors: number
         }[]
       }
+      swap_daily_used_usd: {
+        Args: { _exclude_route: string; _user_id: string }
+        Returns: number
+      }
       swap_send_parent_live: {
         Args: { _route_id: string; _user_id: string }
         Returns: boolean
