@@ -19,3 +19,4 @@
 
 - Keep reconciliation SQL aliases distinct from PL/pgSQL variables (CP5, migration 0224); review live function replacements because workers may resume approved payments. Why: the collision stalled routes.
 - LR1 failed legacy reconciliation stays in scripts/, outside migrations, until auditor + owner approval. It only marks review on terminal artifact-free routes with no approvals/workers/active holds; never releases, retries or invents finality. Why: paperwork must not settle coins.
+- BX3 combined daily cap: one SQL helper swap_daily_used_usd sums swap_sends, tsd_routes and evm_bridge_transfers; every reserve takes the per-member swap_send advisory lock first. Why: concurrent starts across engines must not each pass a separate cap.

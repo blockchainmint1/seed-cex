@@ -118,6 +118,7 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     for (const file of ["0226_evm_bridge_execution.sql","0227_evm_bridge_nonce_and_capacity_hardening.sql","0228_evm_bridge_attestation_and_init_hardening.sql","0229_evm_bridge_recovery_fencing.sql","0230_evm_bridge_review_recovery_state.sql"]) {
       await control!.unsafe(readFileSync(`drizzle/migrations/${file}`,"utf8"));
     }
+    await control!.unsafe(readFileSync("scripts/bx3-combined-daily-cap.sql","utf8"));
   });
   afterAll(async () => { await Promise.all([control?.end(),a?.end(),b?.end()]); });
   afterEach(async () => {
@@ -812,4 +813,26 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     }
   });
 
+  test("BX3: TSD swaps, network swaps and bridges share one $1,000 day under one lock", async () => {
+    const u = crypto.randomUUID(), l = crypto.randomUUID();
+    const bridgeRow = (usd: number) => ({ user_id:u, link_id:l, provider:"circle", tool:"CCTP v2 Standard", origin_network:"ethereum", destination_network:"base",
+      token_in:"0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", token_out:"0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", from_address:`0x${crypto.randomUUID().replaceAll("-","").padEnd(40,"0").slice(0,40)}`,
+      amount_in:usd, amount_in_units:String(usd*1e6), expected_out_units:String(usd*1e6), min_out_units:String(usd*1e6), shown_out:usd, amount_usd:usd, terms:{}, terms_hash:"t" });
+    await control!.unsafe("ALTER TABLE public.tsd_routes DISABLE TRIGGER tsd_route_approval_guard");
+    try {
+      await control!.unsafe(`INSERT INTO public.tsd_routes(id,user_id,link_id,approval_origin,stage,direction,coin,coin_asset,amount_in,amount_usd,shown_usdc,shown_out,bridge_fee_bps,txc_address,evm_address,coin_address,created_at,updated_at)
+        VALUES(gen_random_uuid(),$1,$2,'legacy','done','sell','USDC','ETH.USDC',400,400,400,400,0,'t','e','e',now(),now())`,[u,l]);
+    } finally { await control!.unsafe("ALTER TABLE public.tsd_routes ENABLE TRIGGER tsd_route_approval_guard"); }
+    await expect(control!.unsafe("SELECT public.reserve_evm_bridge($1,250,1000)",[control!.json(bridgeRow(250)),])).resolves.toBeDefined();
+    // $650 used across engines: a $250 network swap fits only if it still counts the bridge.
+    await a!.unsafe("BEGIN");
+    await a!.unsafe("SELECT public.reserve_swap_send($1,$2,'thorchain','evm','ETH.USDC','BTC.BTC',250,250,0.003,0.003,'f','d','v',NULL,'m',250,1000)",[u,l]);
+    const racing = b!.unsafe("SELECT public.reserve_evm_bridge($1,250,1000)",[b!.json(bridgeRow(200))]).execute();
+    await blockedByRowLock();
+    await a!.unsafe("COMMIT");
+    await expect(racing).rejects.toThrow(/daily limit \(\$900\.00 used/);
+    expect((await control!.unsafe("SELECT public.swap_daily_used_usd($1,NULL) AS v",[u]))[0]?.v).toBe("900.00000000");
+    await expect(control!.unsafe("SELECT public.reserve_evm_bridge($1,250,1000)",[control!.json(bridgeRow(100))])).resolves.toBeDefined();
+    await expect(control!.unsafe("SELECT public.reserve_swap_send($1,$2,'thorchain','evm2','ETH.USDC','BTC.BTC',1,1,1,1,'f2','d','v',NULL,'m',250,1000)",[u,l])).rejects.toThrow(/daily limit/);
+  });
 });
