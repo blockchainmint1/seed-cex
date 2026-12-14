@@ -1103,3 +1103,6 @@
 - [ ] Independent auditor review of OT1/OT2 at `272158ec044a6f6c919212fb06c4d6a5be55fb9a` (full suite 2,339 pass, 30 skip, 0 fail); TSD stays paused and real launches stay beta-tester only.
 
 - Auditor cleared `0b2999d` for publish (pause kept). Open before TSD reopen: OP1 hold-release fix; a tester-only exception to the TSD pause so Bobby can run the funded tests (awaiting Bobby).
+
+- [ ] BX3: make TSD and bridge swaps share one $1,000/day non-tester cap (Bobby chose combined, Dec 14); then tester-only Circle opening → auditor review
+- [x] BX4 owner acceptance written (/mnt/documents/Seeds-BX4-Owner-Acceptance-2026-12-14.md)
