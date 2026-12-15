@@ -57,3 +57,23 @@ describe("tester-only LI.FI opening", () => {
     expect(bridgeSigningProblem("lifi", "approve", false, lifiTesters)).toBe(LIFI_TESTER_ONLY);
   });
 });
+
+describe("CO1: tester role lost before the burn", () => {
+  const circle = { memberOpen: false, signingOpen: false, testerOpen: true, lifiOpen: false, lifiTesterOpen: true };
+  test("a current tester keeps going; a former tester's unburned bridge ends", async () => {
+    const { bridgeRoleLossProblem } = await import("./rules");
+    expect(bridgeRoleLossProblem("circle", true, circle)).toBeNull();
+    expect(bridgeRoleLossProblem("lifi", true, circle)).toBeNull();
+    expect(bridgeRoleLossProblem("circle", false, circle)).toBe(CIRCLE_TESTER_ONLY);
+    expect(bridgeRoleLossProblem("lifi", false, circle)).toBe(LIFI_TESTER_ONLY);
+  });
+  test("a paused switch is not role loss, and open-to-members never ends a row", async () => {
+    const { bridgeRoleLossProblem } = await import("./rules");
+    const paused = { memberOpen: false, signingOpen: false, testerOpen: false, lifiOpen: false, lifiTesterOpen: false };
+    expect(bridgeRoleLossProblem("circle", false, paused)).toBeNull();
+    expect(bridgeRoleLossProblem("lifi", false, paused)).toBeNull();
+    const open = { memberOpen: true, signingOpen: true, testerOpen: true, lifiOpen: true, lifiTesterOpen: true };
+    expect(bridgeRoleLossProblem("circle", false, open)).toBeNull();
+    expect(bridgeRoleLossProblem("lifi", false, open)).toBeNull();
+  });
+});

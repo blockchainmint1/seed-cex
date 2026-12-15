@@ -7,7 +7,7 @@ import { isNativeUsdcPair, type EvmBridgeNetwork, type EvmBridgePair } from "@/l
 import { approvalSteps } from "@/lib/dex/swap-rules";
 import type { CapacityItem } from "@/lib/capacity";
 import { messageFromLogs, usdcPaidFromLogs, type BridgeLog } from "@/lib/circle/execution-rules";
-import { bridgeAdmissionProblem, bridgeSigningProblem, shortTermsHash, EVM_BRIDGE_FINAL_CONFIRMATIONS, EVM_BRIDGE_NATIVE_ASSET, EVM_BRIDGE_OPEN_STATUSES, EVM_BRIDGE_USDC_ASSET, LIFI_EXECUTION_OPEN, LIFI_EXECUTION_PAUSED, LIFI_TESTER_OPEN, isEvmBridgeTerminal, nextBridgeAttemptDelayMs, requoteAllowed, type EvmBridgeTransactionKind } from "./rules";
+import { bridgeAdmissionProblem, bridgeRoleLossProblem, bridgeSigningProblem, shortTermsHash, EVM_BRIDGE_FINAL_CONFIRMATIONS, EVM_BRIDGE_NATIVE_ASSET, EVM_BRIDGE_OPEN_STATUSES, EVM_BRIDGE_USDC_ASSET, LIFI_EXECUTION_OPEN, LIFI_EXECUTION_PAUSED, LIFI_TESTER_OPEN, isEvmBridgeTerminal, nextBridgeAttemptDelayMs, requoteAllowed, type EvmBridgeTransactionKind } from "./rules";
 import { BridgeReadUnavailable, bridgeClaimError, bridgeDestinationRecovery, bridgeDisplayError, bridgeEvidenceState, bridgeRead, loadBridgeReviewStates, resumeBridgeReview, type BridgeResumeStage } from "./recovery";
 import { evmBridgeJson, type EvmBridgeCall, type EvmBridgePlan, type EvmBridgeProvider } from "./plan";
 
@@ -151,7 +151,7 @@ export async function requestEvmBridge(userId: string, tester: boolean, provider
       const approval = await requestSendApproval({
         userId, linkId: link.id, purpose: "evm_bridge", refId: id, leg: `${provider}:${pair.originNetwork}`,
         asset: "USDC", amount: Number(amount), from: pocket, to: pocket,
-        what: `${provider === "circle" ? "Circle CCTP Standard" : `LI.FI via ${plan.tool}`}: ${amount} USDC ${pair.originNetwork} → ${pair.destinationNetwork}`,
+        what: `${provider === "circle" ? "Circle CCTP Standard" : `LI.FI via ${plan.tool}`}: ${amount} USDC ${pair.originNetwork} → ${pair.destinationNetwork} · terms ${shortTermsHash(termsHash)}`,
         meta: { termsHash }, text: `🌱 <b>Approve this USDC bridge?</b>\n<b>${amount} USDC</b> on ${pair.originNetwork} → at least <b>${plan.minimumUnits ? Number(plan.minimumUnits) / 1e6 : 0} USDC</b> on ${pair.destinationNetwork}\nProvider: ${provider === "circle" ? "Circle CCTP v2 Standard" : `LI.FI via ${plan.tool}`}\nYour own pocket is sender and recipient: <code>${pocket}</code>\nTerms: <code>${shortTermsHash(termsHash)}</code> (matches the Swap page)\nNetwork fees are separate. Nothing is signed until you approve.`,
       });
       const { data: initialized, error: initError } = await supabaseAdmin.from("evm_bridge_transfers")
@@ -228,6 +228,13 @@ async function followEvidence(r: Row, e: Evidence, replay = true): Promise<"pend
     await supabaseAdmin.from("evm_bridge_payment_evidence").update({ rebroadcast_at: nowIso() }).eq("transfer_id", r.id).eq("kind", e.kind).is("rebroadcast_at", null);
   }
   return "pending";
+}
+
+/** Definitive tester read: an unavailable answer throws (retried later) and is never taken as "not a tester". */
+async function currentTester(userId: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId).in("role", ["admin", "beta"]).limit(1);
+  if (error || !data) throw new Error("Could not read the member's tester role. Nothing was signed.");
+  return data.length > 0;
 }
 
 async function assertUsedApproval(r: Row) {
@@ -402,6 +409,9 @@ async function step(input: Row): Promise<boolean> {
       const { releaseAssetCapacity } = await import("@/lib/capacity.server");
       await releaseAssetCapacity(capacityFor(r.id), `${kind} confirmed`, `fee_${kind}`);
     }
+    // CO1: no burn exists here and every saved approval payment is settled; a definitively lost tester role ends the row and releases its holds.
+    const roleLoss = bridgeRoleLossProblem(r.provider, await currentTester(r.user_id));
+    if (roleLoss) { await updateOwned(r, move("failed", { error: `${roleLoss} The bridge payment was never sent.` })); return true; }
     const pair = pairOf(r);
     const { evmRpc } = await import("@/lib/evm.server");
     const { encAllowance, decUint } = await import("@/lib/dex/abi");

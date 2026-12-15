@@ -88,5 +88,11 @@ export function bridgeSigningProblem(provider: string, kind: EvmBridgeTransactio
   return kind === "destination" || tester ? null : CIRCLE_TESTER_ONLY;
 }
 
+/** CO1: a member who lost the tester role before any burn can never sign it, so the row ends instead of waiting at ready with holds. A paused switch is not role loss and returns null. */
+export function bridgeRoleLossProblem(provider: string, tester: boolean, g: Gates = LIVE_GATES): string | null {
+  const problem = bridgeSigningProblem(provider, "origin", tester, g);
+  return problem === CIRCLE_TESTER_ONLY || problem === LIFI_TESTER_ONLY ? problem : null;
+}
+
 /** Short form of the approved terms hash shown on Swap and in the Telegram approval so both can be matched. */
 export const shortTermsHash = (hash: string) => `${hash.slice(0, 8)}…${hash.slice(-8)}`;

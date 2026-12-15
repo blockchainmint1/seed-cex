@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { join, relative } from "node:path";
 import { EVM_BRIDGE_EXECUTION_OPEN } from "./rules";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -135,5 +136,44 @@ describe("BX7/BX8 progress and recovery integration", () => {
     const catchBlock = source.slice(source.indexOf('console.error("EVM bridge step failed"'), source.indexOf("export async function advanceOpenEvmBridges"));
     expect(catchBlock).not.toContain("read_retry:");
     expect(catchBlock).toContain('claimed.status === "needs_review" ? claimed.error : message');
+  });
+
+  test("every reader of a bridge switch is listed here, so a new switch cannot leave an old stop behind", () => {
+    const root = new URL("../../", import.meta.url).pathname;
+    const files: string[] = [];
+    const walk = (dir: string) => { for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) walk(p); else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) files.push(p);
+    } };
+    walk(root);
+    // Lines that read each switch, outside its declaration. Change this list only together with the switch logic and its review.
+    const expected: Record<string, string[]> = {
+      EVM_BRIDGE_EXECUTION_OPEN: ["lib/evm-bridge/rules.ts: memberOpen: EVM_BRIDGE_EXECUTION_OPEN"],
+      EVM_BRIDGE_SIGNING_OPEN: ["lib/evm-bridge/rules.ts: signingOpen: EVM_BRIDGE_SIGNING_OPEN"],
+      CIRCLE_TESTER_OPEN: ["lib/evm-bridge/rules.ts: testerOpen: CIRCLE_TESTER_OPEN"],
+      LIFI_EXECUTION_OPEN: ["lib/evm-bridge/execution.server.ts: if (!LIFI_EXECUTION_OPEN && !LIFI_TESTER_OPEN) throw new Error(LIFI_EXECUTION_PAUSED);", "lib/evm-bridge/rules.ts: lifiOpen: LIFI_EXECUTION_OPEN"],
+      LIFI_TESTER_OPEN: ["lib/evm-bridge/execution.server.ts: if (!LIFI_EXECUTION_OPEN && !LIFI_TESTER_OPEN) throw new Error(LIFI_EXECUTION_PAUSED);", "lib/evm-bridge/rules.ts: lifiTesterOpen: LIFI_TESTER_OPEN"],
+    };
+    for (const [name, want] of Object.entries(expected)) {
+      const word = new RegExp(`\\b${name}\\b`);
+      const found: string[] = [];
+      for (const file of files) for (const line of readFileSync(file, "utf8").split("\n")) {
+        if (!word.test(line) || new RegExp(`^\\s*(import\\b|export const ${name}\\b|\\/\\*\\*|\\/\\/)`).test(line)) continue;
+        const use = line.match(new RegExp(`(\\w+: ${name}\\b|if \\(.*\\b${name}\\b.*;)`))?.[0] ?? line.trim();
+        found.push(`${relative(root, file)}: ${use}`);
+      }
+      expect(found.sort()).toEqual([...want].sort());
+    }
+  });
+
+  test("CO1: the PIN prompt carries the terms code, and a lost tester role ends an unburned bridge after saved approvals settle", () => {
+    const source = read("./execution.server.ts");
+    expect(source).toContain("· terms ${shortTermsHash(termsHash)}`,");
+    const ready = source.slice(source.indexOf('if (r.status === "ready")'), source.indexOf('if (r.status === "origin_sent")'));
+    const loss = ready.indexOf("bridgeRoleLossProblem(r.provider, await currentTester(r.user_id))");
+    expect(loss).toBeGreaterThan(ready.indexOf('if (savedOrigin) { r = await updateOwned(r, move("origin_sent")); return true; }'));
+    expect(loss).toBeGreaterThan(ready.indexOf("`${kind} confirmed`"));
+    expect(loss).toBeLessThan(ready.indexOf("encAllowance(r.from_address"));
+    expect(source).toContain('if (error || !data) throw new Error("Could not read the member\'s tester role. Nothing was signed.");');
   });
 });
