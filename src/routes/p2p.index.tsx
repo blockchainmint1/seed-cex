@@ -20,6 +20,12 @@ const description =
 
 export const Route = createFileRoute("/p2p/")({
   staticData: { sitemap: true },
+  // ?asset=TSD opens the list already filtered (used by partner apps linking in).
+  validateSearch: (search: Record<string, unknown>): { asset?: P2pAsset } => {
+    const raw = typeof search["asset"] === "string" ? search["asset"].toUpperCase() : "";
+    const asset = P2P_ASSET_IDS.find((a) => a === raw);
+    return asset ? { asset } : {};
+  },
   head: () => ({
     meta: [
       { title },
@@ -38,7 +44,7 @@ type Offer = Awaited<ReturnType<typeof listOffers>>[number];
 function Market() {
   const [side, setSide] = useState<"sell" | "buy">("sell");
   const [onlineOnly, setOnlineOnly] = useState(false);
-  const [asset, setAsset] = useState<P2pAsset | undefined>();
+  const [asset, setAsset] = useState<P2pAsset | undefined>(Route.useSearch().asset);
   const [method, setMethod] = useState<string>("");
   const [amount, setAmount] = useState("");
   const [buying, setBuying] = useState<Offer | null>(null);

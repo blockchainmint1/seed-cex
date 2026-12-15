@@ -2,29 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { adminUnlocked, requireAdmin } from "@/lib/admin-guard";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { P2P_ASSET_IDS, P2P_ASSETS, type P2pAsset } from "@/lib/p2p-config";
+import { onlineNow, P2P_ASSET_IDS, P2P_ASSETS, type P2pAsset } from "@/lib/p2p-config";
 import { offerRange } from "@/lib/p2p-range";
 
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 const engine = () => import("./p2p.server");
 
-async function namesFor(ids: string[]) {
-  const db = await admin();
-  const uniq = [...new Set(ids.filter(Boolean))];
-  if (!uniq.length) return {} as Record<string, string>;
-  const [{ data: p2p }, { data: prof }] = await Promise.all([
-    db.from("p2p_profiles").select("user_id, handle").in("user_id", uniq),
-    db.from("profiles").select("id, display_name").in("id", uniq),
-  ]);
-  const out: Record<string, string> = {};
-  for (const id of uniq) {
-    out[id] =
-      p2p?.find((p) => p.user_id === id)?.handle ??
-      prof?.find((p) => p.id === id)?.display_name ??
-      "anon";
-  }
-  return out;
-}
+const namesFor = async (ids: string[]) => (await import("./p2p-offers.server")).namesFor(ids);
 
 /** Admin powers here (arbitration, seeing others' trades) need the role AND a recent authenticator code. */
 async function isAdmin(supabase: { from: (t: "user_roles" | "profiles") => any }, userId: string, claims: unknown) {
@@ -45,100 +29,7 @@ export const listOffers = createServerFn({ method: "GET" })
       })
       .parse(i ?? {}),
   )
-  .handler(async ({ data }) => {
-    const db = await admin();
-    let q = db
-      .from("p2p_offers")
-      .select("id, seller_id, side, asset, price, price_mode, margin_pct, fee_pct, min_fiat, max_fiat, payment_methods, terms, window_minutes, verified_balance, verified_at, new_buyer_max_fiat, min_counterparty_trades")
-      .eq("active", true)
-      .eq("side", data.side)
-      .limit(200);
-    if (data.asset) q = q.eq("asset", data.asset);
-    if (data.method) q = q.contains("payment_methods", [data.method]);
-    const { data: offers } = await q;
-    let rows = offers ?? [];
-
-    const owners = [...new Set(rows.map((o) => o.seller_id))];
-    const { data: profs } = owners.length
-      ? await db.from("p2p_profiles").select("user_id, away, last_seen_at").in("user_id", owners)
-      : { data: [] as { user_id: string; away: boolean; last_seen_at: string | null }[] };
-    const { data: hme } = owners.length
-      ? await db.from("profiles").select("id, hm_member_id, hm_status, trading_frozen_at").in("id", owners)
-      : { data: [] as { id: string; hm_member_id: string | null; hm_status: string; trading_frozen_at: string | null }[] };
-    const presence = (id: string) => {
-      const p = profs?.find((x) => x.user_id === id);
-      return { away: Boolean(p?.away), lastSeen: p?.last_seen_at ?? null, online: onlineNow(p?.last_seen_at) && !p?.away };
-    };
-    // Seller tool: ads auto-pause while the owner is set to Away.
-    rows = rows.filter((o) => !presence(o.seller_id).away);
-    // Ads of a trader on hold after a vanished trade payment don't show (audit #3 follow-up).
-    const frozen = new Set((hme ?? []).filter((h) => h.trading_frozen_at).map((h) => h.id));
-    rows = rows.filter((o) => !frozen.has(o.seller_id));
-
-    const { refreshOffer, statsFor, rankOf, effectivePrice } = await engine();
-    const livePrice: Record<string, number> = {};
-    await Promise.all(rows.map(async (o) => { livePrice[o.id] = await effectivePrice(o); }));
-    if (data.side === "sell") {
-      const stale = rows
-        .filter((o) => !o.verified_at || Date.now() - new Date(o.verified_at).getTime() > 5 * 60_000)
-        .slice(0, 8);
-      await Promise.all(
-        stale.map(async (o) => {
-          const v = await refreshOffer(o.id).catch(() => null);
-          if (v !== null) o.verified_balance = v;
-        }),
-      );
-    }
-
-    const stats = await statsFor(owners);
-    const names = await namesFor(owners);
-    let list = rows.map((o) => {
-      const price = livePrice[o.id];
-      const verified = Number(o.verified_balance);
-      const availableUsd = data.side === "sell" ? verified * price : Number(o.max_fiat);
-      // The max buyers see is cut to what the seller's pocket actually covers.
-      const range = offerRange({ side: data.side, minFiat: Number(o.min_fiat), maxFiat: Number(o.max_fiat), available: verified, price });
-      const maxFiat = range.max;
-      const s = stats[o.seller_id];
-      const pr = presence(o.seller_id);
-      const h = hme?.find((x) => x.id === o.seller_id);
-      return {
-        id: o.id,
-        side: o.side as "sell" | "buy",
-        asset: o.asset as P2pAsset,
-        price,
-        priceMode: o.price_mode as "fixed" | "market",
-        marginPct: Number(o.margin_pct),
-        feePct: Number(o.fee_pct),
-        minFiat: Number(o.min_fiat),
-        maxFiat,
-        methods: o.payment_methods,
-        terms: o.terms,
-        windowMinutes: o.window_minutes,
-        fundsOk: verified > 0,
-        newBuyerMax: Number(o.new_buyer_max_fiat),
-        minTrades: o.min_counterparty_trades,
-        seller: {
-          handle: names[o.seller_id],
-          stats: s,
-          online: pr.online,
-          lastSeen: pr.lastSeen,
-          hmeMember: Boolean(h?.hm_member_id) && h?.hm_status === "active",
-        },
-        rank: rankOf(s, availableUsd) + (pr.online ? 8 : 0),
-      };
-    });
-    // A seller out of funds can't cover their own minimum: the shown max (clamped by funds) falls below it.
-    list = list.filter((o) => o.maxFiat >= o.minFiat && o.maxFiat > 0);
-    if (data.onlineOnly) list = list.filter((o) => o.seller.online);
-    if (data.amount) list = list.filter((o) => data.amount! >= o.minFiat && data.amount! <= o.maxFiat);
-    list.sort((a, b) => b.rank - a.rank);
-    return list;
-  });
-
-function onlineNow(lastSeen?: string | null) {
-  return Boolean(lastSeen && Date.now() - new Date(lastSeen).getTime() < 10 * 60_000);
-}
+  .handler(async ({ data }) => (await import("./p2p-offers.server")).marketOffers(data));
 
 async function touchSeen(userId: string) {
   const db = await admin();

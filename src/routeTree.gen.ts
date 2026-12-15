@@ -167,6 +167,7 @@ import { Route as ApiPublicKeySigninSubmitRouteImport } from './routes/api/publi
 import { Route as ApiPublicKeySigninVaultSignerRouteImport } from './routes/api/public/key-signin/vault-signer'
 import { Route as ApiPublicMinehmeProfileUpdateRouteImport } from './routes/api/public/minehme/profile-update'
 import { Route as ApiPublicNectarpayWebhookRouteImport } from './routes/api/public/nectarpay/webhook'
+import { Route as ApiPublicP2pOffersRouteImport } from './routes/api/public/p2p/offers'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram/webhook'
 import { Route as ApiPublicTokenIconSplatRouteImport } from './routes/api/public/token-icon/$'
 import { Route as ApiPublicTsdBridgeWebhookRouteImport } from './routes/api/public/tsd-bridge/webhook'
@@ -1032,6 +1033,11 @@ const ApiPublicNectarpayWebhookRoute =
     path: '/api/public/nectarpay/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicP2pOffersRoute = ApiPublicP2pOffersRouteImport.update({
+  id: '/api/public/p2p/offers',
+  path: '/api/public/p2p/offers',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTelegramWebhookRoute =
   ApiPublicTelegramWebhookRouteImport.update({
     id: '/api/public/telegram/webhook',
@@ -1313,6 +1319,7 @@ export interface FileRoutesByFullPath {
   '/api/public/key-signin/vault-signer': typeof ApiPublicKeySigninVaultSignerRoute
   '/api/public/minehme/profile-update': typeof ApiPublicMinehmeProfileUpdateRoute
   '/api/public/nectarpay/webhook': typeof ApiPublicNectarpayWebhookRoute
+  '/api/public/p2p/offers': typeof ApiPublicP2pOffersRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/token-icon/$': typeof ApiPublicTokenIconSplatRoute
   '/api/public/tsd-bridge/webhook': typeof ApiPublicTsdBridgeWebhookRoute
@@ -1491,6 +1498,7 @@ export interface FileRoutesByTo {
   '/api/public/key-signin/vault-signer': typeof ApiPublicKeySigninVaultSignerRoute
   '/api/public/minehme/profile-update': typeof ApiPublicMinehmeProfileUpdateRoute
   '/api/public/nectarpay/webhook': typeof ApiPublicNectarpayWebhookRoute
+  '/api/public/p2p/offers': typeof ApiPublicP2pOffersRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/token-icon/$': typeof ApiPublicTokenIconSplatRoute
   '/api/public/tsd-bridge/webhook': typeof ApiPublicTsdBridgeWebhookRoute
@@ -1676,6 +1684,7 @@ export interface FileRoutesById {
   '/api/public/key-signin/vault-signer': typeof ApiPublicKeySigninVaultSignerRoute
   '/api/public/minehme/profile-update': typeof ApiPublicMinehmeProfileUpdateRoute
   '/api/public/nectarpay/webhook': typeof ApiPublicNectarpayWebhookRoute
+  '/api/public/p2p/offers': typeof ApiPublicP2pOffersRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/token-icon/$': typeof ApiPublicTokenIconSplatRoute
   '/api/public/tsd-bridge/webhook': typeof ApiPublicTsdBridgeWebhookRoute
@@ -1861,6 +1870,7 @@ export interface FileRouteTypes {
     | '/api/public/key-signin/vault-signer'
     | '/api/public/minehme/profile-update'
     | '/api/public/nectarpay/webhook'
+    | '/api/public/p2p/offers'
     | '/api/public/telegram/webhook'
     | '/api/public/token-icon/$'
     | '/api/public/tsd-bridge/webhook'
@@ -2039,6 +2049,7 @@ export interface FileRouteTypes {
     | '/api/public/key-signin/vault-signer'
     | '/api/public/minehme/profile-update'
     | '/api/public/nectarpay/webhook'
+    | '/api/public/p2p/offers'
     | '/api/public/telegram/webhook'
     | '/api/public/token-icon/$'
     | '/api/public/tsd-bridge/webhook'
@@ -2223,6 +2234,7 @@ export interface FileRouteTypes {
     | '/api/public/key-signin/vault-signer'
     | '/api/public/minehme/profile-update'
     | '/api/public/nectarpay/webhook'
+    | '/api/public/p2p/offers'
     | '/api/public/telegram/webhook'
     | '/api/public/token-icon/$'
     | '/api/public/tsd-bridge/webhook'
@@ -2353,6 +2365,7 @@ export interface RootRouteChildren {
   ApiPublicKeySigninVaultSignerRoute: typeof ApiPublicKeySigninVaultSignerRoute
   ApiPublicMinehmeProfileUpdateRoute: typeof ApiPublicMinehmeProfileUpdateRoute
   ApiPublicNectarpayWebhookRoute: typeof ApiPublicNectarpayWebhookRoute
+  ApiPublicP2pOffersRoute: typeof ApiPublicP2pOffersRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
   ApiPublicTokenIconSplatRoute: typeof ApiPublicTokenIconSplatRoute
   ApiPublicTsdBridgeWebhookRoute: typeof ApiPublicTsdBridgeWebhookRoute
@@ -3487,6 +3500,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicNectarpayWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/p2p/offers': {
+      id: '/api/public/p2p/offers'
+      path: '/api/public/p2p/offers'
+      fullPath: '/api/public/p2p/offers'
+      preLoaderRoute: typeof ApiPublicP2pOffersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/telegram/webhook': {
       id: '/api/public/telegram/webhook'
       path: '/api/public/telegram/webhook'
@@ -3961,6 +3981,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicKeySigninVaultSignerRoute: ApiPublicKeySigninVaultSignerRoute,
   ApiPublicMinehmeProfileUpdateRoute: ApiPublicMinehmeProfileUpdateRoute,
   ApiPublicNectarpayWebhookRoute: ApiPublicNectarpayWebhookRoute,
+  ApiPublicP2pOffersRoute: ApiPublicP2pOffersRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
   ApiPublicTokenIconSplatRoute: ApiPublicTokenIconSplatRoute,
   ApiPublicTsdBridgeWebhookRoute: ApiPublicTsdBridgeWebhookRoute,

@@ -60,3 +60,8 @@ export const GENERAL_TIPS = [
   "Keep every message here — the jury can only see this chat.",
   "Seller: never release until the money is actually in your account.",
 ];
+
+/** A seller counts as online when seen in the last 10 minutes. */
+export function onlineNow(lastSeen?: string | null) {
+  return Boolean(lastSeen && Date.now() - new Date(lastSeen).getTime() < 10 * 60_000);
+}
