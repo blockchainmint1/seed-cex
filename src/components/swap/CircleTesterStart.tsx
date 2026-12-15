@@ -9,7 +9,7 @@ import { shortTermsHash } from "@/lib/evm-bridge/rules";
 type Pair = { originNetwork: "ethereum" | "base"; destinationNetwork: "ethereum" | "base"; tokenIn: string; tokenOut: string };
 
 /** Circle start button, shown only when the server says this member may start one (testers during the tester opening). */
-export function CircleTesterStart({ pair, amount, preview, signedIn, provider = "circle" }: { pair: Pair; amount: string; preview: BridgePreview; signedIn: boolean; provider?: "circle" | "lifi" }) {
+export function CircleTesterStart({ pair, amount, preview, signedIn, overAvailable = false, provider = "circle" }: { pair: Pair; amount: string; preview: BridgePreview; signedIn: boolean; overAvailable?: boolean; provider?: "circle" | "lifi" }) {
   const lifi = provider === "lifi";
   const name = lifi ? "LI.FI" : "Circle";
   const feeUsd = preview.fees.reduce((sum, f) => sum + (f.usd ?? 0), 0);
@@ -51,9 +51,10 @@ export function CircleTesterStart({ pair, amount, preview, signedIn, provider = 
         <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1" />
         I understand this moves real coins.
       </label>
-      <Button type="button" size="lg" className="h-12 w-full rounded-full text-base font-bold" disabled={!agreed || run.isPending} onClick={() => run.mutate()}>
+      <Button type="button" size="lg" className="h-12 w-full rounded-full text-base font-bold" disabled={!agreed || run.isPending || overAvailable} onClick={() => run.mutate()}>
         {run.isPending ? "Preparing…" : `Send ${amount} USDC with ${name}`}
       </Button>
+      {overAvailable ? <p role="alert" className="text-sm text-destructive">This is more than you have available to swap. Lower the amount and get a new quote.</p> : null}
       {run.error ? <p role="alert" className="text-sm text-destructive">{run.error instanceof Error ? run.error.message : "Could not start. Nothing was sent."}</p> : null}
     </section>
   );

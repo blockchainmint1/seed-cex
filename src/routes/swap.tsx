@@ -371,6 +371,8 @@ function SwapPage() {
   const fromHeld = fromRow && setAsides.query.data && !setAsides.query.isError
     ? setAsides.byRow[rowKey(fromRow)] ?? 0 : null;
   const fromAvailable = availableAfterSetAsides(fromRow?.balance ?? null, fromHeld);
+  // Display-only: the server re-checks balance and holds at start.
+  const overAvailable = Boolean(user) && fromAvailable != null && validAmount && amountNum > fromAvailable;
 
 
   return (
@@ -431,7 +433,7 @@ function SwapPage() {
                   <SideButton label="Coin you receive" side={to} onClick={() => setPicking("to")} />
                   <button
                     type="submit"
-                    disabled={quote.isPending || !validAmount || !routeOptions.length || Boolean(tsdOnlyPause)}
+                    disabled={quote.isPending || !validAmount || !routeOptions.length || Boolean(tsdOnlyPause) || overAvailable}
                     className="h-14 w-full shrink-0 rounded-full bg-action px-8 text-lg font-bold text-action-foreground transition-opacity hover:opacity-90 disabled:opacity-50 sm:w-auto sm:justify-self-end"
                   >
                     {quote.isPending ? "Checking every route…" : "Get quote"}
@@ -565,19 +567,20 @@ function SwapPage() {
               </p>
             ) : null}
 
+            {overAvailable ? <p role="alert" className="rounded-sm border border-warn bg-warn/10 p-3 text-sm text-foreground">You have {fmtCoin(fromAvailable ?? 0)} {fromL.symbol} available to swap. Lower the amount to get a quote.</p> : null}
             {tsdOnlyPause ? <p role="alert" className="rounded-sm border border-warn bg-warn/10 p-3 text-sm text-foreground">{tsdOnlyPause}</p> : null}
           </form>
 
           {(() => {
             const c = results.find((r) => r.kind === "circle");
             return c && c.kind === "circle" && c.data.minimumOut ? (
-              <CircleTesterStart pair={{ originNetwork: c.opt.originNetwork, destinationNetwork: c.opt.destinationNetwork, tokenIn: c.opt.tokenIn, tokenOut: c.opt.tokenOut }} amount={amount} preview={c.data} signedIn={Boolean(user)} />
+              <CircleTesterStart pair={{ originNetwork: c.opt.originNetwork, destinationNetwork: c.opt.destinationNetwork, tokenIn: c.opt.tokenIn, tokenOut: c.opt.tokenOut }} amount={amount} preview={c.data} signedIn={Boolean(user)} overAvailable={overAvailable} />
             ) : null;
           })()}
           {(() => {
             const l = results.find((r) => r.kind === "lifi");
             return l && l.kind === "lifi" && l.data.minimumOut ? (
-              <CircleTesterStart provider="lifi" pair={{ originNetwork: l.opt.originNetwork, destinationNetwork: l.opt.destinationNetwork, tokenIn: l.opt.tokenIn, tokenOut: l.opt.tokenOut }} amount={amount} preview={l.data} signedIn={Boolean(user)} />
+              <CircleTesterStart provider="lifi" pair={{ originNetwork: l.opt.originNetwork, destinationNetwork: l.opt.destinationNetwork, tokenIn: l.opt.tokenIn, tokenOut: l.opt.tokenOut }} amount={amount} preview={l.data} signedIn={Boolean(user)} overAvailable={overAvailable} />
             ) : null;
           })()}
 
