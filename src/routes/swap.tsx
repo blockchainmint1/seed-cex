@@ -385,7 +385,7 @@ function SwapPage() {
         </p>
         <p className="inline-flex items-center gap-2 rounded-sm border border-primary/40 bg-primary/10 px-3 py-1.5 font-mono text-[11px] text-foreground">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-primary" />
-          Anyone can compare prices. Direct TSD swaps are open to members; other live sends remain beta-only.
+          Anyone can compare prices. Direct TSD swaps and LI.FI USDC transfers between Ethereum and Base are open to members; other live sends remain beta-only.
         </p>
       </header>
 
@@ -471,6 +471,8 @@ function SwapPage() {
                 <p className="text-xs text-muted-foreground">
                   {fromL.symbol} on {fromL.network} → {toL.symbol} on {toL.network} needs a bridge. Uniswap pools swap within one network. {plan.options.some((o) => o.kind === "circle") && circleStart.data?.canStart
                     ? "As a beta tester you can send this with Circle's official bridge, 1 USDC for 1 USDC. Get a quote to see the Send button."
+                    : plan.options.some((o) => o.kind === "lifi") && circleStart.data?.lifiCanStart
+                    ? "You can send native USDC with LI.FI between Ethereum and Base. Get a quote to see the Send button and every fee. Circle remains tester-only."
                     : plan.options.some((o) => o.kind === "circle")
                     ? "Circle CCTP is the primary native-USDC route and LI.FI is the backup; both currently show prices only, not transfer buttons. Across is another preview connection being prepared."
                     : plan.options.some((o) => o.kind === "across")

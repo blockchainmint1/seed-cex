@@ -36,7 +36,7 @@ export function CircleTesterStart({ pair, amount, preview, signedIn, provider = 
   return (
     <section aria-label={`${name} transfer`} className="space-y-4 rounded-sm border-2 border-primary bg-surface p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">Send with {name} <span className="ml-1 rounded-sm bg-primary/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase text-primary">Beta testers</span></h2>
+        <h2 className="text-lg font-semibold">Send with {name} <span className="ml-1 rounded-sm bg-primary/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase text-primary">{lifi ? "Beta" : "Beta testers"}</span></h2>
         <span className="text-xs text-muted-foreground">{lifi ? `Backup route · carried by ${preview.rail}` : "Official USDC bridge · no Circle fee"}</span>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 font-mono tabular-nums">

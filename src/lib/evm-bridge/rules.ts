@@ -1,12 +1,13 @@
 import type { EvmBridgeNetwork } from "@/lib/bridge";
 
-/** Deliberately closed until independent review and owner-funded transfers pass. */
+/** Circle member admission/signing remain closed; LI.FI has its own independent opening. */
 export const EVM_BRIDGE_EXECUTION_OPEN = false;
 export const EVM_BRIDGE_SIGNING_OPEN = false;
-export const LIFI_EXECUTION_OPEN = false;
+/** All-member LI.FI candidate: requires independent clearance and funded tests before publication. */
+export const LIFI_EXECUTION_OPEN = true;
 /** Tester-only Circle opening. Flip to true only after the auditor clears this exact candidate. */
 export const CIRCLE_TESTER_OPEN = true;
-/** Tester-only LI.FI (Across) opening. Stays false until the auditor clears the Across fill matching and owner-funded transfers pass. */
+/** Retain the independently cleared tester opening if the member opening is paused. */
 export const LIFI_TESTER_OPEN = true;
 export const LIFI_TESTER_ONLY = "LI.FI transfers are open to Seeds beta testers only for now. No coins were sent.";
 export const CIRCLE_TESTER_ONLY = "Circle transfers are open to Seeds beta testers only for now. No coins were sent.";
@@ -65,7 +66,7 @@ const LIVE_GATES: Gates = { memberOpen: EVM_BRIDGE_EXECUTION_OPEN, signingOpen: 
 /** Who may start a bridge: LI.FI only when its own switch is on; Circle for everyone, or testers only under the tester opening. */
 export function bridgeAdmissionProblem(provider: "circle" | "lifi", tester: boolean, g: Gates = LIVE_GATES): string | null {
   if (provider === "lifi") {
-    if (g.lifiOpen && g.memberOpen) return null;
+    if (g.lifiOpen) return null;
     if (!g.lifiTesterOpen) return LIFI_EXECUTION_PAUSED;
     return tester ? null : LIFI_TESTER_ONLY;
   }
@@ -78,7 +79,7 @@ export function bridgeAdmissionProblem(provider: "circle" | "lifi", tester: bool
 export function bridgeSigningProblem(provider: string, kind: EvmBridgeTransactionKind, tester: boolean, g: Gates = LIVE_GATES): string | null {
   const paused = "Bridge signing is paused. Existing payments will still be tracked; no new transaction was signed.";
   if (provider !== "circle") {
-    if (g.lifiOpen && g.signingOpen) return null;
+    if (g.lifiOpen) return null;
     if (!g.lifiTesterOpen) return paused;
     // LI.FI has no Seeds-signed destination step; only reset/approve/origin are signed, each needing a current tester.
     return tester ? null : LIFI_TESTER_ONLY;

@@ -2,10 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { EVM_BRIDGE_EXECUTION_OPEN, EVM_BRIDGE_SIGNING_OPEN, LIFI_EXECUTION_OPEN, isEvmBridgeTerminal, nextBridgeAttemptDelayMs, requoteAllowed } from "./rules";
 
 describe("EVM bridge gates", () => {
-  test("execution stays closed until independently cleared", () => {
+  test("LI.FI opens independently while Circle member admission and signing stay closed", () => {
     expect(EVM_BRIDGE_EXECUTION_OPEN).toBe(false);
     expect(EVM_BRIDGE_SIGNING_OPEN).toBe(false);
-    expect(LIFI_EXECUTION_OPEN).toBe(false);
+    expect(LIFI_EXECUTION_OPEN).toBe(true);
   });
   test("fresh minimum can be at most one percent below shown", () => {
     expect(requoteAllowed(1_000_000n, 990_000n)).toBe(true);
@@ -28,7 +28,7 @@ describe("tester-only Circle opening", () => {
     expect(bridgeAdmissionProblem("circle", true)).toBeNull();
     expect(bridgeAdmissionProblem("circle", false)).toBe(CIRCLE_TESTER_ONLY);
     expect(bridgeAdmissionProblem("lifi", true)).toBeNull();
-    expect(bridgeAdmissionProblem("lifi", false)).not.toBeNull();
+    expect(bridgeAdmissionProblem("lifi", false)).toBeNull();
   });
   test("only testers may start Circle; LI.FI stays off", () => {
     expect(bridgeAdmissionProblem("circle", true, testerOpening)).toBeNull();
@@ -46,7 +46,7 @@ describe("tester-only Circle opening", () => {
 
 describe("tester-only LI.FI opening", () => {
   const lifiTesters = { memberOpen: false, signingOpen: false, testerOpen: true, lifiOpen: false, lifiTesterOpen: true };
-  test("ships closed", async () => {
+  test("keeps the previously cleared tester opening", async () => {
     const { LIFI_TESTER_OPEN } = await import("./rules");
     expect(LIFI_TESTER_OPEN).toBe(true);
   });
@@ -55,6 +55,36 @@ describe("tester-only LI.FI opening", () => {
     expect(bridgeAdmissionProblem("lifi", false, lifiTesters)).toBe(LIFI_TESTER_ONLY);
     expect(bridgeSigningProblem("lifi", "origin", true, lifiTesters)).toBeNull();
     expect(bridgeSigningProblem("lifi", "approve", false, lifiTesters)).toBe(LIFI_TESTER_ONLY);
+  });
+});
+
+describe("all-member LI.FI opening, isolated from Circle", () => {
+  const lifiMembers = { memberOpen: false, signingOpen: false, testerOpen: true, lifiOpen: true, lifiTesterOpen: true };
+  test("ordinary members and testers can start LI.FI on the live gates", () => {
+    for (const tester of [false, true]) {
+      expect(bridgeAdmissionProblem("lifi", tester)).toBeNull();
+      expect(bridgeAdmissionProblem("lifi", tester, lifiMembers)).toBeNull();
+    }
+    expect(bridgeAdmissionProblem("circle", false)).toBe(CIRCLE_TESTER_ONLY);
+  });
+  test("ordinary members can sign LI.FI reset, approval and origin without opening Circle signing", () => {
+    for (const kind of ["reset", "approve", "origin"] as const) {
+      expect(bridgeSigningProblem("lifi", kind, false)).toBeNull();
+      expect(bridgeSigningProblem("lifi", kind, false, lifiMembers)).toBeNull();
+      expect(bridgeSigningProblem("circle", kind, false)).toBe(CIRCLE_TESTER_ONLY);
+    }
+  });
+  test("removing the tester role cannot stop a LI.FI member before the origin payment", async () => {
+    const { bridgeRoleLossProblem } = await import("./rules");
+    expect(bridgeRoleLossProblem("lifi", false)).toBeNull();
+    expect(bridgeRoleLossProblem("lifi", false, lifiMembers)).toBeNull();
+  });
+  test("turning off the LI.FI member opening restores tester-only restrictions", () => {
+    const pausedMembers = { ...lifiMembers, lifiOpen: false };
+    expect(bridgeAdmissionProblem("lifi", false, pausedMembers)).toBe(LIFI_TESTER_ONLY);
+    expect(bridgeSigningProblem("lifi", "origin", false, pausedMembers)).toBe(LIFI_TESTER_ONLY);
+    expect(bridgeAdmissionProblem("lifi", true, pausedMembers)).toBeNull();
+    expect(bridgeSigningProblem("lifi", "origin", true, pausedMembers)).toBeNull();
   });
 });
 
