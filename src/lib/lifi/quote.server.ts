@@ -28,7 +28,7 @@ export async function previewLifi(pair: EvmBridgePair, amount: string, read: typ
     fromChain: String(chainId(pair.originNetwork)), toChain: String(chainId(pair.destinationNetwork)),
     fromToken: pair.tokenIn.toLowerCase(), toToken: pair.tokenOut.toLowerCase(), fromAmount: units,
     fromAddress: PREVIEW_POCKET, toAddress: PREVIEW_POCKET, integrator: "seeds-honest-money",
-    fee: "0", allowExchanges: "none",
+    fee: "0", allowExchanges: "none", allowBridges: "across",
   });
   try {
     const result = checkedLifiPreview(await read(params), pair, units, PREVIEW_POCKET);

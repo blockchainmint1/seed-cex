@@ -3,6 +3,42 @@ import type { EvmBridgePair } from "@/lib/bridge";
 const START = "0xa1f1ce43";
 const SWAP_AND_START = "0x1794958f";
 const ZERO = `0x${"0".repeat(40)}`;
+/** LI.FI's published FeeForwarder (lifinance/contracts deployments, same address on Ethereum and Base). */
+export const LIFI_FEE_FORWARDER = "0xde2b920506ee931a6a2abdf566526220214fbbae";
+/** forwardERC20Fees(address,(address,uint256)[]) */
+const FORWARD_ERC20_FEES = "332d746b";
+/** LI.FI's own fee may never take more than this share of the amount (its fixed fee is 0.25%). */
+export const LIFI_MAX_SOURCE_FEE_BPS = 100n;
+const MULTIPLIER_BASE = 10n ** 18n;
+
+/**
+ * The only source step Seeds accepts before the Across deposit: one call to LI.FI's FeeForwarder that
+ * moves an exact, capped amount of the same coin. Returns the total fee it takes.
+ */
+function checkedSourceFee(abi: AbiReader, swaps: number, tokenIn: string, amountUnits: bigint): bigint {
+  if (abi.uint(swaps, 0) !== 1n) throw new Error("LI.FI added more than one source step. Nothing was sent.");
+  const items = swaps + 64;
+  const s = abi.offset(items, items, 0);
+  const token = tokenIn.toLowerCase();
+  if (abi.address(s, 0) !== LIFI_FEE_FORWARDER || abi.address(s, 1) !== LIFI_FEE_FORWARDER) throw new Error("LI.FI's source step calls a contract Seeds has not qualified. Nothing was sent.");
+  if (abi.address(s, 2) !== token || abi.address(s, 3) !== token) throw new Error("LI.FI's source step changes the coin. Nothing was sent.");
+  if (abi.uint(s, 4) !== amountUnits) throw new Error("LI.FI's source step takes a different amount than you approved. Nothing was sent.");
+  if (!abi.bool(s, 6)) throw new Error("LI.FI's source step is not a plain deposit. Nothing was sent.");
+  const call = abi.bytes(s, 5);
+  const words = (call.length - 8) / 64;
+  if (call.slice(0, 8).toLowerCase() !== FORWARD_ERC20_FEES || !Number.isInteger(words) || words < 5) throw new Error("LI.FI's source step is not its fee collection. Nothing was sent.");
+  const at = (i: number) => call.slice(8 + i * 64, 72 + i * 64);
+  const count = BigInt(`0x${at(2)}`);
+  if (at(0) !== ownWord(token) || BigInt(`0x${at(1)}`) !== 64n || count < 1n || count > 3n || BigInt(words) !== 3n + count * 2n) throw new Error("LI.FI's fee collection has an unexpected shape. Nothing was sent.");
+  let total = 0n;
+  for (let i = 0; i < Number(count); i++) {
+    const recipient = at(3 + i * 2), amount = BigInt(`0x${at(4 + i * 2)}`);
+    if (!/^0{24}/.test(recipient) || /^0+$/.test(recipient) || amount <= 0n || amount > amountUnits) throw new Error("LI.FI's fee collection has an invalid entry. Nothing was sent.");
+    total += amount;
+  }
+  if (total * 10_000n > amountUnits * LIFI_MAX_SOURCE_FEE_BPS) throw new Error("LI.FI's fee is higher than Seeds allows. Nothing was sent.");
+  return total;
+}
 const ownWord = (address: string) => address.slice(2).toLowerCase().padStart(64, "0");
 
 class AbiReader {
@@ -42,15 +78,13 @@ class AbiReader {
   }
 }
 
-/** Decode and qualify LI.FI's AcrossFacetV4 call, including any source-fee calls. */
+/** Decode and qualify LI.FI's AcrossFacetV4 call: the plain deposit, or the deposit after one LI.FI fee collection. */
 export function checkAcrossLifiCalldata(input: {
   data: string; pair: EvmBridgePair; amountUnits: bigint; minimumUnits: bigint; pocket: string; nowSeconds?: number;
 }): void {
   const selector = input.data.slice(0, 10).toLowerCase();
-  if (selector !== START) {
-    if (selector === SWAP_AND_START) throw new Error("LI.FI's source-fee call variant is not qualified for execution. Ask for a simple Across transfer. Nothing was sent.");
-    throw new Error("LI.FI's Across route uses an unrecognised transaction. Nothing was sent.");
-  }
+  if (selector !== START && selector !== SWAP_AND_START) throw new Error("LI.FI's Across route uses an unrecognised transaction. Nothing was sent.");
+  const withFee = selector === SWAP_AND_START;
   const abi = new AbiReader(input.data);
   const bridge = Number(abi.uint(0, 0) * 2n);
   const across = Number(abi.uint(0, selector === START ? 1 : 2) * 2n);
@@ -64,7 +98,15 @@ export function checkAcrossLifiCalldata(input: {
   }
   const destinationChain = input.pair.destinationNetwork === "ethereum" ? 1n : 8453n;
   if (abi.uint(bridge, 7) !== destinationChain) throw new Error("LI.FI's transaction uses the wrong destination network.");
-  if (abi.bool(bridge, 8) || abi.bool(bridge, 9)) throw new Error("LI.FI's transaction contains unapproved swap or destination-call steps.");
+  if (abi.bool(bridge, 8) !== withFee || abi.bool(bridge, 9)) throw new Error("LI.FI's transaction contains unapproved swap or destination-call steps.");
+  if (withFee) {
+    // The contract refuses unless at least bridgeAmount is left after the fee, then deposits what is left.
+    const fee = checkedSourceFee(abi, abi.offset(0, 0, 1), input.pair.tokenIn, input.amountUnits);
+    if (bridgeAmount + fee !== input.amountUnits) throw new Error("LI.FI's fee and bridged amount do not add up to what you approved. Nothing was sent.");
+    // On this path the contract ignores the stated payout and pays (amount left × multiplier) / 1e18.
+    const multiplier = abi.uint(across, 5);
+    if (multiplier <= 0n || multiplier > MULTIPLIER_BASE || (bridgeAmount * multiplier) / MULTIPLIER_BASE < input.minimumUnits) throw new Error("Across calldata does not protect the agreed minimum payout.");
+  }
   if (abi.string(bridge, 1).toLowerCase() !== "across") throw new Error("LI.FI's calldata names a different bridge.");
   if (abi.string(bridge, 2) !== "seeds-honest-money") throw new Error("LI.FI's transaction has a different integrator identity.");
 

@@ -12,7 +12,7 @@ export async function lifiExecutionPlan(pair: EvmBridgePair, amount: string, poc
   const params = new URLSearchParams({
     fromChain: String(chainId(pair.originNetwork)), toChain: String(chainId(pair.destinationNetwork)),
     fromToken: pair.tokenIn.toLowerCase(), toToken: pair.tokenOut.toLowerCase(), fromAmount: units,
-    fromAddress: pocket.toLowerCase(), toAddress: pocket.toLowerCase(), integrator: "seeds-honest-money", fee: "0", allowExchanges: "none",
+    fromAddress: pocket.toLowerCase(), toAddress: pocket.toLowerCase(), integrator: "seeds-honest-money", fee: "0", allowExchanges: "none", allowBridges: "across",
   });
   const raw = await lifiRead(params);
   const preview = checkedLifiPreview(raw, pair, units, pocket);
