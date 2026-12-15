@@ -26,6 +26,14 @@ describe("EVM bridge execution wiring", () => {
     expect(migration).toContain("OR EXISTS(SELECT 1 FROM public.evm_bridge_payment_evidence");
   });
 
+  test("the LI.FI planning step follows the tester switch, and admission is checked before any plan is made", () => {
+    const source = read("./execution.server.ts");
+    expect(source).toContain("if (!LIFI_EXECUTION_OPEN && !LIFI_TESTER_OPEN) throw new Error(LIFI_EXECUTION_PAUSED);");
+    const request = source.slice(source.indexOf("export async function requestEvmBridge("));
+    expect(request.indexOf("bridgeAdmissionProblem(provider, tester)")).toBeGreaterThan(-1);
+    expect(request.indexOf("bridgeAdmissionProblem(provider, tester)")).toBeLessThan(request.indexOf("planFor("));
+  });
+
   test("origin evidence is adopted before any fresh quote or expiry decision", () => {
     const source = read("./execution.server.ts");
     const ready = source.slice(source.indexOf('if (r.status === "ready")'), source.indexOf('if (r.status === "origin_sent")'));
