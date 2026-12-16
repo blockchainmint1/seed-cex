@@ -227,7 +227,11 @@ function TradeRoom() {
             )}
           </section>
         ) : null}
-        <p className="break-all font-mono text-[11px] text-muted-foreground">Coins go to: {t.buyerAddress}</p>
+        <div className="break-all font-mono text-[11px] text-muted-foreground">
+          {t.outsideDelivery ? <b className="mb-1 block font-display text-xs text-foreground">Delivery to an address outside Seeds</b> : null}
+          <p>Coins go to: {t.buyerAddress}</p>
+          {t.outsideDelivery && t.buyerAddressConfirmedAt ? <p className="mt-1">The buyer confirmed this address belongs to them.</p> : null}
+        </div>
       </div>
 
       <section className="flex h-[640px] flex-col rounded-sm border border-border bg-surface">

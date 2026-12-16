@@ -158,10 +158,11 @@ export async function releaseTrade(tradeId: string, actorId: string, resolution?
   if (problem) throw new Error(problem);
 
   const { requestSendApproval } = await import("@/lib/pocket-send/approvals.server");
+  const deliveryNote = t.outside_delivery ? "\nDelivery to an address outside Seeds." : "";
   const ap = await requestSendApproval({
     userId: t.seller_id, linkId: s.link.id, purpose: "p2p_release", refId: t.id, leg, amount,
     from: s.address, to: t.buyer_address,
-    what: resolution ? "P2P trade · released by Seeds after a dispute review" : `P2P sale · $${Number(t.fiat_amount).toFixed(2)}`,
+    what: `${resolution ? "P2P trade · released by Seeds after a dispute review" : `P2P sale · $${Number(t.fiat_amount).toFixed(2)}`}${deliveryNote}`,
     meta: { resolution: resolution ?? null, actor_id: actorId },
   });
   await systemMessage(t.id, "Release requested — waiting for the seller to approve the send in Telegram.");

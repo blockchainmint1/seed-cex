@@ -1632,6 +1632,13 @@
       "when": 1797269045951,
       "tag": "0232_bx3_combined_daily_cap",
       "breakpoints": true
+    },
+    {
+      "idx": 233,
+      "version": "7",
+      "when": 1797385008675,
+      "tag": "0233_p2p_outside_delivery_evidence",
+      "breakpoints": true
     }
   ]
 }

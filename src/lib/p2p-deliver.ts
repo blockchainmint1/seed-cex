@@ -8,7 +8,7 @@
  */
 import type { P2pAsset } from "./p2p-config";
 
-/** Ecosystem apps that may be named on the buy screen. Anything else shows no name. */
+/** Known app keys accepted only as unverified link claims, never as proof of origin. */
 export const DELIVER_APPS: Record<string, string> = { cann: "CannabisCoins Wallet" };
 
 /** The one coin that may be delivered outside the buyer's linked pocket. */
@@ -36,11 +36,6 @@ export function offeredAddress(ad: { side: "sell" | "buy"; asset: string }, to: 
   return ADDRESS_SHAPE.test(to) ? to : null;
 }
 
-/** Display name of the sending app, or null (never the raw text from the link). */
-export function appName(app: string | undefined): string | null {
-  return app && Object.hasOwn(DELIVER_APPS, app) ? (DELIVER_APPS[app] ?? null) : null;
-}
-
 /**
  * Server rule at trade open. `validForCoin` is the full address check for the coin's
  * network; `sellerAddress` is the seller's own pocket address for this coin.
@@ -52,7 +47,9 @@ export function outsideDeliveryProblem(p: {
   to: string;
   validForCoin: boolean;
   sellerAddress: string | null;
+  confirmed: boolean;
 }): string | null {
+  if (!p.confirmed) return "Confirm that the outside delivery address belongs to you before opening the trade. Nothing was opened.";
   if (p.buyAd) return "A delivery address can only be given when you are buying from a seller's ad.";
   if (p.asset !== OUTSIDE_DELIVERY_ASSET) return `Only ${OUTSIDE_DELIVERY_ASSET} can be delivered to an outside address. Other coins go to your linked wallet.`;
   if (!p.validForCoin) return `That isn't a valid ${OUTSIDE_DELIVERY_ASSET} address. Nothing was opened and nobody has been paid.`;

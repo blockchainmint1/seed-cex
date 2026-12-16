@@ -425,6 +425,9 @@ export const openTrade = createServerFn({ method: "POST" })
         fiat: z.number().positive(),
         method: z.string().min(1).max(60),
         buyerAddress: z.string().trim().max(120).optional(),
+        buyerAddressConfirmed: z.boolean().optional(),
+        /** Known keys only are retained, always as an unverified claim about the opened link. */
+        deliveryApp: z.string().trim().max(20).optional(),
         /** Only when answering a buy ad: the responding seller's payment instructions. */
         instructions: z.string().trim().max(2000).optional(),
       })
@@ -470,9 +473,11 @@ export const openTrade = createServerFn({ method: "POST" })
     // An address handed in by the buyer (partner wallets): TSD sell ads only, checked now so
     // a bad address is refused before the buyer pays the seller. Rules: p2p-deliver.ts.
     let to: string | undefined;
+    let outsideDelivery = false;
+    let deliveryAppClaim: string | null = null;
     if (data.buyerAddress) {
       const { receiveAddress, validDestination } = await import("@/lib/pocket-send/pocket.server");
-      const { outsideDeliveryProblem } = await import("./p2p-deliver");
+      const { outsideDeliveryProblem, parseDeliverSearch } = await import("./p2p-deliver");
       const leg = P2P_ASSETS[asset].leg;
       const problem = outsideDeliveryProblem({
         buyAd,
@@ -480,9 +485,12 @@ export const openTrade = createServerFn({ method: "POST" })
         to: data.buyerAddress,
         validForCoin: await validDestination(leg, data.buyerAddress),
         sellerAddress: await receiveAddress(sellerId, leg),
+        confirmed: data.buyerAddressConfirmed === true,
       });
       if (problem) throw new Error(problem);
       to = data.buyerAddress;
+      outsideDelivery = true;
+      deliveryAppClaim = parseDeliverSearch({ app: data.deliveryApp }).app ?? null;
     }
     if (!to) {
       const { receiveAddress } = await import("@/lib/pocket-send/pocket.server");
@@ -555,6 +563,9 @@ export const openTrade = createServerFn({ method: "POST" })
           payment_method: data.method,
           instructions,
           buyer_address: to,
+          outside_delivery: outsideDelivery,
+          buyer_address_confirmed_at: outsideDelivery ? new Date().toISOString() : null,
+          delivery_app_claim: deliveryAppClaim,
           expires_at: new Date(Date.now() + o.window_minutes * 60_000).toISOString(),
         })
         .select("id")
@@ -651,6 +662,8 @@ export const getP2pTrade = createServerFn({ method: "GET" })
       method: t.payment_method,
       instructions: t.instructions,
       buyerAddress: t.buyer_address,
+      outsideDelivery: t.outside_delivery === true,
+      buyerAddressConfirmedAt: t.buyer_address_confirmed_at,
       status: t.status,
       flagged: t.flagged_reason,
       expiresAt: t.expires_at,

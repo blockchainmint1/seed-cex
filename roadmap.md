@@ -1,3 +1,7 @@
+## P2P outside-delivery audit follow-ups (Bobby, Dec 16)
+- [x] Built all four approved points: neutral unsigned-link wording, outside-Seeds labels on the trade page and seller approval, server-required buyer confirmation with a stored timestamp, and an explicitly unverified app claim. Migration 0233 applied; 2,505 tests and typecheck pass; signed-out/signed-in preview checks passed without opening a trade, and ordinary pocket choice remains available.
+- [ ] Independent auditor review before publication; no real trade or release is to be opened by the checks.
+
 ## QA bug-fix batch (Bobby, Dec 14)
 - [x] QA-0123: a leg-specific slow-payment hold no longer blocks Ask to finish after that exact payment confirms; malformed, mismatched, vanished or other stopped evidence still fails closed.
 - [x] QA-0100: AI retries only identified THORChain/Maya pauses, not Seeds' own bridge or route pauses.

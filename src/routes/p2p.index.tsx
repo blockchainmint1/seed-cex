@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { p2pErrorDetails } from "@/lib/p2p-errors";
 import { P2pErrorAlert } from "@/components/p2p/P2pErrorAlert";
-import { appName, offeredAddress, p2pReturnPath, parseDeliverSearch, type DeliverSearch } from "@/lib/p2p-deliver";
+import { offeredAddress, p2pReturnPath, parseDeliverSearch, type DeliverSearch } from "@/lib/p2p-deliver";
 
 const title = "P2P Marketplace — Buy crypto from real people | Seeds";
 const description =
@@ -67,7 +67,6 @@ function Market() {
     const hit = offers.data?.find((o) => o.id === deliver.offer);
     if (hit) { opened.current = true; setBuying(hit); }
   }, [offers.data, deliver.offer]);
-  const fromApp = appName(deliver.app);
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-10">
@@ -102,7 +101,7 @@ function Market() {
 
       {deliver.to ? (
         <div className="mb-4 rounded-sm border border-border bg-surface p-3 text-sm" data-testid="deliver-banner">
-          <b>{fromApp ? `You came from ${fromApp}.` : "This link carries a delivery address."}</b>{" "}
+          <b>This link carries a delivery address.</b>{" "}
           <span className="text-muted-foreground">When you buy TSD here, you can have it sent to this address instead of a Seeds trading pocket. You'll confirm it before any trade opens.</span>
           <p className="mt-1 break-all font-mono text-xs">{deliver.to}</p>
         </div>
@@ -194,7 +193,6 @@ function Market() {
 
 function BuyDialog({ offer, deliver, asset, onClose }: { offer: Offer; deliver: DeliverSearch; asset: P2pAsset | undefined; onClose: () => void }) {
   const outside = offeredAddress(offer, deliver.to);
-  const fromApp = appName(deliver.app);
   const [dest, setDest] = useState<"outside" | "pocket">("outside");
   const [accepted, setAccepted] = useState(false);
   const sendOutside = outside !== null && dest === "outside";
@@ -209,7 +207,7 @@ function BuyDialog({ offer, deliver, asset, onClose }: { offer: Offer; deliver: 
   const fee = n * (offer.feePct / 100);
   const get = (n - fee) / offer.price;
   const m = useMutation({
-    mutationFn: () => open({ data: { offerId: offer.id, fiat: n, method, instructions: sellAd && instructions.trim() ? instructions.trim() : undefined, ...(sendOutside ? { buyerAddress: outside } : {}) } }),
+    mutationFn: () => open({ data: { offerId: offer.id, fiat: n, method, instructions: sellAd && instructions.trim() ? instructions.trim() : undefined, ...(sendOutside ? { buyerAddress: outside, buyerAddressConfirmed: accepted, ...(deliver.app ? { deliveryApp: deliver.app } : {}) } : {}) } }),
     onSuccess: (r) => navigate({ to: "/p2p/trade/$id", params: { id: r.id } }),
   });
   return (
@@ -253,7 +251,7 @@ function BuyDialog({ offer, deliver, asset, onClose }: { offer: Offer; deliver: 
                 <label className="flex items-start gap-2">
                   <input type="radio" name="p2p-dest" className="mt-1" checked={dest === "outside"} onChange={() => { setDest("outside"); m.reset(); }} />
                   <span className="min-w-0">
-                    <b>This address{fromApp ? ` (from ${fromApp})` : " (from the link you opened)"}</b>
+                    <b>The address in the link you opened (outside Seeds)</b>
                     <span className="mt-0.5 block break-all font-mono text-xs">{outside}</span>
                   </span>
                 </label>

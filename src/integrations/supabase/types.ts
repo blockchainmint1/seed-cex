@@ -4619,10 +4619,12 @@ export type Database = {
         Row: {
           asset: string
           buyer_address: string
+          buyer_address_confirmed_at: string | null
           buyer_id: string
           cancelled_at: string | null
           created_at: string
           crypto_amount: number
+          delivery_app_claim: string | null
           dispute_reason: string | null
           disputed_by: string | null
           expires_at: string
@@ -4633,6 +4635,7 @@ export type Database = {
           id: string
           instructions: string
           offer_id: string
+          outside_delivery: boolean
           paid_at: string | null
           payment_method: string
           price: number
@@ -4648,10 +4651,12 @@ export type Database = {
         Insert: {
           asset: string
           buyer_address: string
+          buyer_address_confirmed_at?: string | null
           buyer_id: string
           cancelled_at?: string | null
           created_at?: string
           crypto_amount: number
+          delivery_app_claim?: string | null
           dispute_reason?: string | null
           disputed_by?: string | null
           expires_at: string
@@ -4662,6 +4667,7 @@ export type Database = {
           id?: string
           instructions?: string
           offer_id: string
+          outside_delivery?: boolean
           paid_at?: string | null
           payment_method: string
           price: number
@@ -4676,10 +4682,12 @@ export type Database = {
         Update: {
           asset?: string
           buyer_address?: string
+          buyer_address_confirmed_at?: string | null
           buyer_id?: string
           cancelled_at?: string | null
           created_at?: string
           crypto_amount?: number
+          delivery_app_claim?: string | null
           dispute_reason?: string | null
           disputed_by?: string | null
           expires_at?: string
@@ -4690,6 +4698,7 @@ export type Database = {
           id?: string
           instructions?: string
           offer_id?: string
+          outside_delivery?: boolean
           paid_at?: string | null
           payment_method?: string
           price?: number

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { appName, offeredAddress, outsideDeliveryProblem, p2pReturnPath, parseDeliverSearch } from "./p2p-deliver";
+import { offeredAddress, outsideDeliveryProblem, p2pReturnPath, parseDeliverSearch } from "./p2p-deliver";
 import { safeReturnPath } from "./return-path";
 
 const ADDR = "TtPq1FmqHKduk2qDtk67v62KT1itPfjvQo";
@@ -14,10 +14,10 @@ describe("link parts", () => {
     expect(parseDeliverSearch({ to: `${ADDR} `, app: "__proto__" })).toEqual({});
     expect(parseDeliverSearch({ to: 5, offer: null })).toEqual({});
   });
-  test("an unknown app is never shown by name", () => {
-    expect(appName("cann")).toBe("CannabisCoins Wallet");
-    expect(appName("someone")).toBeNull();
-    expect(appName("constructor")).toBeNull();
+  test("an unknown app is never kept as a claim", () => {
+    expect(parseDeliverSearch({ app: "cann" }).app).toBe("cann");
+    expect(parseDeliverSearch({ app: "someone" }).app).toBeUndefined();
+    expect(parseDeliverSearch({ app: "constructor" }).app).toBeUndefined();
   });
 });
 
@@ -32,10 +32,13 @@ describe("which ads may be offered the address", () => {
 });
 
 describe("server rule at trade open", () => {
-  const ok = { buyAd: false, asset: "TSD", to: ADDR, validForCoin: true, sellerAddress: "TsellerPocketAddress1111111111111" };
-  test("a valid outside TSD address on a sell ad is allowed", () => {
+  const ok = { buyAd: false, asset: "TSD", to: ADDR, validForCoin: true, sellerAddress: "TsellerPocketAddress1111111111111", confirmed: true };
+  test("a confirmed, valid outside TSD address on a sell ad is allowed", () => {
     expect(outsideDeliveryProblem(ok)).toBeNull();
     expect(outsideDeliveryProblem({ ...ok, sellerAddress: null })).toBeNull();
+  });
+  test("refused when the buyer has not confirmed the address", () => {
+    expect(outsideDeliveryProblem({ ...ok, confirmed: false })).toMatch(/Confirm that the outside delivery address belongs to you/);
   });
   test("refused when answering a buy ad", () => {
     expect(outsideDeliveryProblem({ ...ok, buyAd: true })).toMatch(/buying from a seller/);
