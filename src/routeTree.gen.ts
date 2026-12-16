@@ -69,6 +69,8 @@ import { Route as NewsCoinmarketcapIntegrationRouteImport } from './routes/news.
 import { Route as NewsTradingCompetitionRouteImport } from './routes/news.trading-competition'
 import { Route as NewsVoltrade50kCompetitionRouteImport } from './routes/news.voltrade-50k-competition'
 import { Route as P2pIndexRouteImport } from './routes/p2p.index'
+import { Route as P2pDeckRouteImport } from './routes/p2p.deck'
+import { Route as P2pOverviewRouteImport } from './routes/p2p.overview'
 import { Route as PayTokenRouteImport } from './routes/pay.$token'
 import { Route as ProofCodeRouteImport } from './routes/proof.code'
 import { Route as RegisterConfirmedRouteImport } from './routes/register_.confirmed'
@@ -508,6 +510,16 @@ const NewsVoltrade50kCompetitionRoute =
 const P2pIndexRoute = P2pIndexRouteImport.update({
   id: '/p2p/',
   path: '/p2p/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const P2pDeckRoute = P2pDeckRouteImport.update({
+  id: '/p2p/deck',
+  path: '/p2p/deck',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const P2pOverviewRoute = P2pOverviewRouteImport.update({
+  id: '/p2p/overview',
+  path: '/p2p/overview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PayTokenRoute = PayTokenRouteImport.update({
@@ -1315,6 +1327,8 @@ export interface FileRoutesByFullPath {
   '/news/coinmarketcap-integration': typeof NewsCoinmarketcapIntegrationRoute
   '/news/trading-competition': typeof NewsTradingCompetitionRoute
   '/news/voltrade-50k-competition': typeof NewsVoltrade50kCompetitionRoute
+  '/p2p/deck': typeof P2pDeckRoute
+  '/p2p/overview': typeof P2pOverviewRoute
   '/pay/$token': typeof PayTokenRoute
   '/proof/code': typeof ProofCodeRoute
   '/register/confirmed': typeof RegisterConfirmedRoute
@@ -1512,6 +1526,8 @@ export interface FileRoutesByTo {
   '/news/coinmarketcap-integration': typeof NewsCoinmarketcapIntegrationRoute
   '/news/trading-competition': typeof NewsTradingCompetitionRoute
   '/news/voltrade-50k-competition': typeof NewsVoltrade50kCompetitionRoute
+  '/p2p/deck': typeof P2pDeckRoute
+  '/p2p/overview': typeof P2pOverviewRoute
   '/pay/$token': typeof PayTokenRoute
   '/proof/code': typeof ProofCodeRoute
   '/register/confirmed': typeof RegisterConfirmedRoute
@@ -1710,6 +1726,8 @@ export interface FileRoutesById {
   '/news/coinmarketcap-integration': typeof NewsCoinmarketcapIntegrationRoute
   '/news/trading-competition': typeof NewsTradingCompetitionRoute
   '/news/voltrade-50k-competition': typeof NewsVoltrade50kCompetitionRoute
+  '/p2p/deck': typeof P2pDeckRoute
+  '/p2p/overview': typeof P2pOverviewRoute
   '/pay/$token': typeof PayTokenRoute
   '/proof/code': typeof ProofCodeRoute
   '/register_/confirmed': typeof RegisterConfirmedRoute
@@ -1911,6 +1929,8 @@ export interface FileRouteTypes {
     | '/news/coinmarketcap-integration'
     | '/news/trading-competition'
     | '/news/voltrade-50k-competition'
+    | '/p2p/deck'
+    | '/p2p/overview'
     | '/pay/$token'
     | '/proof/code'
     | '/register/confirmed'
@@ -2108,6 +2128,8 @@ export interface FileRouteTypes {
     | '/news/coinmarketcap-integration'
     | '/news/trading-competition'
     | '/news/voltrade-50k-competition'
+    | '/p2p/deck'
+    | '/p2p/overview'
     | '/pay/$token'
     | '/proof/code'
     | '/register/confirmed'
@@ -2305,6 +2327,8 @@ export interface FileRouteTypes {
     | '/news/coinmarketcap-integration'
     | '/news/trading-competition'
     | '/news/voltrade-50k-competition'
+    | '/p2p/deck'
+    | '/p2p/overview'
     | '/pay/$token'
     | '/proof/code'
     | '/register_/confirmed'
@@ -2497,6 +2521,8 @@ export interface RootRouteChildren {
   NewsCoinmarketcapIntegrationRoute: typeof NewsCoinmarketcapIntegrationRoute
   NewsTradingCompetitionRoute: typeof NewsTradingCompetitionRoute
   NewsVoltrade50kCompetitionRoute: typeof NewsVoltrade50kCompetitionRoute
+  P2pDeckRoute: typeof P2pDeckRoute
+  P2pOverviewRoute: typeof P2pOverviewRoute
   PayTokenRoute: typeof PayTokenRoute
   ProofCodeRoute: typeof ProofCodeRoute
   RegisterConfirmedRoute: typeof RegisterConfirmedRoute
@@ -3011,6 +3037,20 @@ declare module '@tanstack/react-router' {
       path: '/p2p'
       fullPath: '/p2p/'
       preLoaderRoute: typeof P2pIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/p2p/deck': {
+      id: '/p2p/deck'
+      path: '/p2p/deck'
+      fullPath: '/p2p/deck'
+      preLoaderRoute: typeof P2pDeckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/p2p/overview': {
+      id: '/p2p/overview'
+      path: '/p2p/overview'
+      fullPath: '/p2p/overview'
+      preLoaderRoute: typeof P2pOverviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pay/$token': {
@@ -4237,6 +4277,8 @@ const rootRouteChildren: RootRouteChildren = {
   NewsCoinmarketcapIntegrationRoute: NewsCoinmarketcapIntegrationRoute,
   NewsTradingCompetitionRoute: NewsTradingCompetitionRoute,
   NewsVoltrade50kCompetitionRoute: NewsVoltrade50kCompetitionRoute,
+  P2pDeckRoute: P2pDeckRoute,
+  P2pOverviewRoute: P2pOverviewRoute,
   PayTokenRoute: PayTokenRoute,
   ProofCodeRoute: ProofCodeRoute,
   RegisterConfirmedRoute: RegisterConfirmedRoute,

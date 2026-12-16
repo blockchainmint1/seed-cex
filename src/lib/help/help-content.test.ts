@@ -7,6 +7,8 @@ import { LISTING_PACKAGES } from "../listing";
 import { FEE_PREP } from "../fee-prep";
 import { LAUNCH_DATE_LABEL } from "../launch";
 import { MARKET_SLIPPAGE_OPTIONS, DEFAULT_MARKET_SLIPPAGE_PCT } from "../market-order";
+import { METHOD_TIPS, PAYMENT_METHODS } from "../p2p-config";
+import { NEW_BUYER_TRADES } from "../p2p-public";
 
 const routeTree = readFileSync(new URL("../../routeTree.gen.ts", import.meta.url), "utf8");
 const block = routeTree.slice(routeTree.indexOf("interface FileRoutesByFullPath"));
@@ -92,6 +94,19 @@ describe("help facts match Seeds' own rules", () => {
 
   test("launch date matches the demo banner page", () => {
     expect(text("demo-mode")).toContain(LAUNCH_DATE_LABEL);
+  });
+
+  test("P2P payment guide covers every payment method buyers can pick, with the trade room's own tips", () => {
+    const t = text("p2p-payments");
+    for (const m of PAYMENT_METHODS) {
+      expect(t).toContain(m);
+      for (const tip of METHOD_TIPS[m] ?? []) expect(t).toContain(tip);
+    }
+  });
+
+  test("P2P new-buyer help quotes the threshold the server checks", () => {
+    expect(text("p2p-new-buyers")).toContain(`finished ${NEW_BUYER_TRADES} trades`);
+    expect(HELP_FAQS.find((f) => f.q === "Which coins can I buy on P2P?")?.a).toContain("wBTC on the TEXITcoin network");
   });
 
   test("market-order protection choices match the order ticket", () => {

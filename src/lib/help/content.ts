@@ -4,6 +4,8 @@
  * the matching guide here and bump HELP_REVIEWED.
  */
 import type { HelpArticle, HelpCategory, HelpCategoryId, HelpFaq, HelpLink } from "./types";
+import { GENERAL_TIPS, METHOD_TIPS } from "../p2p-config";
+import { P2P_EMERGENCY, P2P_FACTS, P2P_SCORE, P2P_SELLER_PRIVACY, P2P_STRAIGHT_TALK } from "../p2p-guide";
 
 export const HELP_REVIEWED = "December 16, 2026";
 
@@ -13,7 +15,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
   { id: "wallet", title: "Your trading pocket", blurb: "Linking HME Wallet, adding coins and disconnecting safely." },
   { id: "money", title: "Deposits, withdrawals & fees", blurb: "Getting coins in and out, limits and network fees." },
   { id: "trading", title: "Markets & trading", blurb: "Prices, charts, limit and market orders, and how trades settle." },
-  { id: "p2p", title: "P2P marketplace", blurb: "Buying and selling directly with other members." },
+  { id: "p2p", title: "P2P marketplace", blurb: "Buying and selling directly with other members: how it works, staying safe, scores, disputes and connecting an app." },
   { id: "swaps", title: "Swaps", blurb: "Cross-chain swaps through THORChain and Maya, and TSD routes." },
   { id: "ai", title: "Seeds AI", blurb: "Testing basket plans against real price history." },
   { id: "more", title: "To the Moon, listings & developers", blurb: "The To the Moon class, listing a coin and the API." },
@@ -626,6 +628,39 @@ export const HELP_ARTICLES: HelpArticle[] = [
 
   /* -------------------------------------- p2p --------------------------------- */
   {
+    slug: "p2p-overview",
+    title: "How Seeds P2P works",
+    summary: "One member pays another directly and the coins come straight from the seller's own pocket. Seeds checks the coins are there and never holds the money.",
+    category: "p2p",
+    keywords: ["p2p", "peer to peer", "overview", "how it works", "marketplace", "escrow", "custody", "funds verified"],
+    blocks: [
+      { p: "P2P is a marketplace where members buy and sell coins with each other for US dollars. The buyer pays the seller with an everyday payment method. The seller releases the coins from their own trading pocket to the buyer." },
+      { h: "A trade in five steps" },
+      { steps: [
+        "**Pick an offer.** Each one shows the price, the seller's fee, the limits and the seller's track record.",
+        "**Seeds sets the coins aside.** Opening a trade reserves that amount against the seller's live pocket balance and starts a timer.",
+        `**Pay the seller directly**, following their instructions, before the timer ends. Sellers choose ${P2P_FACTS.payWindowMin} to ${P2P_FACTS.payWindowMax} minutes.`,
+        "**Tap I've paid** and add your receipt in the trade chat. This does not move coins.",
+        "**The seller confirms and releases.** They approve the send themselves and the coins go to you on-chain.",
+      ] },
+      { h: "What Seeds does, and does not do" },
+      { list: [
+        "Checks on the blockchain that the seller's pocket holds the coins. You see **funds verified**, never the balance.",
+        "Keeps watching the reserved coins. If they move, the trade is flagged and both sides are warned.",
+        "Never holds the dollars or the coins. Coins leave a seller's pocket only when that seller approves.",
+        "Charges no fee. A seller may charge their own, shown before you open a trade.",
+      ] },
+      { h: "What you need" },
+      { list: [
+        "**To buy:** a Seeds account with a linked trading pocket, so the coins have somewhere to land.",
+        "**To sell:** a trader profile, a linked trading pocket that can send (two-factor on, approvals set up), and the coins in it.",
+      ] },
+      { note: "Seeds cannot reverse a bank, Zelle, Venmo or cash payment. Pay only as the seller's instructions say and keep your receipt.", tone: "warn" },
+    ],
+    links: [{ label: "Read the full overview", to: "/p2p/overview" }, { label: "P2P marketplace", to: "/p2p" }],
+    related: ["p2p-buy", "p2p-sell", "p2p-safety"],
+  },
+  {
     slug: "p2p-buy",
     title: "Buy crypto from another member (P2P)",
     summary: "Pick an offer, pay the seller directly with their payment method, tap I've paid, and the seller releases the coins.",
@@ -647,7 +682,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       { note: "Seeds never holds the money or the coins. Pay only the way the seller's instructions say, and keep your receipt.", tone: "warn" },
     ],
     links: [{ label: "P2P marketplace", to: "/p2p" }],
-    related: ["p2p-safety", "p2p-sell"],
+    related: ["p2p-safety", "p2p-payments", "p2p-new-buyers", "p2p-outside-delivery"],
   },
   {
     slug: "p2p-sell",
@@ -667,14 +702,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
       ] },
       { list: [
         "Buyers see **funds verified**, never your balance.",
-        "Your shown maximum shrinks to what your pocket can cover. If it can't cover your minimum, the listing is hidden until you top up.",
+        P2P_SELLER_PRIVACY,
         "Set yourself to Away and your listings pause. Online means you've been active recently.",
         "On **Trader profile** you can edit your public details and manage blocked traders.",
       ] },
       { note: "Only tap **Payment received — release** once the money is really in your account. Then approve in Telegram.", tone: "warn" },
     ],
     links: [{ label: "My listings", to: "/account/p2p/listings" }, { label: "Trader profile", to: "/account/p2p" }],
-    related: ["p2p-safety", "p2p-buy"],
+    related: ["p2p-safety", "p2p-payments", "p2p-reputation"],
   },
   {
     slug: "p2p-safety",
@@ -702,7 +737,118 @@ export const HELP_ARTICLES: HelpArticle[] = [
       ] },
     ],
     links: [{ label: "Community jury", to: "/p2p/jury" }, { label: "P2P marketplace", to: "/p2p" }],
-    related: ["p2p-buy", "p2p-sell"],
+    related: ["p2p-buy", "p2p-sell", "p2p-payments", "p2p-reputation"],
+  },
+  {
+    slug: "p2p-payments",
+    title: "Paying and getting paid safely on P2P",
+    summary: "What to check for each payment method before you pay or release: Zelle, Venmo, Cash App, PayPal, bank transfer, wire and cash.",
+    category: "p2p",
+    keywords: ["zelle", "venmo", "cash app", "paypal", "ach", "wire", "cash", "chargeback", "reversed", "scam", "receipt", "screenshot"],
+    blocks: [
+      { p: "The dollars move outside Seeds, between you and the other trader. That is what keeps your money out of anyone else's hands, and it is also why Seeds cannot pull a payment back. These checks matter." },
+      { h: "Every trade" },
+      { list: [...GENERAL_TIPS] },
+      ...Object.entries(METHOD_TIPS).flatMap(([method, tips]) => [{ h: method }, { list: [...tips] }]),
+      { note: "Sellers: a screenshot is not money. Open your own bank or payment app and see the payment there before you release.", tone: "warn" },
+    ],
+    links: [{ label: "P2P marketplace", to: "/p2p" }],
+    related: ["p2p-safety", "p2p-buy", "p2p-sell"],
+  },
+  {
+    slug: "p2p-reputation",
+    title: "Seller scores, feedback and flags",
+    summary: "Every seller has a public trust score from 0 to 100 built from their own trade history. Here is what raises it, what lowers it and what you can see.",
+    category: "p2p",
+    keywords: ["score", "trust", "reputation", "feedback", "thumbs up", "flag", "ranking", "fast", "completion", "release time"],
+    blocks: [
+      { p: P2P_SCORE.intro },
+      { h: "What raises a score" },
+      { list: [...P2P_SCORE.raises] },
+      { h: "What lowers a score" },
+      { list: [...P2P_SCORE.lowers] },
+      { h: "What you see on every seller" },
+      { list: [...P2P_SCORE.shown] },
+      { p: "A **fast** badge appears beside sellers who usually release in under 15 minutes. A new seller with no finished trades has no average time or feedback yet." },
+      { h: "Leaving feedback" },
+      { p: "When a trade is finished, the trade room asks for **👍 Good trade** or **👎 Bad trade**, with an optional comment. It counts toward the other trader's record." },
+      { h: "How offers are ordered" },
+      { p: P2P_SCORE.ranking },
+      { note: "A score is history, not a guarantee. Still check the payment yourself on every trade." },
+    ],
+    links: [{ label: "P2P marketplace", to: "/p2p" }],
+    related: ["p2p-buy", "p2p-safety", "p2p-new-buyers"],
+  },
+  {
+    slug: "p2p-new-buyers",
+    title: "First-time buyers: limits and seller requirements",
+    summary: `Some sellers cap a new buyer's first trades or ask for finished trades first. You count as new until you have finished ${P2P_FACTS.newBuyerTrades} trades.`,
+    category: "p2p",
+    keywords: ["new buyer", "first trade", "limit", "minimum trades", "cap", "can't open trade", "requirements"],
+    blocks: [
+      { p: "Sellers take a risk on someone they have never traded with, so each seller can set two rules for the other side." },
+      { list: [
+        `**New buyer max.** The most a new buyer may spend in one trade. It applies until you have finished ${P2P_FACTS.newBuyerTrades} trades on Seeds.`,
+        "**Min trades required.** The number of finished trades you need before that seller will trade with you at all. Many sellers leave it at 0.",
+      ] },
+      { h: "If a trade will not open" },
+      { list: [
+        "Lower your amount to the seller's new-buyer limit, shown in the message.",
+        "Pick a seller who welcomes first-time traders.",
+        "Finish a few small trades. Your count goes up with each one.",
+      ] },
+      { note: "Start small on your first trade. It is the fastest way to learn how a trade feels and to build a record of your own." },
+    ],
+    links: [{ label: "P2P marketplace", to: "/p2p" }],
+    related: ["p2p-buy", "p2p-reputation"],
+  },
+  {
+    slug: "p2p-outside-delivery",
+    title: `Have ${P2P_FACTS.outsideDeliveryAsset} delivered to your own address`,
+    summary: `When you buy ${P2P_FACTS.outsideDeliveryAsset} from a seller, the coins can go to an address of yours outside Seeds instead of your trading pocket.`,
+    category: "p2p",
+    keywords: ["outside", "address", "deliver", "external wallet", "partner", "app link", "tsd", "own wallet"],
+    blocks: [
+      { p: `Some wallets and apps send you to Seeds with your own ${P2P_FACTS.outsideDeliveryAsset} address already in the link. Seeds shows that address in full before anything happens.` },
+      { steps: [
+        "Open the link. A note at the top says **This link carries a delivery address**.",
+        `Choose a ${P2P_FACTS.outsideDeliveryAsset} sell offer and your amount.`,
+        "Read the whole address. Tick the box to confirm it is **yours**. You can switch back to your Seeds trading pocket instead.",
+        "Open the trade and pay the seller as usual. The seller's approval says the coins are going to an address outside Seeds.",
+      ] },
+      { list: [
+        `This works for ${P2P_FACTS.outsideDeliveryAsset} sell offers only. Other coins go to your trading pocket.`,
+        "Seeds checks the address is valid before you pay. It never accepts the seller's own address.",
+        "Seeds does not vouch for the app that made the link. Only confirm an address you recognise as your own.",
+      ] },
+      { note: "A blockchain payment cannot be called back. If the address is not yours, do not confirm it.", tone: "warn" },
+    ],
+    links: [{ label: "P2P marketplace", to: "/p2p" }],
+    related: ["p2p-buy", "p2p-apps"],
+  },
+  {
+    slug: "p2p-apps",
+    title: "Show Seeds sellers in your own app",
+    summary: "Any wallet, shop or community site can list Seeds P2P sellers and link buyers to them. No sign-up and no key.",
+    category: "p2p",
+    keywords: ["api", "integrate", "partner", "app", "developer", "feed", "filter", "embed", "shop"],
+    blocks: [
+      { p: "The same seller list members see on Seeds is open to outside apps. Your app shows the sellers; the buyer opens the trade signed in on Seeds." },
+      { list: [
+        `Filter by coin, payment method, amount, who is online, seller score, feedback, completion rate, release speed, fee, price and first-time-buyer rules (${P2P_FACTS.feedFilters} filters).`,
+        "Every offer comes with a link that opens that exact ad on Seeds.",
+        `For ${P2P_FACTS.outsideDeliveryAsset}, your link can carry the buyer's own address. The buyer confirms it on Seeds.`,
+        `Fair use: ${P2P_FACTS.feedPerMinute} requests a minute per connection. The list refreshes every ${P2P_FACTS.feedCacheSeconds} seconds and returns up to ${P2P_FACTS.feedMaxRows} ads.`,
+      ] },
+      { h: "What an app cannot see" },
+      { list: [
+        "A member's identity, balance or payment details.",
+        "Who the buyer is. Limits for first-time buyers are checked when the trade opens on Seeds.",
+        "A promise about speed. Release and reply times are averages from past trades.",
+      ] },
+    ],
+    links: [{ label: "Developer guide", to: "/api#p2p" }, { label: "P2P overview", to: "/p2p/overview" }],
+    related: ["p2p-outside-delivery", "p2p-overview"],
   },
 
   /* ------------------------------------- swaps -------------------------------- */
@@ -975,6 +1121,18 @@ export const HELP_FAQS: HelpFaq[] = [
   { category: "trading", q: "Why does a market say \"Price only\"?", a: "Seeds can show the price but can't trade that coin for you yet. The market page says why.", article: "markets-charts" },
   { category: "p2p", q: "Is P2P safe?", a: "Seeds checks the seller's pocket really holds the coins (**funds verified**) and reserves them during your trade. Normally the coins move only when the seller confirms your payment and approves. After a recorded Seeds technical failure in a dispute, one admin with a fresh authenticator code can make an emergency release of the exact saved amount to the saved buyer address. Pay exactly as instructed and keep your receipt.", article: "p2p-safety" },
   { category: "p2p", q: "Why can't buyers see how much I have?", a: "To protect sellers, Seeds never shows a pocket balance publicly. Buyers only see **funds verified**, and your maximum shrinks to what your pocket can cover.", article: "p2p-sell" },
+  { category: "p2p", q: "Does Seeds hold my money during a P2P trade?", a: "No. You pay the seller directly, and the coins stay in the seller's own trading pocket until the seller approves the release. Seeds reserves and watches the coins but never takes them.", article: "p2p-overview" },
+  { category: "p2p", q: "What does P2P cost?", a: "Seeds charges nothing. A seller may charge their own fee, which you see with the number of coins you'll get before you open a trade. Each blockchain also charges a small network fee.", article: "p2p-overview" },
+  { category: "p2p", q: "Which coins can I buy on P2P?", a: `${P2P_FACTS.coinList.map((c) => c.id).join(", ")}. ${P2P_STRAIGHT_TALK[4]}`, article: "p2p-overview" },
+  { category: "p2p", q: "How long does a P2P trade take?", a: `The seller sets how long you have to pay, from ${P2P_FACTS.payWindowMin} to ${P2P_FACTS.payWindowMax} minutes. After you tap **I've paid**, it depends on the seller. Each seller's usual release time is shown on their offer.`, article: "p2p-reputation" },
+  { category: "p2p", q: "Why is my first trade limited?", a: `Sellers can cap what a new buyer spends until that buyer has finished ${P2P_FACTS.newBuyerTrades} trades, or ask for finished trades first. Try a smaller amount or another seller.`, article: "p2p-new-buyers" },
+  { category: "p2p", q: "Can Seeds reverse my payment to a seller?", a: "No. Bank, Zelle, Venmo, Cash App, PayPal and cash payments happen outside Seeds. If something is wrong, open a dispute: the coins stay reserved while it is reviewed.", article: "p2p-payments" },
+  { category: "p2p", q: "What does a seller's score mean?", a: "It's a 0 to 100 trust score from that seller's own history: finished trades, feedback, release speed and experience. Flags and lost disputes lower it.", article: "p2p-reputation" },
+  { category: "p2p", q: "What is a flag on a seller?", a: "Seeds flags a trade when the seller's reserved coins move out of their pocket while the trade is open. Both sides are warned, and the flag stays on the seller's record.", article: "p2p-reputation" },
+  { category: "p2p", q: "Who decides a P2P dispute?", a: `Members with ${P2P_FACTS.juryTrades} or more finished P2P trades can vote on the community jury. Seeds staff read every vote and make the final ruling. A release still needs the seller's approval.`, article: "p2p-safety" },
+  { category: "p2p", q: "Can Seeds staff release a seller's coins?", a: P2P_EMERGENCY, article: "p2p-safety" },
+  { category: "p2p", q: "Can I have coins sent to my own wallet outside Seeds?", a: `For ${P2P_FACTS.outsideDeliveryAsset} bought from a sell offer, yes, when you open Seeds from a link that carries your address and you confirm it is yours. Other coins go to your trading pocket.`, article: "p2p-outside-delivery" },
+  { category: "p2p", q: "Can my app or shop show Seeds sellers?", a: "Yes. The seller list is open to any app with no sign-up, with filters for coin, payment method, speed, feedback and more.", article: "p2p-apps", links: [{ label: "Developer guide", to: "/api#p2p" }] },
   { category: "p2p", q: "I paid but the seller hasn't released.", a: "Make sure you tapped **I've paid** and added your receipt in the chat. If the seller doesn't respond, open a dispute. The coins stay reserved while it's reviewed.", article: "p2p-safety" },
   { category: "swaps", q: "Can I swap now?", a: "You can see live quotes. Sending real swaps is a small staff-only test until launch.", article: "swaps" },
   { category: "swaps", q: "What happens if the price moves during a swap?", a: "Seeds re-checks the price right before sending. If it slips past the limit, THORChain or Maya refunds you instead of delivering a worse price.", article: "swaps" },
@@ -985,7 +1143,7 @@ export const HELP_FAQS: HelpFaq[] = [
 ];
 
 /** The guides shown first on /help. */
-export const POPULAR = ["sign-in", "link-wallet", "two-factor", "deposit", "withdraw", "p2p-buy"];
+export const POPULAR = ["sign-in", "link-wallet", "two-factor", "deposit", "withdraw", "p2p-overview"];
 
 export function helpArticle(slug: string): HelpArticle | null {
   return HELP_ARTICLES.find((a) => a.slug === slug) ?? null;

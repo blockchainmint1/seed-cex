@@ -1,3 +1,4 @@
 # Listing deck
 
 - The /list hero deck lives in src/components/deck/ (slides at a fixed 1920×1080, EmbeddedDeck player, deck prices/claims in terms.ts, tested); its styles are scoped to .deck-theme in src/styles.css and the downloadable PDF is pre-rendered from the same slides (src/assets/deck/). Why: deck tokens must not leak into site colours, and the PDF must match what the page shows — re-render it whenever slides or terms change.
+- The P2P deck (p2p-slides.tsx, shown on /p2p/overview and /p2p/deck) and the /p2p/overview page take every claim and number from src/lib/p2p-guide.ts (tested against the P2P rules). After editing that file, the slides or the page, run `python3 scripts/p2p-export.py` (dev server up) and commit public/p2p-files/. Why: the page, deck, two PDFs and help guides must never disagree or promise a number the marketplace doesn't enforce.
