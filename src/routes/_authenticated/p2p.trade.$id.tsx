@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { p2pErrorDetails } from "@/lib/p2p-errors";
 import { P2pErrorAlert } from "@/components/p2p/P2pErrorAlert";
+import { EmergencyReleaseButton } from "@/components/p2p/EmergencyReleaseButton";
 
 export const Route = createFileRoute("/_authenticated/p2p/trade/$id")({
   staticData: { sitemap: false },
@@ -184,10 +185,17 @@ function TradeRoom() {
         {!ended && t.releaseRequest && ["pending", "approved"].includes(t.releaseRequest.status) ? (
           <p className="rounded-sm border border-primary/40 bg-primary/5 p-3 text-sm">
             {t.releaseRequest.status === "approved"
-              ? "Approved in Telegram — sending now."
+              ? t.releaseRequest.emergency ? "Emergency release authorized by Seeds — sending now. The seller did not approve this in Telegram." : "Approved in Telegram — sending now."
               : seller
                 ? "Open Telegram and tap Approve to send the coins. The request ends 15 minutes after you asked; nothing moves until you tap."
                 : "The seller is approving the release in Telegram."}
+          </p>
+        ) : null}
+        {!ended && t.releaseRequest?.status === "used" ? (
+          <p className="rounded-sm border border-primary/40 bg-primary/5 p-3 text-sm">
+            {t.releaseRequest.txid
+              ? `Transaction ${t.releaseRequest.txid} is saved. Seeds is checking its network outcome; no second payment is allowed.`
+              : "A release payment is being processed. Refresh for its outcome; no second payment is allowed."}
           </p>
         ) : null}
         {!ended && t.releaseRequest && ["declined", "expired"].includes(t.releaseRequest.status) && seller ? (
@@ -198,15 +206,23 @@ function TradeRoom() {
         {t.status === "released" && t.releaseTxid ? (
           <p className="break-all font-mono text-xs text-primary">Released · tx {t.releaseTxid}</p>
         ) : null}
+        {t.forcedRelease ? (
+          <p className="rounded-sm border border-border bg-surface p-3 text-xs text-muted-foreground">
+            Emergency release authorized by <b className="text-foreground">{t.forcedRelease.admin}</b> on {new Date(t.forcedRelease.at).toLocaleString()}. A fresh authenticator code was used.
+          </p>
+        ) : null}
         {t.status === "disputed" ? (
           <section className="rounded-sm border border-border bg-surface p-4 text-sm">
             <b>Dispute:</b> {t.disputeReason || "no reason given"}
             <div className="mt-1 font-mono text-xs text-muted-foreground">Jury: {t.votes.release} release · {t.votes.refund} cancel</div>
             {t.isAdmin ? (
-              <div className="mt-3 flex gap-2">
-                <Button size="sm" onClick={() => rule.mutate("release")}>Rule: release to buyer</Button>
-                <Button size="sm" variant="outline" onClick={() => rule.mutate("refund")}>Rule: cancel, seller keeps coins</Button>
-              </div>
+              <>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => { if (confirm("Ask the seller to approve this release in Telegram?")) rule.mutate("release"); }}>Rule: ask seller to release</Button>
+                  <Button size="sm" variant="outline" onClick={() => rule.mutate("refund")}>Rule: cancel, seller keeps coins</Button>
+                </div>
+                {t.emergencyRelease?.available ? <EmergencyReleaseButton tradeId={id} crypto={t.crypto} asset={t.asset} buyerAddress={t.buyerAddress} onDone={refresh} /> : null}
+              </>
             ) : null}
           </section>
         ) : null}

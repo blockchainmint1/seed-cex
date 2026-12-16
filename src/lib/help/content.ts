@@ -5,7 +5,7 @@
  */
 import type { HelpArticle, HelpCategory, HelpCategoryId, HelpFaq, HelpLink } from "./types";
 
-export const HELP_REVIEWED = "December 4, 2026";
+export const HELP_REVIEWED = "December 16, 2026";
 
 export const HELP_CATEGORIES: HelpCategory[] = [
   { id: "start", title: "Getting started", blurb: "What Seeds is, signing in and the setup guide." },
@@ -691,7 +691,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
         "If a release approval is declined or expires, nothing is sent and the seller can try again.",
       ] },
       { h: "Community jury" },
-      { p: "Members with at least 3 completed P2P trades can review disputes on the **Community jury** page and vote **Buyer paid — release** or **Not paid — cancel**. Seeds staff make the final call." },
+      { p: "Members with at least 3 completed P2P trades can review disputes on the **Community jury** page and vote **Buyer paid — release** or **Not paid — cancel**. Seeds staff make the final call. A normal release still needs the seller's approval." },
+      { h: "Emergency release after a Seeds error" },
+      { p: "If a recorded Seeds technical failure stops a disputed trade's release, one admin can use a fresh authenticator code to send the exact reserved amount to the buyer address saved when the trade opened. Both sides are told who authorized it. An ordinary payment disagreement or an unresponsive seller does not qualify." },
       { h: "Stay safe" },
       { list: [
         "Never release coins before the money is in your account, and watch for reversible payments.",
@@ -971,7 +973,7 @@ export const HELP_FAQS: HelpFaq[] = [
   { category: "trading", q: "My order matched. Why haven't the coins moved?", a: "Both traders must tap **Approve** in Telegram within 15 minutes. Then the first side is sent, and the second side goes out once the first is confirmed on its network, usually a few minutes. If either side doesn't approve, the trade is cancelled and nothing moves.", article: "trade-settlement" },
   { category: "trading", q: "Why is TSD treated as one dollar?", a: "TSD, the Texas Stable Dollar, is Seeds' dollar. Market prices from THORChain are in US dollars and shown one-for-one in TSD.", links: [{ label: "About TSD", to: "/tsd" }] },
   { category: "trading", q: "Why does a market say \"Price only\"?", a: "Seeds can show the price but can't trade that coin for you yet. The market page says why.", article: "markets-charts" },
-  { category: "p2p", q: "Is P2P safe?", a: "Seeds checks the seller's pocket really holds the coins (**funds verified**) and reserves them during your trade. The coins only move when the seller confirms your payment and approves. Pay exactly as instructed and keep your receipt.", article: "p2p-safety" },
+  { category: "p2p", q: "Is P2P safe?", a: "Seeds checks the seller's pocket really holds the coins (**funds verified**) and reserves them during your trade. Normally the coins move only when the seller confirms your payment and approves. After a recorded Seeds technical failure in a dispute, one admin with a fresh authenticator code can make an emergency release of the exact saved amount to the saved buyer address. Pay exactly as instructed and keep your receipt.", article: "p2p-safety" },
   { category: "p2p", q: "Why can't buyers see how much I have?", a: "To protect sellers, Seeds never shows a pocket balance publicly. Buyers only see **funds verified**, and your maximum shrinks to what your pocket can cover.", article: "p2p-sell" },
   { category: "p2p", q: "I paid but the seller hasn't released.", a: "Make sure you tapped **I've paid** and added your receipt in the chat. If the seller doesn't respond, open a dispute. The coins stay reserved while it's reviewed.", article: "p2p-safety" },
   { category: "swaps", q: "Can I swap now?", a: "You can see live quotes. Sending real swaps is a small staff-only test until launch.", article: "swaps" },

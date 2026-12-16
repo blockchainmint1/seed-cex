@@ -7,6 +7,7 @@ import { listDisputes, resolveDispute, voteDispute } from "@/lib/p2p.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { p2pErrorDetails } from "@/lib/p2p-errors";
+import { EmergencyReleaseButton } from "@/components/p2p/EmergencyReleaseButton";
 
 export const Route = createFileRoute("/_authenticated/p2p/jury")({
   staticData: { sitemap: false },
@@ -81,11 +82,12 @@ function Jury() {
             {d.isAdmin ? (
               <div className="mt-3 border-t border-border pt-3">
                 {x.notes.map((n, i) => <p key={i} className="font-mono text-xs text-muted-foreground">{n.vote}: {n.note || "—"}</p>)}
-                <div className="mt-2 flex gap-2">
-                  <Button size="sm" onClick={() => { if (confirm("Ask the seller to approve sending their coins to the buyer in Telegram?")) r.mutate({ id: x.id, outcome: "release" }); }}>Admin: release</Button>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => { if (confirm("Ask the seller to approve sending their coins to the buyer in Telegram?")) r.mutate({ id: x.id, outcome: "release" }); }}>Admin: ask seller to release</Button>
                   <Button size="sm" variant="outline" onClick={() => r.mutate({ id: x.id, outcome: "refund" })}>Admin: cancel</Button>
                   <Link to="/p2p/trade/$id" params={{ id: x.id }} className="self-center font-mono text-xs text-primary">Open trade →</Link>
                 </div>
+                {x.emergencyRelease?.available && x.buyerAddress ? <EmergencyReleaseButton tradeId={x.id} crypto={x.crypto} asset={x.asset} buyerAddress={x.buyerAddress} onDone={done} /> : null}
               </div>
             ) : null}
           </section>

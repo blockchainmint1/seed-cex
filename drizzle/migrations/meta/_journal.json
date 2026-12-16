@@ -1646,6 +1646,55 @@
       "when": 1797392133129,
       "tag": "0234_capacity_owner_kind_allows_digits",
       "breakpoints": true
+    },
+    {
+      "idx": 235,
+      "version": "7",
+      "when": 1797392855587,
+      "tag": "0235_p2p_emergency_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1797392915916,
+      "tag": "0236_p2p_forced_release_source_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 237,
+      "version": "7",
+      "when": 1797393583870,
+      "tag": "0237_p2p_emergency_release_leg_match",
+      "breakpoints": true
+    },
+    {
+      "idx": 238,
+      "version": "7",
+      "when": 1797393656372,
+      "tag": "0238_p2p_emergency_code_single_use",
+      "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "7",
+      "when": 1797393870979,
+      "tag": "0239_p2p_release_trade_wide_claims",
+      "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1797394241158,
+      "tag": "0240_p2p_claim_exact_pocket_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 241,
+      "version": "7",
+      "when": 1797394388665,
+      "tag": "0241_p2p_emergency_retry_admin_id_cast",
+      "breakpoints": true
     }
   ]
 }

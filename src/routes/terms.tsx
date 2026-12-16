@@ -58,7 +58,7 @@ export const Route = createFileRoute("/terms")({
 
 function Terms() {
   return (
-    <LegalShell title="Terms of Use" updated="November 2026">
+    <LegalShell title="Terms of Use" updated="December 2026">
       <Section heading="1. What Seeds is">
         <p>
           Seeds is non-custodial software. It connects to the trading pocket in your HME Wallet and
@@ -93,6 +93,14 @@ function Terms() {
           When a trade matches, each side funds a dedicated escrow leg. Seeds may act as an
           arbitrator in a two-of-three arrangement, meaning it can help complete or refund a trade
           but cannot unilaterally move both legs to itself.
+        </p>
+        <p>
+          On the P2P marketplace, a normal release always needs the seller's own approval. If a
+          recorded Seeds technical failure prevents that release during a dispute, one Seeds admin
+          may enter a fresh authenticator code and authorize an emergency release without the
+          seller's approval. It can send only the exact reserved amount to the buyer address saved
+          when the trade opened. Seeds records the admin and tells both sides. An ordinary payment
+          disagreement or an unresponsive seller does not qualify for this emergency bypass.
         </p>
       </Section>
       <Section heading="5. Acceptable use">

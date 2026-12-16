@@ -4,12 +4,16 @@
  * Sellers keep coins in their own authorized trading pocket. When a buyer opens
  * a trade we reserve that amount against the pocket's live on-chain balance and
  * keep re-checking it; if the pocket drops below what's reserved the trade is
- * flagged and the seller's score takes the hit. Release sends straight from the
- * seller's HME pocket to the buyer, only after the seller taps Approve in Telegram.
+ * flagged and the seller's score takes the hit. Release normally sends straight
+ * from the seller's HME pocket after the seller taps Approve in Telegram. Bobby's
+ * narrow exception: one admin with a fresh authenticator code may recover a
+ * disputed trade after a recorded Seeds technical failure.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { LegId } from "@/lib/chains";
 import { P2P_ASSETS, type P2pAsset } from "@/lib/p2p-config";
+import { isP2pEmergencyApproval, P2P_RELEASE_ATTEMPT_COLS, p2pEmergencyState, p2pExecutionProblem, p2pStatusAttempt } from "@/lib/p2p-emergency";
+import type { ApprovalRow } from "@/lib/pocket-send/approvals.server";
 
 export const LIVE_STATUSES = ["open", "paid", "disputed"] as const;
 
@@ -101,15 +105,23 @@ export async function systemMessage(tradeId: string, body: string) {
   await supabaseAdmin.from("p2p_messages").insert({ trade_id: tradeId, sender_id: null, body });
 }
 
+async function p2pAdminName(adminId: string): Promise<string> {
+  const [{ data: p2p }, { data: profile }] = await Promise.all([
+    supabaseAdmin.from("p2p_profiles").select("handle").eq("user_id", adminId).maybeSingle(),
+    supabaseAdmin.from("profiles").select("display_name").eq("id", adminId).maybeSingle(),
+  ]);
+  return p2p?.handle ?? profile?.display_name ?? "Seeds admin";
+}
+
+const html = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 /** Expire unpaid trades and flag any whose seller pocket no longer covers the reservation. */
 export async function watchTrade(tradeId: string) {
   const { data: t } = await supabaseAdmin.from("p2p_trades").select("*").eq("id", tradeId).maybeSingle();
   if (!t) return null;
   if (t.status === "open" && new Date(t.expires_at).getTime() < Date.now()) {
-    await supabaseAdmin
-      .from("p2p_trades")
-      .update({ status: "cancelled", cancelled_at: new Date().toISOString(), resolution: "expired" })
-      .eq("id", t.id);
+    const { data: expired, error } = await supabaseAdmin.rpc("cancel_p2p_trade", { _trade: t.id, _actor: t.seller_id, _resolution: "expired" });
+    if (error || !expired) return t; // a release claim won the race; the next watch re-reads it
     await systemMessage(t.id, "Payment window ran out — trade cancelled, coins unreserved.");
     await Promise.all([
       p2pAlert(t.seller_id, t.id, `Trade expired — the buyer didn't pay in time. Your ${t.crypto_amount} ${t.asset} is unreserved.`),
@@ -134,6 +146,15 @@ export async function watchTrade(tradeId: string) {
   return t;
 }
 
+export async function p2pReleaseAttempts(tradeId: string) {
+  const { data, error } = await supabaseAdmin.from("send_approvals")
+    .select(P2P_RELEASE_ATTEMPT_COLS)
+    .eq("purpose", "p2p_release").eq("ref_id", tradeId)
+    .order("created_at", { ascending: false });
+  if (error) throw new Error("Couldn't check earlier release attempts. Nothing new was sent.");
+  return data ?? [];
+}
+
 /**
  * Release step 1: ask the seller to approve the send in Telegram. Nothing moves
  * here. Returns once the request is out; the send happens when they tap Approve.
@@ -142,6 +163,9 @@ export async function releaseTrade(tradeId: string, actorId: string, resolution?
   const { data: t } = await supabaseAdmin.from("p2p_trades").select("*").eq("id", tradeId).maybeSingle();
   if (!t) throw new Error("Trade not found");
   if (!["open", "paid", "disputed"].includes(t.status)) throw new Error(`Trade is ${t.status}`);
+  if ((await p2pReleaseAttempts(t.id)).some(isP2pEmergencyApproval)) {
+    throw new Error("This dispute already has an emergency release ruling. The seller cannot start a different release.");
+  }
   // A frozen seller's own release waits for the team; a release ordered by a dispute ruling may go ahead.
   if (!resolution) {
     const { tradingFrozenReason } = await import("@/lib/settle/confirm.server");
@@ -163,10 +187,61 @@ export async function releaseTrade(tradeId: string, actorId: string, resolution?
     userId: t.seller_id, linkId: s.link.id, purpose: "p2p_release", refId: t.id, leg, amount,
     from: s.address, to: t.buyer_address,
     what: `${resolution ? "P2P trade · released by Seeds after a dispute review" : `P2P sale · $${Number(t.fiat_amount).toFixed(2)}`}${deliveryNote}`,
+    asset: t.asset,
     meta: { resolution: resolution ?? null, actor_id: actorId },
+    afterInsert: async (row) => {
+      if (isP2pEmergencyApproval(row)) throw new Error("This trade already has an emergency release ruling. Refresh and check its status.");
+      const { error } = await supabaseAdmin.rpc("guard_p2p_release_request", { _approval: row.id });
+      if (error) throw new Error(error.message);
+    },
   });
   await systemMessage(t.id, "Release requested — waiting for the seller to approve the send in Telegram.");
   return { pending: true as const, approvalId: ap.id, expiresAt: ap.expires_at };
+}
+
+/** Bobby's emergency exception: a recorded Seeds fault, a dispute and a fresh admin code. */
+export async function forceP2pRelease(tradeId: string, actorId: string, codeVerifiedAt: string) {
+  const { data: t } = await supabaseAdmin.from("p2p_trades").select("*").eq("id", tradeId).maybeSingle();
+  if (!t) throw new Error("Trade not found");
+  if (t.status !== "disputed") throw new Error("Only an open P2P dispute can use emergency release.");
+  const emergency = p2pEmergencyState(await p2pReleaseAttempts(t.id));
+  if (!emergency.available) throw new Error(emergency.reason);
+
+  const leg = legFor(t.asset as P2pAsset);
+  const { pocketSender, pocketLegBalance, coverProblem, validDestination } = await import("@/lib/pocket-send/pocket.server");
+  const s = await pocketSender(t.seller_id, leg);
+  if (!s.ok) throw new Error(`The seller's pocket can't send yet: ${s.reason}`);
+  if (!(await validDestination(leg, t.buyer_address))) throw new Error("The buyer's receiving address isn't valid for this coin");
+  const amount = Number(t.crypto_amount);
+  const problem = coverProblem(leg, await pocketLegBalance(s.address, leg, amount), amount, true);
+  if (problem) throw new Error(problem);
+
+  const { data: approvalId, error } = await supabaseAdmin.rpc("force_p2p_release", {
+    _trade: t.id,
+    _admin: actorId,
+    _code_verified_at: codeVerifiedAt,
+    _source: emergency.sourceApprovalId,
+    _link: s.link.id,
+    _leg: leg,
+    _from: s.address,
+  });
+  if (error || !approvalId) throw new Error(error?.message ?? "Couldn't record the emergency ruling. Nothing was sent.");
+  const { data: ruling, error: rulingError } = await supabaseAdmin.from("p2p_forced_releases").select("admin_id").eq("approval_id", approvalId).maybeSingle();
+  if (rulingError || !ruling) throw new Error("The emergency authorization exists, but its audit record could not be read. Refresh before taking further action.");
+  const adminName = await p2pAdminName(ruling.admin_id);
+  await systemMessage(t.id, `Seeds admin ${adminName} authorized an emergency release after a recorded technical failure. Sending ${t.crypto_amount} ${t.asset} now; no seller approval is required.`);
+  const txid = await continueP2pRelease(t.id);
+  if (txid) return { txid };
+
+  const forced = (await p2pReleaseAttempts(t.id)).find((a) => a.id === approvalId);
+  if (forced?.txid) {
+    throw new Error(`Transaction ${forced.txid} was saved, but its network outcome is uncertain. Seeds will not create a second payment; the team must check the chain.`);
+  }
+  if (forced?.status === "used" && forced.error) throw new Error(forced.error);
+  if (forced?.status === "expired" || forced?.status === "cancelled") {
+    throw new Error("The emergency authorization ended before a transaction was recorded. Enter a fresh code to make a new ruling.");
+  }
+  throw new Error("The emergency authorization was recorded, but sending is not confirmed. Refresh and check its status before taking further action.");
 }
 
 /**
@@ -177,12 +252,20 @@ export async function continueP2pRelease(tradeId: string) {
   const { data: t } = await supabaseAdmin.from("p2p_trades").select("*").eq("id", tradeId).maybeSingle();
   if (!t) return null;
   const leg = legFor(t.asset as P2pAsset);
-  const { latestApprovals, spendApproval, recordApprovalTx, recordApprovalError } = await import("@/lib/pocket-send/approvals.server");
-  const ap = (await latestApprovals("p2p_release", t.id))[leg];
+  const { recordApprovalTx, recordApprovalError } = await import("@/lib/pocket-send/approvals.server");
+  const ap = p2pStatusAttempt(await p2pReleaseAttempts(t.id));
   if (!ap) return null;
 
   if (ap.status === "declined" || ap.status === "expired" || ap.status === "cancelled") {
     if (!["open", "paid", "disputed"].includes(t.status)) return null;
+    if (isP2pEmergencyApproval(ap)) {
+      await systemMessage(t.id, "The emergency release authorization ended before a transaction was recorded. Nothing was sent; the coins stay reserved.");
+      await Promise.all([
+        p2pAlert(t.seller_id, t.id, `The emergency release of ${t.crypto_amount} ${t.asset} ended before a transaction was recorded. Nothing was sent.`),
+        p2pAlert(t.buyer_id, t.id, `The emergency release of ${t.crypto_amount} ${t.asset} ended before a transaction was recorded. Nothing was sent.`),
+      ]);
+      return null;
+    }
     const word = ap.status === "declined" ? "declined" : ap.status === "expired" ? "wasn't approved in time" : "was cancelled";
     await systemMessage(t.id, `The release ${word === "declined" ? "was declined" : word} in Telegram. Nothing was sent; the coins stay reserved.`);
     await p2pAlert(t.seller_id, t.id, `The release of ${t.crypto_amount} ${t.asset} ${word === "declined" ? "was declined" : word}. Nothing was sent. Tap Release on the trade page when you're ready.`);
@@ -190,7 +273,8 @@ export async function continueP2pRelease(tradeId: string) {
   }
   if (ap.status !== "approved") return null;
   if (!["open", "paid", "disputed"].includes(t.status)) return null;
-  const resolved = Boolean(ap.meta?.resolution);
+  const apMeta = ap.meta && typeof ap.meta === "object" ? ap.meta as Record<string, unknown> : {};
+  const resolved = Boolean(apMeta.resolution);
   if (!resolved) {
     const { tradingFrozenReason } = await import("@/lib/settle/confirm.server");
     if (await tradingFrozenReason(t.seller_id)) {
@@ -206,23 +290,52 @@ export async function continueP2pRelease(tradeId: string) {
     return null;
   }
   const amount = Number(t.crypto_amount);
-  const spent = await spendApproval({ purpose: "p2p_release", refId: t.id, leg, userId: t.seller_id, linkId: s.link.id, amount, from: s.address, to: t.buyer_address })
-    .catch(() => null);
-  if (!spent) return null; // another worker already took it
+  if (ap.asset !== t.asset) {
+    await supabaseAdmin.from("send_approvals").update({ status: "cancelled", decided_at: new Date().toISOString(), error: "Replaced because the coin label did not match the trade" }).eq("id", ap.id).eq("status", "approved");
+    await systemMessage(t.id, "The older release request used a different coin label than the trade. Nothing was sent; the seller can make a new request.");
+    return null;
+  }
+  const { data: claimed, error: claimError } = await supabaseAdmin.rpc("claim_p2p_release", { _approval: ap.id });
+  if (claimError || !claimed) return null; // the trade-wide lock found another claim, a txid or a closed trade
+  const spent = claimed as unknown as ApprovalRow;
+  const executionProblem = p2pExecutionProblem(spent, { linkId: s.link.id, address: s.address }, { sellerId: t.seller_id, leg, asset: t.asset, amount, to: t.buyer_address });
+  if (executionProblem) {
+    await recordApprovalError(spent.id, executionProblem);
+    await systemMessage(t.id, executionProblem);
+    return null;
+  }
   let sent: { txid: string };
+  let recordedTxid: string | null = null;
+  const forced = typeof spent.meta?.forced_by_admin === "string";
   try {
-    sent = await sendFromPocket({ link: s.link, leg, from: s.address, to: t.buyer_address, amount, capacity: { kind: "p2p_trade", id: t.id }, record: (txid) => recordApprovalTx(spent.id, txid) });
+    sent = await sendFromPocket({
+      link: s.link, leg, from: s.address, to: t.buyer_address, amount,
+      capacity: { kind: "p2p_trade", id: t.id },
+      record: async (txid) => {
+        await recordApprovalTx(spent.id, txid);
+        recordedTxid = txid;
+      },
+    });
     await recordApprovalTx(spent.id, sent.txid);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Send failed";
     await recordApprovalError(spent.id, msg);
+    if (recordedTxid) {
+      await systemMessage(t.id, `Release interrupted after transaction ${recordedTxid} was saved. Seeds will not create another payment; the team must check the network.`);
+      await Promise.all([
+        p2pAlert(t.seller_id, t.id, `⚠ Release of ${t.crypto_amount} ${t.asset} was interrupted after transaction ${recordedTxid} was saved. No second payment will be created; Seeds must check the network.`),
+        p2pAlert(t.buyer_id, t.id, `⚠ Your ${t.crypto_amount} ${t.asset} release was interrupted after transaction ${recordedTxid} was saved. No second payment will be created; Seeds must check the network.`),
+      ]);
+      return null;
+    }
     await systemMessage(t.id, `Release failed: ${msg} Nothing was sent.`);
     await p2pAlert(t.seller_id, t.id, `⚠ Release of ${t.crypto_amount} ${t.asset} failed: ${msg}`);
+    if (forced) await p2pAlert(t.buyer_id, t.id, `⚠ The emergency release of ${t.crypto_amount} ${t.asset} failed before a transaction was recorded. Nothing was sent.`);
     return null;
   }
   const resolution = (spent.meta?.resolution as string | null | undefined) ?? null;
   const actorId = (spent.meta?.actor_id as string | null | undefined) ?? t.seller_id;
-  await supabaseAdmin
+  const { data: completed, error: completeError } = await supabaseAdmin
     .from("p2p_trades")
     .update({
       status: "released",
@@ -232,11 +345,23 @@ export async function continueP2pRelease(tradeId: string) {
       resolved_by: resolution ? actorId : null,
     })
     .eq("id", t.id)
-    .in("status", ["open", "paid", "disputed"]);
-  await systemMessage(t.id, `Released ${t.crypto_amount} ${t.asset} to the buyer. Transaction ${sent.txid}`);
+    .in("status", ["open", "paid", "disputed"])
+    .select("id");
+  if (completeError || !completed?.length) {
+    await systemMessage(t.id, `Transaction ${sent.txid} was sent, but the trade status could not be updated. Seeds will repair the record from the saved transaction; no second payment is allowed.`);
+    await Promise.all([
+      p2pAlert(t.buyer_id, t.id, `✅ ${t.crypto_amount} ${t.asset} was sent in transaction ${sent.txid}, but the trade record needs repair. No second payment will be created.`),
+      p2pAlert(t.seller_id, t.id, `✅ ${t.crypto_amount} ${t.asset} was sent in transaction ${sent.txid}, but the trade record needs repair. No second payment will be created.`),
+    ]);
+    return sent.txid;
+  }
+  const forcedBy = forced ? await p2pAdminName(actorId) : null;
+  await systemMessage(t.id, `${forced ? `Emergency release by Seeds admin ${forcedBy} after a technical failure` : "Released"}: ${t.crypto_amount} ${t.asset} to the buyer. Transaction ${sent.txid}`);
   await Promise.all([
-    p2pAlert(t.buyer_id, t.id, `✅ ${t.crypto_amount} ${t.asset} is on its way to your wallet.\nTx: <code>${sent.txid}</code>`),
-    p2pAlert(t.seller_id, t.id, `✅ You released ${t.crypto_amount} ${t.asset} for $${Number(t.fiat_amount).toFixed(2)}. Trade complete.`),
+    p2pAlert(t.buyer_id, t.id, `✅ ${t.crypto_amount} ${t.asset} is on its way to your wallet${forced ? ` after an emergency release authorized by ${html(forcedBy ?? "Seeds admin")}` : ""}.\nTx: <code>${sent.txid}</code>`),
+    p2pAlert(t.seller_id, t.id, forced
+      ? `⚖️ Seeds admin ${html(forcedBy ?? "Seeds admin")} released ${t.crypto_amount} ${t.asset} to the buyer after the recorded technical failure. Trade complete.\nTx: <code>${sent.txid}</code>`
+      : `✅ You released ${t.crypto_amount} ${t.asset} for $${Number(t.fiat_amount).toFixed(2)}. Trade complete.`),
   ]);
   return sent.txid;
 }

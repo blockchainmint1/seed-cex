@@ -592,7 +592,7 @@
   - [x] Same two-factor rule as withdrawals: two-factor on before the wallet link (built as default; Bobby to confirm)
   - [x] Unanswered/declined approvals cancel the trade; nothing is sent (15-minute window, swept every minute)
   - [ ] First real pocket-paid P2P release and exchange trade, small amounts (blocked: Bobby turns on two-factor, re-links, then tries one)
-  - [ ] P2P dispute "Admin: release" now needs the seller's Telegram tap — decide if admins may force it instead (blocked: Bobby's decision)
+  - [x] P2P release decision: seller approval remains normal; one-admin emergency release only after a recorded Seeds system error (Bobby, Dec 16; implementation below)
   - [ ] Approve-each-trade (HME Wallet) links: sending from HME Wallet itself (blocked: HME Wallet signing flow not built)
 
 - [x] Admin console (/admin) — accounts, totals, open trades/orders
@@ -1117,3 +1117,10 @@
 
 - [x] BX3: combined $1,000/day for swaps, TSD routes and bridges — cleared by auditor at 60835d0, installed byte-for-byte as migration 0232 (Dec 14). Next: tester-only Circle opening → auditor review
 - [x] BX4 owner acceptance written (/mnt/documents/Seeds-BX4-Owner-Acceptance-2026-12-14.md)
+
+## P2P emergency release after a Seeds system error (Bobby, Dec 16)
+- [x] Keep ordinary P2P releases seller-approved; add an emergency admin release only for a disputed trade with a recorded Seeds technical failure, using one admin's fresh authenticator code and the trade's exact saved amount and destination.
+- [x] Make the emergency release single-flight with the ordinary approval path, preserve any transaction id before broadcast, log the admin and code time, tell both sides in chat and Telegram, and show who forced the release.
+- [x] Update P2P terms/help and the owner-approval rules to describe this narrow emergency exception without calling ordinary releases admin-controlled.
+- [x] Add regression tests for eligibility, fresh-code enforcement, exact terms and duplicate/uncertain-send refusal; eleven real two-connection database tests pass; browser-check both admin dispute screens without opening or releasing a real trade.
+- [ ] Independent auditor clearance before publication; no live disputed trade may be used as a test send.

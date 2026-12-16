@@ -1,0 +1,1 @@
+CREATE INDEX p2p_forced_releases_source_approval_idx ON public.p2p_forced_releases (source_approval_id);

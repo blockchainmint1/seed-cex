@@ -4,13 +4,14 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { onlineNow, P2P_ASSET_IDS, P2P_ASSETS, type P2pAsset } from "@/lib/p2p-config";
 import { offerRange } from "@/lib/p2p-range";
+import { isP2pEmergencyApproval, p2pEmergencyCodeProblem, p2pEmergencyState, p2pStatusAttempt } from "@/lib/p2p-emergency";
 
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 const engine = () => import("./p2p.server");
 
 const namesFor = async (ids: string[]) => (await import("./p2p-offers.server")).namesFor(ids);
 
-/** Admin powers here (arbitration, seeing others' trades) need the role AND a recent authenticator code. */
+/** Admin powers need the role + 12-hour console code; emergency release requires a new code within two minutes. */
 async function isAdmin(supabase: { from: (t: "user_roles" | "profiles") => any }, userId: string, claims: unknown) {
   return adminUnlocked({ supabase, userId, claims });
 }
@@ -611,12 +612,13 @@ export const getP2pTrade = createServerFn({ method: "GET" })
     if (me === t.seller_id && !t.seller_seen_at) {
       await db.from("p2p_trades").update({ seller_seen_at: new Date().toISOString() }).eq("id", t.id);
     }
-    const [{ data: msgs }, { data: fb }, { data: votes }] = await Promise.all([
+    const [{ data: msgs }, { data: fb }, { data: votes }, { data: forced }] = await Promise.all([
       db.from("p2p_messages").select("id, sender_id, body, created_at, attachment_path, attachment_name").eq("trade_id", t.id).order("created_at"),
       db.from("p2p_feedback").select("from_id, positive, comment").eq("trade_id", t.id),
       db.from("p2p_dispute_votes").select("vote").eq("trade_id", t.id),
+      db.from("p2p_forced_releases").select("admin_id, code_verified_at, created_at").eq("trade_id", t.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
-    const names = await namesFor([t.seller_id, t.buyer_id, ...(msgs ?? []).map((m) => m.sender_id ?? "")]);
+    const names = await namesFor([t.seller_id, t.buyer_id, ...(forced?.admin_id ? [forced.admin_id] : []), ...(msgs ?? []).map((m) => m.sender_id ?? "")]);
     const paths = (msgs ?? []).map((m) => m.attachment_path).filter((p): p is string => Boolean(p));
     const signed: Record<string, string> = {};
     if (paths.length) {
@@ -639,6 +641,9 @@ export const getP2pTrade = createServerFn({ method: "GET" })
       db.from("profiles").select("hm_member_id, hm_status").eq("id", other).maybeSingle(),
     ]);
     await touchSeen(me);
+    const releaseAttempts = await (await engine()).p2pReleaseAttempts(t.id);
+    const latestRelease = p2pStatusAttempt(releaseAttempts);
+    const emergency = p2pEmergencyState(releaseAttempts);
     return {
       safety: {
         firstTradeTogether: (together ?? 0) === 0,
@@ -670,11 +675,9 @@ export const getP2pTrade = createServerFn({ method: "GET" })
       paidAt: t.paid_at,
       releasedAt: t.released_at,
       releaseTxid: t.release_txid,
-      releaseRequest: await (async () => {
-        const { latestApprovals } = await import("@/lib/pocket-send/approvals.server");
-        const a = Object.values(await latestApprovals("p2p_release", t.id))[0];
-        return a ? { status: a.status, expiresAt: a.expires_at } : null;
-      })(),
+      releaseRequest: latestRelease ? { status: latestRelease.status, expiresAt: latestRelease.expires_at, txid: latestRelease.txid ?? null, emergency: isP2pEmergencyApproval(latestRelease) } : null,
+      emergencyRelease: isAdm ? emergency : null,
+      forcedRelease: forced ? { admin: names[forced.admin_id] ?? "Seeds admin", at: forced.created_at, codeVerifiedAt: forced.code_verified_at } : null,
       disputeReason: t.dispute_reason,
       resolution: t.resolution,
       seller: { handle: names[t.seller_id], stats: st[t.seller_id] },
@@ -788,9 +791,10 @@ export const p2pAction = createServerFn({ method: "POST" })
         throw new Error("This trade can't be cancelled now — open a dispute instead");
       if (t.status === "paid" && me === t.seller_id) throw new Error("Buyer says they paid — open a dispute instead");
       const resolution = me === t.buyer_id ? "buyer_cancelled" : "seller_cancelled";
-      // Compare-and-set: only the first of several taps cancels, messages and alerts.
-      const { data: moved } = await db.from("p2p_trades").update({ status: "cancelled", cancelled_at: now, resolution }).eq("id", t.id).eq("status", t.status).select("id");
-      if (!moved?.length) return { ok: true };
+      // The same trade-wide lock used by sending: no cancellation once a release is claimed or recorded.
+      const { data: moved, error: cancelError } = await db.rpc("cancel_p2p_trade", { _trade: t.id, _actor: me, _resolution: resolution });
+      if (cancelError) throw new Error(cancelError.message);
+      if (!moved) return { ok: true };
       const { cancelApprovals } = await import("@/lib/pocket-send/approvals.server");
       await cancelApprovals({ purpose: "p2p_release", refId: t.id }, "The trade was cancelled.");
       await systemMessage(t.id, `Trade cancelled by the ${me === t.buyer_id ? "buyer" : "seller"}. Coins unreserved.`);
@@ -851,13 +855,14 @@ export const listDisputes = createServerFn({ method: "GET" })
     const eligible = isAdm || (count ?? 0) >= 3;
     const { data: ds } = await db
       .from("p2p_trades")
-      .select("id, seller_id, buyer_id, asset, crypto_amount, fiat_amount, payment_method, dispute_reason, disputed_by, flagged_reason, created_at, paid_at")
+      .select("id, seller_id, buyer_id, asset, crypto_amount, fiat_amount, payment_method, buyer_address, dispute_reason, disputed_by, flagged_reason, created_at, paid_at")
       .eq("status", "disputed")
       .order("created_at");
     const ids = (ds ?? []).map((d) => d.id);
-    const [{ data: votes }, { data: msgs }] = await Promise.all([
+    const [{ data: votes }, { data: msgs }, { data: approvals }] = await Promise.all([
       ids.length ? db.from("p2p_dispute_votes").select("trade_id, voter_id, vote, note").in("trade_id", ids) : Promise.resolve({ data: [] as any[] }),
       ids.length ? db.from("p2p_messages").select("trade_id, sender_id, body, created_at").in("trade_id", ids).order("created_at") : Promise.resolve({ data: [] as any[] }),
+      ids.length ? db.from("send_approvals").select("id, ref_id, status, txid, error, meta").eq("purpose", "p2p_release").in("ref_id", ids).order("created_at", { ascending: false }) : Promise.resolve({ data: [] as any[] }),
     ]);
     const names = await namesFor((ds ?? []).flatMap((d) => [d.seller_id, d.buyer_id]));
     return {
@@ -877,6 +882,8 @@ export const listDisputes = createServerFn({ method: "GET" })
             crypto: Number(d.crypto_amount),
             fiat: Number(d.fiat_amount),
             method: d.payment_method,
+            buyerAddress: isAdm ? d.buyer_address : null,
+            emergencyRelease: isAdm ? p2pEmergencyState((approvals ?? []).filter((a) => a.ref_id === d.id)) : null,
             reason: d.dispute_reason,
             flagged: d.flagged_reason,
             paidAt: d.paid_at,
@@ -921,6 +928,21 @@ export const voteDispute = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Emergency recovery only: the signed session must prove a code entered for this ruling. */
+export const forceReleaseDispute = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const problem = p2pEmergencyCodeProblem(context.claims as never, nowSec);
+    if (problem) throw new Error(problem);
+    const { newestTotpTimestampSec } = await import("./two-factor");
+    const proofAt = newestTotpTimestampSec(context.claims as never);
+    if (proofAt == null) throw new Error("Enter a new authenticator code for this emergency release.");
+    return (await engine()).forceP2pRelease(data.id, context.userId, new Date(proofAt * 1000).toISOString());
+  });
+
 export const resolveDispute = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ id: z.string().uuid(), outcome: z.enum(["release", "refund"]) }).parse(i))
@@ -931,16 +953,13 @@ export const resolveDispute = createServerFn({ method: "POST" })
     if (data.outcome === "release") {
       return await releaseTrade(data.id, context.userId, "release_by_arbitration");
     }
-    await db
-      .from("p2p_trades")
-      .update({
-        status: "cancelled",
-        cancelled_at: new Date().toISOString(),
-        resolution: "refund_by_arbitration",
-        resolved_by: context.userId,
-      })
-      .eq("id", data.id)
-      .eq("status", "disputed");
+    const { data: moved, error: cancelError } = await db.rpc("cancel_p2p_trade", {
+      _trade: data.id,
+      _actor: context.userId,
+      _resolution: "refund_by_arbitration",
+    });
+    if (cancelError) throw new Error(cancelError.message);
+    if (!moved) throw new Error("This dispute already has a release ruling or is closed. No cancellation was made.");
     await systemMessage(data.id, "Arbitration ruled for the seller: trade cancelled, coins stay with the seller.");
     const { cancelApprovals } = await import("@/lib/pocket-send/approvals.server");
     await cancelApprovals({ purpose: "p2p_release", refId: data.id }, "The dispute was ruled for the seller; the trade was cancelled.");

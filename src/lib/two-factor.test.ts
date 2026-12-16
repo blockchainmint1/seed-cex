@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CODE_MAX_AGE_SEC, cleanCode, freshTwoFactor, resetProblem, withdrawalTwoFactorProblem } from "./two-factor";
+import { CODE_MAX_AGE_SEC, cleanCode, freshTwoFactor, newestTotpTimestampSec, resetProblem, withdrawalTwoFactorProblem } from "./two-factor";
 
 const now = 1_800_000_000;
 const withCode = (secondsAgo: number) => ({ aal: "aal2", amr: [{ method: "otp", timestamp: now - 3600 }, { method: "totp", timestamp: now - secondsAgo }] });
@@ -19,6 +19,13 @@ describe("fresh authenticator code", () => {
     expect(freshTwoFactor({ aal: "aal1", amr: [{ method: "totp", timestamp: now }] }, now)).toBe(false));
   test("a stamp far in the future isn't trusted", () =>
     expect(freshTwoFactor(withCode(-3600), now)).toBe(false));
+  test("a future-skewed proof keeps one immutable timestamp across request times", () => {
+    const claims = withCode(-30); // signed proof is 30 seconds ahead of the server
+    expect(freshTwoFactor(claims, now)).toBe(true);
+    expect(newestTotpTimestampSec(claims)).toBe(now + 30);
+    expect(newestTotpTimestampSec(claims)).toBe(now + 30); // never reconstructed as now - clamped age
+    expect(freshTwoFactor(claims, now + 1)).toBe(true);
+  });
   test("a connected AI assistant's token never counts as a fresh code (audit #3 A2)", () => {
     expect(freshTwoFactor({ ...withCode(60), client_id: "chatgpt-client" }, now)).toBe(false);
     expect(freshTwoFactor({ ...withCode(60), client_id: "" }, now)).toBe(true);

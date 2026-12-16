@@ -4387,6 +4387,74 @@ export type Database = {
           },
         ]
       }
+      p2p_forced_releases: {
+        Row: {
+          admin_id: string
+          amount: number
+          approval_id: string
+          asset: string
+          code_verified_at: string
+          created_at: string
+          from_address: string
+          id: string
+          source_approval_id: string
+          system_error: string
+          to_address: string
+          trade_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id: string
+          amount: number
+          approval_id: string
+          asset: string
+          code_verified_at: string
+          created_at?: string
+          from_address: string
+          id?: string
+          source_approval_id: string
+          system_error: string
+          to_address: string
+          trade_id: string
+        }
+        Update: {
+          admin_id?: string
+          amount?: number
+          approval_id?: string
+          asset?: string
+          code_verified_at?: string
+          created_at?: string
+          from_address?: string
+          id?: string
+          source_approval_id?: string
+          system_error?: string
+          to_address?: string
+          trade_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "p2p_forced_releases_approval_id_fkey"
+            columns: ["approval_id"]
+            isOneToOne: true
+            referencedRelation: "send_approvals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "p2p_forced_releases_source_approval_id_fkey"
+            columns: ["source_approval_id"]
+            isOneToOne: false
+            referencedRelation: "send_approvals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "p2p_forced_releases_trade_id_fkey"
+            columns: ["trade_id"]
+            isOneToOne: false
+            referencedRelation: "p2p_trades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       p2p_messages: {
         Row: {
           attachment_name: string | null
@@ -7795,6 +7863,10 @@ export type Database = {
       }
       bump_referral_click: { Args: { _code: string }; Returns: undefined }
       cancel_my_pin_hold: { Args: { _user_id: string }; Returns: boolean }
+      cancel_p2p_trade: {
+        Args: { _actor: string; _resolution: string; _trade: string }
+        Returns: boolean
+      }
       cancel_pin_hold: { Args: { _token_hash: string }; Returns: boolean }
       cancel_pocket_withdrawal: {
         Args: { _id: string; _user_id: string }
@@ -7829,6 +7901,41 @@ export type Database = {
           kind: string
           value: number
         }[]
+      }
+      claim_p2p_release: {
+        Args: { _approval: string }
+        Returns: {
+          amount: number
+          asset: string
+          created_at: string
+          decided_at: string | null
+          error: string | null
+          expires_at: string
+          from_address: string
+          id: string
+          leg: string
+          link_id: string
+          meta: NonNullable<Json>
+          needs_pin: boolean
+          needs_tap: boolean
+          pin_verified_at: string | null
+          purpose: string
+          ref_id: string
+          status: string
+          tap_verified_at: string | null
+          telegram_chat_id: string | null
+          telegram_message_id: number | null
+          to_address: string
+          txid: string | null
+          used_at: string | null
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "send_approvals"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       claim_pocket_spend_lock: {
         Args: { _token: string; _ttl_seconds: number; _user: string }
@@ -7887,6 +7994,22 @@ export type Database = {
       finish_pin_attempt: {
         Args: { _ok: boolean; _revision: number; _user_id: string }
         Returns: boolean
+      }
+      force_p2p_release: {
+        Args: {
+          _admin: string
+          _code_verified_at: string
+          _from: string
+          _leg: string
+          _link: string
+          _source: string
+          _trade: string
+        }
+        Returns: string
+      }
+      guard_p2p_release_request: {
+        Args: { _approval: string }
+        Returns: undefined
       }
       has_role: {
         Args: {
@@ -8003,6 +8126,7 @@ export type Database = {
         Args: { _holder: string; _seconds: number }
         Returns: boolean
       }
+      p2p_seeds_failure: { Args: { _error: string }; Returns: boolean }
       ping_class_chat_typing: {
         Args: { _slug: string; _user: string }
         Returns: undefined

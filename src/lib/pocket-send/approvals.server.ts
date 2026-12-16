@@ -1,10 +1,12 @@
 /**
  * "Send from my pocket?" approvals over Telegram.
  *
- * Every send from an HME pocket is preceded by one row in send_approvals and one
- * Telegram message with signed Approve / Decline buttons. A send may happen only
- * by spending (status approved → used) the live approval for exactly that coin,
- * amount and destination, from the same wallet link, before it expires.
+ * Every ordinary send from an HME pocket is preceded by one row in send_approvals
+ * and one Telegram message with signed Approve / Decline buttons. A send may happen
+ * only by spending (status approved → used) the live approval for exactly that coin,
+ * amount and destination, from the same wallet link, before it expires. The narrow
+ * P2P emergency exception inserts a system authorization marked forced_by_admin,
+ * needs_tap=false, only after the fresh-admin-code and Seeds-system-error checks.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getLeg, type LegId } from "@/lib/chains";
@@ -99,7 +101,18 @@ export async function requestSendApproval(p: {
   ttlMs?: number;
   /** Team recovery must not replace another worker's live approval, including after a lease overrun. */
   replaceExisting?: boolean;
+  /** P2P checks every new or reused row under its trade lock before any member is notified. */
+  afterInsert?: (row: ApprovalRow) => Promise<void>;
 }): Promise<ApprovalRow> {
+  const validate = async (row: ApprovalRow) => {
+    if (!p.afterInsert) return;
+    try {
+      await p.afterInsert(row);
+    } catch (e) {
+      await supabaseAdmin.from("send_approvals").update({ status: "cancelled", decided_at: new Date().toISOString(), error: "Trade state changed before this request could be used" }).eq("id", row.id).eq("status", "pending");
+      throw e;
+    }
+  };
   const { data: live } = await supabaseAdmin
     .from("send_approvals")
     .select(COLS)
@@ -113,9 +126,13 @@ export async function requestSendApproval(p: {
     const { approvalMetaMatches } = await import("./rules");
     const wantMeta = p.meta ? Object.fromEntries(Object.entries(p.meta).filter(([, v]) => typeof v === "string")) as Record<string, string> : undefined;
     const same = row.user_id === p.userId && row.link_id === p.linkId && Math.abs(row.amount - p.amount) <= 1e-8 && row.from_address === p.from && row.to_address === p.to
+      && (!p.asset || row.asset === p.asset)
       // A trade tap is bound to the side and price it showed (audit R1); other purposes keep their own checks.
       && (p.purpose !== "trade_leg" || approvalMetaMatches(row.meta, wantMeta));
-    if (same && Date.parse(row.expires_at) > Date.now()) return row;
+    if (same && Date.parse(row.expires_at) > Date.now()) {
+      await validate(row);
+      return row;
+    }
     if (p.replaceExisting === false) throw new Error("This trade already has an approval being handled. Refresh and check its progress.");
     await supabaseAdmin.from("send_approvals").update({ status: Date.parse(row.expires_at) > Date.now() ? "cancelled" : "expired", decided_at: new Date().toISOString(), error: "Replaced by a new request" })
       .eq("id", row.id).in("status", ["pending", "approved"]);
@@ -158,11 +175,16 @@ export async function requestSendApproval(p: {
     if (/send_approvals_one_live|duplicate/i.test(error.message)) {
       const { data: again } = await supabaseAdmin.from("send_approvals").select(COLS)
         .eq("purpose", p.purpose).eq("ref_id", p.refId).eq("leg", p.leg).in("status", ["pending", "approved"]).maybeSingle();
-      if (again) return norm(again);
+      if (again) {
+        const row = norm(again);
+        await validate(row);
+        return row;
+      }
     }
     throw new Error(error.message);
   }
   const row = norm(ins);
+  await validate(row);
   // PIN only: no Telegram message; the member enters their PIN in the box Seeds shows.
   if (!factors.tap) return row;
 

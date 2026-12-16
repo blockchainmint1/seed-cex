@@ -15,8 +15,8 @@ type AmrEntry = { method?: unknown; timestamp?: unknown };
 /** `client_id` is present only on tokens issued to a connected app (AI assistant) through OAuth. */
 export type SessionClaims = { aal?: unknown; amr?: unknown; client_id?: unknown };
 
-/** Seconds since the newest authenticator code on this session, or null if there is none. */
-export function codeAgeSec(claims: SessionClaims | null | undefined, nowSec: number): number | null {
+/** The immutable signed timestamp of the newest authenticator proof, or null. */
+export function newestTotpTimestampSec(claims: SessionClaims | null | undefined): number | null {
   if (!claims || claims.aal !== "aal2" || !Array.isArray(claims.amr)) return null;
   // A connected app's token never counts as a fresh code, even if the app managed to add and
   // verify its own authenticator through the sign-in service (audit #3 A2): withdrawals,
@@ -25,8 +25,14 @@ export function codeAgeSec(claims: SessionClaims | null | undefined, nowSec: num
   const stamps = (claims.amr as AmrEntry[])
     .filter((e) => e && e.method === "totp" && typeof e.timestamp === "number" && Number.isFinite(e.timestamp))
     .map((e) => e.timestamp as number);
-  if (!stamps.length) return null;
-  const age = nowSec - Math.max(...stamps);
+  return stamps.length ? Math.max(...stamps) : null;
+}
+
+/** Seconds since the newest authenticator code on this session, or null if there is none. */
+export function codeAgeSec(claims: SessionClaims | null | undefined, nowSec: number): number | null {
+  const stamp = newestTotpTimestampSec(claims);
+  if (stamp == null) return null;
+  const age = nowSec - stamp;
   return age < -60 ? null : Math.max(0, age); // a stamp far in the future is not trusted
 }
 

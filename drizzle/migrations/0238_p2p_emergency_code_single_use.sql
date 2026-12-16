@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX p2p_forced_releases_code_once ON public.p2p_forced_releases (admin_id, code_verified_at);
