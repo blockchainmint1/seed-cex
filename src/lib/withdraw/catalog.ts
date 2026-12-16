@@ -68,6 +68,7 @@ export const WITHDRAW_COINS: WithdrawCoin[] = [
   evm("USDT", "ethereum", "Ethereum", "ethereum", 6, "ETH", ETHERSCAN),
   evm("USDT", "base", "Base", "base", 6, "ETH", BASESCAN),
   evm("USDT", "bsc", "BNB Chain", "bsc", 18, "BNB", BSCSCAN),
+  evm("PYUSD", "ethereum", "Ethereum", "ethereum", 6, "ETH", ETHERSCAN),
   evm("BNB", "bsc", "BNB Chain", "bsc", 18, undefined, BSCSCAN),
   evm("ZCU", "zcu", "ZeroChill", "zcu", 18, undefined, "https://explorer.zerochill.com/tx/"),
   evm("HEX", "ethereum", "Ethereum", "ethereum", 8, "ETH", ETHERSCAN),

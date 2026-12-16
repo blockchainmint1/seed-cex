@@ -14,6 +14,7 @@ import { edSendBlocker, edSendStage } from "@/lib/pockets/ed-send-rules";
 import { tronUsdtBlocker, tronUsdtStage } from "@/lib/pockets/tron-usdt";
 import { moneroBlocker, moneroStage } from "@/lib/monero/rules";
 import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
+import { PYUSD_CONTRACT } from "@/lib/chains";
 
 export type EvmChain = "ethereum" | "base" | "bsc" | "zcu" | "pulsechain" | "hyperevm" | "avalanche";
 
@@ -99,6 +100,10 @@ export const DEPOSIT_ASSETS: DepositAsset[] = [
   { symbol: "USDT", name: "Tether", networks: [evm("ethereum", "Ethereum", "ETH"), evm("base", "Base", "ETH"), evm("bsc", "BNB Chain", "BNB"),
     { id: "trx", label: "TRON", pocket: "TRX", seedsSends: true, token: "USDT_TRON", notes: ["Tether's USDT on TRON (TRC-20) only. Other TRON tokens aren't shown or moved.", "USDT uses the same TRON pocket address as TRX. Keep TRX there for energy, bandwidth and network fees; Seeds checks this send's cost before anything leaves."] },
     { id: "ton", label: "TON", pocket: "TON", seedsSends: true, notes: ["Tether's USD₮ on TON only (other TON tokens sent here aren't shown or moved).", "Sending it out costs a little TON, so keep about 0.1 TON in your TON pocket too."] }] },
+  { symbol: "PYUSD", name: "PayPal USD", networks: [evm("ethereum", "Ethereum", "ETH", [
+    `Send PayPal USD (PYUSD) on Ethereum only. Official token contract: ${PYUSD_CONTRACT}.`,
+    `To see or send it in HME Wallet, add PYUSD as a custom token: ${PYUSD_CONTRACT}.`,
+  ])] },
   { symbol: "LTC", name: "Litecoin", market: "/trade/ltc-tsd", networks: [{ id: "ltc", label: "Litecoin", pocket: "LTC", notes: ["Send LTC on the Litecoin network only."] }] },
   { symbol: "ISK", name: "Iskandercoin", market: "/trade/isk-tsd", networks: [{ id: "isk", label: "Iskandercoin", pocket: "ISK", notes: ["Send ISK on the Iskandercoin network only."] }] },
   { symbol: "BNB", name: "BNB", networks: [evm("bsc", "BNB Chain", "BNB")] },

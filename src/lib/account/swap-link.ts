@@ -15,6 +15,7 @@ import { coinForToken, planSwap, type SwapSide } from "@/lib/swap/plan";
 import type { TokenChain } from "@/lib/account/erc-tokens";
 import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
 import { WRAPPED_SELL_ENABLED } from "@/lib/wrapped-route/sell-rules";
+import { PYUSD_CONTRACT } from "@/lib/chains";
 
 /** What the swap form's URL carries: a `from` and a `to`, both words it accepts. */
 export type SwapPair = { from: string; to: string };
@@ -57,6 +58,7 @@ const CHAIN_NET: Record<string, string> = {
 const SPECIAL: Record<string, { side: SwapSide; token: string }> = {
   "TSD:txc-omni": { side: { kind: "tsd" }, token: "TSD" },
   "USDT:ton": { side: { kind: "ton_usdt" }, token: "USDT_TON" },
+  "PYUSD:ethereum": { side: { kind: "token", network: "ethereum", address: PYUSD_CONTRACT, symbol: "PYUSD", name: "PayPal USD" }, token: "PYUSD" },
   "TON:ton": { side: { kind: "ton" }, token: "TON" },
   "HYPE:hyperevm": { side: { kind: "hype" }, token: "HYPE" },
   // Native TXC/ISK/ZCU: bought from TSD in one tap via their wrapped coins (selling back opens the same form once planSwap allows it).

@@ -11,7 +11,8 @@ const TTL_MS = 60_000;
 const TON_CMC_ID = 11419;
 // Monero by fixed CMC id (audit XM2) so a same-ticker token can never price XMR.
 const XMR_CMC_ID = 328;
-const BY_ID: Record<string, number> = { TON: TON_CMC_ID, XMR: XMR_CMC_ID };
+const PYUSD_CMC_ID = 27772;
+const BY_ID: Record<string, number> = { TON: TON_CMC_ID, XMR: XMR_CMC_ID, PYUSD: PYUSD_CMC_ID };
 
 export type Quote = {
   symbol: string;
@@ -34,7 +35,7 @@ export type QuoteSet = {
 };
 
 /** One shared symbol set — the quote cache is not keyed by symbols. */
-export const TRACKED = ["TXC", "USDC", "USDT", "ETH", "BNB", "BTC", "LTC", "DOGE", "BCH", "XRP", "TRX", "SOL", "ZEC", "XMR", "XLM", "TON", "SUI"];
+export const TRACKED = ["TXC", "USDC", "USDT", "PYUSD", "ETH", "BNB", "BTC", "LTC", "DOGE", "BCH", "XRP", "TRX", "SOL", "ZEC", "XMR", "XLM", "TON", "SUI"];
 
 let cache: { at: number; key: string; value: QuoteSet } | null = null;
 

@@ -2,6 +2,7 @@
 import { NATIVE, type DexNetwork } from "./venues";
 import { TSD_DEX } from "./swap-rules";
 import { ECOSYSTEM_TOKENS } from "./ecosystem-tokens";
+import { PYUSD_CONTRACT } from "@/lib/chains";
 
 export type StarterCoin = { address: string; symbol: string; name: string };
 
@@ -20,6 +21,7 @@ export const STARTER_COINS: Record<DexNetwork, readonly StarterCoin[]> = {
     { address: NATIVE, symbol: "ETH", name: "Ether" },
     { address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", symbol: "USDC", name: "USD Coin" },
     { address: "0xdAC17F958D2ee523a2206206994597C13D831ec7", symbol: "USDT", name: "Tether" },
+    { address: PYUSD_CONTRACT, symbol: "PYUSD", name: "PayPal USD" },
     { address: "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599", symbol: "WBTC", name: "Wrapped Bitcoin" },
     { address: "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984", symbol: "UNI", name: "Uniswap" },
     { address: "0x514910771AF9Ca656af840dff83E8264EcF986CA", symbol: "LINK", name: "Chainlink" },

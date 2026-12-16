@@ -15,6 +15,7 @@ export const CMC_UCID: Readonly<Record<string, number>> = {
   TXC: 32744,
   USDC: 3408,
   USDT: 825,
+  PYUSD: 27772,
   LTC: 2,
   PLS: 11145,
   HEX: 5015,

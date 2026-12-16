@@ -16,6 +16,7 @@ export type LegId =
   | "tsd"
   | "usdc"
   | "usdt"
+  | "pyusd"
   | "ltc"
   | "isk"
   | "zcu"
@@ -31,6 +32,8 @@ export type LegId =
 
 /** HEX's contract: the same address on Ethereum and PulseChain, but two separate coins with their own prices. */
 export const HEX_CONTRACT = "0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39";
+/** PayPal USD on Ethereum, verified against Paxos' registry and the contract's own name, symbol and decimals. */
+export const PYUSD_CONTRACT = "0x6c3ea9036406852006290770BEdFcAbA0e23A0e8";
 
 export type AssetDef = {
   symbol: string;
@@ -103,6 +106,7 @@ export const CHAINS: ChainDef[] = [
       { symbol: "ETH", contract: null, decimals: 18 },
       { symbol: "USDC", contract: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", decimals: 6 },
       { symbol: "USDT", contract: "0xdAC17F958D2ee523a2206206994597C13D831ec7", decimals: 6 },
+      { symbol: "PYUSD", contract: PYUSD_CONTRACT, decimals: 6 },
       { symbol: "HEX", contract: HEX_CONTRACT, decimals: 8 },
       ...ECOSYSTEM_TOKENS.map((t) => ({ symbol: t.symbol, contract: t.address, decimals: t.decimals })),
     ],
@@ -253,6 +257,7 @@ export const LEGS: Record<LegId, LegDef> = {
   tsd: { id: "tsd", symbol: "TSD", kind: "omni", chain: "txc" },
   usdc: { id: "usdc", symbol: "USDC", kind: "evm", evmChains: ["base", "ethereum", "bsc"] },
   usdt: { id: "usdt", symbol: "USDT", kind: "evm", evmChains: ["base", "ethereum", "bsc"] },
+  pyusd: { id: "pyusd", symbol: "PYUSD", kind: "evm", evmChains: ["ethereum"] },
   zcu: { id: "zcu", symbol: "ZCU", kind: "evm", evmChains: ["zcu"], native: true },
   wbtc: { id: "wbtc", symbol: "wBTC", kind: "omni", chain: "txc" },
   wltc: { id: "wltc", symbol: "wLTC", kind: "omni", chain: "txc" },
@@ -306,8 +311,8 @@ export type PairId =
   | "HYPE_TSD"
   | "AVAX_TSD";
 
-/** Coins with an exchange order-book pair. XMR is P2P-only, not an exchange escrow leg. */
-export type ExchangeLegId = Exclude<LegId, "xmr">;
+/** Coins with an exchange order-book pair. XMR is P2P-only and PYUSD is pool-only, not exchange escrow legs. */
+export type ExchangeLegId = Exclude<LegId, "xmr" | "pyusd">;
 
 export type PairDef = {
   id: PairId;

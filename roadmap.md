@@ -1,3 +1,8 @@
+## PYUSD on Ethereum (Bobby, Dec 16)
+- [x] Add the official PayPal USD ERC-20 to balances, deposits, pool swaps and Seeds withdrawals, using its verified contract and six decimals; no unsupported cross-chain route or order-book pair.
+- [x] Verify real read-only Ethereum pool quotes and account/swap behavior; no funded trade or withdrawal without Bobby's approval. USDC ↔ PYUSD returned real Uniswap v3 quotes; signed-in deposit and withdrawal screens passed without entering an amount, address, code or approval; 2,551 tests passed.
+- [ ] Independent security review before publication.
+
 ## P2P outside-delivery audit follow-ups (Bobby, Dec 16)
 - [x] Built all four approved points: neutral unsigned-link wording, outside-Seeds labels on the trade page and seller approval, server-required buyer confirmation with a stored timestamp, and an explicitly unverified app claim. Migration 0233 applied; 2,505 tests and typecheck pass; signed-out/signed-in preview checks passed without opening a trade, and ordinary pocket choice remains available.
 - [ ] Independent auditor review before publication; no real trade or release is to be opened by the checks.

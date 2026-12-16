@@ -53,7 +53,7 @@ import { CircleTesterStart } from "@/components/swap/CircleTesterStart";
 import { getCircleStartStatus } from "@/lib/evm-bridge/evm-bridge.functions";
 
 type SwapSearch = { from?: string; to?: string; amount?: string; sw?: string };
-const sideOk = (v: unknown): v is string => v === "TSD" || v === "TXC" || v === "ISK" || v === "ZCU" || v === "HYPE" || v === "TON" || v === "USDT_TON" || (typeof v === "string" && (Boolean(sideFromTokenParam(v)) || Boolean(swapCoin(v as SwapCoinId)) || ECOSYSTEM_TOKENS.some((t) => t.symbol === v)));
+const sideOk = (v: unknown): v is string => v === "TSD" || v === "TXC" || v === "ISK" || v === "ZCU" || v === "HYPE" || v === "TON" || v === "USDT_TON" || (typeof v === "string" && (Boolean(sideFromTokenParam(v)) || Boolean(sideFor(v, "ethereum")) || Boolean(swapCoin(v as SwapCoinId)) || ECOSYSTEM_TOKENS.some((t) => t.symbol === v)));
 const toSide = (v: string): SwapSide => (v === "TSD" ? { kind: "tsd" } : v === "TXC" ? { kind: "txc" } : v === "ISK" || v === "ZCU" ? { kind: "txc", coin: v } : v === "HYPE" ? { kind: "hype" } : v === "TON" ? { kind: "ton" } : v === "USDT_TON" ? { kind: "ton_usdt" } : sideFromTokenParam(v) ?? sideFor(v, "ethereum")?.side ?? { kind: "coin", id: v as SwapCoinId });
 
 export const Route = createFileRoute("/swap")({

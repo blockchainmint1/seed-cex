@@ -6,6 +6,7 @@
  */
 import { SWAP_COINS } from "@/lib/xchain/assets";
 import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
+import { PYUSD_CONTRACT } from "@/lib/chains";
 
 export type TokenChain = "ethereum" | "base";
 export type ListedToken = { chain: TokenChain; contract: string; symbol: string; name: string; swappable: boolean };
@@ -16,6 +17,7 @@ export type TokenRow = ListedToken & { balance: number | null; suspectedSpam?: b
 const MAIN_ROWS = new Set([
   "ethereum:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
   "ethereum:0xdac17f958d2ee523a2206206994597c13d831ec7",
+  `ethereum:${PYUSD_CONTRACT.toLowerCase()}`,
   "ethereum:0x2b591e99afe9f32eaa6214f7b7629768c40eeb39",
   "base:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
   "base:0xfde4c96c8593536e31f229ea8f37b2ada2699bb2",
@@ -37,7 +39,7 @@ export const LISTED_TOKENS: ListedToken[] = SWAP_COINS.flatMap((c) => {
 });
 
 /** Symbols a fake token might borrow (audit T2): every listed token plus the big names with their own rows. */
-const PROTECTED_SYMBOLS = new Set(["USDC", "USDT", "HEX", "ETH", "WETH", "BTC", "WBTC", "CBBTC", "DAI", "TSD", "TXC", ...LISTED_TOKENS.map((t) => t.symbol.toUpperCase()), ...ECOSYSTEM_TOKENS.map((t) => t.symbol.toUpperCase())]);
+const PROTECTED_SYMBOLS = new Set(["USDC", "USDT", "PYUSD", "HEX", "ETH", "WETH", "BTC", "WBTC", "CBBTC", "DAI", "TSD", "TXC", ...LISTED_TOKENS.map((t) => t.symbol.toUpperCase()), ...ECOSYSTEM_TOKENS.map((t) => t.symbol.toUpperCase())]);
 
 /** An unlisted token using a listed coin's symbol is an impostor (only the real contract may use it). */
 export function looksLikeImpostor(symbol: string | null): boolean {

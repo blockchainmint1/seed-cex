@@ -6,6 +6,7 @@ describe("coin numbers", () => {
   test("listed coins carry CoinMarketCap's number; unlisted or wrapped coins carry none", () => {
     expect(ucidOf("TXC")).toBe(32744);
     expect(ucidOf("USDC")).toBe(3408);
+    expect(ucidOf("PYUSD")).toBe(27772);
     for (const s of ["TSD", "ISK", "ZCU", "BTC", "ETH", "constructor", "nope"]) expect(ucidOf(s)).toBeUndefined();
   });
   test("every traded coin is either numbered or one of the known unlisted ones", () => {

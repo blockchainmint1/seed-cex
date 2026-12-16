@@ -436,7 +436,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       { h: "Why some deposits are closed" },
       { p: "Seeds only opens a deposit when the coin can leave again: through HME Wallet, a Seeds-sent withdrawal, or a swap to TSD. A deposit also needs your linked pocket to have an address for that coin. That way no deposit is one-way." },
       { list: [
-        "Coins with deposits: TSD, TXC, BTC, ETH, USDC and USDT (Ethereum, Base, BNB Chain), LTC, ISK, BNB, ZCU, HEX, DOGE, BCH, XRP, TRX, SOL.",
+        "Coins with deposits: TSD, TXC, BTC, ETH, USDC and USDT (Ethereum, Base, BNB Chain), PYUSD (Ethereum), LTC, ISK, BNB, ZCU, HEX, DOGE, BCH, XRP, TRX, SOL.",
         "PulseChain (PLS, pHEX): opens once Seeds can send withdrawals for you, which needs two-factor and Telegram set up before your wallet link.",
         "ZEC: closed for now.",
       ] },
