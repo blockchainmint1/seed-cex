@@ -14,10 +14,11 @@ describe("link parts", () => {
     expect(parseDeliverSearch({ to: `${ADDR} `, app: "__proto__" })).toEqual({});
     expect(parseDeliverSearch({ to: 5, offer: null })).toEqual({});
   });
-  test("an unknown app is never kept as a claim", () => {
+  test("any app may name itself with a short plain key, and nothing else is kept", () => {
     expect(parseDeliverSearch({ app: "cann" }).app).toBe("cann");
-    expect(parseDeliverSearch({ app: "someone" }).app).toBeUndefined();
-    expect(parseDeliverSearch({ app: "constructor" }).app).toBeUndefined();
+    expect(parseDeliverSearch({ app: "my-wallet-2" }).app).toBe("my-wallet-2");
+    for (const bad of ["Someone", "a", "-lead", "has space", "x".repeat(21), "a_b", "<b>", "é-app", 7, null])
+      expect(parseDeliverSearch({ app: bad }).app).toBeUndefined();
   });
 });
 

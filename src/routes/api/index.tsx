@@ -85,6 +85,7 @@ const STATUS: { area: string; status: Status; note: string }[] = [
   { area: "Signed reads", status: "Live", note: "Account, open orders, order history, order status and your trades." },
   { area: "Order entry and cancel", status: "Live", note: "Every new order answers PENDING_APPROVAL and waits for the account owner to tap Approve in Telegram (3 minutes for MARKET, 15 for LIMIT). After the tap the order gets the same orderId, LIMIT / GTC orders join the same book as the website and every fill settles with no further taps; MARKET orders take the best prices within the price protection shown in the tap (default 2%) and cancel whatever is left." },
   { area: "Settlement from HME Wallet trading pockets", status: "Being built", note: "Fills from accounts that trade through a linked HME Wallet pocket record as matched and wait for settlement. Fills settle on-chain right away only for accounts that still hold an earlier Seeds trading authorization." },
+  { area: "P2P marketplace for outside apps", status: "Live", note: "Any app can show the sellers on the Seeds P2P marketplace and send its buyer to a chosen ad, with the buyer’s own TSD address if it has one. No key and no sign-up. The trade itself always happens on Seeds." },
   { area: "Withdrawals", status: "Live", note: "Not possible through the API, by design. There is no withdrawal endpoint and no scope that adds one." },
 ];
 
@@ -100,6 +101,8 @@ const ENDPOINTS: Array<[string, string, string, string]> = [
   ["GET", `${V1}/ticker/24hr`, "—", "24h stats for one `symbol`, or every market when omitted."],
   ["GET", `${V1}/ticker/price`, "—", "Last price for one `symbol`, or every market when omitted."],
   ["GET", `${V1}/stream`, "—", "SSE stream of ticker, depth and trade events."],
+  ["GET", `${V1}/p2p/info`, "—", "P2P marketplace coins, payment methods, limits and buy-link format."],
+  ["GET", `${V1}/p2p/offers`, "—", "P2P marketplace ads. `asset`, `side`, `method`, `amount`, `online`, `limit`."],
   ["GET", `${V1}/account`, "10", "SIGNED, read. Trading pocket, addresses and live trading authorizations."],
   ["GET", `${V1}/openOrders`, "6", "SIGNED, read. Working orders, optional `symbol`."],
   ["GET", `${V1}/allOrders`, "10", "SIGNED, read. Order history, optional `symbol`, `limit` (max 1000)."],
@@ -116,6 +119,26 @@ const CMC: Array<[string, string]> = [
   ["/api/public/cmc/ticker", "24h ticker"],
   ["/api/public/cmc/orderbook/{market_pair}", "Order book. `depth` (default 100, max 500), `level` 1, 2 or 3"],
   ["/api/public/cmc/trades/{market_pair}", "Recent trades. `limit` (default 100, max 500)"],
+];
+
+const P2P_FIELDS: Array<[string, string]> = [
+  ["id", "The ad. Pass it back as `offer` in the buy link."],
+  ["asset / side", "The coin, and `sell` (the member sells the coin) or `buy` (the member wants to buy it)."],
+  ["price", "Dollars per coin right now. Market-priced ads move, so show it as a guide."],
+  ["feePct", "The seller’s own fee in percent, on top of the price. Seeds charges nothing."],
+  ["minFiat / maxFiat", "The dollar range one trade can be. The max is already cut to what the seller can deliver."],
+  ["methods", "How the seller takes payment, for example Zelle or Cash in person."],
+  ["url", "Opens this ad on Seeds."],
+  ["seller.handle / seller.url", "The seller’s marketplace name and their public page on Seeds."],
+  ["seller.online", "Seen on Seeds in the last ten minutes and not set to away."],
+  ["seller.trades / seller.score", "Finished trades, and a 0–100 score from their record."],
+];
+
+const P2P_LINK: Array<[string, string]> = [
+  ["asset", "The coin to show, for example `TSD`."],
+  ["offer", "An ad `id` from the list. That ad opens ready to buy. If it is gone, the buyer sees the other ads for the coin."],
+  ["to", "The buyer’s own TSD address, when your app is a wallet. Only for buying TSD from a seller’s ad. Leave it out and the coins go to the buyer’s linked Seeds wallet."],
+  ["app", "Your app’s short key: 2 to 20 lowercase letters, digits or hyphens. Seeds saves it with the trade as an unverified note and never shows it."],
 ];
 
 const ERRORS: Array<[string, string]> = [
@@ -154,6 +177,7 @@ const toc = [
   ["streams", "Streaming (SSE)"],
   ["klines", "Klines"],
   ["cmc", "CoinMarketCap feed"],
+  ["p2p", "P2P marketplace for apps"],
   ["errors", "Errors"],
 ] as const;
 
@@ -558,7 +582,8 @@ Order types   LIMIT (timeInForce GTC) and MARKET (quantity only, maxSlippagePct 
           next minute.
         </p>
         <p>
-          Public endpoints aren’t counted per key. Many market-data responses advertise 2–5 seconds
+          Public endpoints aren’t counted per key. The P2P marketplace addresses allow 60 requests
+          a minute from one connection. Many market-data responses advertise 2–5 seconds
           of caching; this is not a guarantee that repeated requests return identical data.
           Use the stream for ongoing market updates.
         </p>
@@ -618,6 +643,84 @@ data: {"symbol":"${EXAMPLE}","lastPrice":"0.05000000", ...}`}</Code>
             </tbody>
           </table>
         </div>
+      </Section>
+
+      <Section id="p2p" title="P2P marketplace for apps">
+        <p>
+          Wallets, shops and other apps can show who is selling a coin on the{" "}
+          <Link to="/p2p" className="text-primary underline-offset-4 hover:underline">Seeds P2P marketplace</Link>{" "}
+          and send a buyer straight to an ad. There is no key, no sign-up and no fee. Your app only
+          reads and links: the trade, the chat with the seller, the payment and the release all
+          happen on Seeds, where the buyer signs in.
+        </p>
+        <Code>{`# 1. What the marketplace supports (coins, payment methods, limits)
+curl "${BASE}${V1}/p2p/info"
+
+# 2. Who is selling TSD right now
+curl "${BASE}${V1}/p2p/offers?asset=TSD&side=sell"
+
+# 3. Send your buyer to an ad, with their own TSD address
+${BASE}/p2p?asset=TSD&offer={id}&to={buyer TSD address}&app={your-key}`}</Code>
+        <h3 className="pt-2 font-semibold text-foreground">The list</h3>
+        <p>
+          <C>GET {V1}/p2p/offers</C> returns <C>{"{ offers: [...] }"}</C>, best ads first, the same
+          rows and order a visitor sees on Seeds. Filters: <C>asset</C>, <C>side</C> (default{" "}
+          <C>sell</C>), <C>method</C> (a payment method name, as shown in an ad), <C>amount</C>{" "}
+          (dollars the buyer wants to spend), <C>online=true</C> and <C>limit</C> (1–200).
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[40rem] border-collapse font-mono text-xs">
+            <tbody>
+              {P2P_FIELDS.map(([f, note]) => (
+                <tr key={f} className="border-b border-border/50 align-top">
+                  <td className="py-2 pr-3 whitespace-nowrap text-foreground">{f}</td>
+                  <td className="py-2 font-sans text-muted-foreground"><Note text={note} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          The list never carries a member’s balance, contact details, wallet address or trade
+          terms. New fields may be added later, so ignore any you don’t know.
+        </p>
+        <h3 className="pt-2 font-semibold text-foreground">The buy link</h3>
+        <p>
+          Build the link on <C>{BASE}/p2p</C> with any of these. Each offer’s <C>url</C> already
+          carries <C>asset</C> and <C>offer</C>; add <C>to</C> and <C>app</C> yourself.
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[40rem] border-collapse font-mono text-xs">
+            <tbody>
+              {P2P_LINK.map(([f, note]) => (
+                <tr key={f} className="border-b border-border/50 align-top">
+                  <td className="py-2 pr-3 whitespace-nowrap text-foreground">{f}</td>
+                  <td className="py-2 font-sans text-muted-foreground"><Note text={note} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          When a link carries <C>to</C>, Seeds shows the buyer the full address and they must tick
+          that it is theirs before the trade opens. They can switch to their linked Seeds wallet
+          instead. The seller is told the coins are going to an address outside Seeds. A link can be
+          forwarded by anyone, so Seeds never says which app a buyer came from.
+        </p>
+        <h3 className="pt-2 font-semibold text-foreground">Getting it right</h3>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>Keep each answer for 60 seconds instead of asking again for every visitor. The limit is 60 requests a minute from one connection; over that you get HTTP 429 with code <C>-1003</C>.</li>
+          <li>Check every row before you show it, and drop rows you don’t understand. Build links only on <C>{BASE}</C>, never from text in a reply.</li>
+          <li>If the list can’t be read, show a plain link to <C>{BASE}/p2p?asset=TSD</C> so the buyer can still get there.</li>
+          <li>Show the buyer the address you are about to hand over before they tap, and tell them to check that the Seeds trade page shows “Coins go to” that same address before they pay.</li>
+          <li>Tell buyers to pay a seller only inside the Seeds trade room. Your app should never ask them to pay anyone.</li>
+          <li>Reading from a server: follow no redirects and treat anything but HTTP 200 as “unavailable”. Reading from a web page works too; the addresses allow it.</li>
+          <li>A trade is finished when the coins arrive at the address on the network, not when a page says so. Check the address yourself.</li>
+        </ul>
+        <p>
+          The first address, <C>/api/public/p2p/offers</C>, still answers the same way for apps
+          already using it.
+        </p>
       </Section>
 
       <Section id="errors" title="Errors">

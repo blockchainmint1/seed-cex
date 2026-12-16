@@ -190,6 +190,8 @@ import { Route as ApiPublicCmcTradesPairRouteImport } from './routes/api/public/
 import { Route as ApiPublicHmeLinkManifestIdRouteImport } from './routes/api/public/hme-link/manifest.$id'
 import { Route as ApiPublicHmeLinkTradesRespondRouteImport } from './routes/api/public/hme-link/trades.respond'
 import { Route as ApiPublicKeySigninManifestIdRouteImport } from './routes/api/public/key-signin/manifest.$id'
+import { Route as ApiPublicV1P2pInfoRouteImport } from './routes/api/public/v1/p2p/info'
+import { Route as ApiPublicV1P2pOffersRouteImport } from './routes/api/public/v1/p2p/offers'
 import { Route as ApiPublicV1Ticker24hrRouteImport } from './routes/api/public/v1/ticker/24hr'
 import { Route as ApiPublicV1TickerPriceRouteImport } from './routes/api/public/v1/ticker/price'
 
@@ -1155,6 +1157,16 @@ const ApiPublicKeySigninManifestIdRoute =
     path: '/api/public/key-signin/manifest/$id',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicV1P2pInfoRoute = ApiPublicV1P2pInfoRouteImport.update({
+  id: '/api/public/v1/p2p/info',
+  path: '/api/public/v1/p2p/info',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1P2pOffersRoute = ApiPublicV1P2pOffersRouteImport.update({
+  id: '/api/public/v1/p2p/offers',
+  path: '/api/public/v1/p2p/offers',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1Ticker24hrRoute = ApiPublicV1Ticker24hrRouteImport.update({
   id: '/api/public/v1/ticker/24hr',
   path: '/api/public/v1/ticker/24hr',
@@ -1347,6 +1359,8 @@ export interface FileRoutesByFullPath {
   '/api/public/hme-link/manifest/$id': typeof ApiPublicHmeLinkManifestIdRoute
   '/api/public/hme-link/trades/respond': typeof ApiPublicHmeLinkTradesRespondRoute
   '/api/public/key-signin/manifest/$id': typeof ApiPublicKeySigninManifestIdRoute
+  '/api/public/v1/p2p/info': typeof ApiPublicV1P2pInfoRoute
+  '/api/public/v1/p2p/offers': typeof ApiPublicV1P2pOffersRoute
   '/api/public/v1/ticker/24hr': typeof ApiPublicV1Ticker24hrRoute
   '/api/public/v1/ticker/price': typeof ApiPublicV1TickerPriceRoute
 }
@@ -1526,6 +1540,8 @@ export interface FileRoutesByTo {
   '/api/public/hme-link/manifest/$id': typeof ApiPublicHmeLinkManifestIdRoute
   '/api/public/hme-link/trades/respond': typeof ApiPublicHmeLinkTradesRespondRoute
   '/api/public/key-signin/manifest/$id': typeof ApiPublicKeySigninManifestIdRoute
+  '/api/public/v1/p2p/info': typeof ApiPublicV1P2pInfoRoute
+  '/api/public/v1/p2p/offers': typeof ApiPublicV1P2pOffersRoute
   '/api/public/v1/ticker/24hr': typeof ApiPublicV1Ticker24hrRoute
   '/api/public/v1/ticker/price': typeof ApiPublicV1TickerPriceRoute
 }
@@ -1712,6 +1728,8 @@ export interface FileRoutesById {
   '/api/public/hme-link/manifest/$id': typeof ApiPublicHmeLinkManifestIdRoute
   '/api/public/hme-link/trades/respond': typeof ApiPublicHmeLinkTradesRespondRoute
   '/api/public/key-signin/manifest/$id': typeof ApiPublicKeySigninManifestIdRoute
+  '/api/public/v1/p2p/info': typeof ApiPublicV1P2pInfoRoute
+  '/api/public/v1/p2p/offers': typeof ApiPublicV1P2pOffersRoute
   '/api/public/v1/ticker/24hr': typeof ApiPublicV1Ticker24hrRoute
   '/api/public/v1/ticker/price': typeof ApiPublicV1TickerPriceRoute
 }
@@ -1898,6 +1916,8 @@ export interface FileRouteTypes {
     | '/api/public/hme-link/manifest/$id'
     | '/api/public/hme-link/trades/respond'
     | '/api/public/key-signin/manifest/$id'
+    | '/api/public/v1/p2p/info'
+    | '/api/public/v1/p2p/offers'
     | '/api/public/v1/ticker/24hr'
     | '/api/public/v1/ticker/price'
   fileRoutesByTo: FileRoutesByTo
@@ -2077,6 +2097,8 @@ export interface FileRouteTypes {
     | '/api/public/hme-link/manifest/$id'
     | '/api/public/hme-link/trades/respond'
     | '/api/public/key-signin/manifest/$id'
+    | '/api/public/v1/p2p/info'
+    | '/api/public/v1/p2p/offers'
     | '/api/public/v1/ticker/24hr'
     | '/api/public/v1/ticker/price'
   id:
@@ -2262,6 +2284,8 @@ export interface FileRouteTypes {
     | '/api/public/hme-link/manifest/$id'
     | '/api/public/hme-link/trades/respond'
     | '/api/public/key-signin/manifest/$id'
+    | '/api/public/v1/p2p/info'
+    | '/api/public/v1/p2p/offers'
     | '/api/public/v1/ticker/24hr'
     | '/api/public/v1/ticker/price'
   fileRoutesById: FileRoutesById
@@ -2388,6 +2412,8 @@ export interface RootRouteChildren {
   ApiPublicCmcTradesPairRoute: typeof ApiPublicCmcTradesPairRoute
   ApiPublicHmeLinkManifestIdRoute: typeof ApiPublicHmeLinkManifestIdRoute
   ApiPublicKeySigninManifestIdRoute: typeof ApiPublicKeySigninManifestIdRoute
+  ApiPublicV1P2pInfoRoute: typeof ApiPublicV1P2pInfoRoute
+  ApiPublicV1P2pOffersRoute: typeof ApiPublicV1P2pOffersRoute
   ApiPublicV1Ticker24hrRoute: typeof ApiPublicV1Ticker24hrRoute
   ApiPublicV1TickerPriceRoute: typeof ApiPublicV1TickerPriceRoute
 }
@@ -3661,6 +3687,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicKeySigninManifestIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/p2p/info': {
+      id: '/api/public/v1/p2p/info'
+      path: '/api/public/v1/p2p/info'
+      fullPath: '/api/public/v1/p2p/info'
+      preLoaderRoute: typeof ApiPublicV1P2pInfoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/p2p/offers': {
+      id: '/api/public/v1/p2p/offers'
+      path: '/api/public/v1/p2p/offers'
+      fullPath: '/api/public/v1/p2p/offers'
+      preLoaderRoute: typeof ApiPublicV1P2pOffersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/ticker/24hr': {
       id: '/api/public/v1/ticker/24hr'
       path: '/api/public/v1/ticker/24hr'
@@ -4004,6 +4044,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCmcTradesPairRoute: ApiPublicCmcTradesPairRoute,
   ApiPublicHmeLinkManifestIdRoute: ApiPublicHmeLinkManifestIdRoute,
   ApiPublicKeySigninManifestIdRoute: ApiPublicKeySigninManifestIdRoute,
+  ApiPublicV1P2pInfoRoute: ApiPublicV1P2pInfoRoute,
+  ApiPublicV1P2pOffersRoute: ApiPublicV1P2pOffersRoute,
   ApiPublicV1Ticker24hrRoute: ApiPublicV1Ticker24hrRoute,
   ApiPublicV1TickerPriceRoute: ApiPublicV1TickerPriceRoute,
 }

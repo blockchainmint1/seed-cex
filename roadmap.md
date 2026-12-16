@@ -1124,3 +1124,11 @@
 - [x] Update P2P terms/help and the owner-approval rules to describe this narrow emergency exception without calling ordinary releases admin-controlled.
 - [x] Add regression tests for eligibility, fresh-code enforcement, exact terms and duplicate/uncertain-send refusal; eleven real two-connection database tests pass; browser-check both admin dispute screens without opening or releasing a real trade.
 - [ ] Independent auditor clearance before publication; no live disputed trade may be used as a test send.
+
+## Open P2P marketplace API for any app (Bobby, Dec 16)
+- [x] Versioned public addresses `/api/public/v1/p2p/offers` and `/api/public/v1/p2p/info`; the first Cannabis Coins address keeps answering the same way.
+- [x] Filters (coin, side, payment method, amount, online, limit), ready-made ad and seller links in each row, and a visitor limit of 60 a minute (closes audit PF1; value agent-chosen, to confirm).
+- [x] Any app may put its own short key in the buy link; saved only as an unverified note, never shown.
+- [x] Developer page section /api#p2p with the lessons from the Cannabis Coins work.
+- [ ] Independent auditor clearance before publication.
+- [ ] Signed, named partner links (audit OD2) — waits on Bobby's answer about partner registration.

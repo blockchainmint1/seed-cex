@@ -18,6 +18,8 @@ export const IP_LIMITS = {
   awsAlarm: 20,
   /** Signed-in pocket balance reads (EVM portfolio, ERC-20 tokens) per minute from one connection (audit T1). */
   pocketRead: 30,
+  /** Public P2P seller list and marketplace details for outside apps, per minute from one connection (audit PF1). */
+  p2pFeed: 60,
   /** Ignite "tell me about new classes" sign-ups per minute from one connection. */
   igniteInterest: 6,
 } as const;

@@ -8,8 +8,11 @@
  */
 import type { P2pAsset } from "./p2p-config";
 
-/** Known app keys accepted only as unverified link claims, never as proof of origin. */
-export const DELIVER_APPS: Record<string, string> = { cann: "CannabisCoins Wallet" };
+/**
+ * Shape of the `app` key any integrating app may put in its link. It is stored as an
+ * unverified claim only: never shown, never looked up, never proof of where a link came from.
+ */
+export const APP_CLAIM = /^[a-z0-9][a-z0-9-]{1,19}$/;
 
 /** The one coin that may be delivered outside the buyer's linked pocket. */
 export const OUTSIDE_DELIVERY_ASSET: P2pAsset = "TSD";
@@ -26,7 +29,7 @@ export function parseDeliverSearch(search: Record<string, unknown>): DeliverSear
   const offer = search["offer"], to = search["to"], app = search["app"];
   if (typeof offer === "string" && OFFER_ID.test(offer)) out.offer = offer.toLowerCase();
   if (typeof to === "string" && ADDRESS_SHAPE.test(to)) out.to = to;
-  if (typeof app === "string" && Object.hasOwn(DELIVER_APPS, app)) out.app = app;
+  if (typeof app === "string" && APP_CLAIM.test(app)) out.app = app;
   return out;
 }
 
@@ -63,7 +66,7 @@ export function p2pReturnPath(p: { asset?: string | undefined; offer?: string | 
   if (p.asset) q.set("asset", p.asset);
   if (p.offer && OFFER_ID.test(p.offer)) q.set("offer", p.offer);
   if (p.to && ADDRESS_SHAPE.test(p.to)) q.set("to", p.to);
-  if (p.app && Object.hasOwn(DELIVER_APPS, p.app)) q.set("app", p.app);
+  if (p.app && APP_CLAIM.test(p.app)) q.set("app", p.app);
   const s = q.toString();
   return s ? `/p2p?${s}` : "/p2p";
 }

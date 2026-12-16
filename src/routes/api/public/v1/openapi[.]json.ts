@@ -75,6 +75,23 @@ function spec(origin: string) {
           responses: { 200: { description: "text/event-stream" } },
         },
       },
+      "/api/public/v1/p2p/info": {
+        get: { summary: "P2P marketplace: coins, payment methods, limits and the buy-link format for outside apps", responses: { 200: { description: "OK" }, 429: { description: "Too many requests" } } },
+      },
+      "/api/public/v1/p2p/offers": {
+        get: {
+          summary: "P2P marketplace ads, as shown on /p2p. Read-only; no member balance, contact or address. Docs: /api#p2p",
+          parameters: [
+            { name: "asset", in: "query", schema: { type: "string", example: "TSD" } },
+            { name: "side", in: "query", schema: { type: "string", enum: ["sell", "buy"], default: "sell" } },
+            { name: "method", in: "query", description: "A payment method name, as shown in an ad", schema: { type: "string" } },
+            { name: "amount", in: "query", description: "Dollars the buyer wants to spend", schema: { type: "number" } },
+            { name: "online", in: "query", schema: { type: "boolean", default: false } },
+            { name: "limit", in: "query", schema: { type: "integer", default: 200, maximum: 200 } },
+          ],
+          responses: { 200: { description: "{ offers: [...] }" }, 400: { description: "Unknown filter value" }, 429: { description: "Too many requests" }, 503: { description: "List unavailable" } },
+        },
+      },
       "/api/public/v1/account": {
         get: {
           summary: "Account: linked HME Wallet trading pocket, addresses and live trading authorizations",

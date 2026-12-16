@@ -24,6 +24,12 @@ export const Route = createFileRoute("/api/public/v1/")({
             tickerPrice: "/api/public/v1/ticker/price",
             stream: "/api/public/v1/stream?symbol=TXCTSD&streams=ticker,depth,trade",
           },
+          p2p: {
+            docs: "/api#p2p",
+            info: "/api/public/v1/p2p/info",
+            offers: "/api/public/v1/p2p/offers?asset=TSD&side=sell",
+            buyLink: "/p2p?asset=TSD&offer={id}&to={buyer TSD address}&app={your-key}",
+          },
           signed: {
             account: "GET /api/public/v1/account",
             openOrders: "GET /api/public/v1/openOrders",
