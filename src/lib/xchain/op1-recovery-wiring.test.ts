@@ -47,4 +47,25 @@ describe("OP1 production recovery wiring", () => {
     expect(runbook).not.toContain("UPDATE public.tsd_routes");
     expect(runbook).not.toContain("reviewed service-role migration");
   });
+
+  test("SS1 an abandoned payment step is closed by the database rule, never by elapsed time in app code", () => {
+    const send = readFileSync(new URL("./send.server.ts", import.meta.url), "utf8");
+    const sweep = readFileSync(new URL("../../../drizzle/migrations/0243_close_expired_swap_signers.sql", import.meta.url), "utf8");
+    const refresh = send.slice(send.indexOf("export async function refreshSwapSends"));
+    expect(refresh.indexOf('rpc("close_expired_swap_signers"')).toBeGreaterThan(0);
+    expect(refresh.indexOf('rpc("close_expired_swap_signers"')).toBeLessThan(refresh.indexOf("recoverSwapPayments(userId)"));
+    expect(sweep).toContain("s.signing_until <= clock_timestamp() - interval '5 minutes'");
+    expect(sweep).toContain("FOR UPDATE");
+    expect(sweep).toContain("THEN 'failed' ELSE 'unknown' END");
+    expect(sweep).toContain("REVOKE ALL ON FUNCTION public.close_expired_swap_signers(uuid) FROM PUBLIC, anon, authenticated;");
+    expect(sweep).not.toMatch(/'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'/i);
+  });
+
+  test("SS1 a member stop takes the worker claim and counts payment steps before closing", () => {
+    const stop = route.slice(route.indexOf("async function stopBeforeLeg"), route.indexOf("export async function listTsdRoutes"));
+    expect(stop.indexOf("await claim(id)")).toBeLessThan(stop.indexOf("stopBeforeLegProblem("));
+    expect(stop.indexOf("stopBeforeLegProblem(")).toBeLessThan(stop.indexOf("await save("));
+    expect(stop).toContain("r.working_until);");
+    expect(stop).not.toContain("sendSwapFromPocket");
+  });
 });

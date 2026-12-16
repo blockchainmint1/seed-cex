@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { allChildrenArtifactFreeFailed, canCloseArtifactFreeFailedChild, replayTsdBytes, tsdReplayAllowed } from "./tsd-recovery";
+import { allChildrenArtifactFreeFailed, canCloseArtifactFreeFailedChild, replayTsdBytes, stopBeforeLegProblem, tsdReplayAllowed } from "./tsd-recovery";
 
 const now = Date.parse("2026-12-12T21:00:00Z");
 const p = {
@@ -94,4 +94,19 @@ test("OP1 hold release requires every child and its evidence answer to be safe",
   expect(allChildrenArtifactFreeFailed(children, new Map([["one", 0], ["two", 1]]), now)).toBe(false);
   expect(allChildrenArtifactFreeFailed([children[0]!, { ...children[1]!, txid: "hash" }], clear, now)).toBe(false);
   expect(allChildrenArtifactFreeFailed([children[0]!, { ...children[1]!, status: "signing" }], clear, now)).toBe(false);
+});
+
+const waiting = { stage: "swapping", parent_id: null, approval_origin: "standalone", swap_send_id: null };
+test("SS1 a member may stop a swap only while its payment step does not exist", () => {
+  expect(stopBeforeLegProblem(waiting, 0)).toBeNull();
+  expect(stopBeforeLegProblem(waiting, 1)).toContain("already started");
+  expect(stopBeforeLegProblem({ ...waiting, swap_send_id: "x" }, 0)).toContain("already started");
+  expect(stopBeforeLegProblem(waiting, null)).toContain("Couldn't check");
+});
+test("SS1 stop is refused at every other stage, for child steps and for historical swaps", () => {
+  for (const stage of ["reserved", "sending_tsd", "bridging", "gas_pending", "swap_sent", "minting", "needs_ok", "done", "kept_usdc", "failed"]) {
+    expect(stopBeforeLegProblem({ ...waiting, stage }, 0)).toContain("not stopped");
+  }
+  expect(stopBeforeLegProblem({ ...waiting, parent_id: "p" }, 0)).toContain("larger swap");
+  expect(stopBeforeLegProblem({ ...waiting, approval_origin: "legacy" }, 0)).toContain("historical");
 });

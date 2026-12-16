@@ -1,3 +1,10 @@
+## Stalled swap step recovery (Bobby, Dec 16)
+- [x] SS1: a "preparing the payment" step abandoned 5+ minutes past its signing limit now closes itself (not sent when nothing was signed; held for review when anything was). Tested on the disposable database, including a late-payment race.
+- [x] Members can stop a TSD swap that is waiting to start its payment and keep the USDC (or cancel a sell); refused once a payment step exists.
+- [x] Stephanie's 120 TSD → BTC swap closed with Bobby's approval: ended "Stopped — USDC in your pocket", 120 USDC and fee holds released, no coins moved.
+- [ ] Independent security review before publication. Until then the automatic close and the stop button are not live.
+- [ ] Stephanie's second swap (30 TSD → BTC) is waiting because the swap networks report Ethereum trading paused; it holds 30 USDC until trading resumes or the stop button is published.
+
 ## Solana USDC and USDT (Bobby, Dec 16)
 - [x] Add Circle USDC and Tether USDT on Solana to balances, deposits and protected Seeds withdrawals using their official six-decimal mints and the existing SOL pocket; no unsupported swap route.
 - [x] Match Solana's official associated-token and TransferChecked layout, verify live read-only USDC/USDT simulations, and test account/swap behavior without keys or broadcasting.

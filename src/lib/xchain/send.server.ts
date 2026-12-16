@@ -676,6 +676,10 @@ async function sendSwapFromPocketUnlocked(userId: string, isAdmin: boolean, inpu
 
 /** Check THORChain / Maya for progress on this member's open swaps (at most 5, every 30s each). */
 export async function refreshSwapSends(userId: string) {
+  // SS1: a "preparing the payment" step whose signer died must not wait for the member's next swap to be closed.
+  // The database decides: nothing signed or saved -> failed; any hash or evidence -> unknown (held for review).
+  const { error: sweepError } = await supabaseAdmin.rpc("close_expired_swap_signers", { _user_id: userId });
+  if (sweepError) console.error("expired swap signer sweep failed", sweepError.message);
   const { recoverSwapPayments } = await import("./swap-recovery.server");
   await recoverSwapPayments(userId);
   const stale = new Date(Date.now() - 30_000).toISOString();

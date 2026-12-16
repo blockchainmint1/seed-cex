@@ -119,6 +119,7 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
       await control!.unsafe(readFileSync(`drizzle/migrations/${file}`,"utf8"));
     }
     await control!.unsafe(readFileSync("scripts/bx3-combined-daily-cap.sql","utf8"));
+    await control!.unsafe(readFileSync("drizzle/migrations/0243_close_expired_swap_signers.sql","utf8"));
   });
   afterAll(async () => { await Promise.all([control?.end(),a?.end(),b?.end()]); });
   afterEach(async () => {
@@ -834,5 +835,45 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     expect((await control!.unsafe("SELECT public.swap_daily_used_usd($1,NULL) AS v",[u]))[0]?.v).toBe("900.00000000");
     await expect(control!.unsafe("SELECT public.reserve_evm_bridge($1,250,1000)",[control!.json(bridgeRow(100))])).resolves.toBeDefined();
     await expect(control!.unsafe("SELECT public.reserve_swap_send($1,$2,'thorchain','evm2','ETH.USDC','BTC.BTC',1,1,1,1,'f2','d','v',NULL,'m',250,1000)",[u,l])).rejects.toThrow(/daily limit/);
+  });
+
+  const ss1Row = async (owner: string, ended: string, extra: { approve?: boolean; status?: string } = {}) => {
+    const id=crypto.randomUUID();
+    await control!.unsafe(`INSERT INTO public.swap_sends(id,user_id,status,pocket,from_asset,from_address,signing_token,signing_until,approve_txid) VALUES($1,$2,$3,'EVM','ETH.USDC','ss1-pocket',gen_random_uuid(),now()-$4::interval,$5)`,[id,owner,extra.status ?? "signing",ended,extra.approve ? "permission-hash" : null]);
+    return id;
+  };
+  const ss1Status = async (id: string) => (await control!.unsafe("SELECT status,error FROM public.swap_sends WHERE id=$1",[id]))[0];
+
+  test("SS1: an abandoned unsigned step fails; permission or evidence stays held as unknown", async () => {
+    const member=crypto.randomUUID(), other=crypto.randomUUID();
+    const clean=await ss1Row(member,"6 minutes"), permission=await ss1Row(member,"6 minutes",{approve:true}), evidence=await ss1Row(member,"6 minutes");
+    const grace=await ss1Row(member,"4 minutes"), live=await ss1Row(member,"-1 minute"), sent=await ss1Row(member,"6 minutes",{status:"sent"}), foreign=await ss1Row(other,"6 minutes");
+    await control!.unsafe("INSERT INTO public.swap_payment_evidence(swap_id,step,txid,raw) VALUES($1,'txid','deposit-hash','signed-bytes')",[evidence]);
+    expect((await control!.unsafe("SELECT public.close_expired_swap_signers($1) AS n",[member]))[0]?.n).toBe(3);
+    expect((await ss1Status(clean))?.status).toBe("failed");
+    expect((await ss1Status(clean))?.error).toContain("Nothing left your pocket");
+    expect((await ss1Status(permission))?.status).toBe("unknown");
+    expect((await ss1Status(evidence))?.status).toBe("unknown");
+    for (const id of [grace,live,foreign]) expect((await ss1Status(id))?.status).toBe("signing");
+    expect((await ss1Status(sent))?.status).toBe("sent");
+    expect((await control!.unsafe("SELECT count(*)::int AS n FROM public.swap_payment_evidence WHERE swap_id=$1",[evidence]))[0]?.n).toBe(1);
+    expect((await control!.unsafe("SELECT public.close_expired_swap_signers($1) AS n",[member]))[0]?.n).toBe(0);
+  });
+
+  test("SS1: evidence committed while the sweep waits on the row lock keeps the step held", async () => {
+    const member=crypto.randomUUID(), id=await ss1Row(member,"6 minutes");
+    await a!.unsafe("BEGIN");
+    await a!.unsafe("SELECT 1 FROM public.swap_sends WHERE id=$1 FOR UPDATE",[id]);
+    await a!.unsafe("INSERT INTO public.swap_payment_evidence(swap_id,step,txid,raw) VALUES($1,'txid','late-hash','signed-bytes')",[id]);
+    const sweep=b!.unsafe("SELECT public.close_expired_swap_signers($1) AS n",[member]).execute();
+    await blockedByRowLock();
+    await a!.unsafe("COMMIT");
+    expect((await sweep)[0]?.n).toBe(1);
+    expect((await ss1Status(id))?.status).toBe("unknown");
+  });
+
+  test("SS1: only the service role may run the sweep", async () => {
+    const rows=await control!.unsafe("SELECT has_function_privilege('anon','public.close_expired_swap_signers(uuid)','EXECUTE') AS anon,has_function_privilege('authenticated','public.close_expired_swap_signers(uuid)','EXECUTE') AS member,has_function_privilege('service_role','public.close_expired_swap_signers(uuid)','EXECUTE') AS service");
+    expect(rows[0]).toEqual({anon:false,member:false,service:true});
   });
 });

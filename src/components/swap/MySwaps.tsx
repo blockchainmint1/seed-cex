@@ -262,6 +262,16 @@ export function MySwaps({ signedIn, sends, focus }: { signedIn: boolean; sends: 
                   </button>
                 </div>
               ) : null}
+              {r.stage === "swapping" && r.error && !r.swap_send_id ? (
+                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
+                  <span className="flex-1 text-[11px]">
+                    {buy ? "The payment hasn't started. You can stop here and keep the USDC in your pocket." : "The payment hasn't started. You can cancel; nothing has been sent."}
+                  </span>
+                  <button type="button" disabled={act.isPending} onClick={() => act.mutate({ id: r.id, choice: "stop" })} className="h-8 rounded-md border border-border px-3 disabled:opacity-50">
+                    {buy ? "Stop and keep the USDC" : "Cancel"}
+                  </button>
+                </div>
+              ) : null}
             </li>
           );
         })}

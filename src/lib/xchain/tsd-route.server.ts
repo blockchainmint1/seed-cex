@@ -19,7 +19,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { PROTOCOL_LABEL, swapCoin, type Protocol, type SwapCoin } from "./assets";
 import { paidOut } from "./paid-out";
-import { canCloseArtifactFreeFailedChild } from "./tsd-recovery";
+import { canCloseArtifactFreeFailedChild, stopBeforeLegProblem } from "./tsd-recovery";
 import { approvedTsdLegOutput, observedTsdNextStage, tsdStepNeedsAuthorization } from "./tsd-approval";
 import { gasWalletConfigured } from "./gas.server";
 import { toBaseUnits } from "./safety";
@@ -993,6 +993,7 @@ export async function advanceOpenRoutes(): Promise<{ checked: number }> {
 export async function answerRoute(userId: string, id: string, choice: "continue" | "stop") {
   const { data: r } = await supabaseAdmin.from("tsd_routes").select("*").eq("id", id).eq("user_id", userId).maybeSingle();
   if (!r) throw new Error("Swap not found.");
+  if (choice === "stop" && r.stage === "swapping") return stopBeforeLeg(id);
   if (r.stage !== "needs_ok") throw new Error("This swap isn't waiting for you.");
   const buy = r.direction === "buy";
   if (choice === "stop") {
@@ -1009,6 +1010,27 @@ export async function answerRoute(userId: string, id: string, choice: "continue"
   await requestTsdRevisionApproval(id, userId);
   // The Telegram/PIN callback or the minute job consumes that separate approval.
   // The original route and its signed evidence remain immutable while it waits.
+}
+
+/**
+ * SS1: the member stops a swap that is waiting to start its swap-network payment (for example while
+ * that network is paused). It takes the same claim as the worker, so no payment step can be starting,
+ * and closes only when no payment step was ever created. Nothing is sent, refunded or re-signed.
+ */
+async function stopBeforeLeg(id: string) {
+  const r = await claim(id);
+  if (!r) throw new Error("Seeds is working on this swap right now. It was not stopped; try again in a minute.");
+  try {
+    const { count, error } = await supabaseAdmin.from("swap_sends").select("id", { count: "exact", head: true }).eq("parent_id", id);
+    const problem = stopBeforeLegProblem(r, error ? null : count);
+    if (problem) throw new Error(problem);
+    const buy = r.direction === "buy";
+    await save(id, move(buy ? "kept_usdc" : "failed", {
+      error: buy ? "You stopped this swap before its payment started. Your USDC is in your EVM pocket." : "You stopped this swap before its payment started. Nothing was sent.",
+    }), r.working_until);
+  } finally {
+    await supabaseAdmin.from("tsd_routes").update({ working_until: null }).eq("id", id).eq("working_until", r.working_until!);
+  }
 }
 
 export async function listTsdRoutes(userId: string) {

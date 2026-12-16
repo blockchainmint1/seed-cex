@@ -7982,6 +7982,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      close_expired_swap_signers: {
+        Args: { _user_id: string }
+        Returns: number
+      }
       cmc_market_snapshot: {
         Args: Record<PropertyKey, never>
         Returns: {
