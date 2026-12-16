@@ -28,7 +28,9 @@ export type LegId =
   | "phex"
   | "hype"
   | "avax"
-  | "xmr";
+  | "xmr"
+  /** Real Bitcoin on the Bitcoin network. P2P only; the order book never uses it. */
+  | "btc";
 
 /** HEX's contract: the same address on Ethereum and PulseChain, but two separate coins with their own prices. */
 export const HEX_CONTRACT = "0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39";
@@ -236,7 +238,7 @@ export const EXPIRY_PRESETS = [
 
 /* ---------------------------------- legs ---------------------------------- */
 
-export type LegKind = "utxo" | "omni" | "evm" | "xmr";
+export type LegKind = "utxo" | "omni" | "evm" | "xmr" | "btc";
 
 export type LegDef = {
   id: LegId;
@@ -268,6 +270,7 @@ export const LEGS: Record<LegId, LegDef> = {
   hype: { id: "hype", symbol: "HYPE", kind: "evm", evmChains: ["hyperevm"], native: true },
   avax: { id: "avax", symbol: "AVAX", kind: "evm", evmChains: ["avalanche"], native: true },
   xmr: { id: "xmr", symbol: "XMR", kind: "xmr" },
+  btc: { id: "btc", symbol: "BTC", kind: "btc" },
 };
 
 /** Every leg that settles as an Omni property on TEXITcoin. */
@@ -292,6 +295,19 @@ export function getLeg(id: string): LegDef {
   return leg;
 }
 
+/**
+ * Coins that no longer exist (Bobby, Dec 16 2026: wBTC is gone). Old records keep the id;
+ * nothing new may be promised or settled in one.
+ */
+export const RETIRED_LEG_IDS: readonly LegId[] = ["wbtc"];
+
+/** Why this market can't take new orders, or null. Pure; the server refuses on it and the trade page shows it. */
+export function retiredMarketProblem(pair: { label: string; baseLeg: string; quoteLeg: string }): string | null {
+  const gone = [pair.baseLeg, pair.quoteLeg].find((l) => (RETIRED_LEG_IDS as readonly string[]).includes(l));
+  if (!gone) return null;
+  return `The ${pair.label} order book is paused. It settled in ${LEGS[gone as LegId].symbol}, which no longer exists. Nothing was placed. You can still buy or sell Bitcoin through Swap or P2P.`;
+}
+
 /* ---------------------------------- pairs --------------------------------- */
 
 /** The Omni property id of TSD, the exchange's native settlement dollar. */
@@ -312,7 +328,7 @@ export type PairId =
   | "AVAX_TSD";
 
 /** Coins with an exchange order-book pair. XMR is P2P-only and PYUSD is pool-only, not exchange escrow legs. */
-export type ExchangeLegId = Exclude<LegId, "xmr" | "pyusd">;
+export type ExchangeLegId = Exclude<LegId, "xmr" | "pyusd" | "btc">;
 
 export type PairDef = {
   id: PairId;

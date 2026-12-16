@@ -1,4 +1,5 @@
 import { MAX_SEND_FEE } from "@/lib/utxo/fee-cap";
+import { BTC_MAX_SEND_FEE } from "@/lib/btc/p2p-btc";
 /**
  * Order-book readiness rules (pure, tested).
  *
@@ -129,9 +130,10 @@ export function placeCheckNeedsLiveRead(problemWithRecentBalance: string | null)
 }
 
 /**
- * Coins that pay their own network fee (TXC, ISK, LTC) keep the most a send may cost
+ * Coins that pay their own network fee (TXC, ISK, LTC, and real Bitcoin on P2P) keep the most a send may cost
  * (MAX_SEND_FEE) free, so an order or fill never promises the very last coin.
  */
 export function feeReserveFor(leg: string): number {
+  if (leg === "btc") return BTC_MAX_SEND_FEE;
   return (MAX_SEND_FEE as Record<string, number>)[leg] ?? 0;
 }

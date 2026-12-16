@@ -84,7 +84,8 @@ describe("which Seeds coin is it", () => {
   test("THORChain assets", () => {
     expect(legForSwapAsset("ETH.USDC-0XA0B86991C6218B36C1D19D4A2E9EB0CE3606EB48")).toBe("usdc");
     expect(legForSwapAsset("LTC.LTC")).toBe("ltc");
-    expect(legForSwapAsset("BTC.BTC")).toBeNull();
+    expect(legForSwapAsset("BTC.BTC")).toBe("btc"); // real Bitcoin promised to a P2P sale is protected from swaps
+    expect(legForSwapAsset("DOGE.DOGE")).toBeNull();
   });
   test("withdraw / balance rows", () => {
     expect(legForCoin("TSD", "txc-omni")).toBe("tsd");

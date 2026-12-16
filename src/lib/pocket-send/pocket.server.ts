@@ -8,6 +8,7 @@ import { MAX_SEND_FEE } from "@/lib/utxo/fee-cap";
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getChain, getLeg, isOmniLeg, omniLegAsset, type ChainId, type LegId, type UtxoChainId } from "@/lib/chains";
+import { feeReserveFor } from "@/lib/order-readiness";
 import { pocketForLeg, pocketSendBlocker, type PocketId, type PocketSendUse } from "./rules";
 
 export type PocketLink = {
@@ -70,6 +71,7 @@ const LEGACY_COLUMN: Record<PocketId, "txc_address" | "isk_address" | "ltc_addre
   ISK: "isk_address",
   LTC: "ltc_address",
   EVM: "evm_address",
+  BTC: null, // Bitcoin pockets exist only on HME/coin/wallet links.
   XMR: null, // Monero exists only on HME/coin/wallet links, never the legacy wallet row.
 };
 
@@ -98,6 +100,10 @@ export async function validDestination(leg: LegId, to: string): Promise<boolean>
   if (def.kind === "xmr") {
     const { isMoneroAddress } = await import("@/lib/monero/rules");
     return isMoneroAddress(to);
+  }
+  if (def.kind === "btc") {
+    const { isValidBtcAddress } = await import("@/lib/btc/tx.server");
+    return isValidBtcAddress(to);
   }
   const { isValidUtxoAddress } = await import("@/lib/utxo/io.server");
   return isValidUtxoAddress((def.chain ?? "txc") as UtxoChainId, to);
@@ -158,6 +164,11 @@ export async function pocketLegBalance(address: string, leg: LegId, need = 0, op
       const balance = units === null ? null : unitsToXmr(units);
       return { balance, feeBalance: balance, chain: null, reason: balance === null ? "Couldn't read your unlocked Monero balance" : null };
     }
+    if (def.kind === "btc") {
+      const { fetchBtcUtxos } = await import("@/lib/btc/io.server");
+      const bal = Math.round((await fetchBtcUtxos(address)).reduce((s, u) => s + u.amount, 0) * 1e8) / 1e8;
+      return { balance: bal, feeBalance: bal, chain: null, reason: null };
+    }
     if (def.kind === "utxo") {
       const { loadUtxosFor, loadDisplayUtxosFor } = await import("@/lib/utxo/io.server");
       const utxos = opts.display ? await loadDisplayUtxosFor(def.chain as UtxoChainId, address) : await loadUtxosFor(def.chain as UtxoChainId, address, { atLeast: need });
@@ -216,7 +227,7 @@ export function coverProblem(leg: LegId, b: PocketBalance, amount: number, keepF
   if (b.balance == null) return b.reason ?? `Couldn't read your ${sym} balance`;
   if (b.balance + 1e-8 < amount) return `Your trading pocket holds ${b.balance} ${sym}, needs ${amount}`;
   // Coins that pay their own fee must keep room for it (trade cd56394b: sold 1000 of 1000 ISK, fee couldn't be paid).
-  const reserve = keepFee ? (MAX_SEND_FEE as Record<string, number>)[leg] ?? 0 : 0;
+  const reserve = keepFee ? feeReserveFor(leg) : 0;
   if (reserve > 0 && b.balance + 1e-8 < amount + reserve) return `Your trading pocket holds ${b.balance} ${sym}; sending ${amount} also needs about ${reserve} ${sym} for the network fee`;
   if (isOmniLeg(leg) && (b.feeBalance ?? 0) < OMNI_CARRIER_FEE_TXC) {
     return `Sending ${sym} costs a small TXC network fee, and your Seeds trading pocket has ${Number((b.feeBalance ?? 0).toFixed(8))} TXC. TXC elsewhere in your HME Wallet doesn't count: send about 0.01 TXC to your pocket's TXC address (Account → Deposit → TXC), then try again`;
@@ -335,6 +346,31 @@ export async function sendFromPocket(p: {
     if (p.record) await p.record(built.txid);
     const txid = await broadcastFor(chain, built.hex);
     return { txid: txid || built.txid, chain, from: p.from, raw: built.hex };
+  }
+
+  if (def.kind === "btc") {
+    // Real Bitcoin (P2P only). One Bitcoin send at a time per member, so two releases can never sign the same coins.
+    const { withPocketSpendLock } = await import("@/lib/set-asides.server");
+    const { btcFeeProblem } = await import("@/lib/btc/p2p-btc");
+    return withPocketSpendLock(owner.user_id, async () => {
+      const { fetchBtcFeeRate, fetchBtcUtxos, broadcastBtcTx } = await import("@/lib/btc/io.server");
+      const { buildAndSignBtcTransfer } = await import("@/lib/btc/tx.server");
+      const readTotal = async () => Math.round((await fetchBtcUtxos(p.from)).reduce((s, u) => s + u.amount, 0) * 1e8) / 1e8;
+      const [utxos, feeRate] = await Promise.all([fetchBtcUtxos(p.from), fetchBtcFeeRate()]);
+      const have = Math.round(utxos.reduce((s, u) => s + u.amount, 0) * 1e8) / 1e8;
+      await reserve("input", "BTC.BTC", p.amount, readTotal);
+      const built = await withPocketKey(p.link, pocket, p.from, async (priv) =>
+        buildAndSignBtcTransfer({ privateKeyHex: bytesToHex(priv), fromAddress: p.from, toAddress: p.to, amount: p.amount, utxos, feeRate }));
+      const feeProblem = btcFeeProblem(built.feeSats);
+      if (feeProblem) throw new Error(feeProblem);
+      if (built.amountSats !== Math.round(p.amount * 1e8)) throw new Error("The signed Bitcoin amount doesn't match the approved amount. Nothing was sent.");
+      await reserve("fee_btc", "BTC.BTC", built.feeSats / 1e8, readTotal);
+      await assertTsdLinkSpend(p.link.id, "BTC.BTC", have, p.amount + built.feeSats / 1e8, undefined, capacity);
+      await p.beforeBroadcast?.({ txid: built.txid, raw: built.hex, chain: "btc", from: p.from });
+      if (p.record) await p.record(built.txid);
+      const txid = await broadcastBtcTx(built.hex);
+      return { txid: txid || built.txid, chain: "btc", from: p.from, raw: built.hex };
+    });
   }
 
   if (def.kind === "xmr") {

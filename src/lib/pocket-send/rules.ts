@@ -12,7 +12,7 @@ import type { LegId } from "@/lib/chains";
 /** How long a member has to tap Approve. */
 export const APPROVAL_TTL_MS = 15 * 60_000;
 
-export type PocketId = "TXC" | "ISK" | "LTC" | "EVM" | "XMR";
+export type PocketId = "TXC" | "ISK" | "LTC" | "EVM" | "XMR" | "BTC";
 
 /** Which HME pocket key pays a settlement leg. TSD and the wrapped coins ride on TEXITcoin addresses. */
 export function pocketForLeg(leg: LegId): PocketId {
@@ -29,6 +29,8 @@ export function pocketForLeg(leg: LegId): PocketId {
       return "LTC";
     case "xmr":
       return "XMR";
+    case "btc":
+      return "BTC";
     default:
       return "EVM";
   }

@@ -106,7 +106,7 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
     INSERT INTO public.profiles(id,display_name) VALUES('${admin}','Admin'),('${admin2}','Second admin'),('${seller}','Seller'),('${buyer}','Buyer');
     INSERT INTO public.user_roles(user_id,role) VALUES('${admin}','admin'),('${admin2}','admin');
     INSERT INTO public.hme_links(id,user_id,status) VALUES('${link}','${seller}','active');
-    INSERT INTO public.pocket_addresses(link_id,user_id,coin,address) VALUES('${link}','${seller}','TXC','${from}');`);
+    INSERT INTO public.pocket_addresses(link_id,user_id,coin,address) VALUES('${link}','${seller}','TXC','${from}'),('${link}','${seller}','BTC','seller-btc-address');`);
     // Audit RS1: the emergency-release table, guards and functions come from the deployed files, never a hand copy.
     for (const file of [
       "0235_p2p_emergency_release.sql",
@@ -116,6 +116,7 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
       "0239_p2p_release_trade_wide_claims.sql",
       "0240_p2p_claim_exact_pocket_terms.sql",
       "0241_p2p_emergency_retry_admin_id_cast.sql",
+      "0247_p2p_btc_real_bitcoin.sql",
     ]) {
       await control!.unsafe(readFileSync(`drizzle/migrations/${file}`, "utf8"));
     }
@@ -188,15 +189,21 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
     await expect(claim(emergency)).rejects.toThrow(/no longer verified/);
   });
 
-  test("an ordinary BTC release keeps the marketplace asset on its wbtc sending leg", async () => {
-    const trade = crypto.randomUUID();
-    const approval = crypto.randomUUID();
-    await control!.unsafe(`INSERT INTO public.p2p_trades(id,seller_id,buyer_id,asset,crypto_amount,buyer_address,status,expires_at)
-      VALUES($1,$2,$3,'BTC',0.01,$4,'paid',now()+interval '1 hour')`, [trade, seller, buyer, to]);
-    await control!.unsafe(`INSERT INTO public.send_approvals(id,user_id,link_id,purpose,ref_id,leg,asset,amount,from_address,to_address,status,meta,expires_at)
-      VALUES($1,$2,$3,'p2p_release',$4,'wbtc','BTC',0.01,$5,$6,'approved','{}',now()+interval '15 minutes')`, [approval, seller, link, trade, from, to]);
-    const claimed = await claim(approval);
-    expect(claimed[0]).toMatchObject({ status: "used", asset: "BTC", leg: "wbtc" });
+  test("a BTC release is claimed only as real Bitcoin from the seller's verified BTC pocket", async () => {
+    const insert = async (leg: string, source: string) => {
+      const trade = crypto.randomUUID();
+      const approval = crypto.randomUUID();
+      await control!.unsafe(`INSERT INTO public.p2p_trades(id,seller_id,buyer_id,asset,crypto_amount,buyer_address,status,expires_at)
+        VALUES($1,$2,$3,'BTC',0.01,$4,'paid',now()+interval '1 hour')`, [trade, seller, buyer, to]);
+      await control!.unsafe(`INSERT INTO public.send_approvals(id,user_id,link_id,purpose,ref_id,leg,asset,amount,from_address,to_address,status,meta,expires_at)
+        VALUES($1,$2,$3,'p2p_release',$4,$5,'BTC',0.01,$6,$7,'approved','{}',now()+interval '15 minutes')`, [approval, seller, link, trade, leg, source, to]);
+      return approval;
+    };
+    // The retired wrapped token is refused, and so is real Bitcoin "from" the TEXITcoin pocket address.
+    await expect(claim(await insert("wbtc", from))).rejects.toThrow(/coin leg does not match/);
+    await expect(claim(await insert("btc", from))).rejects.toThrow(/no longer verified/);
+    const claimed = await claim(await insert("btc", "seller-btc-address"));
+    expect(claimed[0]).toMatchObject({ status: "used", asset: "BTC", leg: "btc" });
   });
 
   test("a late ordinary approval cannot be claimed during or after an emergency ruling", async () => {

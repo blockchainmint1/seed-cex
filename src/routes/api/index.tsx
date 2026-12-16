@@ -39,7 +39,7 @@ const LEG_LABEL: Record<string, string> = {
   ltc: "LTC on Litecoin",
   isk: "ISK on Iskandercoin",
   zcu: "ZCU on ZeroChill",
-  wbtc: "BTC, settled as Omni #43",
+  wbtc: "BTC/TSD is paused: wBTC no longer exists",
   weth: "ETH, settled as Omni #45",
   pls: "PLS on PulseChain",
   hex: "HEX on Ethereum",

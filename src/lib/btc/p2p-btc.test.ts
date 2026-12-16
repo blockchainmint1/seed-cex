@@ -1,0 +1,47 @@
+import { expect, test } from "bun:test";
+import { BTC_MAX_SEND_FEE, btcFeeProblem, p2pBtcBlocker } from "./p2p-btc";
+import { P2P_ASSETS } from "@/lib/p2p-config";
+import { LEGS, OMNI_LEG_IDS, PAIRS, getPair, retiredMarketProblem } from "@/lib/chains";
+import { pocketForLeg } from "@/lib/pocket-send/rules";
+import { legForCoin, legForSwapAsset } from "@/lib/set-asides";
+import { feeReserveFor } from "@/lib/order-readiness";
+
+test("P2P Bitcoin is real Bitcoin from the BTC pocket, never the wrapped token", () => {
+  expect(P2P_ASSETS.BTC.leg).toBe("btc");
+  expect(LEGS.btc).toMatchObject({ symbol: "BTC", kind: "btc" });
+  expect(pocketForLeg("btc")).toBe("BTC");
+  expect((OMNI_LEG_IDS as readonly string[]).includes("btc")).toBe(false);
+});
+
+test("the exchange order book cannot use the real-Bitcoin leg", () => {
+  for (const p of PAIRS) {
+    expect(p.baseLeg as string).not.toBe("btc");
+    expect(p.quoteLeg as string).not.toBe("btc");
+  }
+});
+
+test("Bitcoin promised to a P2P sale counts against withdrawals and swaps", () => {
+  expect(legForCoin("BTC", "btc")).toBe("btc");
+  expect(legForSwapAsset("BTC.BTC")).toBe("btc");
+  expect(legForSwapAsset("BTC.WBTC")).toBeNull();
+  expect(legForCoin("wBTC", "btc")).toBeNull();
+});
+
+test("a sale keeps the fee limit free and a send over the limit is refused", () => {
+  expect(feeReserveFor("btc")).toBe(BTC_MAX_SEND_FEE);
+  expect(btcFeeProblem(10_000)).toBeNull();
+  expect(btcFeeProblem(10_001)).toMatch(/above Seeds' limit/);
+  expect(btcFeeProblem(0)).toMatch(/Nothing was sent/);
+  expect(btcFeeProblem(Number.NaN)).toMatch(/Nothing was sent/);
+});
+
+test("only beta testers can sell Bitcoin on P2P until it is opened", () => {
+  expect(p2pBtcBlocker(false)).toMatch(/beta testers first/);
+  expect(p2pBtcBlocker(true)).toBeNull();
+  expect(p2pBtcBlocker(false, "open")).toBeNull();
+});
+
+test("the wBTC order book takes no new orders, and no other market is paused by it", () => {
+  expect(retiredMarketProblem(getPair("BTC_TSD"))).toMatch(/BTC \/ TSD order book is paused.*no longer exists/);
+  for (const p of PAIRS) if (p.id !== "BTC_TSD") expect(retiredMarketProblem(p)).toBeNull();
+});

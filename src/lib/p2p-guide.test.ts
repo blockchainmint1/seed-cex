@@ -38,8 +38,9 @@ describe("P2P guide facts match the rules Seeds enforces", () => {
   });
 
   test("Bitcoin is described the way it actually settles", () => {
-    expect(P2P_ASSETS.BTC.leg).toBe("wbtc");
-    expect(P2P_STRAIGHT_TALK.join(" ")).toContain("wBTC on the TEXITcoin network");
+    expect(P2P_ASSETS.BTC.leg).toBe("btc");
+    expect(P2P_STRAIGHT_TALK.join(" ")).toContain("real Bitcoin, sent on the Bitcoin network");
+    expect(P2P_STRAIGHT_TALK.join(" ")).not.toMatch(/wBTC/i);
   });
 
   test("nothing in the guide promises a return", async () => {

@@ -1,12 +1,12 @@
 import type { LegId } from "@/lib/chains";
 
-/** Coins sellers can list. BTC settles as wBTC on TEXITcoin; ISK, ZCU and XMR settle on their own networks. */
+/** Coins sellers can list. Every coin settles on its own network: BTC is real Bitcoin from the BTC pocket (rules: btc/p2p-btc.ts). */
 export const P2P_ASSETS = {
   TSD: { leg: "tsd" as LegId, family: "txc", name: "Texas Stable Dollar", decimals: 2 },
   TXC: { leg: "txc" as LegId, family: "txc", name: "TEXITcoin", decimals: 4 },
   ISK: { leg: "isk" as LegId, family: "txc", name: "Iskandercoin", decimals: 8 },
   ZCU: { leg: "zcu" as LegId, family: "evm", name: "ZeroChill", decimals: 8 },
-  BTC: { leg: "wbtc" as LegId, family: "txc", name: "Bitcoin", decimals: 8 },
+  BTC: { leg: "btc" as LegId, family: "btc", name: "Bitcoin", decimals: 8 },
   USDC: { leg: "usdc" as LegId, family: "evm", name: "USD Coin", decimals: 2 },
   USDT: { leg: "usdt" as LegId, family: "evm", name: "Tether", decimals: 2 },
   // P2P reservation accounting uses 8 decimal places; the Monero signer still uses exact 12-decimal base units.

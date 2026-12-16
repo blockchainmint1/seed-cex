@@ -8,7 +8,7 @@
  * caller's id is passed in explicitly — never read from request data.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getLeg, getPair, type LegId } from "@/lib/chains";
+import { getLeg, getPair, retiredMarketProblem, type LegId } from "@/lib/chains";
 import { clampSlippagePct, marketFinalStatus, marketOrderPrice } from "@/lib/market-order";
 
 type Side = "buy" | "sell";
@@ -58,6 +58,8 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
   const opposite: Side = input.side === "buy" ? "sell" : "buy";
   // Which asset the quote leg delivers: TSD (Omni #39) or USDC (EVM).
   const { baseLeg, quoteLeg } = getPair(pair);
+  const retired = retiredMarketProblem(getPair(pair));
+  if (retired) throw new Error(retired);
 
   const isMarket = input.type === "market";
 

@@ -203,6 +203,7 @@ export function legForEvmToken(network: string, contract: string | null): LegId 
 export function legForSwapAsset(asset: string): LegId | null {
   const [code, rest] = asset.split(".");
   if (!code || !rest) return null;
+  if (code.toUpperCase() === "BTC") return rest.toUpperCase() === "BTC" ? "btc" : null;
   const network = NETWORK_CODE[code.toUpperCase()];
   if (!network) return null;
   if (network === "ltc") return rest.toUpperCase() === "LTC" ? "ltc" : null;
@@ -218,6 +219,7 @@ export function legForCoin(symbol: string, network: string): LegId | null {
     if (def.kind === "omni" && network === "txc-omni") return def.id;
     if (def.kind === "utxo" && def.chain === network) return def.id;
     if (def.kind === "xmr" && network === "xmr") return def.id;
+    if (def.kind === "btc" && network === "btc") return def.id;
   }
   return null;
 }

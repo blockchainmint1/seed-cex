@@ -1196,3 +1196,16 @@
 - [x] Every number tied to the P2P rules by tests (src/lib/p2p-guide.test.ts, help-content.test.ts)
 - [ ] Auditor look (content only, no money path), then publish
 - [ ] Waits on Bobby: real figures (trades done, sellers, volume) and member quotes if he wants them in the deck; none are shown today
+
+## wBTC no longer exists (Bobby, Dec 16)
+- [x] Found every place Seeds treated wBTC as live: P2P Bitcoin and the BTC/TSD order book (Ethereum "WBTC" in pool swaps is a different, real coin)
+- [x] P2P Bitcoin sends real Bitcoin from the seller's BTC pocket (leg "btc", migration 0247 live, beta testers first, 0.0001 BTC fee limit); built, not published
+- [x] BTC/TSD order book refuses new orders and shows a paused notice; the one open tester order is untouched
+- [x] P2P overview, deck, both PDFs, write-up and help corrected
+- [ ] Auditor review of real-Bitcoin P2P before publishing
+- [ ] Funded test: one small real-Bitcoin P2P sale watched to a Bitcoin block, then open to all members (p2pBtcStage → "open")
+- [ ] Bobby: confirm the 0.0001 BTC fee limit and testers-first opening
+- [ ] Bobby: BTC/TSD market — keep paused, rebuild on real Bitcoin, or remove (and what to do with the one open order)
+- [ ] Bobby: are wETH and wLTC gone too? (ETH/TSD and wrap desk still use them)
+- [ ] P2P Bitcoin trade shows "Completed" when the payment is broadcast, not when a block confirms it (same as other P2P coins); decide whether Bitcoin should wait for a block
+- [ ] Old wrap-desk and legacy wallet code still mention wBTC (unreachable pages); remove once the wrapped-coin answers are in

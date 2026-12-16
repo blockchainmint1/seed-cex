@@ -121,7 +121,7 @@ export const P2P_STRAIGHT_TALK: string[] = [
   "Some payment methods can be reversed by the sender weeks later. Sellers should release only when the money is truly in their account.",
   "A seller's speed and feedback are history, not a guarantee of the next trade.",
   "Every offer is priced and paid in US dollars.",
-  "Bitcoin on P2P is delivered as wBTC on the TEXITcoin network, not on the Bitcoin network. Monero is still being switched on in stages.",
+  "Bitcoin on P2P is real Bitcoin, sent on the Bitcoin network from the seller\u2019s own pocket. Bitcoin and Monero are being switched on in stages, beta testers first.",
   "Seeds is in beta. Start small while you learn how a trade feels.",
 ];
 

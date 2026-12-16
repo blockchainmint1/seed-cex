@@ -19,7 +19,7 @@ import { getChainSnapshot } from "@/lib/txc.functions";
 import { getMyTicketFunds } from "@/lib/set-asides.functions";
 import { getReferencePrices } from "@/lib/cmc.functions";
 import { useSession } from "@/hooks/use-session";
-import { getPair, PAIRS, type PairId } from "@/lib/chains";
+import { getPair, PAIRS, retiredMarketProblem, type PairId } from "@/lib/chains";
 import { fmtAgo, fmtAmount, fmtPrice, fmtTime } from "@/lib/format";
 import { MarketOrderConfirm } from "@/components/trade/MarketOrderConfirm";
 import { Button } from "@/components/ui/button";
@@ -404,6 +404,11 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-8">
+      {retiredMarketProblem(pair) && (
+        <p role="status" className="mb-6 rounded-sm border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-foreground">
+          {retiredMarketProblem(pair)!.replace(" Nothing was placed.", "")}
+        </p>
+      )}
       {/* ticker */}
       <div className="flex flex-wrap items-end gap-x-10 gap-y-4 border-b border-border pb-6">
         <div>

@@ -50,6 +50,12 @@ export async function pocketStatus(sellerId: string, asset: P2pAsset, opts: { di
     const { requestWatch } = await import("@/lib/monero/wallet.server");
     await requestWatch(sellerId, s.link.id, s.address);
   }
+  if (leg === "btc") {
+    const { p2pBtcBlocker } = await import("@/lib/btc/p2p-btc");
+    const { isTesterUser } = await import("@/lib/ai/execute.server");
+    const gate = p2pBtcBlocker(await isTesterUser(sellerId));
+    if (gate) return { balance: null, blocker: gate };
+  }
   // Balance only: P2P reserves the coin itself; the actual send re-checks fees.
   const b = await pocketLegBalance(s.address, leg, 0, { balanceOnly: true, display: opts.display === true });
   return { balance: b.balance, blocker: b.balance === null ? (b.reason ?? "Couldn't read your pocket") : null };

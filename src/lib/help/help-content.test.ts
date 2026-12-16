@@ -106,7 +106,7 @@ describe("help facts match Seeds' own rules", () => {
 
   test("P2P new-buyer help quotes the threshold the server checks", () => {
     expect(text("p2p-new-buyers")).toContain(`finished ${NEW_BUYER_TRADES} trades`);
-    expect(HELP_FAQS.find((f) => f.q === "Which coins can I buy on P2P?")?.a).toContain("wBTC on the TEXITcoin network");
+    expect(HELP_FAQS.find((f) => f.q === "Which coins can I buy on P2P?")?.a).toContain("real Bitcoin, sent on the Bitcoin network");
   });
 
   test("market-order protection choices match the order ticket", () => {
