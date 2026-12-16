@@ -1139,3 +1139,9 @@
 - [ ] Independent auditor clearance before publication.
 - [ ] After publication: confirm from outside that the live addresses answer a plain script without a browser check or region block.
 - [ ] Bobby/CoinMarketCap: TSD, ISK and ZCU have no CoinMarketCap listing yet, and TSD prices 11 of the 12 markets; confirm how CoinMarketCap will treat TSD and the wrapped BTC/ETH markets.
+
+## Public Seeds newsroom (Bobby, Dec 16)
+- [x] Add /news with three linked announcement pages: Seeds trading competition December 31, 2026; CoinMarketCap integration coming soon; VolTrade 50K competition January 4, 2027.
+- [x] Add News to the desktop/phone About menus and footer; give all four pages search metadata and sitemap entries.
+- [ ] Bobby: supply final competition rules, entry details and rewards; confirm what VolTrade's “50K” denotes before adding those claims.
+- [ ] Independent auditor clearance before publication (content-only package; no trading or money-path changes).

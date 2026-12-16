@@ -64,6 +64,10 @@ import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as LoansIndexRouteImport } from './routes/loans.index'
 import { Route as MarketsIndexRouteImport } from './routes/markets.index'
 import { Route as MarketsSlugRouteImport } from './routes/markets.$slug'
+import { Route as NewsIndexRouteImport } from './routes/news.index'
+import { Route as NewsCoinmarketcapIntegrationRouteImport } from './routes/news.coinmarketcap-integration'
+import { Route as NewsTradingCompetitionRouteImport } from './routes/news.trading-competition'
+import { Route as NewsVoltrade50kCompetitionRouteImport } from './routes/news.voltrade-50k-competition'
 import { Route as P2pIndexRouteImport } from './routes/p2p.index'
 import { Route as PayTokenRouteImport } from './routes/pay.$token'
 import { Route as ProofCodeRouteImport } from './routes/proof.code'
@@ -476,6 +480,28 @@ const MarketsSlugRoute = MarketsSlugRouteImport.update({
   path: '/markets/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NewsIndexRoute = NewsIndexRouteImport.update({
+  id: '/news/',
+  path: '/news/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewsCoinmarketcapIntegrationRoute =
+  NewsCoinmarketcapIntegrationRouteImport.update({
+    id: '/news/coinmarketcap-integration',
+    path: '/news/coinmarketcap-integration',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const NewsTradingCompetitionRoute = NewsTradingCompetitionRouteImport.update({
+  id: '/news/trading-competition',
+  path: '/news/trading-competition',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewsVoltrade50kCompetitionRoute =
+  NewsVoltrade50kCompetitionRouteImport.update({
+    id: '/news/voltrade-50k-competition',
+    path: '/news/voltrade-50k-competition',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const P2pIndexRoute = P2pIndexRouteImport.update({
   id: '/p2p/',
   path: '/p2p/',
@@ -1266,6 +1292,9 @@ export interface FileRoutesByFullPath {
   '/ignite/confirmed': typeof IgniteConfirmedRoute
   '/invite/$code': typeof InviteCodeRoute
   '/markets/$slug': typeof MarketsSlugRoute
+  '/news/coinmarketcap-integration': typeof NewsCoinmarketcapIntegrationRoute
+  '/news/trading-competition': typeof NewsTradingCompetitionRoute
+  '/news/voltrade-50k-competition': typeof NewsVoltrade50kCompetitionRoute
   '/pay/$token': typeof PayTokenRoute
   '/proof/code': typeof ProofCodeRoute
   '/register/confirmed': typeof RegisterConfirmedRoute
@@ -1290,6 +1319,7 @@ export interface FileRoutesByFullPath {
   '/help/': typeof HelpIndexRoute
   '/loans/': typeof LoansIndexRoute
   '/markets/': typeof MarketsIndexRoute
+  '/news/': typeof NewsIndexRoute
   '/p2p/': typeof P2pIndexRoute
   '/research/': typeof ResearchIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -1456,6 +1486,9 @@ export interface FileRoutesByTo {
   '/ignite/confirmed': typeof IgniteConfirmedRoute
   '/invite/$code': typeof InviteCodeRoute
   '/markets/$slug': typeof MarketsSlugRoute
+  '/news/coinmarketcap-integration': typeof NewsCoinmarketcapIntegrationRoute
+  '/news/trading-competition': typeof NewsTradingCompetitionRoute
+  '/news/voltrade-50k-competition': typeof NewsVoltrade50kCompetitionRoute
   '/pay/$token': typeof PayTokenRoute
   '/proof/code': typeof ProofCodeRoute
   '/register/confirmed': typeof RegisterConfirmedRoute
@@ -1480,6 +1513,7 @@ export interface FileRoutesByTo {
   '/help': typeof HelpIndexRoute
   '/loans': typeof LoansIndexRoute
   '/markets': typeof MarketsIndexRoute
+  '/news': typeof NewsIndexRoute
   '/p2p': typeof P2pIndexRoute
   '/research': typeof ResearchIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -1647,6 +1681,9 @@ export interface FileRoutesById {
   '/ignite_/confirmed': typeof IgniteConfirmedRoute
   '/invite/$code': typeof InviteCodeRoute
   '/markets/$slug': typeof MarketsSlugRoute
+  '/news/coinmarketcap-integration': typeof NewsCoinmarketcapIntegrationRoute
+  '/news/trading-competition': typeof NewsTradingCompetitionRoute
+  '/news/voltrade-50k-competition': typeof NewsVoltrade50kCompetitionRoute
   '/pay/$token': typeof PayTokenRoute
   '/proof/code': typeof ProofCodeRoute
   '/register_/confirmed': typeof RegisterConfirmedRoute
@@ -1671,6 +1708,7 @@ export interface FileRoutesById {
   '/help/': typeof HelpIndexRoute
   '/loans/': typeof LoansIndexRoute
   '/markets/': typeof MarketsIndexRoute
+  '/news/': typeof NewsIndexRoute
   '/p2p/': typeof P2pIndexRoute
   '/research/': typeof ResearchIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -1841,6 +1879,9 @@ export interface FileRouteTypes {
     | '/ignite/confirmed'
     | '/invite/$code'
     | '/markets/$slug'
+    | '/news/coinmarketcap-integration'
+    | '/news/trading-competition'
+    | '/news/voltrade-50k-competition'
     | '/pay/$token'
     | '/proof/code'
     | '/register/confirmed'
@@ -1865,6 +1906,7 @@ export interface FileRouteTypes {
     | '/help/'
     | '/loans/'
     | '/markets/'
+    | '/news/'
     | '/p2p/'
     | '/research/'
     | '/.lovable/oauth/consent'
@@ -2031,6 +2073,9 @@ export interface FileRouteTypes {
     | '/ignite/confirmed'
     | '/invite/$code'
     | '/markets/$slug'
+    | '/news/coinmarketcap-integration'
+    | '/news/trading-competition'
+    | '/news/voltrade-50k-competition'
     | '/pay/$token'
     | '/proof/code'
     | '/register/confirmed'
@@ -2055,6 +2100,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/loans'
     | '/markets'
+    | '/news'
     | '/p2p'
     | '/research'
     | '/.lovable/oauth/consent'
@@ -2221,6 +2267,9 @@ export interface FileRouteTypes {
     | '/ignite_/confirmed'
     | '/invite/$code'
     | '/markets/$slug'
+    | '/news/coinmarketcap-integration'
+    | '/news/trading-competition'
+    | '/news/voltrade-50k-competition'
     | '/pay/$token'
     | '/proof/code'
     | '/register_/confirmed'
@@ -2245,6 +2294,7 @@ export interface FileRouteTypes {
     | '/help/'
     | '/loans/'
     | '/markets/'
+    | '/news/'
     | '/p2p/'
     | '/research/'
     | '/.lovable/oauth/consent'
@@ -2406,6 +2456,9 @@ export interface RootRouteChildren {
   IgniteConfirmedRoute: typeof IgniteConfirmedRoute
   InviteCodeRoute: typeof InviteCodeRoute
   MarketsSlugRoute: typeof MarketsSlugRoute
+  NewsCoinmarketcapIntegrationRoute: typeof NewsCoinmarketcapIntegrationRoute
+  NewsTradingCompetitionRoute: typeof NewsTradingCompetitionRoute
+  NewsVoltrade50kCompetitionRoute: typeof NewsVoltrade50kCompetitionRoute
   PayTokenRoute: typeof PayTokenRoute
   ProofCodeRoute: typeof ProofCodeRoute
   RegisterConfirmedRoute: typeof RegisterConfirmedRoute
@@ -2430,6 +2483,7 @@ export interface RootRouteChildren {
   HelpIndexRoute: typeof HelpIndexRoute
   LoansIndexRoute: typeof LoansIndexRoute
   MarketsIndexRoute: typeof MarketsIndexRoute
+  NewsIndexRoute: typeof NewsIndexRoute
   P2pIndexRoute: typeof P2pIndexRoute
   ResearchIndexRoute: typeof ResearchIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -2883,6 +2937,34 @@ declare module '@tanstack/react-router' {
       path: '/markets/$slug'
       fullPath: '/markets/$slug'
       preLoaderRoute: typeof MarketsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/news/': {
+      id: '/news/'
+      path: '/news'
+      fullPath: '/news/'
+      preLoaderRoute: typeof NewsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/news/coinmarketcap-integration': {
+      id: '/news/coinmarketcap-integration'
+      path: '/news/coinmarketcap-integration'
+      fullPath: '/news/coinmarketcap-integration'
+      preLoaderRoute: typeof NewsCoinmarketcapIntegrationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/news/trading-competition': {
+      id: '/news/trading-competition'
+      path: '/news/trading-competition'
+      fullPath: '/news/trading-competition'
+      preLoaderRoute: typeof NewsTradingCompetitionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/news/voltrade-50k-competition': {
+      id: '/news/voltrade-50k-competition'
+      path: '/news/voltrade-50k-competition'
+      fullPath: '/news/voltrade-50k-competition'
+      preLoaderRoute: typeof NewsVoltrade50kCompetitionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/p2p/': {
@@ -4086,6 +4168,9 @@ const rootRouteChildren: RootRouteChildren = {
   IgniteConfirmedRoute: IgniteConfirmedRoute,
   InviteCodeRoute: InviteCodeRoute,
   MarketsSlugRoute: MarketsSlugRoute,
+  NewsCoinmarketcapIntegrationRoute: NewsCoinmarketcapIntegrationRoute,
+  NewsTradingCompetitionRoute: NewsTradingCompetitionRoute,
+  NewsVoltrade50kCompetitionRoute: NewsVoltrade50kCompetitionRoute,
   PayTokenRoute: PayTokenRoute,
   ProofCodeRoute: ProofCodeRoute,
   RegisterConfirmedRoute: RegisterConfirmedRoute,
@@ -4110,6 +4195,7 @@ const rootRouteChildren: RootRouteChildren = {
   HelpIndexRoute: HelpIndexRoute,
   LoansIndexRoute: LoansIndexRoute,
   MarketsIndexRoute: MarketsIndexRoute,
+  NewsIndexRoute: NewsIndexRoute,
   P2pIndexRoute: P2pIndexRoute,
   ResearchIndexRoute: ResearchIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,

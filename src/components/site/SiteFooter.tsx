@@ -23,6 +23,7 @@ const columns: { heading: string; links: FooterLink[] }[] = [
       { label: "FAQ", to: "/help/faq" },
       { label: "To the Moon", to: "/to-the-moon" },
       { label: "How it works", to: "/how-it-works" },
+      { label: "News", to: "/news" },
       { label: "Manifesto", to: "/manifesto" },
       { label: "API", to: "/api" },
       { label: "TXC Docs", href: "https://texitcoin.org/build" },
