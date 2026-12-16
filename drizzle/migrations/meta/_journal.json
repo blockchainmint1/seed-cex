@@ -1639,6 +1639,13 @@
       "when": 1797385008675,
       "tag": "0233_p2p_outside_delivery_evidence",
       "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1797392133129,
+      "tag": "0234_capacity_owner_kind_allows_digits",
+      "breakpoints": true
     }
   ]
 }
