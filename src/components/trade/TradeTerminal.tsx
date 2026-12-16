@@ -183,16 +183,16 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
   const [receipt, setReceipt] = useState<string | null>(null);
   const [waitingFor, setWaitingFor] = useState<{ id: string; side: "buy" | "sell" } | null>(null);
 
-  const refreshAll = () => {
-    queryClient.invalidateQueries({ queryKey: ["book", PAIR] });
-    queryClient.invalidateQueries({ queryKey: ["tape", PAIR] });
-    queryClient.invalidateQueries({ queryKey: ["market-stats", PAIR] });
-    queryClient.invalidateQueries({ queryKey: ["my-orders"] });
-    queryClient.invalidateQueries({ queryKey: ["my-trades"] });
-    queryClient.invalidateQueries({ queryKey: ["series", PAIR] });
-    queryClient.invalidateQueries({ queryKey: ["ticket-funds"] });
-    queryClient.invalidateQueries({ queryKey: ["my-set-asides"] });
-  };
+  const refreshAll = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["book", PAIR] }),
+    queryClient.invalidateQueries({ queryKey: ["tape", PAIR] }),
+    queryClient.invalidateQueries({ queryKey: ["market-stats", PAIR] }),
+    queryClient.invalidateQueries({ queryKey: ["my-orders"] }),
+    queryClient.invalidateQueries({ queryKey: ["my-trades"] }),
+    queryClient.invalidateQueries({ queryKey: ["series", PAIR] }),
+    queryClient.invalidateQueries({ queryKey: ["ticket-funds"] }),
+    queryClient.invalidateQueries({ queryKey: ["my-set-asides"] }),
+  ]);
 
   const submit = useMutation({
     mutationFn: async () => {
@@ -618,10 +618,15 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
                               </button>
                             ) : null}
                             <button
-                              onClick={() => cancel.mutate(o.id)}
-                              className="text-muted-foreground hover:text-destructive"
+                              type="button"
+                              disabled={cancel.isPending || cancelAll.isPending}
+                              onClick={() => {
+                                const remaining = Math.max(0, Number(o.amount) - Number(o.filled));
+                                if (window.confirm(`Cancel this ${o.side} order for ${fmtAmount(remaining, 4)} ${pair.base} at ${px(o.price)} ${pair.quote}? Any filled part stays filled.`)) cancel.mutate(o.id);
+                              }}
+                              className="text-muted-foreground hover:text-destructive disabled:opacity-50"
                             >
-                              cancel
+                              {cancel.isPending && cancel.variables === o.id ? "cancelling…" : "cancel"}
                             </button>
                           </span>
                         ) : null}

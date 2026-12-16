@@ -259,7 +259,10 @@ function OpenOrders({ orders, filtered }: { orders: Array<{ id: string; pair: st
   const qc = useQueryClient();
   const kill = useServerFn(cancelOrder);
   const killAll = useServerFn(cancelAllOrders);
-  const done = () => { void qc.invalidateQueries({ queryKey: ["my-orders"] }); void qc.invalidateQueries({ queryKey: ["my-activity"] }); };
+  const done = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ["my-orders"] }),
+    qc.invalidateQueries({ queryKey: ["my-activity"] }),
+  ]);
   const cancel = useMutation({ mutationFn: (id: string) => kill({ data: { id } }), onSuccess: done });
   const cancelAll = useMutation({ mutationFn: () => killAll({ data: {} }), onSuccess: done });
   return (
@@ -311,7 +314,16 @@ function OpenOrders({ orders, filtered }: { orders: Array<{ id: string; pair: st
                     <td className="px-4 py-2 text-right tabular-nums">{size ? `${Math.round((filled / size) * 100)}%` : "—"} <span className="text-muted-foreground">({ORDER_LABEL[o.status] ?? o.status})</span></td>
                     <td className="px-4 py-2 text-right tabular-nums">{fmtAmount(size * Number(o.price), 2)} {p?.quote}</td>
                     <td className="px-4 py-2 text-right">
-                      <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(o.id)} className="text-muted-foreground hover:text-destructive">Cancel</button>
+                      <button
+                        type="button"
+                        disabled={cancel.isPending || cancelAll.isPending}
+                        onClick={() => {
+                          if (window.confirm(`Cancel this ${o.side} order for ${fmtAmount(Math.max(0, size - filled), 4)} ${p?.base ?? o.pair} at ${fmtPrice(o.price)} ${p?.quote ?? ""}? Any filled part stays filled.`)) cancel.mutate(o.id);
+                        }}
+                        className="text-muted-foreground hover:text-destructive disabled:opacity-50"
+                      >
+                        {cancel.isPending && cancel.variables === o.id ? "Cancelling…" : "Cancel"}
+                      </button>
                     </td>
                   </tr>
                 );

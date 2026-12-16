@@ -1,3 +1,9 @@
+## New bug reports (Bobby, Dec 16)
+- [x] QA-0130 / QA-0131: the records show two separate ZCU sell-order cancellations 1.6 seconds apart, not one bulk cancellation. Single-order Cancel now asks for confirmation with the exact side, remaining amount and price on both Trade and Activity; all Cancel buttons stay disabled until the refreshed orders return. Signed-in browser checks dismissed both dialogs and confirmed Bobby's real order stayed open. Tester notes added and QA-0130 is ready for retest; QA-0131 is linked as its correction.
+- [x] QA-0128: the already-reviewed P2P reservation fix now has its tester note and ready-for-retest status; ordinary seller approval should be retested, not emergency release.
+- [ ] QA-0129: an Ignite graduate opening Spark sees the old confirmed seat because the current registration model permits one class seat per HME login. Hold paid-registration changes until Bobby chooses separate seats, an existing-seat move, or admin-assisted only.
+- [ ] QA-0132: root cause confirmed as utxo_signed_input_reused. The 20 TSD payment and a later confirmed 26.66 TSD payment signed different transactions spending the same change output; the later one confirmed first. Build a reviewed signed-but-unresolved outpoint reservation across UTXO senders, then use guarded admin recovery for this trade. No restart, release, status change or coin movement has been made.
+
 ## Stalled swap step recovery (Bobby, Dec 16)
 - [x] SS1: a "preparing the payment" step abandoned 5+ minutes past its signing limit now closes itself (not sent when nothing was signed; held for review when anything was). Tested on the disposable database, including a late-payment race.
 - [x] Members can stop a TSD swap that is waiting to start its payment and keep the USDC (or cancel a sell); refused once a payment step exists.
