@@ -102,7 +102,7 @@ const ENDPOINTS: Array<[string, string, string, string]> = [
   ["GET", `${V1}/ticker/price`, "—", "Last price for one `symbol`, or every market when omitted."],
   ["GET", `${V1}/stream`, "—", "SSE stream of ticker, depth and trade events."],
   ["GET", `${V1}/p2p/info`, "—", "P2P marketplace coins, payment methods, limits and buy-link format."],
-  ["GET", `${V1}/p2p/offers`, "—", "P2P marketplace ads. `asset`, `side`, `method`, `amount`, `online`, `limit`."],
+  ["GET", `${V1}/p2p/offers`, "—", "P2P marketplace ads with seller record and buyer rules. Filters: coin, payment method, amount, feedback, speed, new-buyer rules and more."],
   ["GET", `${V1}/account`, "10", "SIGNED, read. Trading pocket, addresses and live trading authorizations."],
   ["GET", `${V1}/openOrders`, "6", "SIGNED, read. Working orders, optional `symbol`."],
   ["GET", `${V1}/allOrders`, "10", "SIGNED, read. Order history, optional `symbol`, `limit` (max 1000)."],
@@ -132,6 +132,34 @@ const P2P_FIELDS: Array<[string, string]> = [
   ["seller.handle / seller.url", "The seller’s marketplace name and their public page on Seeds."],
   ["seller.online", "Seen on Seeds in the last ten minutes and not set to away."],
   ["seller.trades / seller.score", "Finished trades, and a 0–100 score from their record."],
+  ["currency", "Always `USD`. Every Seeds ad is priced and paid in US dollars."],
+  ["payWindowMinutes", "Minutes the buyer has to pay once the trade opens."],
+  ["buyerRules.minTrades", "Finished Seeds trades the buyer must already have. `0` means first-time traders are welcome."],
+  ["buyerRules.newBuyersAllowed", "`true` when a first-time trader can open this ad."],
+  ["buyerRules.newBuyerMaxFiat", "The most a new buyer (fewer than 3 finished trades) may spend in one trade, or `null` for no extra cap."],
+  ["seller.completionPct", "Share of the seller’s finished trades that ended with the coins released, 0–100."],
+  ["seller.feedback", "`positive` and `negative` counts, and `positivePct` (`null` until someone has left feedback)."],
+  ["seller.avgReleaseMinutes", "Average minutes from “buyer paid” to coins released. `null` until the seller has finished a trade."],
+  ["seller.avgResponseMinutes", "Average minutes for the seller to first open a new trade. `null` with no history."],
+  ["seller.fundFlags", "Times Seeds flagged a trade because the seller’s coins were no longer there."],
+];
+
+const P2P_FILTERS: Array<[string, string]> = [
+  ["asset, side", "The coin, and `sell` (default) or `buy`."],
+  ["currency", "`USD` only. Anything else is refused, so you find out straight away."],
+  ["method", "A payment method name, as shown in an ad."],
+  ["amount", "Dollars the buyer wants to spend. Keeps ads whose range covers it."],
+  ["online", "`true` keeps sellers seen in the last ten minutes."],
+  ["minScore", "Seller score of at least this, 0–100."],
+  ["minSellerTrades", "Seller has finished at least this many trades."],
+  ["minFeedbackPct", "At least this share of feedback is positive. Leaves out sellers with no feedback yet."],
+  ["minCompletionPct", "At least this share of the seller’s trades completed."],
+  ["maxReleaseMinutes", "Seller releases within this many minutes on average, for example `10`. Leaves out sellers with no finished trade."],
+  ["maxResponseMinutes", "Seller answers a new trade within this many minutes on average."],
+  ["maxFeePct, maxPrice", "Caps on the seller’s fee and the price per coin."],
+  ["newBuyers", "`true` keeps ads open to first-time traders; `false` keeps ads that require experience."],
+  ["buyerTrades", "Your buyer’s own finished Seeds trades, if you know it. Keeps only ads that buyer may open; with `amount`, also applies the new-buyer cap."],
+  ["limit", "1–200 rows."],
 ];
 
 const P2P_LINK: Array<[string, string]> = [
@@ -669,9 +697,9 @@ ${BASE}/p2p?asset=TSD&offer={id}&to={buyer TSD address}&app={your-key}`}</Code>
         <h3 className="pt-2 font-semibold text-foreground">The list</h3>
         <p>
           <C>GET {V1}/p2p/offers</C> returns <C>{"{ offers: [...] }"}</C>, best ads first, the same
-          rows and order a visitor sees on Seeds. Filters: <C>asset</C>, <C>side</C> (default{" "}
-          <C>sell</C>), <C>method</C> (a payment method name, as shown in an ad), <C>amount</C>{" "}
-          (dollars the buyer wants to spend), <C>online=true</C> and <C>limit</C> (1–200).
+          rows and order a visitor sees on Seeds. Each row carries the seller’s record and the
+          ad’s rules, so you can sort and filter in your own app, or let Seeds do it with the
+          filters below.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[40rem] border-collapse font-mono text-xs">
@@ -689,6 +717,32 @@ ${BASE}/p2p?asset=TSD&offer={id}&to={buyer TSD address}&app={your-key}`}</Code>
           The list never carries a member’s balance, contact details, wallet address or trade
           terms. New fields may be added later, so ignore any you don’t know.
         </p>
+        <h3 className="pt-2 font-semibold text-foreground">Filters</h3>
+        <p>
+          Add any of these to the address. All of them must hold for an ad to be returned. A shop
+          that only wants fast sellers with a good record could ask for:
+        </p>
+        <Code>{`curl "${BASE}${V1}/p2p/offers?asset=TSD&maxReleaseMinutes=10&minFeedbackPct=95&minSellerTrades=5&newBuyers=true"`}</Code>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[40rem] border-collapse font-mono text-xs">
+            <tbody>
+              {P2P_FILTERS.map(([f, note]) => (
+                <tr key={f} className="border-b border-border/50 align-top">
+                  <td className="py-2 pr-3 whitespace-nowrap text-foreground">{f}</td>
+                  <td className="py-2 font-sans text-muted-foreground"><Note text={note} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <h3 className="pt-2 font-semibold text-foreground">What the list can’t tell you</h3>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>Averages describe the past. They are not a promise for the next trade, and the payment method (cash in person, a bank transfer) often decides the real time.</li>
+          <li>Seeds does not know who your customer is. Whether a buyer counts as new, and their own trade count, is checked when they open the trade on Seeds; pass <C>buyerTrades</C> only if you know it.</li>
+          <li>There is no identity check (KYC) status, seller country or language, opening hours, or seller balance in the list. The seller’s public page (<C>seller.url</C>) shows their own description.</li>
+          <li>Ads are in US dollars only, and the seller’s written terms are shown on Seeds, not in the list.</li>
+          <li>The list is up to 60 seconds old. An ad can fill or pause before your buyer arrives.</li>
+        </ul>
         <h3 className="pt-2 font-semibold text-foreground">The buy link</h3>
         <p>
           Build the link on <C>{BASE}/p2p</C> with any of these. Each offer’s <C>url</C> already

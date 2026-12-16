@@ -7,7 +7,7 @@
 import { apiError, ERR, publicJson } from "@/lib/api/v1.server";
 import { IP_LIMITS } from "@/lib/ip-rate";
 import { ipAllowed } from "@/lib/ip-rate.server";
-import { P2P_FEED_CACHE_SECONDS, parseOffersQuery, publicOffer, publicP2pInfo } from "@/lib/p2p-public";
+import { filterPublicOffers, P2P_FEED_CACHE_SECONDS, parseOffersQuery, publicOffer, publicP2pInfo } from "@/lib/p2p-public";
 
 const tooMany = () => apiError(ERR.TOO_MANY_REQUESTS, "Too many requests from your connection. Wait a minute and try again.", 429);
 
@@ -15,11 +15,11 @@ export async function p2pOffersResponse(request: Request): Promise<Response> {
   if (!(await ipAllowed("p2p-feed", request.headers, IP_LIMITS.p2pFeed))) return tooMany();
   const parsed = parseOffersQuery(new URL(request.url).searchParams);
   if (!parsed.ok) return apiError(ERR.ILLEGAL_CHARS, parsed.error, 400);
-  const { limit, ...filters } = parsed.query;
+  const { limit, where, ...filters } = parsed.query;
   try {
     const { marketOffers } = await import("@/lib/p2p-offers.server");
     const list = await marketOffers(filters);
-    const offers = list.map(publicOffer).filter((o) => o !== null).slice(0, limit);
+    const offers = filterPublicOffers(list.map(publicOffer).filter((o) => o !== null), where, filters.amount).slice(0, limit);
     return publicJson({ offers }, P2P_FEED_CACHE_SECONDS);
   } catch (e) {
     console.error("public p2p offers failed", e);

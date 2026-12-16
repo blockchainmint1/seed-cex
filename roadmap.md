@@ -1128,6 +1128,7 @@
 ## Open P2P marketplace API for any app (Bobby, Dec 16)
 - [x] Versioned public addresses `/api/public/v1/p2p/offers` and `/api/public/v1/p2p/info`; the first Cannabis Coins address keeps answering the same way.
 - [x] Filters (coin, side, payment method, amount, online, limit), ready-made ad and seller links in each row, and a visitor limit of 60 a minute (closes audit PF1; value agent-chosen, to confirm).
+- [x] P2P app API: each ad carries currency, pay window, first-time-buyer rules and the seller's record (feedback, completion, average release/response time, fund flags); filters for all of them; guide says what the list can't tell an app (Bobby, Dec 16; awaiting auditor)
 - [x] Any app may put its own short key in the buy link; saved only as an unverified note, never shown.
 - [x] Developer page section /api#p2p with the lessons from the Cannabis Coins work.
 - [ ] Independent auditor clearance before publication.
