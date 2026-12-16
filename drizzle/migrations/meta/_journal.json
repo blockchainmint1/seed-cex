@@ -1695,6 +1695,13 @@
       "when": 1797394388665,
       "tag": "0241_p2p_emergency_retry_admin_id_cast",
       "breakpoints": true
+    },
+    {
+      "idx": 242,
+      "version": "7",
+      "when": 1797433916207,
+      "tag": "0242_cmc_market_snapshot",
+      "breakpoints": true
     }
   ]
 }

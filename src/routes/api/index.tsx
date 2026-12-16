@@ -113,12 +113,12 @@ const ENDPOINTS: Array<[string, string, string, string]> = [
 ];
 
 const CMC: Array<[string, string]> = [
-  ["/api/public/cmc", "Index and market list"],
-  ["/api/public/cmc/assets", "Asset list"],
-  ["/api/public/cmc/summary", "Market summary"],
-  ["/api/public/cmc/ticker", "24h ticker"],
-  ["/api/public/cmc/orderbook/{market_pair}", "Order book. `depth` (default 100, max 500), `level` 1, 2 or 3"],
-  ["/api/public/cmc/trades/{market_pair}", "Recent trades. `limit` (default 100, max 500)"],
+  ["/api/public/cmc/v1", "Index and market list"],
+  ["/api/public/cmc/v1/summary", "Every market: last price, best bid and ask, 24h volume, change, high and low"],
+  ["/api/public/cmc/v1/assets", "Every coin, with CoinMarketCap’s coin number where it has one"],
+  ["/api/public/cmc/v1/ticker", "24h ticker, keyed by market"],
+  ["/api/public/cmc/v1/orderbook/{market_pair}", "Full order book by default. `depth` counts both sides together (100 = 50 bids and 50 asks, 0 = everything). `level` 1 best bid and ask, 2 one row per price (default), 3 one row per order"],
+  ["/api/public/cmc/v1/trades/{market_pair}", "Every trade from the last 24 hours (at least the newest 100), up to 1,000. `limit` 1–1000 returns the newest ones"],
 ];
 
 const P2P_FIELDS: Array<[string, string]> = [
@@ -220,7 +220,7 @@ function ApiDocs() {
             Endpoint index
           </a>
           <a
-            href="/api/public/cmc"
+            href="/api/public/cmc/v1"
             className="rounded-xl border border-foreground/60 px-4 py-2 font-semibold text-foreground hover:border-primary hover:text-primary"
           >
             CoinMarketCap feed
@@ -630,6 +630,11 @@ data: {"symbol":"${EXAMPLE}","lastPrice":"0.05000000", ...}`}</Code>
         <p>
           Listing sites can read Seeds in CoinMarketCap’s “Ideal API” format. Pairs use{" "}
           <C>BASE_QUOTE</C> form, for example <C>TXC_TSD</C>.
+        </p>
+        <p>
+          No key is needed, nothing is paged, and no value is ever null: a field that doesn’t apply
+          is left out. Trade ids are whole numbers. The same addresses without <C>/v1</C> keep
+          working.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[40rem] border-collapse font-mono text-xs">

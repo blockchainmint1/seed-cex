@@ -7982,6 +7982,21 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      cmc_market_snapshot: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          base_volume: number
+          best_ask: number
+          best_bid: number
+          first_price_24h: number
+          high_24h: number
+          last_price: number
+          low_24h: number
+          pair: string
+          prior_price: number
+          quote_volume: number
+        }[]
+      }
       custody_snapshot: {
         Args: Record<PropertyKey, never>
         Returns: {

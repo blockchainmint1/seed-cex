@@ -5,10 +5,13 @@ import { statsFromTape } from "./market-stats";
  * Implements CMC's "Ideal API" endpoint set (/summary, /assets, /ticker,
  * /orderbook/:market_pair, /trades/:market_pair) on top of our internal
  * order book. All numbers are plain JSON numbers; timestamps are unix ms.
+ * The spec's own rules (no nulls, depth, levels, 24h of trades, whole-number trade ids)
+ * live in cmc-spec.ts (tested). Addresses: /api/public/cmc/v1/* (and the same unversioned).
  */
 
 import { PAIRS, type PairDef } from "./chains";
-import { fetchOrderBook, fetchTape, fetchStats, type TapeEntry } from "./market.server";
+import { CMC_TRADES_MAX, cmcBook, cmcFigures, cmcTradeId, cmcTradeWindow, parseBookQuery, parseTradesLimit, ucidOf, type MarketRow } from "./cmc-spec";
+import { fetchMarketSnapshot, fetchOpenOrders, fetchOrderBook, fetchTape, type TapeEntry } from "./market.server";
 
 /** CMC market_pair ticker, e.g. "TXC_USDC". */
 export function cmcPair(p: PairDef): string {
@@ -46,13 +49,14 @@ export function buildAssets() {
   const out: Record<string, unknown> = {};
   for (const sym of new Set(PAIRS.flatMap((p) => [p.base, p.quote]))) {
     const meta = ASSET_META[sym];
+    const ucid = ucidOf(sym);
+    // No null values (CMC rule): a coin CMC doesn't list carries no id, and Seeds sets no
+    // withdrawal minimum or maximum (it never holds members' coins), so those are left out.
     out[sym] = {
       name: meta?.name ?? sym,
-      unified_cryptoasset_id: null,
+      ...(ucid !== undefined ? { unified_cryptoasset_id: ucid } : {}),
       can_withdraw: meta?.canWithdraw ?? true,
       can_deposit: meta?.canDeposit ?? true,
-      min_withdraw: null,
-      max_withdraw: null,
       maker_fee: 0,
       taker_fee: 0,
       type: meta?.type ?? "coin",
@@ -63,100 +67,142 @@ export function buildAssets() {
 
 type PairSnapshot = {
   pair: PairDef;
-  stats: Awaited<ReturnType<typeof fetchStats>>;
+  stats: ReturnType<typeof statsFromTape>;
   book: Awaited<ReturnType<typeof fetchOrderBook>>;
   tape: TapeEntry[];
 };
 
 async function snapshot(pair: PairDef): Promise<PairSnapshot> {
-  const [stats, book, tape] = await Promise.all([
-    fetchStats(pair.id),
-    fetchOrderBook(pair.id),
-    fetchTape(pair.id, 200),
-  ]);
-  return { pair, stats, book, tape };
+  // One read of the newest 1,000 trades, so 24h volume, high and low cover a busy day.
+  const [book, tape] = await Promise.all([fetchOrderBook(pair.id), fetchTape(pair.id, CMC_TRADES_MAX)]);
+  return { pair, stats: statsFromTape(tape), book, tape };
 }
 
 export async function allSnapshots(): Promise<PairSnapshot[]> {
   return Promise.all(PAIRS.map(snapshot));
 }
 
+/** Every market's figures from one database read (cmc_market_snapshot), keyed by Seeds pair id. */
+async function marketRows(): Promise<Map<string, MarketRow>> {
+  const rows = await fetchMarketSnapshot();
+  return new Map(rows.map((r) => [r.pair, r]));
+}
+
 /** The CMC summary everyone sees (homepage + public feed), rebuilt at most every few seconds. */
 export async function sharedSummary() {
   const { shared } = await import("./cache/shared-cache.server");
   const { CACHE_TIMES } = await import("./cache/shared-cache-rules");
-  return shared("cmc:summary", CACHE_TIMES.summary, async () => toSummary(await allSnapshots()));
+  return shared("cmc:summary", CACHE_TIMES.summary, async () => toSummary(await marketRows()));
 }
 
 /** The CMC ticker for the public feed, rebuilt at most every few seconds. */
 export async function sharedTicker() {
   const { shared } = await import("./cache/shared-cache.server");
   const { CACHE_TIMES } = await import("./cache/shared-cache-rules");
-  return shared("cmc:ticker", CACHE_TIMES.summary, async () => toTicker(await allSnapshots()));
+  return shared("cmc:ticker", CACHE_TIMES.summary, async () => toTicker(await marketRows()));
 }
-
-function quoteVolume(tape: TapeEntry[]): number {
-  // Same 24h-only window as fetchStats (statsFromTape), so base and quote volume describe the same trades.
-  return statsFromTape(tape).quoteVolume24h;
-}
-
 
 /** /summary — one flat array of every market. */
-export function toSummary(snaps: PairSnapshot[]) {
-  return snaps.map(({ pair, stats, book, tape }) => ({
-    trading_pairs: cmcPair(pair),
-    base_currency: pair.base,
-    quote_currency: pair.quote,
-    last_price: stats.last ?? 0,
-    lowest_ask: book.asks[0]?.price ?? 0,
-    highest_bid: book.bids[0]?.price ?? 0,
-    base_volume: stats.volume24h,
-    quote_volume: quoteVolume(tape),
-    price_change_percent_24h: stats.changePct ?? 0,
-    highest_price_24h: stats.high24h ?? 0,
-    lowest_price_24h: stats.low24h ?? 0,
-  }));
+export function toSummary(rows: Map<string, MarketRow>) {
+  return PAIRS.map((pair) => {
+    const f = cmcFigures(rows.get(pair.id));
+    return {
+      trading_pairs: cmcPair(pair),
+      base_currency: pair.base,
+      quote_currency: pair.quote,
+      last_price: f.last,
+      lowest_ask: f.ask,
+      highest_bid: f.bid,
+      base_volume: f.baseVolume,
+      quote_volume: f.quoteVolume,
+      price_change_percent_24h: f.changePct,
+      highest_price_24h: f.high,
+      lowest_price_24h: f.low,
+    };
+  });
 }
 
 /** /ticker — keyed by market_pair, CMC's canonical 24h ticker shape. */
-export function toTicker(snaps: PairSnapshot[]) {
+export function toTicker(rows: Map<string, MarketRow>) {
   const out: Record<string, unknown> = {};
-  for (const { pair, stats, tape } of snaps) {
+  for (const pair of PAIRS) {
+    const f = cmcFigures(rows.get(pair.id));
+    const baseId = ucidOf(pair.base), quoteId = ucidOf(pair.quote);
     out[cmcPair(pair)] = {
-      base_id: null,
-      quote_id: null,
-      last_price: stats.last ?? 0,
-      base_volume: stats.volume24h,
-      quote_volume: quoteVolume(tape),
+      ...(baseId !== undefined ? { base_id: baseId } : {}),
+      ...(quoteId !== undefined ? { quote_id: quoteId } : {}),
+      last_price: f.last,
+      base_volume: f.baseVolume,
+      quote_volume: f.quoteVolume,
       isFrozen: 0,
     };
   }
   return out;
 }
 
+/** Trims binary-fraction noise (1166.7982062699998) without losing any real coin precision. */
+const tidy = (v: number) => Number(v.toFixed(10));
+
 export async function toOrderBook(pair: PairDef, depth: number, level: 1 | 2 | 3) {
-  const book = await fetchOrderBook(pair.id);
-  const cut = (levels: { price: number; amount: number }[]) => {
-    const rows = level === 1 ? levels.slice(0, 1) : levels;
-    return rows.slice(0, depth > 0 ? depth : rows.length).map((l) => [l.price, l.amount]);
-  };
-  return {
-    timestamp: Date.now(),
-    bids: cut(book.bids),
-    asks: cut(book.asks),
-  };
+  const orders = await fetchOpenOrders(pair.id);
+  if (!orders) return null;
+  const { bids, asks } = cmcBook(orders, depth, level);
+  const rows = (side: [number, number][]) => side.map(([price, amount]) => [price, tidy(amount)]);
+  return { timestamp: Date.now(), bids: rows(bids), asks: rows(asks) };
 }
 
-export async function toTrades(pair: PairDef, limit: number) {
-  const tape = await fetchTape(pair.id, limit);
+export async function toTrades(pair: PairDef, limit: number | null) {
+  const tape = cmcTradeWindow(await fetchTape(pair.id, CMC_TRADES_MAX), limit);
   return tape.map((t) => ({
-    trade_id: t.id,
+    trade_id: cmcTradeId(t.id),
     price: t.price,
     base_volume: t.amount,
-    quote_volume: t.amount * t.price,
+    quote_volume: tidy(t.amount * t.price),
     timestamp: new Date(t.createdAt).getTime(),
+    // The side of the order that took liquidity: buy = an ask was removed, sell = a bid was removed.
     type: t.side,
   }));
+}
+
+/* ------------------------- answers shared by both address sets ------------------------- */
+
+export const cmcSummaryResponse = async () => marketJson(await sharedSummary());
+export const cmcTickerResponse = async () => marketJson(await sharedTicker());
+export const cmcAssetsResponse = async () => marketJson(buildAssets());
+
+export async function cmcOrderBookResponse(request: Request, marketPair: string) {
+  const pair = resolvePair(marketPair);
+  if (!pair) return marketJson({ error: "Unknown market_pair" }, 404);
+  const q = parseBookQuery(new URL(request.url).searchParams);
+  if (!q.ok) return marketJson({ error: q.error }, 400);
+  const book = await toOrderBook(pair, q.depth, q.level);
+  // An unreadable book must not be reported as an empty one.
+  return book ? marketJson(book) : marketJson({ error: "Order book unavailable" }, 503);
+}
+
+export async function cmcTradesResponse(request: Request, marketPair: string) {
+  const pair = resolvePair(marketPair);
+  if (!pair) return marketJson({ error: "Unknown market_pair" }, 404);
+  const q = parseTradesLimit(new URL(request.url).searchParams);
+  if (!q.ok) return marketJson({ error: q.error }, 400);
+  return marketJson(await toTrades(pair, q.limit));
+}
+
+export function cmcIndexResponse() {
+  const base = "/api/public/cmc/v1";
+  return marketJson({
+    exchange: "Seeds",
+    spec: "CoinMarketCap Ideal API, spot exchanges (spec dated 24 Oct 2026)",
+    version: "v1",
+    markets: PAIRS.map(cmcPair),
+    endpoints: {
+      summary: `${base}/summary`,
+      assets: `${base}/assets`,
+      ticker: `${base}/ticker`,
+      orderbook: `${base}/orderbook/{market_pair}?depth=0&level=2`,
+      trades: `${base}/trades/{market_pair}`,
+    },
+  });
 }
 
 /** Shared response helper: JSON, CORS-open, short shared cache. */

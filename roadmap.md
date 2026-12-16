@@ -1132,3 +1132,9 @@
 - [x] Developer page section /api#p2p with the lessons from the Cannabis Coins work.
 - [ ] Independent auditor clearance before publication.
 - [ ] Signed, named partner links (audit OD2) — waits on Bobby's answer about partner registration.
+
+## CoinMarketCap feed to spec (Bobby, Dec 16)
+- [x] Checked against CoinMarketCap's spot-exchange requirements (their document dated 24 Oct 2026): numbered addresses /api/public/cmc/v1, no empty values, full order book by default, depth and levels as they define them, 24 hours of trades, whole-number trade ids, official coin numbers for listed coins.
+- [ ] Independent auditor clearance before publication.
+- [ ] After publication: confirm from outside that the live addresses answer a plain script without a browser check or region block.
+- [ ] Bobby/CoinMarketCap: TSD, ISK and ZCU have no CoinMarketCap listing yet, and TSD prices 11 of the 12 markets; confirm how CoinMarketCap will treat TSD and the wrapped BTC/ETH markets.

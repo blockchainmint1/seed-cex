@@ -40,12 +40,12 @@ export const Route = createFileRoute("/api/public/v1/")({
             cancelOrder: "DELETE /api/public/v1/order",
           },
           compat: {
-            coinmarketcap: "/api/public/cmc",
-            coinmarketcapAssets: "/api/public/cmc/assets",
-            coinmarketcapSummary: "/api/public/cmc/summary",
-            coinmarketcapTicker: "/api/public/cmc/ticker",
-            coinmarketcapOrderbook: "/api/public/cmc/orderbook/{market_pair}",
-            coinmarketcapTrades: "/api/public/cmc/trades/{market_pair}",
+            coinmarketcap: "/api/public/cmc/v1",
+            coinmarketcapAssets: "/api/public/cmc/v1/assets",
+            coinmarketcapSummary: "/api/public/cmc/v1/summary",
+            coinmarketcapTicker: "/api/public/cmc/v1/ticker",
+            coinmarketcapOrderbook: "/api/public/cmc/v1/orderbook/{market_pair}",
+            coinmarketcapTrades: "/api/public/cmc/v1/trades/{market_pair}",
           },
         }, 60);
       },

@@ -4,14 +4,8 @@ export const Route = createFileRoute("/api/public/cmc/summary")({
   staticData: { sitemap: false },
   server: {
     handlers: {
-      OPTIONS: async () => {
-        const { corsPreflight } = await import("@/lib/cmc-api.server");
-        return corsPreflight();
-      },
-      GET: async () => {
-        const { sharedSummary, marketJson } = await import("@/lib/cmc-api.server");
-        return marketJson(await sharedSummary());
-      },
+      OPTIONS: async () => (await import("@/lib/cmc-api.server")).corsPreflight(),
+      GET: async () => (await import("@/lib/cmc-api.server")).cmcSummaryResponse(),
     },
   },
 });

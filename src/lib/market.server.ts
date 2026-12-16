@@ -92,6 +92,28 @@ export async function fetchOrderBook(pair: string): Promise<OrderBook> {
   };
 }
 
+/** Every open order with something left to fill, unaggregated (CoinMarketCap feed: full depth, level 3). */
+export async function fetchOpenOrders(pair: string): Promise<{ side: "buy" | "sell"; price: number; remaining: number }[] | null> {
+  const { data, error } = await publicClient()
+    .from("orders")
+    .select("side, price, amount, filled")
+    .eq("pair", pair)
+    .in("status", ["open", "partial"])
+    .order("created_at", { ascending: true });
+  if (error) {
+    console.error("[market] open orders read failed", error);
+    return null;
+  }
+  return (data ?? []).map((r) => ({ side: r.side, price: Number(r.price), remaining: Number(r.amount) - Number(r.filled) }));
+}
+
+/** Every market's 24h figures and best bid/ask in one database read (CoinMarketCap summary and ticker). */
+export async function fetchMarketSnapshot() {
+  const { data, error } = await publicClient().rpc("cmc_market_snapshot");
+  if (error) throw new Error(`market snapshot read failed: ${error.message}`);
+  return data ?? [];
+}
+
 export type TapeEntry = {
   id: string;
   side: "buy" | "sell";

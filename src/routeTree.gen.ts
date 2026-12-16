@@ -187,6 +187,10 @@ import { Route as ApiPublicV1TimeRouteImport } from './routes/api/public/v1/time
 import { Route as ApiPublicV1TradesRouteImport } from './routes/api/public/v1/trades'
 import { Route as ApiPublicCmcOrderbookPairRouteImport } from './routes/api/public/cmc/orderbook.$pair'
 import { Route as ApiPublicCmcTradesPairRouteImport } from './routes/api/public/cmc/trades.$pair'
+import { Route as ApiPublicCmcV1IndexRouteImport } from './routes/api/public/cmc/v1/index'
+import { Route as ApiPublicCmcV1AssetsRouteImport } from './routes/api/public/cmc/v1/assets'
+import { Route as ApiPublicCmcV1SummaryRouteImport } from './routes/api/public/cmc/v1/summary'
+import { Route as ApiPublicCmcV1TickerRouteImport } from './routes/api/public/cmc/v1/ticker'
 import { Route as ApiPublicHmeLinkManifestIdRouteImport } from './routes/api/public/hme-link/manifest.$id'
 import { Route as ApiPublicHmeLinkTradesRespondRouteImport } from './routes/api/public/hme-link/trades.respond'
 import { Route as ApiPublicKeySigninManifestIdRouteImport } from './routes/api/public/key-signin/manifest.$id'
@@ -194,6 +198,8 @@ import { Route as ApiPublicV1P2pInfoRouteImport } from './routes/api/public/v1/p
 import { Route as ApiPublicV1P2pOffersRouteImport } from './routes/api/public/v1/p2p/offers'
 import { Route as ApiPublicV1Ticker24hrRouteImport } from './routes/api/public/v1/ticker/24hr'
 import { Route as ApiPublicV1TickerPriceRouteImport } from './routes/api/public/v1/ticker/price'
+import { Route as ApiPublicCmcV1OrderbookPairRouteImport } from './routes/api/public/cmc/v1/orderbook.$pair'
+import { Route as ApiPublicCmcV1TradesPairRouteImport } from './routes/api/public/cmc/v1/trades.$pair'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -1139,6 +1145,26 @@ const ApiPublicCmcTradesPairRoute = ApiPublicCmcTradesPairRouteImport.update({
   path: '/api/public/cmc/trades/$pair',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCmcV1IndexRoute = ApiPublicCmcV1IndexRouteImport.update({
+  id: '/api/public/cmc/v1/',
+  path: '/api/public/cmc/v1/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicCmcV1AssetsRoute = ApiPublicCmcV1AssetsRouteImport.update({
+  id: '/api/public/cmc/v1/assets',
+  path: '/api/public/cmc/v1/assets',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicCmcV1SummaryRoute = ApiPublicCmcV1SummaryRouteImport.update({
+  id: '/api/public/cmc/v1/summary',
+  path: '/api/public/cmc/v1/summary',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicCmcV1TickerRoute = ApiPublicCmcV1TickerRouteImport.update({
+  id: '/api/public/cmc/v1/ticker',
+  path: '/api/public/cmc/v1/ticker',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHmeLinkManifestIdRoute =
   ApiPublicHmeLinkManifestIdRouteImport.update({
     id: '/api/public/hme-link/manifest/$id',
@@ -1177,6 +1203,18 @@ const ApiPublicV1TickerPriceRoute = ApiPublicV1TickerPriceRouteImport.update({
   path: '/api/public/v1/ticker/price',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCmcV1OrderbookPairRoute =
+  ApiPublicCmcV1OrderbookPairRouteImport.update({
+    id: '/api/public/cmc/v1/orderbook/$pair',
+    path: '/api/public/cmc/v1/orderbook/$pair',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicCmcV1TradesPairRoute =
+  ApiPublicCmcV1TradesPairRouteImport.update({
+    id: '/api/public/cmc/v1/trades/$pair',
+    path: '/api/public/cmc/v1/trades/$pair',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -1356,6 +1394,9 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/': typeof ApiPublicV1IndexRoute
   '/api/public/cmc/orderbook/$pair': typeof ApiPublicCmcOrderbookPairRoute
   '/api/public/cmc/trades/$pair': typeof ApiPublicCmcTradesPairRoute
+  '/api/public/cmc/v1/assets': typeof ApiPublicCmcV1AssetsRoute
+  '/api/public/cmc/v1/summary': typeof ApiPublicCmcV1SummaryRoute
+  '/api/public/cmc/v1/ticker': typeof ApiPublicCmcV1TickerRoute
   '/api/public/hme-link/manifest/$id': typeof ApiPublicHmeLinkManifestIdRoute
   '/api/public/hme-link/trades/respond': typeof ApiPublicHmeLinkTradesRespondRoute
   '/api/public/key-signin/manifest/$id': typeof ApiPublicKeySigninManifestIdRoute
@@ -1363,6 +1404,9 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/p2p/offers': typeof ApiPublicV1P2pOffersRoute
   '/api/public/v1/ticker/24hr': typeof ApiPublicV1Ticker24hrRoute
   '/api/public/v1/ticker/price': typeof ApiPublicV1TickerPriceRoute
+  '/api/public/cmc/v1/': typeof ApiPublicCmcV1IndexRoute
+  '/api/public/cmc/v1/orderbook/$pair': typeof ApiPublicCmcV1OrderbookPairRoute
+  '/api/public/cmc/v1/trades/$pair': typeof ApiPublicCmcV1TradesPairRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -1537,6 +1581,9 @@ export interface FileRoutesByTo {
   '/api/public/v1': typeof ApiPublicV1IndexRoute
   '/api/public/cmc/orderbook/$pair': typeof ApiPublicCmcOrderbookPairRoute
   '/api/public/cmc/trades/$pair': typeof ApiPublicCmcTradesPairRoute
+  '/api/public/cmc/v1/assets': typeof ApiPublicCmcV1AssetsRoute
+  '/api/public/cmc/v1/summary': typeof ApiPublicCmcV1SummaryRoute
+  '/api/public/cmc/v1/ticker': typeof ApiPublicCmcV1TickerRoute
   '/api/public/hme-link/manifest/$id': typeof ApiPublicHmeLinkManifestIdRoute
   '/api/public/hme-link/trades/respond': typeof ApiPublicHmeLinkTradesRespondRoute
   '/api/public/key-signin/manifest/$id': typeof ApiPublicKeySigninManifestIdRoute
@@ -1544,6 +1591,9 @@ export interface FileRoutesByTo {
   '/api/public/v1/p2p/offers': typeof ApiPublicV1P2pOffersRoute
   '/api/public/v1/ticker/24hr': typeof ApiPublicV1Ticker24hrRoute
   '/api/public/v1/ticker/price': typeof ApiPublicV1TickerPriceRoute
+  '/api/public/cmc/v1': typeof ApiPublicCmcV1IndexRoute
+  '/api/public/cmc/v1/orderbook/$pair': typeof ApiPublicCmcV1OrderbookPairRoute
+  '/api/public/cmc/v1/trades/$pair': typeof ApiPublicCmcV1TradesPairRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -1725,6 +1775,9 @@ export interface FileRoutesById {
   '/api/public/v1/': typeof ApiPublicV1IndexRoute
   '/api/public/cmc/orderbook/$pair': typeof ApiPublicCmcOrderbookPairRoute
   '/api/public/cmc/trades/$pair': typeof ApiPublicCmcTradesPairRoute
+  '/api/public/cmc/v1/assets': typeof ApiPublicCmcV1AssetsRoute
+  '/api/public/cmc/v1/summary': typeof ApiPublicCmcV1SummaryRoute
+  '/api/public/cmc/v1/ticker': typeof ApiPublicCmcV1TickerRoute
   '/api/public/hme-link/manifest/$id': typeof ApiPublicHmeLinkManifestIdRoute
   '/api/public/hme-link/trades/respond': typeof ApiPublicHmeLinkTradesRespondRoute
   '/api/public/key-signin/manifest/$id': typeof ApiPublicKeySigninManifestIdRoute
@@ -1732,6 +1785,9 @@ export interface FileRoutesById {
   '/api/public/v1/p2p/offers': typeof ApiPublicV1P2pOffersRoute
   '/api/public/v1/ticker/24hr': typeof ApiPublicV1Ticker24hrRoute
   '/api/public/v1/ticker/price': typeof ApiPublicV1TickerPriceRoute
+  '/api/public/cmc/v1/': typeof ApiPublicCmcV1IndexRoute
+  '/api/public/cmc/v1/orderbook/$pair': typeof ApiPublicCmcV1OrderbookPairRoute
+  '/api/public/cmc/v1/trades/$pair': typeof ApiPublicCmcV1TradesPairRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1913,6 +1969,9 @@ export interface FileRouteTypes {
     | '/api/public/v1/'
     | '/api/public/cmc/orderbook/$pair'
     | '/api/public/cmc/trades/$pair'
+    | '/api/public/cmc/v1/assets'
+    | '/api/public/cmc/v1/summary'
+    | '/api/public/cmc/v1/ticker'
     | '/api/public/hme-link/manifest/$id'
     | '/api/public/hme-link/trades/respond'
     | '/api/public/key-signin/manifest/$id'
@@ -1920,6 +1979,9 @@ export interface FileRouteTypes {
     | '/api/public/v1/p2p/offers'
     | '/api/public/v1/ticker/24hr'
     | '/api/public/v1/ticker/price'
+    | '/api/public/cmc/v1/'
+    | '/api/public/cmc/v1/orderbook/$pair'
+    | '/api/public/cmc/v1/trades/$pair'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -2094,6 +2156,9 @@ export interface FileRouteTypes {
     | '/api/public/v1'
     | '/api/public/cmc/orderbook/$pair'
     | '/api/public/cmc/trades/$pair'
+    | '/api/public/cmc/v1/assets'
+    | '/api/public/cmc/v1/summary'
+    | '/api/public/cmc/v1/ticker'
     | '/api/public/hme-link/manifest/$id'
     | '/api/public/hme-link/trades/respond'
     | '/api/public/key-signin/manifest/$id'
@@ -2101,6 +2166,9 @@ export interface FileRouteTypes {
     | '/api/public/v1/p2p/offers'
     | '/api/public/v1/ticker/24hr'
     | '/api/public/v1/ticker/price'
+    | '/api/public/cmc/v1'
+    | '/api/public/cmc/v1/orderbook/$pair'
+    | '/api/public/cmc/v1/trades/$pair'
   id:
     | '__root__'
     | '/'
@@ -2281,6 +2349,9 @@ export interface FileRouteTypes {
     | '/api/public/v1/'
     | '/api/public/cmc/orderbook/$pair'
     | '/api/public/cmc/trades/$pair'
+    | '/api/public/cmc/v1/assets'
+    | '/api/public/cmc/v1/summary'
+    | '/api/public/cmc/v1/ticker'
     | '/api/public/hme-link/manifest/$id'
     | '/api/public/hme-link/trades/respond'
     | '/api/public/key-signin/manifest/$id'
@@ -2288,6 +2359,9 @@ export interface FileRouteTypes {
     | '/api/public/v1/p2p/offers'
     | '/api/public/v1/ticker/24hr'
     | '/api/public/v1/ticker/price'
+    | '/api/public/cmc/v1/'
+    | '/api/public/cmc/v1/orderbook/$pair'
+    | '/api/public/cmc/v1/trades/$pair'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -2410,12 +2484,18 @@ export interface RootRouteChildren {
   ApiPublicV1IndexRoute: typeof ApiPublicV1IndexRoute
   ApiPublicCmcOrderbookPairRoute: typeof ApiPublicCmcOrderbookPairRoute
   ApiPublicCmcTradesPairRoute: typeof ApiPublicCmcTradesPairRoute
+  ApiPublicCmcV1AssetsRoute: typeof ApiPublicCmcV1AssetsRoute
+  ApiPublicCmcV1SummaryRoute: typeof ApiPublicCmcV1SummaryRoute
+  ApiPublicCmcV1TickerRoute: typeof ApiPublicCmcV1TickerRoute
   ApiPublicHmeLinkManifestIdRoute: typeof ApiPublicHmeLinkManifestIdRoute
   ApiPublicKeySigninManifestIdRoute: typeof ApiPublicKeySigninManifestIdRoute
   ApiPublicV1P2pInfoRoute: typeof ApiPublicV1P2pInfoRoute
   ApiPublicV1P2pOffersRoute: typeof ApiPublicV1P2pOffersRoute
   ApiPublicV1Ticker24hrRoute: typeof ApiPublicV1Ticker24hrRoute
   ApiPublicV1TickerPriceRoute: typeof ApiPublicV1TickerPriceRoute
+  ApiPublicCmcV1IndexRoute: typeof ApiPublicCmcV1IndexRoute
+  ApiPublicCmcV1OrderbookPairRoute: typeof ApiPublicCmcV1OrderbookPairRoute
+  ApiPublicCmcV1TradesPairRoute: typeof ApiPublicCmcV1TradesPairRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -3666,6 +3746,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCmcTradesPairRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cmc/v1/': {
+      id: '/api/public/cmc/v1/'
+      path: '/api/public/cmc/v1'
+      fullPath: '/api/public/cmc/v1/'
+      preLoaderRoute: typeof ApiPublicCmcV1IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cmc/v1/assets': {
+      id: '/api/public/cmc/v1/assets'
+      path: '/api/public/cmc/v1/assets'
+      fullPath: '/api/public/cmc/v1/assets'
+      preLoaderRoute: typeof ApiPublicCmcV1AssetsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cmc/v1/summary': {
+      id: '/api/public/cmc/v1/summary'
+      path: '/api/public/cmc/v1/summary'
+      fullPath: '/api/public/cmc/v1/summary'
+      preLoaderRoute: typeof ApiPublicCmcV1SummaryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cmc/v1/ticker': {
+      id: '/api/public/cmc/v1/ticker'
+      path: '/api/public/cmc/v1/ticker'
+      fullPath: '/api/public/cmc/v1/ticker'
+      preLoaderRoute: typeof ApiPublicCmcV1TickerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hme-link/manifest/$id': {
       id: '/api/public/hme-link/manifest/$id'
       path: '/api/public/hme-link/manifest/$id'
@@ -3713,6 +3821,20 @@ declare module '@tanstack/react-router' {
       path: '/api/public/v1/ticker/price'
       fullPath: '/api/public/v1/ticker/price'
       preLoaderRoute: typeof ApiPublicV1TickerPriceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cmc/v1/orderbook/$pair': {
+      id: '/api/public/cmc/v1/orderbook/$pair'
+      path: '/api/public/cmc/v1/orderbook/$pair'
+      fullPath: '/api/public/cmc/v1/orderbook/$pair'
+      preLoaderRoute: typeof ApiPublicCmcV1OrderbookPairRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cmc/v1/trades/$pair': {
+      id: '/api/public/cmc/v1/trades/$pair'
+      path: '/api/public/cmc/v1/trades/$pair'
+      fullPath: '/api/public/cmc/v1/trades/$pair'
+      preLoaderRoute: typeof ApiPublicCmcV1TradesPairRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -4042,12 +4164,18 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicV1IndexRoute: ApiPublicV1IndexRoute,
   ApiPublicCmcOrderbookPairRoute: ApiPublicCmcOrderbookPairRoute,
   ApiPublicCmcTradesPairRoute: ApiPublicCmcTradesPairRoute,
+  ApiPublicCmcV1AssetsRoute: ApiPublicCmcV1AssetsRoute,
+  ApiPublicCmcV1SummaryRoute: ApiPublicCmcV1SummaryRoute,
+  ApiPublicCmcV1TickerRoute: ApiPublicCmcV1TickerRoute,
   ApiPublicHmeLinkManifestIdRoute: ApiPublicHmeLinkManifestIdRoute,
   ApiPublicKeySigninManifestIdRoute: ApiPublicKeySigninManifestIdRoute,
   ApiPublicV1P2pInfoRoute: ApiPublicV1P2pInfoRoute,
   ApiPublicV1P2pOffersRoute: ApiPublicV1P2pOffersRoute,
   ApiPublicV1Ticker24hrRoute: ApiPublicV1Ticker24hrRoute,
   ApiPublicV1TickerPriceRoute: ApiPublicV1TickerPriceRoute,
+  ApiPublicCmcV1IndexRoute: ApiPublicCmcV1IndexRoute,
+  ApiPublicCmcV1OrderbookPairRoute: ApiPublicCmcV1OrderbookPairRoute,
+  ApiPublicCmcV1TradesPairRoute: ApiPublicCmcV1TradesPairRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
