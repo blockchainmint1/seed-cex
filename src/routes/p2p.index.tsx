@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { BackToBalances } from "@/components/site/BackToBalances";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Lock, Users } from "lucide-react";
 import { listOffers, openTrade } from "@/lib/p2p.functions";
 import { fmtCoinPrice, P2P_ASSET_IDS, P2P_ASSETS, PAYMENT_METHODS, type P2pAsset } from "@/lib/p2p-config";
@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { p2pErrorDetails } from "@/lib/p2p-errors";
 import { P2pErrorAlert } from "@/components/p2p/P2pErrorAlert";
+import { appName, offeredAddress, p2pReturnPath, parseDeliverSearch, type DeliverSearch } from "@/lib/p2p-deliver";
 
 const title = "P2P Marketplace — Buy crypto from real people | Seeds";
 const description =
@@ -21,10 +22,11 @@ const description =
 export const Route = createFileRoute("/p2p/")({
   staticData: { sitemap: true },
   // ?asset=TSD opens the list already filtered (used by partner apps linking in).
-  validateSearch: (search: Record<string, unknown>): { asset?: P2pAsset } => {
+  // offer / to / app: a partner wallet's hand-off (rules in src/lib/p2p-deliver.ts).
+  validateSearch: (search: Record<string, unknown>): { asset?: P2pAsset } & DeliverSearch => {
     const raw = typeof search["asset"] === "string" ? search["asset"].toUpperCase() : "";
     const asset = P2P_ASSET_IDS.find((a) => a === raw);
-    return asset ? { asset } : {};
+    return { ...(asset ? { asset } : {}), ...parseDeliverSearch(search) };
   },
   head: () => ({
     meta: [
@@ -44,7 +46,10 @@ type Offer = Awaited<ReturnType<typeof listOffers>>[number];
 function Market() {
   const [side, setSide] = useState<"sell" | "buy">("sell");
   const [onlineOnly, setOnlineOnly] = useState(false);
-  const [asset, setAsset] = useState<P2pAsset | undefined>(Route.useSearch().asset);
+  const search = Route.useSearch();
+  // Re-checked here: unvalidated address parts can still reach useSearch through the root route.
+  const deliver = parseDeliverSearch(search as Record<string, unknown>);
+  const [asset, setAsset] = useState<P2pAsset | undefined>(search.asset);
   const [method, setMethod] = useState<string>("");
   const [amount, setAmount] = useState("");
   const [buying, setBuying] = useState<Offer | null>(null);
@@ -55,6 +60,14 @@ function Market() {
       fetchOffers({ data: { side, onlineOnly, asset, method: method || undefined, amount: Number(amount) || undefined } }),
     refetchInterval: 60_000,
   });
+  // A partner link may name the ad the member tapped: open it once, when the list has it.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !deliver.offer) return;
+    const hit = offers.data?.find((o) => o.id === deliver.offer);
+    if (hit) { opened.current = true; setBuying(hit); }
+  }, [offers.data, deliver.offer]);
+  const fromApp = appName(deliver.app);
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-10">
@@ -86,6 +99,14 @@ function Market() {
           })}
         </div>
       </section>
+
+      {deliver.to ? (
+        <div className="mb-4 rounded-sm border border-border bg-surface p-3 text-sm" data-testid="deliver-banner">
+          <b>{fromApp ? `You came from ${fromApp}.` : "This link carries a delivery address."}</b>{" "}
+          <span className="text-muted-foreground">When you buy TSD here, you can have it sent to this address instead of a Seeds trading pocket. You'll confirm it before any trade opens.</span>
+          <p className="mt-1 break-all font-mono text-xs">{deliver.to}</p>
+        </div>
+      ) : null}
 
       <div className="mb-3 flex rounded-sm border border-border text-sm w-fit">
         {(["sell", "buy"] as const).map((x) => (
@@ -166,12 +187,17 @@ function Market() {
         Sellers ranked by trust score, verified funds we can reach and how fast they respond.
       </p>
 
-      {buying ? <BuyDialog offer={buying} onClose={() => setBuying(null)} /> : null}
+      {buying ? <BuyDialog offer={buying} deliver={deliver} asset={asset} onClose={() => setBuying(null)} /> : null}
     </div>
   );
 }
 
-function BuyDialog({ offer, onClose }: { offer: Offer; onClose: () => void }) {
+function BuyDialog({ offer, deliver, asset, onClose }: { offer: Offer; deliver: DeliverSearch; asset: P2pAsset | undefined; onClose: () => void }) {
+  const outside = offeredAddress(offer, deliver.to);
+  const fromApp = appName(deliver.app);
+  const [dest, setDest] = useState<"outside" | "pocket">("outside");
+  const [accepted, setAccepted] = useState(false);
+  const sendOutside = outside !== null && dest === "outside";
   const { user } = useSession();
   const navigate = useNavigate();
   const [fiat, setFiat] = useState(String(offer.minFiat));
@@ -183,7 +209,7 @@ function BuyDialog({ offer, onClose }: { offer: Offer; onClose: () => void }) {
   const fee = n * (offer.feePct / 100);
   const get = (n - fee) / offer.price;
   const m = useMutation({
-    mutationFn: () => open({ data: { offerId: offer.id, fiat: n, method, instructions: sellAd && instructions.trim() ? instructions.trim() : undefined } }),
+    mutationFn: () => open({ data: { offerId: offer.id, fiat: n, method, instructions: sellAd && instructions.trim() ? instructions.trim() : undefined, ...(sendOutside ? { buyerAddress: outside } : {}) } }),
     onSuccess: (r) => navigate({ to: "/p2p/trade/$id", params: { id: r.id } }),
   });
   return (
@@ -193,7 +219,7 @@ function BuyDialog({ offer, onClose }: { offer: Offer; onClose: () => void }) {
         {!user ? (
           <div className="space-y-3 text-sm">
             <p>Sign in to start a trade.</p>
-            <Link to="/auth" search={{ redirect: "/p2p" }}><Button>Sign in with Honest.Money</Button></Link>
+            <Link to="/auth" search={{ redirect: p2pReturnPath({ asset, offer: offer.id, to: deliver.to, app: deliver.app }) }}><Button>Sign in with Honest.Money</Button></Link>
           </div>
         ) : (
           <div className="space-y-4 text-sm">
@@ -221,6 +247,27 @@ function BuyDialog({ offer, onClose }: { offer: Offer; onClose: () => void }) {
                 <textarea rows={3} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="Zelle: you@email.com (Jane D.)" className="mt-1 w-full rounded-sm border border-border bg-background p-2 text-sm" />
                 <span className="font-mono text-[11px] text-muted-foreground">Coins come from your HME trading pocket, stay reserved, and leave only when you tap Approve in Telegram.</span>
               </label>
+            ) : outside ? (
+              <fieldset className="space-y-2 rounded-sm border border-border p-3" data-testid="deliver-choice">
+                <legend className="px-1 font-mono text-[11px] text-muted-foreground uppercase">Where your {offer.asset} goes</legend>
+                <label className="flex items-start gap-2">
+                  <input type="radio" name="p2p-dest" className="mt-1" checked={dest === "outside"} onChange={() => { setDest("outside"); m.reset(); }} />
+                  <span className="min-w-0">
+                    <b>This address{fromApp ? ` (from ${fromApp})` : " (from the link you opened)"}</b>
+                    <span className="mt-0.5 block break-all font-mono text-xs">{outside}</span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2">
+                  <input type="radio" name="p2p-dest" className="mt-1" checked={dest === "pocket"} onChange={() => { setDest("pocket"); m.reset(); }} />
+                  <span><b>My Seeds trading pocket</b> <span className="text-muted-foreground">(needs a linked wallet)</span></span>
+                </label>
+                {dest === "outside" ? (
+                  <label className="flex items-start gap-2 border-t border-border pt-2 text-xs">
+                    <input type="checkbox" className="mt-0.5" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+                    <span>I checked this address and it is mine. Seeds can't get coins back from a wrong address. If someone else sent you this link, choose your trading pocket instead.</span>
+                  </label>
+                ) : null}
+              </fieldset>
             ) : (
               <p className="text-xs text-muted-foreground">Coins go to your HME trading pocket. Payment instructions appear once the trade opens.</p>
             )}
@@ -237,7 +284,7 @@ function BuyDialog({ offer, onClose }: { offer: Offer; onClose: () => void }) {
                 ) : null}
               </div>
             ) : null}
-            <Button className="w-full" disabled={m.isPending || n < offer.minFiat || n > offer.maxFiat} onClick={() => m.mutate()}>
+            <Button className="w-full" disabled={m.isPending || n < offer.minFiat || n > offer.maxFiat || (sendOutside && !accepted)} onClick={() => m.mutate()}>
               {m.isPending ? "Verifying funds…" : "Open trade"}
             </Button>
           </div>

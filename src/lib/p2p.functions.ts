@@ -467,7 +467,23 @@ export const openTrade = createServerFn({ method: "POST" })
       throw new Error(`New buyers can spend up to $${newBuyerMax} with this seller until they finish 3 trades`);
 
     const asset = o.asset as P2pAsset;
-    let to = buyAd ? undefined : data.buyerAddress;
+    // An address handed in by the buyer (partner wallets): TSD sell ads only, checked now so
+    // a bad address is refused before the buyer pays the seller. Rules: p2p-deliver.ts.
+    let to: string | undefined;
+    if (data.buyerAddress) {
+      const { receiveAddress, validDestination } = await import("@/lib/pocket-send/pocket.server");
+      const { outsideDeliveryProblem } = await import("./p2p-deliver");
+      const leg = P2P_ASSETS[asset].leg;
+      const problem = outsideDeliveryProblem({
+        buyAd,
+        asset,
+        to: data.buyerAddress,
+        validForCoin: await validDestination(leg, data.buyerAddress),
+        sellerAddress: await receiveAddress(sellerId, leg),
+      });
+      if (problem) throw new Error(problem);
+      to = data.buyerAddress;
+    }
     if (!to) {
       const { receiveAddress } = await import("@/lib/pocket-send/pocket.server");
       to = (await receiveAddress(buyerId, P2P_ASSETS[asset].leg)) ?? undefined;
