@@ -12,6 +12,16 @@ export const BATCH_SIZE = 40;
 /** Most people one send may reach. */
 export const MAX_RECIPIENTS = 5000;
 export const PASTE_MAX = 2000;
+export const RESUBSCRIBE_REASON_MIN = 10;
+export const RESUBSCRIBE_REASON_MAX = 500;
+
+/** Audit SB1: an unsubscribed address goes back on the list only with a typed reason (the database enforces the same lengths). */
+export function resubscribeReasonProblem(reason: string | null | undefined): string | null {
+  const r = (reason ?? "").trim();
+  if (r.length < RESUBSCRIBE_REASON_MIN) return `Say why this person should get Seeds news again (at least ${RESUBSCRIBE_REASON_MIN} characters), such as when and how they asked.`;
+  if (r.length > RESUBSCRIBE_REASON_MAX) return `Keep the reason under ${RESUBSCRIBE_REASON_MAX} characters.`;
+  return null;
+}
 
 const EMAIL_RE = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

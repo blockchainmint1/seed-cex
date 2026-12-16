@@ -307,7 +307,25 @@ export async function recordApprovalTx(id: string, txid: string) {
 }
 
 export async function recordApprovalError(id: string, message: string) {
-  await supabaseAdmin.from("send_approvals").update({ error: message.slice(0, 500) }).eq("id", id);
+  const error = message.slice(0, 500);
+  await supabaseAdmin.from("send_approvals").update({ error }).eq("id", id);
+  await alertTeamOfFailedApproval(id, error);
+}
+
+/** Audit RF1: the team hears about every failed approved send. Best-effort; never throws or changes the send. */
+async function alertTeamOfFailedApproval(id: string, error: string) {
+  try {
+    const { approvalFailureAlert, APPROVAL_ALERT_QUIET_MIN } = await import("./approval-alert");
+    const { data: r } = await supabaseAdmin.from("send_approvals").select("id, purpose, ref_id, user_id, asset, amount, txid").eq("id", id).maybeSingle();
+    if (!r) return;
+    const since = new Date(Date.now() - APPROVAL_ALERT_QUIET_MIN * 60_000).toISOString();
+    const { count, error: countError } = await supabaseAdmin.from("send_approvals").select("id", { count: "exact", head: true })
+      .eq("purpose", r.purpose).eq("error", error).neq("id", id).gte("used_at", since);
+    // An unreadable count alerts anyway: a repeat is better than silence.
+    if (!countError && (count ?? 0) > 0) return;
+    const { alertAdmins } = await import("@/lib/alerts.server");
+    await alertAdmins(approvalFailureAlert({ id: r.id, purpose: r.purpose, refId: r.ref_id, userId: r.user_id, asset: r.asset, amount: r.amount, error, txid: r.txid }));
+  } catch (e) { console.error("[approvals] team alert for a failed send didn't go out", e); }
 }
 
 /** Close live approvals (trade cancelled, link revoked…). Edits their Telegram message. */

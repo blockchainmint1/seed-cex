@@ -1170,7 +1170,14 @@
 - [x] Link-click counting through a signed Seeds address (no IP or device kept)
 - [x] Subscriber list with unsubscribe link, admin add/unsubscribe and subscribe history
 - [x] Look up a person: emails sent, links clicked, subscribe history
-- [ ] Auditor clearance, then publish (tracked links and news unsubscribe only work once published)
+- [x] Auditor cleared `ee089f2` (review 78) and published Dec 16 21:00 UTC; tracked links and news unsubscribe are live
 - [ ] Ignite Class Reunion email: styled draft ready, test sent to Bobby; held because Mel emailed the same 101 students at 20:17 UTC Dec 16 (waits on Bobby)
 - [ ] Not built yet (waits on Bobby): public "subscribe" box for visitors with confirm-by-email; bounce and spam-complaint reports from Amazon; signed-in browser check of the new admin page
 
+## Audit follow-ups from review 78 (Bobby picked all four, Dec 16)
+- [x] RF1: every failed approved send alerts the admins' Telegram (one per purpose + error per 15 minutes)
+- [x] SB1: an unsubscribed address goes back on the news list only with a typed reason kept in the history (migration 0246, applied)
+- [x] EC1: class lists are for that class only; the email page and rules say so
+- [x] RS1: race suite uses the real `p2p_trade` kind and installs 0234; P2P release suite installs 0235–0238 from the files
+- [ ] Auditor review of this package, then publish
+- [ ] Not built (auditor's "consider"): alert when an approval sits used with no transaction id for a few minutes

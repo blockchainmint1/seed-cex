@@ -119,6 +119,8 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
       await control!.unsafe(readFileSync(`drizzle/migrations/${file}`,"utf8"));
     }
     await control!.unsafe(readFileSync("scripts/bx3-combined-daily-cap.sql","utf8"));
+    // Audit RS1: the deployed owner-kind rule, so 'p2p_trade' is tested as P2P releases really use it.
+    await control!.unsafe(readFileSync("drizzle/migrations/0234_capacity_owner_kind_allows_digits.sql","utf8"));
     await control!.unsafe(readFileSync("drizzle/migrations/0243_close_expired_swap_signers.sql","utf8"));
   });
   afterAll(async () => { await Promise.all([control?.end(),a?.end(),b?.end()]); });
@@ -439,7 +441,9 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     const p2p=crypto.randomUUID(),p2pSession=crypto.randomUUID();
     await control!.unsafe("INSERT INTO public.p2p_trades(id,status) VALUES($1,'open')",[p2p]);
     await control!.unsafe("SELECT public.begin_asset_capacity($1,'BTC.BTC','pocket',$2)",[user,p2pSession]);
-    await acquireCapacity(control!,p2p,[{phase:"input",asset:"BTC.BTC",source_address:"pocket",amount:"1",observed_balance:"2",session:p2pSession}]);
+    await acquireCapacity(control!,p2p,[{phase:"input",asset:"BTC.BTC",source_address:"pocket",amount:"1",observed_balance:"2",session:p2pSession}],"p2p_trade");
+    // Audit RS1: the hold must exist under the real owner kind before the trade ends, or the release below proves nothing.
+    expect(Number((await control!.unsafe("SELECT coalesce(sum(amount),0) total FROM public.asset_capacity_holds WHERE owner_kind='p2p_trade' AND owner_id=$1 AND released_at IS NULL",[p2p]))[0]?.total)).toBe(1);
     await control!.unsafe("UPDATE public.p2p_trades SET status='released',released_at=now(),release_txid='hash' WHERE id=$1",[p2p]);
     expect(Number((await control!.unsafe("SELECT coalesce(sum(amount),0) total FROM public.asset_capacity_holds WHERE owner_kind='p2p_trade' AND owner_id=$1 AND released_at IS NULL",[p2p]))[0]?.total)).toBe(0);
   });

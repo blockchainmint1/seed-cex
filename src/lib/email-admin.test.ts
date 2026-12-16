@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { audienceKind, cleanSearch, draftProblem, parseSubscriberLines, uniquePeople } from "./email-admin";
+import { audienceKind, cleanSearch, draftProblem, parseSubscriberLines, resubscribeReasonProblem, uniquePeople } from "./email-admin";
 import { parseBody, personalize, previewText } from "./email/compose";
 import { makeUnsubToken, readTrackedUrl, readUnsubToken, trackLinks, trackedUrl } from "./email/links";
 
@@ -36,6 +36,13 @@ describe("who an email goes to", () => {
     const r = parseSubscriberLines("ann@example.com, Ann Lee\nSam Roe <SAM@example.com>\nnope\n\nann@example.com");
     expect(r.ok).toEqual([{ email: "ann@example.com", name: "Ann Lee" }, { email: "sam@example.com", name: "Sam Roe" }]);
     expect(r.bad).toEqual(["nope"]);
+  });
+  test("switching an unsubscribed address back on needs a typed reason of 10 to 500 characters (audit SB1)", () => {
+    expect(resubscribeReasonProblem("")).toContain("at least 10");
+    expect(resubscribeReasonProblem("  asked   ")).toContain("at least 10");
+    expect(resubscribeReasonProblem(null)).toContain("at least 10");
+    expect(resubscribeReasonProblem("Asked by email on Dec 16")).toBeNull();
+    expect(resubscribeReasonProblem("x".repeat(501))).toContain("under 500");
   });
   test("look-ups need three plain characters", () => {
     expect(cleanSearch("ab")).toBeNull();

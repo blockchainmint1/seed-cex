@@ -2024,6 +2024,7 @@ export type Database = {
           by_admin: string | null
           email: string
           id: string
+          reason: string | null
           source: string
         }
         ComputedFields: never
@@ -2033,6 +2034,7 @@ export type Database = {
           by_admin?: string | null
           email: string
           id?: string
+          reason?: string | null
           source: string
         }
         Update: {
@@ -2041,6 +2043,7 @@ export type Database = {
           by_admin?: string | null
           email?: string
           id?: string
+          reason?: string | null
           source?: string
         }
         Relationships: []
@@ -8737,6 +8740,10 @@ export type Database = {
       resolve_txc_gift_review: {
         Args: { _action: string; _actor: string; _id: string; _note: string }
         Returns: boolean
+      }
+      resubscribe_email_with_reason: {
+        Args: { _by: string; _email: string; _reason: string }
+        Returns: string
       }
       resume_trade_finish_request: {
         Args: { _approval: string; _trade: string }

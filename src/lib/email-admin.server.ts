@@ -16,7 +16,7 @@ import type { AnnouncementProps } from "./email/templates/announcement";
 import { EMAIL_FROM, EMAIL_REPLY_TO } from "./email/send.server";
 import { sesConfigured, sesSend } from "./email/ses.server";
 import { isPlaceholderEmail } from "./key-signin/rules";
-import { audienceKind, BATCH_SIZE, cleanEmail, cleanSearch, draftProblem, MAX_RECIPIENTS, parseSubscriberLines, uniquePeople, type Draft, type Person } from "./email-admin";
+import { audienceKind, BATCH_SIZE, cleanEmail, cleanSearch, draftProblem, MAX_RECIPIENTS, parseSubscriberLines, resubscribeReasonProblem, uniquePeople, type Draft, type Person } from "./email-admin";
 
 async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -215,7 +215,7 @@ export async function emailHistory(qRaw: string) {
   const [{ data: msgs }, { data: subs }, { data: events }] = await Promise.all([
     sb.from("email_messages").select(MSG_COLS).ilike("to_email", like).order("created_at", { ascending: false }).limit(200),
     sb.from("email_subscribers").select("email, name, status, source, created_at, updated_at").ilike("email", like).order("email").limit(20),
-    sb.from("email_subscriber_events").select("email, action, source, at").ilike("email", like).order("at", { ascending: false }).limit(100),
+    sb.from("email_subscriber_events").select("email, action, source, at, reason").ilike("email", like).order("at", { ascending: false }).limit(100),
   ]);
   const clicked = (msgs ?? []).filter((m) => m.click_count > 0).map((m) => m.id);
   const { data: clicks } = clicked.length
@@ -225,7 +225,7 @@ export async function emailHistory(qRaw: string) {
     messages: (msgs ?? []).map(toRow),
     clicks: (clicks ?? []).map((c) => ({ messageId: c.message_id, url: c.url, at: c.clicked_at })),
     subscribers: (subs ?? []).map((s) => ({ email: s.email, name: s.name, status: s.status, source: s.source, since: s.updated_at })),
-    events: (events ?? []).map((e) => ({ email: e.email, action: e.action, source: e.source, at: e.at })),
+    events: (events ?? []).map((e) => ({ email: e.email, action: e.action, source: e.source, at: e.at, reason: e.reason })),
   };
 }
 
@@ -254,11 +254,24 @@ export async function addSubscribers(text: string, adminId: string): Promise<{ a
   return { added, unchanged, bad };
 }
 
-export async function setSubscriber(emailRaw: string, subscribed: boolean, adminId: string): Promise<void> {
+/** Audit SB1: an unsubscribed address is switched back on only with a typed reason, saved in the history with the admin. */
+export async function setSubscriber(emailRaw: string, subscribed: boolean, adminId: string, reason?: string): Promise<void> {
   const email = cleanEmail(emailRaw);
   if (!email) throw new Error("That isn't an email address.");
   const sb = await db();
+  if (subscribed) {
+    const { data: cur } = await sb.from("email_subscribers").select("status").eq("email", email).maybeSingle();
+    if (cur?.status === "unsubscribed") {
+      const problem = resubscribeReasonProblem(reason);
+      if (problem) throw new Error(problem);
+      const { error } = await sb.rpc("resubscribe_email_with_reason", { _email: email, _reason: (reason ?? "").trim(), _by: adminId });
+      if (error) throw new Error("Couldn't save that change.");
+      console.info("[email-admin] subscription switched back on with a reason", { by: adminId });
+      return;
+    }
+  }
   const { error } = await sb.rpc("set_email_subscription", { _email: email, _name: "", _subscribed: subscribed, _source: "admin", _by: adminId });
-  if (error) throw new Error("Couldn't save that change.");
+  // The database refuses the switch-back if the person unsubscribed between the read above and this call.
+  if (error) throw new Error(error.message.includes("RESUBSCRIBE_NEEDS_REASON") ? resubscribeReasonProblem("") ?? "A reason is needed." : "Couldn't save that change.");
   console.info("[email-admin] subscription set", { by: adminId, subscribed });
 }

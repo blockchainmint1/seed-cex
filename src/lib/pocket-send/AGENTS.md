@@ -10,3 +10,4 @@
 
 - EVM placement/fill preflight uses pocketFeeProblem with the same 120% gas budget as signing; native balances must leave that fee, tokens need separate gas. Why: a positive gas balance is not enough, and the first side must not pay before the other side can cover its fee.
 - The shared EVM sign lock (src/lib/evm/sign-lock.server.ts) fetches the nonce under the lease and gives every signer a checked nextNonce; trade/P2P/loan sends, dex approvals and swaps, relay, withdrawals, cross-chain swaps and the TSD EVM leg all use it for every transaction, including later steps. Evidence-read failures refuse. Why: QA-0115/NG1 — no Seeds engine may sign over an earlier escrow payment after a provider forgets it.
+- recordApprovalError alerts every admin's Telegram (approval-alert.ts, tested; one alert per purpose + error per 15 minutes, best-effort, short ids only). Why: audit RF1 — P2P releases failed for twelve days with only the member being told.

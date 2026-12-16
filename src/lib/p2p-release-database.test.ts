@@ -103,19 +103,16 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
       used_at timestamptz,txid text,error text
     );
     CREATE UNIQUE INDEX send_approvals_one_live ON public.send_approvals(purpose,ref_id,leg) WHERE status IN ('pending','approved');
-    CREATE TABLE public.p2p_forced_releases(
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),trade_id uuid,approval_id uuid UNIQUE,source_approval_id uuid,admin_id uuid,
-      code_verified_at timestamptz,system_error text,asset text,amount numeric,from_address text,to_address text,created_at timestamptz DEFAULT now()
-    );
-    CREATE UNIQUE INDEX p2p_forced_releases_code_once ON public.p2p_forced_releases(admin_id,code_verified_at);
-    CREATE FUNCTION public.p2p_forced_release_history_guard() RETURNS trigger LANGUAGE plpgsql AS $guard$ BEGIN RAISE EXCEPTION 'Emergency P2P release history is permanent'; END $guard$;
-    CREATE TRIGGER p2p_forced_releases_history BEFORE UPDATE OR DELETE ON public.p2p_forced_releases FOR EACH ROW EXECUTE FUNCTION public.p2p_forced_release_history_guard();
-    GRANT ALL ON TABLE public.p2p_forced_releases TO service_role;
     INSERT INTO public.profiles(id,display_name) VALUES('${admin}','Admin'),('${admin2}','Second admin'),('${seller}','Seller'),('${buyer}','Buyer');
     INSERT INTO public.user_roles(user_id,role) VALUES('${admin}','admin'),('${admin2}','admin');
     INSERT INTO public.hme_links(id,user_id,status) VALUES('${link}','${seller}','active');
     INSERT INTO public.pocket_addresses(link_id,user_id,coin,address) VALUES('${link}','${seller}','TXC','${from}');`);
+    // Audit RS1: the emergency-release table, guards and functions come from the deployed files, never a hand copy.
     for (const file of [
+      "0235_p2p_emergency_release.sql",
+      "0236_p2p_forced_release_source_index.sql",
+      "0237_p2p_emergency_release_leg_match.sql",
+      "0238_p2p_emergency_code_single_use.sql",
       "0239_p2p_release_trade_wide_claims.sql",
       "0240_p2p_claim_exact_pocket_terms.sql",
       "0241_p2p_emergency_retry_admin_id_cast.sql",
@@ -142,7 +139,7 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
     );
     expect(rows.length).toBe(1);
     expect(rows[0]!.admin_id).toBe(admin);
-    expect(rows[0]!.amount).toBe("25");
+    expect(rows[0]!.amount).toBe("25.00000000");
     expect(rows[0]!.from_address).toBe(from);
     expect(rows[0]!.to_address).toBe(to);
     expect(await force(f)).toBe(approval); // live retry returns the same authorization
@@ -299,9 +296,9 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
       control!.unsafe("UPDATE public.p2p_forced_releases SET amount=1 WHERE approval_id=$1", [
         approval,
       ]),
-    ).rejects.toThrow(/history is permanent/);
+    ).rejects.toThrow(/records are append-only/);
     await expect(control!.unsafe("TRUNCATE public.p2p_forced_releases")).rejects.toThrow(
-      /history is permanent/,
+      /records are append-only/,
     );
   });
 

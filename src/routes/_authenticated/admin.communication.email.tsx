@@ -8,7 +8,7 @@ import {
   addEmailSubscribers, getEmailCampaign, getEmailHistory, getEmailOverview, getEmailSubscribers,
   previewEmail, sendEmailBatch, sendEmailTest, setEmailSubscriber, startEmailCampaign,
 } from "@/lib/email-admin.functions";
-import { BODY_MAX, STATUS_LABEL, SUBJECT_MAX, draftProblem, type Draft } from "@/lib/email-admin";
+import { BODY_MAX, RESUBSCRIBE_REASON_MAX, STATUS_LABEL, SUBJECT_MAX, draftProblem, resubscribeReasonProblem, type Draft } from "@/lib/email-admin";
 import { Card, Note, TabTitle, Toggle, fieldLabel, inputCls } from "@/components/account/ui";
 import { Loading, Panel, Stat } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
@@ -155,7 +155,7 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
               {audiences.map((a) => <option key={a.key} value={a.key}>{a.label} ({a.count})</option>)}
             </select>
             <span className="mt-1 block text-xs text-muted-foreground">
-              {aud?.kind === "class" ? "Everyone with a paid seat in this class. It's about their class, so it has no unsubscribe link." : "Everyone on the subscriber list. Every copy carries a one-click unsubscribe link."}
+              {aud?.kind === "class" ? "Everyone with a paid seat in this class. Use it only for news about this class: it has no unsubscribe link. Anything else, such as another class or a product, goes to the subscriber list." : "Everyone on the subscriber list. Every copy carries a one-click unsubscribe link."}
             </span>
           </label>
           <label className="block">
@@ -290,7 +290,7 @@ function PersonLookup() {
             ) : null}
             {r.data.events.length ? (
               <Panel title="Subscribe history">
-                <table className="w-full whitespace-nowrap text-sm"><tbody>{r.data.events.map((e, i) => <tr key={i} className="border-b border-border/50 last:border-0"><td className={td}>{e.email}</td><td className={td}>{e.action === "subscribed" ? "Subscribed" : "Unsubscribed"}</td><td className={`${td} text-xs`}>{SOURCE[e.source] ?? e.source}</td><td className={`${td} text-xs text-muted-foreground`}>{when(e.at)}</td></tr>)}</tbody></table>
+                <table className="w-full whitespace-nowrap text-sm"><tbody>{r.data.events.map((e, i) => <tr key={i} className="border-b border-border/50 last:border-0"><td className={td}>{e.email}</td><td className={td}>{e.action === "subscribed" ? "Subscribed" : "Unsubscribed"}</td><td className={`${td} text-xs`}>{SOURCE[e.source] ?? e.source}{e.reason ? <span className="block max-w-[28rem] whitespace-normal text-muted-foreground">Reason: {e.reason}</span> : null}</td><td className={`${td} text-xs text-muted-foreground`}>{when(e.at)}</td></tr>)}</tbody></table>
               </Panel>
             ) : null}
           </>
@@ -299,7 +299,7 @@ function PersonLookup() {
   );
 }
 
-const SOURCE: Record<string, string> = { admin: "Changed by an admin", admin_list: "Added by an admin", unsubscribe_link: "Unsubscribe link in an email" };
+const SOURCE: Record<string, string> = { admin: "Changed by an admin", admin_list: "Added by an admin", unsubscribe_link: "Unsubscribe link in an email", admin_reason: "Switched back on by an admin" };
 
 function Subscribers({ subscribed, unsubscribed }: { subscribed: number; unsubscribed: number }) {
   const qc = useQueryClient();
@@ -310,6 +310,9 @@ function Subscribers({ subscribed, unsubscribed }: { subscribed: number; unsubsc
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [again, setAgain] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const reasonProblem = resubscribeReasonProblem(reason);
   const q = useQuery({ queryKey: ["admin-email-subscribers", search], queryFn: () => load({ data: { q: search } }), placeholderData: keepPreviousData, retry: false });
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["admin-email-subscribers"] }), qc.invalidateQueries({ queryKey: ["admin-email"] })]);
   return (
@@ -318,7 +321,7 @@ function Subscribers({ subscribed, unsubscribed }: { subscribed: number; unsubsc
         <Stat label="Subscribed" value={String(subscribed)} tone="good" />
         <Stat label="Unsubscribed" value={String(unsubscribed)} />
       </div>
-      <Note>Only add people who asked to hear from Seeds. Anyone who unsubscribes is never emailed news again, and pasting their address back in won't re-add them.</Note>
+      <Note>Only add people who asked to hear from Seeds. Anyone who unsubscribes is never emailed news again, and pasting their address back in won't re-add them. Switching one person back on needs a typed reason, which is kept in their history.</Note>
       <Panel title="Seeds news list" right={
         <div className="flex flex-wrap items-center gap-2">
           <input aria-label="Search subscribers" className={`${inputCls} w-48 py-1.5`} placeholder="Search email" value={search} onChange={(e) => setSearch(e.target.value.trim().toLowerCase())} />
@@ -341,7 +344,9 @@ function Subscribers({ subscribed, unsubscribed }: { subscribed: number; unsubsc
                         setBusy(true);
                         try { await setOne({ data: { email: s.email, subscribed: false } }); await refresh(); toast.success(`${s.email} unsubscribed.`); } catch (e) { toast.error(errText(e)); } finally { setBusy(false); }
                       }}>Unsubscribe</Button>
-                    ) : null}
+                    ) : (
+                      <Button size="sm" variant="outline" disabled={busy} onClick={() => { setReason(""); setAgain(s.email); }}>Subscribe again</Button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -367,6 +372,27 @@ function Subscribers({ subscribed, unsubscribed }: { subscribed: number; unsubsc
                 setText(""); setAdding(false); await refresh();
               } catch (e) { toast.error(errText(e)); } finally { setBusy(false); }
             }}>Add</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={again !== null} onOpenChange={(o) => { if (!o) setAgain(null); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Subscribe {again} again?</DialogTitle>
+            <DialogDescription>This person is unsubscribed. Only switch them back on if they asked to hear from Seeds again. Your reason is saved in their history with your name.</DialogDescription>
+          </DialogHeader>
+          <label className="block">
+            <span className={fieldLabel}>Reason</span>
+            <textarea className={`${inputCls} mt-1 min-h-[6rem]`} maxLength={RESUBSCRIBE_REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Asked by email on Dec 16 to get Seeds news again" />
+          </label>
+          {reason.trim() && reasonProblem ? <p role="alert" className="text-xs text-destructive">{reasonProblem}</p> : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => setAgain(null)}>Cancel</Button>
+            <Button size="sm" disabled={busy || !!reasonProblem} onClick={async () => {
+              if (!again) return;
+              setBusy(true);
+              try { await setOne({ data: { email: again, subscribed: true, reason: reason.trim() } }); await refresh(); toast.success(`${again} subscribed again.`); setAgain(null); } catch (e) { toast.error(errText(e)); } finally { setBusy(false); }
+            }}>Subscribe again</Button>
           </div>
         </DialogContent>
       </Dialog>

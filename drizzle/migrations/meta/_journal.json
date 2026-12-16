@@ -1723,6 +1723,13 @@
       "when": 1797452910985,
       "tag": "0245_email_campaign_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1797455252917,
+      "tag": "0246_email_resubscribe_needs_reason",
+      "breakpoints": true
     }
   ]
 }

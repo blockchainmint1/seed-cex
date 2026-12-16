@@ -61,5 +61,5 @@ export const addEmailSubscribers = createServerFn({ method: "POST" })
 
 export const setEmailSubscriber = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ email: z.string().max(254), subscribed: z.boolean() }).parse(d))
-  .handler(async ({ data, context }) => { await requireAdmin(context as never); await setSubscriber(data.email, data.subscribed, context.userId); return { ok: true }; });
+  .inputValidator((d) => z.object({ email: z.string().max(254), subscribed: z.boolean(), reason: z.string().max(2000).optional() }).parse(d))
+  .handler(async ({ data, context }) => { await requireAdmin(context as never); await setSubscriber(data.email, data.subscribed, context.userId, data.reason); return { ok: true }; });
