@@ -1,3 +1,9 @@
+## Solana USDC and USDT (Bobby, Dec 16)
+- [x] Add Circle USDC and Tether USDT on Solana to balances, deposits and protected Seeds withdrawals using their official six-decimal mints and the existing SOL pocket; no unsupported swap route.
+- [x] Match Solana's official associated-token and TransferChecked layout, verify live read-only USDC/USDT simulations, and test account/swap behavior without keys or broadcasting.
+- [x] Verify signed-in deposit and withdrawal screens for both tokens without entering an amount, address, code or approval. Balance rows show separate token balances and no wrong-network Swap link.
+- [ ] Independent security review before publication; no funded token send without Bobby's approval.
+
 ## PYUSD on Ethereum (Bobby, Dec 16)
 - [x] Add the official PayPal USD ERC-20 to balances, deposits, pool swaps and Seeds withdrawals, using its verified contract and six decimals; no unsupported cross-chain route or order-book pair.
 - [x] Verify real read-only Ethereum pool quotes and account/swap behavior; no funded trade or withdrawal without Bobby's approval. USDC ↔ PYUSD returned real Uniswap v3 quotes; signed-in deposit and withdrawal screens passed without entering an amount, address, code or approval; 2,551 tests passed.

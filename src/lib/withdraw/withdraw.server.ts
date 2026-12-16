@@ -22,10 +22,9 @@ import { WITHDRAW_COINS, withdrawCoin, withdrawCoinByKey, type WithdrawCoin } fr
 import {
   amountProblem, codeDigest, detailsDigest, detailsText, EMAIL_CODE_TTL_MS, EMAIL_CODES_PER_HOUR, emailCodeProblem, maskEmail,
   MAX_WAITING, maybeBroadcast, newEmailCode, NEEDS_EMAIL_TO_WITHDRAW, parseDestinationTag, parseUnits, amountTextProblem, readinessProblem, sendBlocker,
-  unitsToNumber, unitsToText, withdrawReadiness, WITHDRAW_PILOT_TESTERS_ONLY,
+  unitsToNumber, unitsToText, withdrawReadiness, WITHDRAW_PILOT_TESTERS_ONLY, interruptedSendRecovery,
 } from "./rules";
 import { isKeyKind, pocketSource, type PocketSource, type SignInKind } from "@/lib/account/sign-in-kind";
-import { edSigningRecovery } from "@/lib/pockets/ed-send-rules";
 import { approvalPaymentCommentMatches, normalizeTonPaymentInput, paymentComment } from "./ton-payment-link";
 
 const SITE = "https://seeds.honest.money";
@@ -195,6 +194,10 @@ async function prepare(userId: string, tester: boolean, input: WithdrawInput) {
   if (coin.kind === "tron_usdt") {
     const { prepareUsdtTronSend } = await import("@/lib/pockets/tron-usdt.server");
     await prepareUsdtTronSend(from, to, units, tester);
+  }
+  if (coin.kind === "sol_spl") {
+    const { prepareSolSplSend } = await import("@/lib/pockets/solana-spl.server");
+    await prepareSolSplSend(from, to, coin.symbol as "USDC" | "USDT", units);
   }
   const amount = unitsToNumber(units, coin.decimals);
   // Coins set aside for open orders and trades can't be withdrawn (set-asides.ts).
@@ -404,7 +407,7 @@ async function sendOne(r: Row): Promise<"sent" | "failed" | "unknown"> {
     return "sent";
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    const nativeEd = coin && ["xlm", "ton", "sui", "ton_usdt", "tron_usdt"].includes(coin.kind);
+    const nativeEd = coin && ["xlm", "ton", "sui", "ton_usdt", "tron_usdt", "sol_spl"].includes(coin.kind);
     const definiteRejection = msg === "Stellar rejected this transaction." || msg === "Sui rejected this transaction.";
     const unsure = txid !== null && (maybeBroadcast(msg) || (nativeEd && !definiteRejection));
     await supabaseAdmin.from("pocket_withdrawals").update({ status: unsure ? "unknown" : "failed", error: msg.slice(0, 500), updated_at: new Date().toISOString() }).eq("id", r.id);
@@ -434,10 +437,10 @@ export async function advanceWithdrawals(onlyId?: string) {
 
   // A killed request cannot run its catch block. Adopt its recorded id independently of
   // another withdrawal being requested; never re-sign or infer expiry from request age.
-  const { data: interrupted } = await supabaseAdmin.from("pocket_withdrawals").select("id, txid, updated_at")
-    .eq("status", "signing").in("chain", ["xlm", "ton", "sui", "trx"]).lt("updated_at", new Date(Date.now() - 600_000).toISOString()).limit(25);
+  const { data: interrupted } = await supabaseAdmin.from("pocket_withdrawals").select("id, chain, txid, updated_at")
+    .eq("status", "signing").in("chain", ["xlm", "ton", "sui", "trx", "sol"]).lt("updated_at", new Date(Date.now() - 600_000).toISOString()).limit(25);
   for (const row of interrupted ?? []) {
-    const outcome = edSigningRecovery(row.txid, Date.parse(row.updated_at), Date.now());
+    const outcome = interruptedSendRecovery(row.chain, row.txid, Date.parse(row.updated_at), Date.now());
     if (!outcome) continue;
     await supabaseAdmin.from("pocket_withdrawals").update({ status: outcome,
       error: outcome === "unknown" ? "Interrupted network send; checking the recorded transaction, do not retry." : "Send stopped before recording a transaction. Nothing was submitted.",

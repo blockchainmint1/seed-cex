@@ -9,6 +9,7 @@ import { getChain, omniLegAsset } from "@/lib/chains";
 import { EVM_MAX_FEE, EVM_NATIVE, type WithdrawCoin } from "./catalog";
 import type { EdSendMeta } from "@/lib/pockets/ed-send-rules";
 import { USDT_TRON_ASSET } from "@/lib/pockets/tron-usdt";
+import { solSplToken } from "@/lib/pockets/solana-spl";
 
 type Link = { id: string; ciphertext: string | null; xpubs?: Record<string, string> };
 
@@ -27,6 +28,7 @@ export function withdrawalTsdAsset(c: WithdrawCoin) {
     const code = ({ethereum:"ETH",base:"BASE",bsc:"BSC",hyperevm:"HYPE",avalanche:"AVAX",pulsechain:"PULSE"} as Record<string,string>)[c.evmChain!];
     return code ? `${code}.${asset.symbol}${asset.contract ? `-${asset.contract}` : ""}` : null;
   }
+  if (c.kind === "sol_spl") return solSplToken(c.symbol)?.asset ?? null;
   if (c.kind === "omni") return "TSD";
   if (c.kind === "utxo" && c.utxoChain === "txc") return "TXC";
   if (c.kind === "tron_usdt") return USDT_TRON_ASSET;
@@ -47,6 +49,15 @@ export async function destinationProblem(c: WithdrawCoin, to: string, own: strin
   if (c.kind === "tron_usdt") {
     const { tronUsdtDestinationProblem } = await import("@/lib/pockets/tron-usdt");
     return tronUsdtDestinationProblem(t, own);
+  }
+  if (c.kind === "sol_spl") {
+    const { solSplDestinationProblem } = await import("@/lib/pockets/solana-spl");
+    const why = solSplDestinationProblem(t, own);
+    if (why) return why;
+    try {
+      const { solSplDestinationAccountProblem } = await import("@/lib/pockets/solana-spl.server");
+      return await solSplDestinationAccountProblem(t);
+    } catch { return "Solana couldn't check that destination. Try again later; nothing was sent."; }
   }
   if (t === own || t.toLowerCase() === own.toLowerCase()) return "That's your trading pocket's own address.";
   if (c.kind === "xlm" || c.kind === "ton" || c.kind === "sui" || c.kind === "ton_usdt") {
@@ -169,6 +180,10 @@ export async function readBalance(c: WithdrawCoin, address: string): Promise<Bal
         const { solLamports } = await import("@/lib/xchain/send-io.server");
         const u = await solLamports(address);
         return { units: u, feeUnits: u };
+      }
+      case "sol_spl": {
+        const { readSolSplSpendable } = await import("@/lib/pockets/solana-spl.server");
+        return readSolSplSpendable(address, c.symbol as "USDC" | "USDT");
       }
       case "ada": {
         const { adaLovelace } = await import("@/lib/pockets/cardano-io.server");
@@ -392,6 +407,22 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
       await tronBroadcast(tx.hex);
       return tx.txid;
     }
+    case "sol_spl": {
+      const { prepareSolSplSend } = await import("@/lib/pockets/solana-spl.server");
+      const { signSolSplTransfer } = await import("@/lib/pockets/sol-sign.server");
+      const { solSend } = await import("@/lib/xchain/send-io.server");
+      const { solLamports } = await import("@/lib/xchain/send-io.server");
+      const prep = await prepareSolSplSend(from, to, c.symbol as "USDC" | "USDT", units);
+      await reserveFee("fee_sol_spl", "SOL.SOL", Number(prep.feeLamports) / 1e9, async () => Number(await solLamports(from)) / 1e9);
+      const tx = await withPocketKey(link, "SOL", from, async (priv) => signSolSplTransfer({
+        privateKey: priv, from, to, symbol: c.symbol as "USDC" | "USDT", units, recentBlockhash: prep.blockhash,
+      }));
+      if (tx.source !== prep.source || tx.destination !== prep.destination) throw new Error("The Solana token accounts changed during preparation. Nothing was sent.");
+      await record(tx.signature, undefined, tx.base64);
+      const accepted = await solSend(tx.base64);
+      if (accepted !== tx.signature) throw new Error("Solana returned a different transaction id. Check the network before retrying.");
+      return tx.signature;
+    }
     case "sol": {
       const { solBlockhash, solLamports, solSend } = await import("@/lib/xchain/send-io.server");
       const { signSolTransfer } = await import("@/lib/pockets/sol-sign.server");
@@ -469,6 +500,11 @@ export async function txStatus(c: WithdrawCoin, txid: string, to?: string, units
   if (c.kind === "xrp") { const { xrpTx } = await import("@/lib/xchain/send-io.server"); return rules.readXrpTx(await xrpTx(txid)); }
   if (c.kind === "trx") { const { tronSolidTx } = await import("@/lib/xchain/send-io.server"); return rules.readTronTx(await tronSolidTx(txid)); }
   if (c.kind === "sol") { const { solSigStatus } = await import("@/lib/xchain/send-io.server"); return rules.readSolStatus(await solSigStatus(txid)); }
+  if (c.kind === "sol_spl") {
+    if (!to || units === undefined || !from) return null;
+    const { solSplTxStatus } = await import("@/lib/pockets/solana-spl.server");
+    return solSplTxStatus(txid, from, to, c.symbol as "USDC" | "USDT", units);
+  }
   if (c.kind === "ada") { const { adaTxStatus } = await import("@/lib/pockets/cardano-io.server"); return rules.readKoiosStatus(await adaTxStatus(txid)); }
   if (c.kind === "xmr") {
     if (!from) return null;

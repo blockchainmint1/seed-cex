@@ -72,6 +72,8 @@ const SPECIAL: Record<string, { side: SwapSide; token: string }> = {
  * has no swap side for that coin at all (PulseChain coins, HEX, XMR…).
  */
 export function sideFor(symbol: string, netId: string): { side: SwapSide; token: string } | null {
+  // Solana stablecoins share their ticker with the Ethereum coins but have no Solana swap route here.
+  if (netId === "sol" && (symbol === "USDC" || symbol === "USDT")) return null;
   const special = SPECIAL[`${symbol}:${netId}`];
   if (special) return special;
   const wrapped = netId === "ethereum" ? ECOSYSTEM_TOKENS.find((t) => t.symbol === symbol) : null;

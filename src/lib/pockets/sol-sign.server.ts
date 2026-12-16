@@ -5,6 +5,7 @@
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { base58 } from "@scure/base";
 import { concat } from "./encode";
+import { buildSolSplMessage, solBytes, type SolSplSymbol } from "./solana-spl";
 
 const SYSTEM = new Uint8Array(32);
 const MEMO = base58.decode("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
@@ -42,4 +43,24 @@ export function signSolTransfer(p: SolTransferParams): { base64: string; signatu
   const sig = ed25519.sign(message, p.privateKey);
   const tx = concat(shortvec(1), sig, message);
   return { base64: btoa(String.fromCharCode(...tx)), signature: base58.encode(sig), from: base58.encode(from) };
+}
+
+export type SolSplTransferParams = {
+  privateKey: Uint8Array;
+  from: string;
+  to: string;
+  symbol: SolSplSymbol;
+  units: bigint;
+  recentBlockhash: string;
+};
+
+/** One exact create-idempotent + TransferChecked transaction; the stored key must control `from`. */
+export function signSolSplTransfer(p: SolSplTransferParams): { base64: string; signature: string; from: string; source: string; destination: string } {
+  const from = base58.encode(ed25519.getPublicKey(p.privateKey));
+  if (from !== p.from) throw new Error("The stored key doesn't match your Solana pocket. Nothing was sent.");
+  solBytes(from);
+  const { message, source, destination } = buildSolSplMessage(p);
+  const sig = ed25519.sign(message, p.privateKey);
+  const tx = concat(shortvec(1), sig, message);
+  return { base64: btoa(String.fromCharCode(...tx)), signature: base58.encode(sig), from, source, destination };
 }

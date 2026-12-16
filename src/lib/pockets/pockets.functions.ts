@@ -46,6 +46,17 @@ export const getMyExtraPocketBalances = createServerFn({ method: "GET" })
         async () => { const u = await usdtTronBalance(trx.address); return { balance: u === null ? null : Number(u) / 1e6, arriving: 0 }; });
       rows.push({ coin: "USDT_TRON", address: trx.address, balance: v.balance, arriving: 0 });
     }
+    // Official Solana USDC/USDT share the SOL address, never its native balance.
+    const sol = rows.find((r) => r.coin === "SOL");
+    if (sol) {
+      const { solSplBalance } = await import("./solana-spl.server");
+      for (const symbol of ["USDC", "USDT"] as const) {
+        const key = symbol === "USDC" ? "usdc-sol" : "usdt-sol";
+        const v = await shared(balanceKey(key, sol.address), { ...CACHE_TIMES.balance, force: input.fresh, good: (x) => x.balance !== null },
+          async () => { const u = await solSplBalance(sol.address, symbol); return { balance: u === null ? null : Number(u) / 1e6, arriving: 0 }; });
+        rows.push({ coin: `${symbol}_SOL`, address: sol.address, balance: v.balance, arriving: 0 });
+      }
+    }
     // Monero: read from the last scan by Seeds' Monero server (display only; sends read live).
     const xmr = extraPocketAddresses(data).XMR;
     if (xmr) {

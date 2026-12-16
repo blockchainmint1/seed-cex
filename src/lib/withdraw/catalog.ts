@@ -9,7 +9,7 @@ import type { ChainId } from "@/lib/chains";
 import type { PocketCoin } from "@/lib/pockets/coins";
 import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
 
-export type WithdrawKind = "evm" | "utxo" | "omni" | "btc" | "doge" | "bch" | "dash" | "xrp" | "trx" | "sol" | "xmr" | "ada" | "xlm" | "ton" | "sui" | "ton_usdt" | "tron_usdt";
+export type WithdrawKind = "evm" | "utxo" | "omni" | "btc" | "doge" | "bch" | "dash" | "xrp" | "trx" | "sol" | "sol_spl" | "xmr" | "ada" | "xlm" | "ton" | "sui" | "ton_usdt" | "tron_usdt";
 
 export type WithdrawCoin = {
   /** "<symbol>:<network id>", e.g. "USDC:base". */
@@ -91,6 +91,10 @@ export const WITHDRAW_COINS: WithdrawCoin[] = [
     keepNote: "Tether USDT on TRON (TRC-20) only. Keep TRX in the same pocket for energy and bandwidth; Seeds estimates the exact transfer and refuses excessive fees before sending.", explorerTx: "https://tronscan.org/#/transaction/", addressHint: "T… (TRON mainnet)" },
   { key: "SOL:sol", symbol: "SOL", network: "sol", networkLabel: "Solana", pocket: "SOL", kind: "sol", decimals: 9, addressAsset: "SOL.SOL",
     keepNote: "About 0.002 SOL stays behind for fees and Solana's account minimum.", explorerTx: "https://solscan.io/tx/", addressHint: "Solana address" },
+  { key: "USDC:sol", symbol: "USDC", network: "sol", networkLabel: "Solana", pocket: "SOL", kind: "sol_spl", decimals: 6, feeCoin: "SOL",
+    keepNote: "Circle's native USDC on Solana only. Keep up to 0.003 SOL for the network and, when needed, the recipient's token account.", explorerTx: "https://solscan.io/tx/", addressHint: "Solana wallet address (not a token account)" },
+  { key: "USDT:sol", symbol: "USDT", network: "sol", networkLabel: "Solana", pocket: "SOL", kind: "sol_spl", decimals: 6, feeCoin: "SOL",
+    keepNote: "Tether's native USDT on Solana only. Keep up to 0.003 SOL for the network and, when needed, the recipient's token account.", explorerTx: "https://solscan.io/tx/", addressHint: "Solana wallet address (not a token account)" },
   { key: "ADA:ada", symbol: "ADA", network: "ada", networkLabel: "Cardano", pocket: "ADA", kind: "ada", decimals: 6, addressAsset: "ADA.ADA",
     keepNote: "Cardano charges about 0.17 ADA per send, and any ADA left behind must be at least about 1 ADA (or send everything). Coins holding other Cardano tokens are never touched.", explorerTx: "https://cardanoscan.io/transaction/", addressHint: "addr1…" },
   { key: "XMR:xmr", symbol: "XMR", network: "xmr", networkLabel: "Monero", pocket: "XMR", kind: "xmr", decimals: 12,

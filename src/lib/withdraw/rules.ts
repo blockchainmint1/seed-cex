@@ -11,7 +11,7 @@
  */
 
 import { isKeyKind, keyThing, relinkStep, type KeyKind, type SignInKind } from "@/lib/account/sign-in-kind";
-import { edSendBlocker } from "@/lib/pockets/ed-send-rules";
+import { edSendBlocker, edSigningRecovery } from "@/lib/pockets/ed-send-rules";
 import { tronUsdtBlocker } from "@/lib/pockets/tron-usdt";
 import { moneroBlocker } from "@/lib/monero/rules";
 
@@ -202,6 +202,12 @@ export function emailCodeProblem(result: string): string | null {
 }
 
 /** Plain-English status for the member. */
+/** After ten interrupted minutes, adopt a recorded id for checking; never re-sign. */
+export function interruptedSendRecovery(chain: string, txid: string | null, updatedAtMs: number, nowMs: number): "failed" | "unknown" | null {
+  if (!["xlm", "ton", "sui", "trx", "sol"].includes(chain)) return null;
+  return edSigningRecovery(txid, updatedAtMs, nowMs);
+}
+
 export const WITHDRAW_STATUS: Record<string, string> = {
   approving: "Waiting for your Telegram tap",
   held: "Waiting (you can cancel)",

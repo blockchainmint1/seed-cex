@@ -15,6 +15,7 @@ import { tronUsdtBlocker, tronUsdtStage } from "@/lib/pockets/tron-usdt";
 import { moneroBlocker, moneroStage } from "@/lib/monero/rules";
 import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
 import { PYUSD_CONTRACT } from "@/lib/chains";
+import { SOL_USDC_MINT, SOL_USDT_MINT } from "@/lib/pockets/solana-spl";
 
 export type EvmChain = "ethereum" | "base" | "bsc" | "zcu" | "pulsechain" | "hyperevm" | "avalanche";
 
@@ -32,7 +33,7 @@ export type DepositNetwork = {
    */
   seedsSends?: boolean;
   /** A token shares a native pocket but has its own activation and balance reading. */
-  token?: "USDT_TRON";
+  token?: "USDT_TRON" | "USDC_SOL" | "USDT_SOL";
 };
 
 export type MarketPath = "/trade/tsd-txc" | "/trade/btc-tsd" | "/trade/eth-tsd" | "/trade/tsd-usdc" | "/trade/ltc-tsd" | "/trade/isk-tsd" | "/trade/zcu-tsd" | "/trade/pls-tsd" | "/trade/hex-tsd" | "/trade/phex-tsd" | "/trade/hype-tsd" | "/trade/avax-tsd";
@@ -78,6 +79,7 @@ const cardano: DepositNetwork = { id: "ada", label: "Cardano", pocket: "ADA", se
 ] };
 
 const HME_CANT = "HME Wallet can't hold this coin. To take it out, withdraw it through Seeds or swap it back to TSD.";
+const SOL_TOKEN_CANT = "HME Wallet can't show these Solana tokens. To take them out, withdraw them through Seeds.";
 const EXTRA_NOTES: Record<"DOGE" | "BCH" | "XRP" | "TRX" | "SOL" | "ZEC" | "DASH", string[]> = {
   DOGE: [HME_CANT, "Send DOGE on the Dogecoin network only."],
   BCH: [HME_CANT, "Send Bitcoin Cash only — not Bitcoin or Bitcoin SV."],
@@ -96,8 +98,10 @@ export const DEPOSIT_ASSETS: DepositAsset[] = [
   { symbol: "TXC", name: "TEXITcoin", market: "/trade/tsd-txc", networks: [{ id: "txc", label: "TEXITcoin", pocket: "TXC", notes: ["Send TXC on the TEXITcoin network only."] }] },
   { symbol: "BTC", name: "Bitcoin", market: "/trade/btc-tsd", networks: [{ id: "btc", label: "Bitcoin", pocket: "BTC", notes: ["Send native Bitcoin only — not Lightning, not wrapped BTC on another network."] }] },
   { symbol: "ETH", name: "Ether", market: "/trade/eth-tsd", networks: [evm("ethereum", "Ethereum", "ETH"), evm("base", "Base", "ETH")] },
-  { symbol: "USDC", name: "USD Coin", market: "/trade/tsd-usdc", networks: [evm("ethereum", "Ethereum", "ETH"), evm("base", "Base", "ETH"), evm("bsc", "BNB Chain", "BNB")] },
+  { symbol: "USDC", name: "USD Coin", market: "/trade/tsd-usdc", networks: [evm("ethereum", "Ethereum", "ETH"), evm("base", "Base", "ETH"), evm("bsc", "BNB Chain", "BNB"),
+    { id: "sol", label: "Solana", pocket: "SOL", seedsSends: true, token: "USDC_SOL", notes: [SOL_TOKEN_CANT, `Circle's native USDC on Solana only. Official token mint: ${SOL_USDC_MINT}.`, "USDC uses the same Solana pocket address as SOL. Keep up to 0.003 SOL there for the network and, when needed, the recipient's token account. Other Solana tokens aren't shown or moved."] }] },
   { symbol: "USDT", name: "Tether", networks: [evm("ethereum", "Ethereum", "ETH"), evm("base", "Base", "ETH"), evm("bsc", "BNB Chain", "BNB"),
+    { id: "sol", label: "Solana", pocket: "SOL", seedsSends: true, token: "USDT_SOL", notes: [SOL_TOKEN_CANT, `Tether's native USDT on Solana only. Official token mint: ${SOL_USDT_MINT}.`, "USDT uses the same Solana pocket address as SOL. Keep up to 0.003 SOL there for the network and, when needed, the recipient's token account. Other Solana tokens aren't shown or moved."] },
     { id: "trx", label: "TRON", pocket: "TRX", seedsSends: true, token: "USDT_TRON", notes: ["Tether's USDT on TRON (TRC-20) only. Other TRON tokens aren't shown or moved.", "USDT uses the same TRON pocket address as TRX. Keep TRX there for energy, bandwidth and network fees; Seeds checks this send's cost before anything leaves."] },
     { id: "ton", label: "TON", pocket: "TON", seedsSends: true, notes: ["Tether's USD₮ on TON only (other TON tokens sent here aren't shown or moved).", "Sending it out costs a little TON, so keep about 0.1 TON in your TON pocket too."] }] },
   { symbol: "PYUSD", name: "PayPal USD", networks: [evm("ethereum", "Ethereum", "ETH", [
@@ -148,7 +152,7 @@ export function addressFor(net: DepositNetwork, addresses: Record<string, string
 /** Tokens never inherit the native coin's balance merely because they share its address. */
 export function pocketBalanceKey(asset: DepositAsset, net: DepositNetwork): string {
   if (asset.symbol === "USDT" && net.id === "ton") return "USDT_TON";
-  if (asset.symbol === "USDT" && net.id === "trx") return "USDT_TRON";
+  if (net.token) return net.token;
   return net.pocket;
 }
 

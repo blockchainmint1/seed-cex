@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   amountProblem, amountTextProblem, cleanAmountText, codeDigest, detailsDigest, detailsText, emailCodeProblem, maskEmail, newEmailCode, parseDestinationTag,
-  parseUnits, readinessProblem, sendBlocker, unitsToText, withdrawReadiness, EMAIL_CODE_TTL_MS, EMAIL_CODE_MAX_TRIES,
+  parseUnits, readinessProblem, sendBlocker, unitsToText, withdrawReadiness, EMAIL_CODE_TTL_MS, EMAIL_CODE_MAX_TRIES, interruptedSendRecovery,
 } from "./rules";
 import { WITHDRAW_COINS, withdrawCoin } from "./catalog";
 import { getChain } from "@/lib/chains";
@@ -32,6 +32,16 @@ describe("who can withdraw (Bobby: 2FA and Telegram both before the wallet link)
   test("every non-ready state explains what to do", () => {
     for (const r of ["needs_2fa", "needs_telegram", "needs_relink"] as const) expect(readinessProblem(r)?.toLowerCase()).toContain("re-link");
     expect(readinessProblem("ready")).toBeNull();
+  });
+});
+
+describe("interrupted Solana sends", () => {
+  test("a crash before recording fails without signing again; a recorded id is adopted for delivery checks", () => {
+    expect(interruptedSendRecovery("sol", null, 1_000, 601_000)).toBeNull();
+    expect(interruptedSendRecovery("sol", null, 1_000, 601_001)).toBe("failed");
+    expect(interruptedSendRecovery("sol", "recorded-signature", 1_000, 601_000)).toBeNull();
+    expect(interruptedSendRecovery("sol", "recorded-signature", 1_000, 601_001)).toBe("unknown");
+    expect(interruptedSendRecovery("evm", "recorded-hash", 1_000, 601_001)).toBeNull();
   });
 });
 

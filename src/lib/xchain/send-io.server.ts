@@ -162,7 +162,7 @@ export async function tronBroadcast(hex: string): Promise<void> {
 
 // ---------- Solana ----------
 
-async function sol<T>(method: string, params: unknown[], final = false): Promise<T> {
+export async function sol<T>(method: string, params: unknown[], final = false): Promise<T> {
   return tryEach(nodeEndpoints("solana"), "Solana", final, async (e) => {
     const j = await fetchJson<{ result?: T; error?: { message: string } }>(e.url, {
       method: "POST", headers: { ...UA, ...e.headers, "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
