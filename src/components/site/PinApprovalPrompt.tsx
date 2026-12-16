@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { KeyRound } from "lucide-react";
+import { toast } from "sonner";
 import { useSession } from "@/hooks/use-session";
 import { decideMyPinRequest, getMyApprovalSetup, getMyPinRequests } from "@/lib/approval-pin/pin.functions";
 import { Button } from "@/components/ui/button";
@@ -21,10 +22,13 @@ export function PinApprovalPrompt() {
   const qc = useQueryClient();
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  // A message belongs to one request only, so it can never appear on the next one.
+  const [note, setNote] = useState<{ id: string; text: string } | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const r = (reqs.data ?? []).find((x) => x.id !== dismissed);
   if (!r) return null;
+  const msg = note?.id === r.id ? note.text : null;
+  const setMsg = (text: string | null) => setNote(text ? { id: r.id, text } : null);
 
   async function go(choice: "yes" | "no", e?: FormEvent) {
     e?.preventDefault();
@@ -34,7 +38,7 @@ export function PinApprovalPrompt() {
       const out = await decide({ data: { approvalId: r.id, choice, pin: choice === "yes" ? pin : "" } });
       if (out.outcome === "wrong_pin") setMsg("That PIN isn't right. After 5 wrong tries it locks for an hour.");
       else if (out.outcome === "locked") setMsg("Your PIN is locked for up to an hour after 5 wrong tries. Nothing was sent.");
-      else if (out.outcome === "waiting_tap") setMsg("PIN accepted. Now tap Approve in Telegram to finish.");
+      else if (out.outcome === "waiting_tap") { setMsg(null); toast.success("PIN accepted. Now tap Approve in Telegram to finish."); }
       else setMsg(null);
       if (out.outcome === "waiting_tap") setDismissed(r.id);
       await qc.invalidateQueries({ queryKey: ["my-pin-requests"] });
