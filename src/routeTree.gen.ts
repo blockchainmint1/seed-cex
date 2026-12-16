@@ -139,6 +139,8 @@ import { Route as AuthenticatedAccountP2pTradesRouteImport } from './routes/_aut
 import { Route as AuthenticatedAdminBugsIndexRouteImport } from './routes/_authenticated/admin.bugs.index'
 import { Route as AuthenticatedAdminBugsRefRouteImport } from './routes/_authenticated/admin.bugs.$ref'
 import { Route as AuthenticatedAdminBugsErrorsRouteImport } from './routes/_authenticated/admin.bugs.errors'
+import { Route as AuthenticatedAdminCommunicationIndexRouteImport } from './routes/_authenticated/admin.communication.index'
+import { Route as AuthenticatedAdminCommunicationEmailRouteImport } from './routes/_authenticated/admin.communication.email'
 import { Route as AuthenticatedAdminMarketingIndexRouteImport } from './routes/_authenticated/admin.marketing.index'
 import { Route as AuthenticatedAdminMarketingAdsRouteImport } from './routes/_authenticated/admin.marketing.ads'
 import { Route as AuthenticatedAdminMarketingSubmissionsRouteImport } from './routes/_authenticated/admin.marketing.submissions'
@@ -195,6 +197,7 @@ import { Route as ApiPublicCmcV1IndexRouteImport } from './routes/api/public/cmc
 import { Route as ApiPublicCmcV1AssetsRouteImport } from './routes/api/public/cmc/v1/assets'
 import { Route as ApiPublicCmcV1SummaryRouteImport } from './routes/api/public/cmc/v1/summary'
 import { Route as ApiPublicCmcV1TickerRouteImport } from './routes/api/public/cmc/v1/ticker'
+import { Route as ApiPublicEmailClickIdRouteImport } from './routes/api/public/email/click.$id'
 import { Route as ApiPublicHmeLinkManifestIdRouteImport } from './routes/api/public/hme-link/manifest.$id'
 import { Route as ApiPublicHmeLinkTradesRespondRouteImport } from './routes/api/public/hme-link/trades.respond'
 import { Route as ApiPublicKeySigninManifestIdRouteImport } from './routes/api/public/key-signin/manifest.$id'
@@ -891,6 +894,18 @@ const AuthenticatedAdminBugsErrorsRoute =
     path: '/bugs/errors',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminCommunicationIndexRoute =
+  AuthenticatedAdminCommunicationIndexRouteImport.update({
+    id: '/communication/',
+    path: '/communication/',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminCommunicationEmailRoute =
+  AuthenticatedAdminCommunicationEmailRouteImport.update({
+    id: '/communication/email',
+    path: '/communication/email',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminMarketingIndexRoute =
   AuthenticatedAdminMarketingIndexRouteImport.update({
     id: '/',
@@ -1191,6 +1206,11 @@ const ApiPublicCmcV1TickerRoute = ApiPublicCmcV1TickerRouteImport.update({
   path: '/api/public/cmc/v1/ticker',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicEmailClickIdRoute = ApiPublicEmailClickIdRouteImport.update({
+  id: '/api/public/email/click/$id',
+  path: '/api/public/email/click/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHmeLinkManifestIdRoute =
   ApiPublicHmeLinkManifestIdRouteImport.update({
     id: '/api/public/hme-link/manifest/$id',
@@ -1369,6 +1389,7 @@ export interface FileRoutesByFullPath {
   '/account/p2p/trades': typeof AuthenticatedAccountP2pTradesRoute
   '/admin/bugs/$ref': typeof AuthenticatedAdminBugsRefRoute
   '/admin/bugs/errors': typeof AuthenticatedAdminBugsErrorsRoute
+  '/admin/communication/email': typeof AuthenticatedAdminCommunicationEmailRoute
   '/admin/marketing/ads': typeof AuthenticatedAdminMarketingAdsRoute
   '/admin/marketing/submissions': typeof AuthenticatedAdminMarketingSubmissionsRoute
   '/admin/marketing/videos': typeof AuthenticatedAdminMarketingVideosRoute
@@ -1419,6 +1440,7 @@ export interface FileRoutesByFullPath {
   '/account/balances/': typeof AuthenticatedAccountBalancesIndexRoute
   '/account/p2p/': typeof AuthenticatedAccountP2pIndexRoute
   '/admin/bugs/': typeof AuthenticatedAdminBugsIndexRoute
+  '/admin/communication/': typeof AuthenticatedAdminCommunicationIndexRoute
   '/admin/marketing/': typeof AuthenticatedAdminMarketingIndexRoute
   '/api/public/cmc/': typeof ApiPublicCmcIndexRoute
   '/api/public/v1/': typeof ApiPublicV1IndexRoute
@@ -1427,6 +1449,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cmc/v1/assets': typeof ApiPublicCmcV1AssetsRoute
   '/api/public/cmc/v1/summary': typeof ApiPublicCmcV1SummaryRoute
   '/api/public/cmc/v1/ticker': typeof ApiPublicCmcV1TickerRoute
+  '/api/public/email/click/$id': typeof ApiPublicEmailClickIdRoute
   '/api/public/hme-link/manifest/$id': typeof ApiPublicHmeLinkManifestIdRoute
   '/api/public/hme-link/trades/respond': typeof ApiPublicHmeLinkTradesRespondRoute
   '/api/public/key-signin/manifest/$id': typeof ApiPublicKeySigninManifestIdRoute
@@ -1560,6 +1583,7 @@ export interface FileRoutesByTo {
   '/account/p2p/trades': typeof AuthenticatedAccountP2pTradesRoute
   '/admin/bugs/$ref': typeof AuthenticatedAdminBugsRefRoute
   '/admin/bugs/errors': typeof AuthenticatedAdminBugsErrorsRoute
+  '/admin/communication/email': typeof AuthenticatedAdminCommunicationEmailRoute
   '/admin/marketing/ads': typeof AuthenticatedAdminMarketingAdsRoute
   '/admin/marketing/submissions': typeof AuthenticatedAdminMarketingSubmissionsRoute
   '/admin/marketing/videos': typeof AuthenticatedAdminMarketingVideosRoute
@@ -1610,6 +1634,7 @@ export interface FileRoutesByTo {
   '/account/balances': typeof AuthenticatedAccountBalancesIndexRoute
   '/account/p2p': typeof AuthenticatedAccountP2pIndexRoute
   '/admin/bugs': typeof AuthenticatedAdminBugsIndexRoute
+  '/admin/communication': typeof AuthenticatedAdminCommunicationIndexRoute
   '/admin/marketing': typeof AuthenticatedAdminMarketingIndexRoute
   '/api/public/cmc': typeof ApiPublicCmcIndexRoute
   '/api/public/v1': typeof ApiPublicV1IndexRoute
@@ -1618,6 +1643,7 @@ export interface FileRoutesByTo {
   '/api/public/cmc/v1/assets': typeof ApiPublicCmcV1AssetsRoute
   '/api/public/cmc/v1/summary': typeof ApiPublicCmcV1SummaryRoute
   '/api/public/cmc/v1/ticker': typeof ApiPublicCmcV1TickerRoute
+  '/api/public/email/click/$id': typeof ApiPublicEmailClickIdRoute
   '/api/public/hme-link/manifest/$id': typeof ApiPublicHmeLinkManifestIdRoute
   '/api/public/hme-link/trades/respond': typeof ApiPublicHmeLinkTradesRespondRoute
   '/api/public/key-signin/manifest/$id': typeof ApiPublicKeySigninManifestIdRoute
@@ -1758,6 +1784,7 @@ export interface FileRoutesById {
   '/_authenticated/account/p2p/trades': typeof AuthenticatedAccountP2pTradesRoute
   '/_authenticated/admin/bugs/$ref': typeof AuthenticatedAdminBugsRefRoute
   '/_authenticated/admin/bugs/errors': typeof AuthenticatedAdminBugsErrorsRoute
+  '/_authenticated/admin/communication/email': typeof AuthenticatedAdminCommunicationEmailRoute
   '/_authenticated/admin/marketing/ads': typeof AuthenticatedAdminMarketingAdsRoute
   '/_authenticated/admin/marketing/submissions': typeof AuthenticatedAdminMarketingSubmissionsRoute
   '/_authenticated/admin/marketing/videos': typeof AuthenticatedAdminMarketingVideosRoute
@@ -1808,6 +1835,7 @@ export interface FileRoutesById {
   '/_authenticated/account/balances/': typeof AuthenticatedAccountBalancesIndexRoute
   '/_authenticated/account/p2p/': typeof AuthenticatedAccountP2pIndexRoute
   '/_authenticated/admin/bugs/': typeof AuthenticatedAdminBugsIndexRoute
+  '/_authenticated/admin/communication/': typeof AuthenticatedAdminCommunicationIndexRoute
   '/_authenticated/admin/marketing/': typeof AuthenticatedAdminMarketingIndexRoute
   '/api/public/cmc/': typeof ApiPublicCmcIndexRoute
   '/api/public/v1/': typeof ApiPublicV1IndexRoute
@@ -1816,6 +1844,7 @@ export interface FileRoutesById {
   '/api/public/cmc/v1/assets': typeof ApiPublicCmcV1AssetsRoute
   '/api/public/cmc/v1/summary': typeof ApiPublicCmcV1SummaryRoute
   '/api/public/cmc/v1/ticker': typeof ApiPublicCmcV1TickerRoute
+  '/api/public/email/click/$id': typeof ApiPublicEmailClickIdRoute
   '/api/public/hme-link/manifest/$id': typeof ApiPublicHmeLinkManifestIdRoute
   '/api/public/hme-link/trades/respond': typeof ApiPublicHmeLinkTradesRespondRoute
   '/api/public/key-signin/manifest/$id': typeof ApiPublicKeySigninManifestIdRoute
@@ -1956,6 +1985,7 @@ export interface FileRouteTypes {
     | '/account/p2p/trades'
     | '/admin/bugs/$ref'
     | '/admin/bugs/errors'
+    | '/admin/communication/email'
     | '/admin/marketing/ads'
     | '/admin/marketing/submissions'
     | '/admin/marketing/videos'
@@ -2006,6 +2036,7 @@ export interface FileRouteTypes {
     | '/account/balances/'
     | '/account/p2p/'
     | '/admin/bugs/'
+    | '/admin/communication/'
     | '/admin/marketing/'
     | '/api/public/cmc/'
     | '/api/public/v1/'
@@ -2014,6 +2045,7 @@ export interface FileRouteTypes {
     | '/api/public/cmc/v1/assets'
     | '/api/public/cmc/v1/summary'
     | '/api/public/cmc/v1/ticker'
+    | '/api/public/email/click/$id'
     | '/api/public/hme-link/manifest/$id'
     | '/api/public/hme-link/trades/respond'
     | '/api/public/key-signin/manifest/$id'
@@ -2147,6 +2179,7 @@ export interface FileRouteTypes {
     | '/account/p2p/trades'
     | '/admin/bugs/$ref'
     | '/admin/bugs/errors'
+    | '/admin/communication/email'
     | '/admin/marketing/ads'
     | '/admin/marketing/submissions'
     | '/admin/marketing/videos'
@@ -2197,6 +2230,7 @@ export interface FileRouteTypes {
     | '/account/balances'
     | '/account/p2p'
     | '/admin/bugs'
+    | '/admin/communication'
     | '/admin/marketing'
     | '/api/public/cmc'
     | '/api/public/v1'
@@ -2205,6 +2239,7 @@ export interface FileRouteTypes {
     | '/api/public/cmc/v1/assets'
     | '/api/public/cmc/v1/summary'
     | '/api/public/cmc/v1/ticker'
+    | '/api/public/email/click/$id'
     | '/api/public/hme-link/manifest/$id'
     | '/api/public/hme-link/trades/respond'
     | '/api/public/key-signin/manifest/$id'
@@ -2344,6 +2379,7 @@ export interface FileRouteTypes {
     | '/_authenticated/account/p2p/trades'
     | '/_authenticated/admin/bugs/$ref'
     | '/_authenticated/admin/bugs/errors'
+    | '/_authenticated/admin/communication/email'
     | '/_authenticated/admin/marketing/ads'
     | '/_authenticated/admin/marketing/submissions'
     | '/_authenticated/admin/marketing/videos'
@@ -2394,6 +2430,7 @@ export interface FileRouteTypes {
     | '/_authenticated/account/balances/'
     | '/_authenticated/account/p2p/'
     | '/_authenticated/admin/bugs/'
+    | '/_authenticated/admin/communication/'
     | '/_authenticated/admin/marketing/'
     | '/api/public/cmc/'
     | '/api/public/v1/'
@@ -2402,6 +2439,7 @@ export interface FileRouteTypes {
     | '/api/public/cmc/v1/assets'
     | '/api/public/cmc/v1/summary'
     | '/api/public/cmc/v1/ticker'
+    | '/api/public/email/click/$id'
     | '/api/public/hme-link/manifest/$id'
     | '/api/public/hme-link/trades/respond'
     | '/api/public/key-signin/manifest/$id'
@@ -2541,6 +2579,7 @@ export interface RootRouteChildren {
   ApiPublicCmcV1AssetsRoute: typeof ApiPublicCmcV1AssetsRoute
   ApiPublicCmcV1SummaryRoute: typeof ApiPublicCmcV1SummaryRoute
   ApiPublicCmcV1TickerRoute: typeof ApiPublicCmcV1TickerRoute
+  ApiPublicEmailClickIdRoute: typeof ApiPublicEmailClickIdRoute
   ApiPublicHmeLinkManifestIdRoute: typeof ApiPublicHmeLinkManifestIdRoute
   ApiPublicKeySigninManifestIdRoute: typeof ApiPublicKeySigninManifestIdRoute
   ApiPublicV1P2pInfoRoute: typeof ApiPublicV1P2pInfoRoute
@@ -3464,6 +3503,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminBugsErrorsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/communication/': {
+      id: '/_authenticated/admin/communication/'
+      path: '/communication'
+      fullPath: '/admin/communication/'
+      preLoaderRoute: typeof AuthenticatedAdminCommunicationIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/communication/email': {
+      id: '/_authenticated/admin/communication/email'
+      path: '/communication/email'
+      fullPath: '/admin/communication/email'
+      preLoaderRoute: typeof AuthenticatedAdminCommunicationEmailRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/marketing/': {
       id: '/_authenticated/admin/marketing/'
       path: '/'
@@ -3856,6 +3909,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCmcV1TickerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/email/click/$id': {
+      id: '/api/public/email/click/$id'
+      path: '/api/public/email/click/$id'
+      fullPath: '/api/public/email/click/$id'
+      preLoaderRoute: typeof ApiPublicEmailClickIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hme-link/manifest/$id': {
       id: '/api/public/hme-link/manifest/$id'
       path: '/api/public/hme-link/manifest/$id'
@@ -4036,9 +4096,11 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminBugsRefRoute: typeof AuthenticatedAdminBugsRefRoute
   AuthenticatedAdminBugsErrorsRoute: typeof AuthenticatedAdminBugsErrorsRoute
+  AuthenticatedAdminCommunicationEmailRoute: typeof AuthenticatedAdminCommunicationEmailRoute
   AuthenticatedAdminPlanBrainRoute: typeof AuthenticatedAdminPlanBrainRoute
   AuthenticatedAdminPlanLbtcRoute: typeof AuthenticatedAdminPlanLbtcRoute
   AuthenticatedAdminBugsIndexRoute: typeof AuthenticatedAdminBugsIndexRoute
+  AuthenticatedAdminCommunicationIndexRoute: typeof AuthenticatedAdminCommunicationIndexRoute
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
@@ -4066,9 +4128,13 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
   AuthenticatedAdminBugsRefRoute: AuthenticatedAdminBugsRefRoute,
   AuthenticatedAdminBugsErrorsRoute: AuthenticatedAdminBugsErrorsRoute,
+  AuthenticatedAdminCommunicationEmailRoute:
+    AuthenticatedAdminCommunicationEmailRoute,
   AuthenticatedAdminPlanBrainRoute: AuthenticatedAdminPlanBrainRoute,
   AuthenticatedAdminPlanLbtcRoute: AuthenticatedAdminPlanLbtcRoute,
   AuthenticatedAdminBugsIndexRoute: AuthenticatedAdminBugsIndexRoute,
+  AuthenticatedAdminCommunicationIndexRoute:
+    AuthenticatedAdminCommunicationIndexRoute,
 }
 
 const AuthenticatedAdminRouteWithChildren =
@@ -4253,6 +4319,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCmcV1AssetsRoute: ApiPublicCmcV1AssetsRoute,
   ApiPublicCmcV1SummaryRoute: ApiPublicCmcV1SummaryRoute,
   ApiPublicCmcV1TickerRoute: ApiPublicCmcV1TickerRoute,
+  ApiPublicEmailClickIdRoute: ApiPublicEmailClickIdRoute,
   ApiPublicHmeLinkManifestIdRoute: ApiPublicHmeLinkManifestIdRoute,
   ApiPublicKeySigninManifestIdRoute: ApiPublicKeySigninManifestIdRoute,
   ApiPublicV1P2pInfoRoute: ApiPublicV1P2pInfoRoute,

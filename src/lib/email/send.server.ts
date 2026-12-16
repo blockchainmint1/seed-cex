@@ -44,13 +44,45 @@ export function unsubscribeUrl(userId: string): string {
   return `${SITE}/api/public/email/unsubscribe?t=${encodeURIComponent(makeUnsubToken(secret, "weekly", userId))}`;
 }
 
+export type DeliverOpts = { subjectPrefix?: string; /** Whose account this is about, when known (shows in their email history). */ userId?: string; /** The admin who pressed Send, for admin-written mail. */ sentBy?: string };
+
+/**
+ * One line in the email history (Admin → Communication) for every email Seeds sends.
+ * Security emails are logged by their name only, because their subject can carry a code.
+ * Best-effort: a history problem never stops or fails an email.
+ */
+async function logEmail(row: { to: string; template: TemplateName; subject: string; status: "sent" | "failed"; messageId?: string; note?: string; opts: DeliverOpts }) {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const def = TEMPLATES[row.template];
+    const { error } = await supabaseAdmin.from("email_messages").insert({
+      to_email: row.to.trim().toLowerCase(), template: row.template,
+      subject: (def.category === "security" ? def.label : row.subject).slice(0, 200),
+      status: row.status, user_id: row.opts.userId ?? null, sent_by: row.opts.sentBy ?? null,
+      ses_message_id: row.messageId ?? null, note: row.note ?? null, sent_at: row.status === "sent" ? new Date().toISOString() : null,
+    });
+    if (error) console.error("[email] history not saved", row.template, error.message);
+  } catch (e) {
+    console.error("[email] history not saved", row.template, e instanceof Error ? e.message : e);
+  }
+}
+
 /** Deliver one message to an address (used by previews/tests and by emailUser). */
-export async function deliver<K extends TemplateName>(to: string, name: K, props: TemplateProps[K], opts: { subjectPrefix?: string } = {}) {
+export async function deliver<K extends TemplateName>(to: string, name: K, props: TemplateProps[K], opts: DeliverOpts = {}) {
   if (isPlaceholderEmail(to)) throw new Error("No deliverable email on this account");
   const r = await renderTemplate(name, props);
   const unsub = name === "weekly-update" ? (props as TemplateProps["weekly-update"]).unsubscribeUrl
-    : name === "ignite-interest" ? (props as TemplateProps["ignite-interest"]).unsubscribeUrl : undefined;
-  return sesSend({ from: EMAIL_FROM, replyTo: EMAIL_REPLY_TO, to, subject: `${opts.subjectPrefix ?? ""}${r.subject}`, html: r.html, text: r.text, unsubscribeUrl: unsub });
+    : name === "ignite-interest" ? (props as TemplateProps["ignite-interest"]).unsubscribeUrl
+    : name === "announcement" ? (props as TemplateProps["announcement"]).unsubscribeUrl : undefined;
+  const subject = `${opts.subjectPrefix ?? ""}${r.subject}`;
+  try {
+    const sent = await sesSend({ from: EMAIL_FROM, replyTo: EMAIL_REPLY_TO, to, subject, html: r.html, text: r.text, ...(unsub ? { unsubscribeUrl: unsub } : {}) });
+    await logEmail({ to, template: name, subject, status: "sent", messageId: sent.messageId, opts });
+    return sent;
+  } catch (err) {
+    await logEmail({ to, template: name, subject, status: "failed", note: "The mail service refused or didn't answer.", opts });
+    throw err;
+  }
 }
 
 /**
@@ -79,7 +111,7 @@ export async function emailUser<K extends TemplateName>(
       if (!claimed?.length) return "skipped";
     }
     try {
-      await deliver(opts.to || r.email, name, await build(r));
+      await deliver(opts.to || r.email, name, await build(r), { userId });
       return "sent";
     } catch (err) {
       // Free the claim so a later attempt can retry.

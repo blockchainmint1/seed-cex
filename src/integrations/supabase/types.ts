@@ -1875,6 +1875,207 @@ export type Database = {
         }
         Relationships: []
       }
+      email_campaigns: {
+        Row: {
+          audience: string
+          audience_label: string
+          body: string
+          button_label: string | null
+          button_url: string | null
+          created_at: string
+          created_by: string
+          eyebrow: string | null
+          id: string
+          kind: string
+          subject: string
+          track_links: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          audience: string
+          audience_label: string
+          body: string
+          button_label?: string | null
+          button_url?: string | null
+          created_at?: string
+          created_by: string
+          eyebrow?: string | null
+          id?: string
+          kind: string
+          subject: string
+          track_links?: boolean
+        }
+        Update: {
+          audience?: string
+          audience_label?: string
+          body?: string
+          button_label?: string | null
+          button_url?: string | null
+          created_at?: string
+          created_by?: string
+          eyebrow?: string | null
+          id?: string
+          kind?: string
+          subject?: string
+          track_links?: boolean
+        }
+        Relationships: []
+      }
+      email_link_clicks: {
+        Row: {
+          campaign_id: string | null
+          clicked_at: string
+          id: string
+          message_id: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id?: string | null
+          clicked_at?: string
+          id?: string
+          message_id: string
+          url: string
+        }
+        Update: {
+          campaign_id?: string | null
+          clicked_at?: string
+          id?: string
+          message_id?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_link_clicks_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "email_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_messages: {
+        Row: {
+          campaign_id: string | null
+          click_count: number
+          created_at: string
+          id: string
+          last_clicked_at: string | null
+          note: string | null
+          sent_at: string | null
+          sent_by: string | null
+          ses_message_id: string | null
+          status: string
+          subject: string
+          template: string
+          to_email: string
+          to_name: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id?: string | null
+          click_count?: number
+          created_at?: string
+          id?: string
+          last_clicked_at?: string | null
+          note?: string | null
+          sent_at?: string | null
+          sent_by?: string | null
+          ses_message_id?: string | null
+          status: string
+          subject: string
+          template: string
+          to_email: string
+          to_name?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          campaign_id?: string | null
+          click_count?: number
+          created_at?: string
+          id?: string
+          last_clicked_at?: string | null
+          note?: string | null
+          sent_at?: string | null
+          sent_by?: string | null
+          ses_message_id?: string | null
+          status?: string
+          subject?: string
+          template?: string
+          to_email?: string
+          to_name?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_messages_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "email_campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_subscriber_events: {
+        Row: {
+          action: string
+          at: string
+          by_admin: string | null
+          email: string
+          id: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          at?: string
+          by_admin?: string | null
+          email: string
+          id?: string
+          source: string
+        }
+        Update: {
+          action?: string
+          at?: string
+          by_admin?: string | null
+          email?: string
+          id?: string
+          source?: string
+        }
+        Relationships: []
+      }
+      email_subscribers: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          name: string | null
+          source: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          name?: string | null
+          source: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          name?: string | null
+          source?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       escrows: {
         Row: {
           claimed_at: string | null
@@ -7886,6 +8087,32 @@ export type Database = {
         Args: { _n: number; _student: boolean }
         Returns: number
       }
+      claim_email_batch: {
+        Args: { _campaign: string; _n: number }
+        Returns: {
+          campaign_id: string | null
+          click_count: number
+          created_at: string
+          id: string
+          last_clicked_at: string | null
+          note: string | null
+          sent_at: string | null
+          sent_by: string | null
+          ses_message_id: string | null
+          status: string
+          subject: string
+          template: string
+          to_email: string
+          to_name: string | null
+          user_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "email_messages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       claim_escrow_for_send: {
         Args: { _claim: string; _escrow: string }
         Returns: boolean
@@ -8008,6 +8235,20 @@ export type Database = {
           last_sweep: string
           last_wiped: number
           next_expiry: string
+        }[]
+      }
+      email_campaign_stats: {
+        Args: { _ids: string[] }
+        Returns: {
+          campaign_id: string
+          clickers: number
+          clicks: number
+          failed: number
+          interrupted: number
+          sent: number
+          skipped: number
+          total: number
+          waiting: number
         }[]
       }
       finish_pin_attempt: {
@@ -8209,6 +8450,10 @@ export type Database = {
           _viewport: string
         }
         Returns: string
+      }
+      record_email_click: {
+        Args: { _message: string; _url: string }
+        Returns: boolean
       }
       record_evm_bridge_payment: {
         Args: {
@@ -8533,6 +8778,16 @@ export type Database = {
       }
       set_beta_role: {
         Args: { _actor: string; _grant: boolean; _target: string }
+        Returns: string
+      }
+      set_email_subscription: {
+        Args: {
+          _by: string
+          _email: string
+          _name: string
+          _source: string
+          _subscribed: boolean
+        }
         Returns: string
       }
       set_withdrawal_override: {

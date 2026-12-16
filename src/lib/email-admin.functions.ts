@@ -1,0 +1,65 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireAdmin } from "./admin-guard";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { addSubscribers, campaignDetail, createCampaign, emailHistory, emailOverview, listSubscribers, previewDraft, sendCampaignBatch, sendTest, setSubscriber } from "./email-admin.server";
+
+const draft = z.object({ subject: z.string().max(400), body: z.string().max(20_000), eyebrow: z.string().max(200), buttonLabel: z.string().max(200), buttonUrl: z.string().max(2000) });
+const kind = z.enum(["class", "news"]);
+const uuid = z.string().uuid();
+
+export const getEmailOverview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => { await requireAdmin(context as never); return emailOverview(); });
+
+export const previewEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ draft, kind }).parse(d))
+  .handler(async ({ data, context }) => { await requireAdmin(context as never); return previewDraft(data.draft, data.kind); });
+
+export const sendEmailTest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ draft, kind }).parse(d))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never);
+    const { loadRecipient } = await import("./email/send.server");
+    const me = await loadRecipient(context.userId);
+    if (!me) throw new Error("Your account has no email address to send a test to.");
+    await sendTest(data.draft, data.kind, { userId: context.userId, email: me.email, name: me.name });
+    return { to: me.email };
+  });
+
+export const startEmailCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ draft, audience: z.string().max(60), trackLinks: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => { await requireAdmin(context as never); return createCampaign({ ...data.draft, audience: data.audience, trackLinks: data.trackLinks }, context.userId); });
+
+export const sendEmailBatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ campaignId: uuid }).parse(d))
+  .handler(async ({ data, context }) => { await requireAdmin(context as never); return sendCampaignBatch(data.campaignId); });
+
+export const getEmailCampaign = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ data, context }) => { await requireAdmin(context as never); return campaignDetail(data.id); });
+
+export const getEmailHistory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ q: z.string().max(100) }).parse(d))
+  .handler(async ({ data, context }) => { await requireAdmin(context as never); return emailHistory(data.q); });
+
+export const getEmailSubscribers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ q: z.string().max(100) }).parse(d))
+  .handler(async ({ data, context }) => { await requireAdmin(context as never); return listSubscribers(data.q); });
+
+export const addEmailSubscribers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ text: z.string().max(200_000) }).parse(d))
+  .handler(async ({ data, context }) => { await requireAdmin(context as never); return addSubscribers(data.text, context.userId); });
+
+export const setEmailSubscriber = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ email: z.string().max(254), subscribed: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => { await requireAdmin(context as never); await setSubscriber(data.email, data.subscribed, context.userId); return { ok: true }; });

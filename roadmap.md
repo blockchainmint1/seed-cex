@@ -1163,3 +1163,14 @@
 - [x] Add News to the desktop/phone About menus and footer; give all four pages search metadata and sitemap entries.
 - [ ] Bobby: supply final competition rules, entry details and rewards; confirm what VolTrade's “50K” denotes before adding those claims.
 - [ ] Independent auditor clearance before publication (content-only package; no trading or money-path changes).
+
+## Built-in email (Admin → Communication → Email) — Dec 16 2026
+- [x] Email history: one line for every email Seeds sends (past To the Moon admin emails copied in); security emails logged by name only
+- [x] Write and send announcements to a class or the Seeds news list, with preview, test copy, bullets/bold/highlight box and an optional button
+- [x] Link-click counting through a signed Seeds address (no IP or device kept)
+- [x] Subscriber list with unsubscribe link, admin add/unsubscribe and subscribe history
+- [x] Look up a person: emails sent, links clicked, subscribe history
+- [ ] Auditor clearance, then publish (tracked links and news unsubscribe only work once published)
+- [ ] Ignite Class Reunion email: styled draft ready, test sent to Bobby; held because Mel emailed the same 101 students at 20:17 UTC Dec 16 (waits on Bobby)
+- [ ] Not built yet (waits on Bobby): public "subscribe" box for visitors with confirm-by-email; bounce and spam-complaint reports from Amazon; signed-in browser check of the new admin page
+

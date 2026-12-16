@@ -16,12 +16,19 @@ function secret() {
 const COPY = {
   weekly: { ask: "Stop weekly updates?", what: "You'll stop getting the Monday summary of your Seeds activity.", done: "We won't send you weekly updates anymore. You can turn them back on any time from your profile." },
   ignite: { ask: "Stop To the Moon class news?", what: "You'll stop getting emails about new Seeds To the Moon classes. If you already have a seat, emails about your class still come.", done: "We won't email you about new To the Moon classes anymore." },
+  news: { ask: "Stop Seeds news?", what: "You'll stop getting news and announcements from Seeds. Emails about your account, your trades and a class you have a seat in still come.", done: "We won't send you Seeds news anymore." },
 } as const;
 
-async function optOut(token: string | null): Promise<"weekly" | "ignite" | null> {
+async function optOut(token: string | null): Promise<"weekly" | "ignite" | "news" | null> {
   const t = token ? readUnsubToken(secret(), token) : null;
   if (!t) return null;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  if (t.list === "news") {
+    const { data: sub } = await supabaseAdmin.from("email_subscribers").select("email").eq("id", t.userId).maybeSingle();
+    if (!sub) return null;
+    const { error } = await supabaseAdmin.rpc("set_email_subscription", { _email: sub.email, _name: "", _subscribed: false, _source: "unsubscribe_link", _by: null as never });
+    return error ? null : "news";
+  }
   const { error } = t.list === "ignite"
     ? await supabaseAdmin.from("ignite_interest").update({ unsubscribed_at: new Date().toISOString() }).eq("id", t.userId).is("unsubscribed_at", null)
     : await supabaseAdmin.from("profiles").update({ email_weekly_update: false }).eq("id", t.userId);

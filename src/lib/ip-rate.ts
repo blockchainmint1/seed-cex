@@ -22,6 +22,8 @@ export const IP_LIMITS = {
   p2pFeed: 60,
   /** Ignite "tell me about new classes" sign-ups per minute from one connection. */
   igniteInterest: 6,
+  /** Clicks on links in Seeds emails counted per minute from one connection (the redirect itself is never refused). */
+  emailClick: 30,
 } as const;
 
 /** Start of the current one-minute window. */

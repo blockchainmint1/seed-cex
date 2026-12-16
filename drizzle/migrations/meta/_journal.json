@@ -1709,6 +1709,20 @@
       "when": 1797450420726,
       "tag": "0243_close_expired_swap_signers",
       "breakpoints": true
+    },
+    {
+      "idx": 244,
+      "version": "7",
+      "when": 1797452824721,
+      "tag": "0244_email_communication_log",
+      "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "7",
+      "when": 1797452910985,
+      "tag": "0245_email_campaign_stats",
+      "breakpoints": true
     }
   ]
 }

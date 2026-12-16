@@ -20,8 +20,10 @@ import { WithdrawalCodeEmail, type WithdrawalCodeProps } from "./templates/withd
 import { CloseAccountCodeEmail, type CloseAccountCodeProps } from "./templates/close-account-code";
 import { fmt, usd } from "./components";
 import { MemberMessageEmail, type MemberMessageProps } from "./templates/member-message";
+import { AnnouncementEmail, type AnnouncementProps } from "./templates/announcement";
 
 export type TemplateProps = {
+  announcement: AnnouncementProps;
   "member-message": MemberMessageProps;
   welcome: WelcomeProps;
   "trade-confirmation": TradeConfirmationProps;
@@ -40,8 +42,8 @@ export type TemplateProps = {
   "close-account-code": CloseAccountCodeProps;
 };
 export type TemplateName = keyof TemplateProps;
-/** security = always sent; trades = email_trade_confirmations; weekly = email_weekly_update; welcome = once; receipt = always (payment receipts); invite = to a non-member, sent by direct delivery; ignite = sent by an admin to an Ignite registrant's registration email. */
-export type Category = "welcome" | "trades" | "security" | "weekly" | "receipt" | "invite" | "ignite";
+/** security = always sent; trades = email_trade_confirmations; weekly = email_weekly_update; welcome = once; receipt = always (payment receipts); invite = to a non-member, sent by direct delivery; ignite = sent by an admin to an Ignite registrant's registration email; announcement = written in Admin → Communication. */
+export type Category = "welcome" | "trades" | "security" | "weekly" | "receipt" | "invite" | "ignite" | "announcement";
 
 type Def<K extends TemplateName> = {
   label: string;
@@ -52,6 +54,13 @@ type Def<K extends TemplateName> = {
 };
 
 export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
+  announcement: {
+    label: "Announcement from Seeds",
+    category: "announcement",
+    subject: (p) => p.subject,
+    render: (p) => <AnnouncementEmail {...p} />,
+    sample: { subject: "Class reunion tomorrow", eyebrow: "To the Moon · Ignite", kind: "class", blocks: [{ t: "p", lines: [[{ text: "Hi Alex," }]] }, { t: "ul", items: [[{ text: "Points:", bold: true }, { text: " let's talk." }]] }] },
+  },
   "member-message": {
     label: "Message from Seeds",
     category: "receipt",
