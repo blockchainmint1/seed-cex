@@ -1263,3 +1263,10 @@
 - [x] Add single-use email confirmation, private evidence and confirmed-only campaign selection/re-checks.
 - [x] Test expiry, replay, unsubscribe preservation, duplicate requests and browser confirmation; prepare auditor handoff.
 - [ ] Independent review before publication; no existing-list email blast.
+
+## Seeds Pro audit follow-ups (Bobby, Dec 17)
+- [x] PP1: P2P desk still loads when the plan lookup fails (9abb9b9).
+- [ ] MG1: miner gift must reach members past the newest 600 (249 today); waits on Bobby's yes/now-or-later.
+- [ ] R1: one real Pro monthly payment from a tester account before announcing; waits on Bobby.
+- [ ] Miner gift email to the 232: draft written, waits on Bobby's choice of when/how to send.
+- [ ] SW1 follow-up fix and corrected cause on trade d9b98833: wait on Bobby's yes/no.
