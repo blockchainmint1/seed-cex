@@ -8,12 +8,12 @@ describe("starter bundles", () => {
     expect(b.items.map((i) => [i.coin, i.network, i.usd])).toEqual([["TXC", "texitcoin", 5], ["ETH", "ethereum", 4], ["ETH", "base", 1], ["TSD", "texitcoin", 89]]);
     expect(bundleCoinValue(b)).toBe(99);
   });
-  test("Trader costs $399 for $399 of coins, with $64 TSD, the class and a month of Plus", () => {
+  test("Trader costs $399 for $399 of coins, with $64 TSD, the class and a month of Starter", () => {
     const b = bundleById("trader")!;
     expect(b.priceUsd).toBe(399);
     expect(b.items.map((i) => [i.label, i.usd])).toEqual([["TXC", 100], ["ISK", 100], ["ZCU", 100], ["TSD", 64], ["ETH on Ethereum", 25], ["ETH on Base", 10]]);
     expect(bundleCoinValue(b)).toBe(399);
-    expect(b.extras).toEqual(["The next To the Moon class, free", "Bundle coins cover the class trade deposit — nothing extra to pay", "One month of Seeds Plus"]);
+    expect(b.extras).toEqual(["The next To the Moon class, free", "Bundle coins cover the class trade deposit — nothing extra to pay", "One month of Seeds Starter"]);
   });
   test("no bundle can be bought while sales are off or its price is not set", () => {
     for (const b of BUNDLES) expect(bundleBuyable(b)).toBe(false);

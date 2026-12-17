@@ -1807,6 +1807,13 @@
       "when": 1797517099966,
       "tag": "0257_db1_wl1_column_reads_wallet_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 258,
+      "version": "7",
+      "when": 1797527469005,
+      "tag": "0258_plans_starter_pro_13_months",
+      "breakpoints": true
     }
   ]
 }

@@ -18,11 +18,12 @@ export const SECTIONS: Section[] = [
     { title: "Member profile page shows level, plan, renewal date and history", status: "todo" },
     { title: "Admin view to see and adjust a member's level, with a change log", status: "todo" },
   ]},
-  { id: "billing", title: "Billing system ($9 / $49 / $99 monthly)", why: "Paid plans renewed with an approval, never a silent charge.", items: [
+  { id: "billing", title: "Billing system (Seeds Free, Starter $9, Pro $99 monthly)", why: "Paid plans renewed with an approval, never a silent charge.", items: [
     { title: "Monthly billing, 3-day grace period, member picks TSD/TXC/USDT/USDC each bill", status: "done", note: "Rules agreed Dec 13." },
     { title: "Feature list for each plan", status: "waiting", note: "Bobby's list is on its way." },
     { title: "Seeds receiving addresses for renewal payments", status: "waiting", note: "Public addresses only." },
-    { title: "Billing page: Plus $9 / Pro $49 through NectarPay, yearly = 2 months free ($90 / $490), draft benefit lists, reminders, payment history", status: "done", note: "Built Dec 17; testers only, not published." },
+    { title: "Billing page: Seeds Free / Starter $9 / Pro $99 through NectarPay, a year = 13 months for the price of 12, reminders, payment history", status: "done", note: "Updated Dec 17; Pro open to everyone, Starter testers only. Awaiting auditor." },
+    { title: "P2P offers need Seeds Pro; seller program page and payment-methods training", status: "done", note: "Built Dec 17, not published. Awaiting auditor and a real Pro payment test." },
     { title: "Starter bundles and next-class registration shown on Billing", status: "done", note: "Built Dec 17; bundles are display-only until price, delivery and audit are settled." },
     { title: "Admin view of subscribers and plan payments", status: "todo" },
     { title: "“Your $X is due — approve?” message with exact coin, amount and expiry", status: "todo" },

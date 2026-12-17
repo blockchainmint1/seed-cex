@@ -6,6 +6,7 @@
 import type { HelpArticle, HelpCategory, HelpCategoryId, HelpFaq, HelpLink } from "./types";
 import { GENERAL_TIPS, METHOD_TIPS } from "../p2p-config";
 import { P2P_EMERGENCY, P2P_FACTS, P2P_SCORE, P2P_SELLER_PRIVACY, P2P_STRAIGHT_TALK } from "../p2p-guide";
+import { SELLER_FACTS } from "../p2p-seller-guide";
 
 export const HELP_REVIEWED = "December 17, 2026";
 
@@ -691,11 +692,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     slug: "p2p-sell",
     title: "Sell on P2P: create a listing",
-    summary: "Set your price, fee, limits, payment methods and payment window. Your maximum shrinks automatically to what your pocket holds.",
+    summary: `Posting offers needs ${SELLER_FACTS.planName}. Set your price, fee, limits, payment methods and payment window. Your maximum shrinks automatically to what your pocket holds.`,
     category: "p2p",
-    keywords: ["p2p", "sell", "listing", "ad", "offer", "away", "online"],
+    keywords: ["p2p", "sell", "listing", "ad", "offer", "away", "online", "pro", "seller", "plan"],
     blocks: [
+      { note: `Posting your own sell or buy offers is part of **${SELLER_FACTS.planName}** ($${SELLER_FACTS.monthlyUsd} a month, or $${SELLER_FACTS.yearlyUsd.toLocaleString("en-US")} for ${SELLER_FACTS.yearlyMonths} months). Without it your offers are hidden from the marketplace. Buying from or selling to someone else's offer is free.` },
       { steps: [
+        "Join Seeds Pro in Account → **Billing**.",
         "Go to Account → P2P trading → **My listings**.",
         "Choose **I want to sell** (or **I want to buy**) and the coin.",
         "Set a price: **Follow the market** with an **Above / below market %**, or **Fixed price**.",
@@ -712,7 +715,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       ] },
       { note: "Only tap **Payment received — release** once the money is really in your account. Then approve in Telegram.", tone: "warn" },
     ],
-    links: [{ label: "My listings", to: "/account/p2p/listings" }, { label: "Trader profile", to: "/account/p2p" }],
+    links: [{ label: "Become a seller", to: "/p2p/sell" }, { label: "Billing", to: "/account/billing" }, { label: "My listings", to: "/account/p2p/listings" }, { label: "Trader profile", to: "/account/p2p" }],
     related: ["p2p-safety", "p2p-payments", "p2p-reputation"],
   },
   {
@@ -756,7 +759,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       ...Object.entries(METHOD_TIPS).flatMap(([method, tips]) => [{ h: method }, { list: [...tips] }]),
       { note: "Sellers: a screenshot is not money. Open your own bank or payment app and see the payment there before you release.", tone: "warn" },
     ],
-    links: [{ label: "P2P marketplace", to: "/p2p" }],
+    links: [{ label: "Payment methods training for sellers", to: "/p2p/payments" }, { label: "P2P marketplace", to: "/p2p" }],
     related: ["p2p-safety", "p2p-buy", "p2p-sell"],
   },
   {

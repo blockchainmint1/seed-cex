@@ -5,6 +5,7 @@
  * Every number comes from the module that enforces it; p2p-guide.test.ts ties the
  * few that live inside server validators to their source.
  */
+import { P2P_LISTING_PLAN, planById } from "./billing/plans";
 import { IP_LIMITS } from "./ip-rate";
 import { P2P_ASSETS, P2P_ASSET_IDS, PAYMENT_METHODS } from "./p2p-config";
 import { OUTSIDE_DELIVERY_ASSET } from "./p2p-deliver";
@@ -123,6 +124,7 @@ export const P2P_STRAIGHT_TALK: string[] = [
   "Every offer is priced and paid in US dollars.",
   "Bitcoin on P2P is real Bitcoin, sent on the Bitcoin network from the seller\u2019s own pocket. Bitcoin and Monero are being switched on in stages, beta testers first.",
   "Seeds is in beta. Start small while you learn how a trade feels.",
+  `Posting your own offers needs Seeds ${planById(P2P_LISTING_PLAN)!.name} ($${planById(P2P_LISTING_PLAN)!.monthlyUsd} a month). Buying from or selling to an existing offer is free.`,
 ];
 
 export const P2P_FILES = {

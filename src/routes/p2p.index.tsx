@@ -86,8 +86,9 @@ function Market() {
             Pay a seller with Zelle, Venmo, a bank transfer or cash. Every seller's coins sit in their own trading pocket
             and we check them on-chain before you pay. Nobody here holds your money, us included.
           </p>
-          <p className="mt-3 text-sm">
+          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
             <Link to="/p2p/overview" className="font-semibold text-primary hover:underline">How Seeds P2P works →</Link>
+            <Link to="/p2p/sell" className="font-semibold text-primary hover:underline">Become a seller →</Link>
           </p>
         </div>
         <div className="grid gap-2 text-sm">
@@ -154,7 +155,7 @@ function Market() {
           <p className="p-6 text-sm text-muted-foreground">Checking seller pockets on-chain…</p>
         ) : !offers.data?.length ? (
           <p className="p-6 text-sm text-muted-foreground">
-            {side === "sell" ? "No verified sellers match yet." : "No buy ads match yet."} <Link to="/account/p2p/listings" className="text-primary">Be the first to post an ad.</Link>
+            {side === "sell" ? "No verified sellers match yet." : "No buy ads match yet."} <Link to="/p2p/sell" className="text-primary">Become a seller and post the first one.</Link>
           </p>
         ) : (
           offers.data.map((o) => (

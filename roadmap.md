@@ -1,3 +1,14 @@
+## Seeds Pro P2P seller program (Bobby, Dec 17)
+- [x] Three plans: Seeds Free, Starter $9, Pro $99; a year up front = pay 12 months, get 13 (migration 0258, applied).
+- [x] Posting or showing a P2P sell/buy offer needs Seeds Pro; offers already up hide until their owner joins Pro; open trades finish; taking an offer stays free.
+- [x] Pro on sale to everyone; Starter shows "Opens soon" (testers only) until its benefits work.
+- [x] /p2p/sell seller program page and /p2p/payments payment-methods training (US, other countries, the law, sources).
+- [ ] Independent security review before publication.
+- [ ] One real Pro payment through NectarPay end to end (month and 13-month), then a real offer posted with it.
+- [ ] Tell today's 5 sellers (9 offers) before publication that their offers hide until they join Pro. Waits on Bobby.
+- [ ] Attorney review of the seller program wording and the US money-transmitter note. Waits on Bobby.
+- [ ] Payment training: Venmo, Apple Cash, Western Union, Remitly and Revolut rules not yet read; country table lists what other marketplaces show, provider rules unread.
+
 ## Orders backed by an unfinished swap's coins (Bobby, Dec 17)
 - [x] Root cause of trade d9b98833 (alert "coins are already committed to another payment"): Stephanie's 149.253 TSD buy was accepted against all 150 USDC in her pocket while 30 USDC belonged to her paused 30 TSD → BTC swap. Orders and the fill preflight now subtract an unfinished swap's coins; new cause label "Coins belonged to another payment".
 - [ ] Independent auditor clearance before publishing this change.

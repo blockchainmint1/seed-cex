@@ -24,7 +24,7 @@ export function PlanReminderEmail(p: PlanReminderProps) {
       <Details rows={[
         ["Plan", `Seeds ${p.planName}`],
         ["Another month", usd(p.monthly)],
-        ["A full year (2 months free)", usd(p.yearly)],
+        ["13 months (pay for 12, 1 free)", usd(p.yearly)],
       ]} />
       <Cta href={`${SITE}/account/billing`}>Renew my plan</Cta>
       <Note>You pay in crypto through NectarPay. If you don't renew, nothing is charged and your coins are not touched.</Note>

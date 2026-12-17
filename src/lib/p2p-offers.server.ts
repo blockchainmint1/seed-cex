@@ -62,6 +62,10 @@ export async function marketOffers(data: MarketOffersInput) {
   // Ads of a trader on hold after a vanished trade payment don't show (audit #3 follow-up).
   const frozen = new Set((hme ?? []).filter((h) => h.trading_frozen_at).map((h) => h.id));
   rows = rows.filter((o) => !frozen.has(o.seller_id));
+  // Only Seeds Pro members' offers show (Bobby, Dec 17 2026); the rule lives in billing/plans.ts.
+  const { p2pListers } = await import("./billing/plans.server");
+  const listers = await p2pListers(owners);
+  rows = rows.filter((o) => listers.has(o.seller_id));
 
   const livePrice: Record<string, number> = {};
   await Promise.all(rows.map(async (o) => { livePrice[o.id] = await effectivePrice(o); }));

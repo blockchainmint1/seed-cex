@@ -65,14 +65,14 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
     category: "receipt",
     subject: (p) => `Your Seeds ${p.planName} plan is active`,
     render: (p) => <PlanReceiptEmail {...p} />,
-    sample: { name: "Alex", planName: "Plus", term: "1 month", amount: 9, paidUntil: "2027-02-10T15:00:00Z", timezone: "America/Chicago" },
+    sample: { name: "Alex", planName: "Starter", term: "1 month", amount: 9, paidUntil: "2027-02-10T15:00:00Z", timezone: "America/Chicago" },
   },
   "plan-reminder": {
     label: "Plan renewal reminder",
     category: "receipt",
     subject: (p) => planReminderSubject(p),
     render: (p) => <PlanReminderEmail {...p} />,
-    sample: { name: "Alex", planName: "Plus", stage: 1, paidUntil: "2027-02-10T15:00:00Z", timezone: "America/Chicago", monthly: 9, yearly: 90 },
+    sample: { name: "Alex", planName: "Pro", stage: 1, paidUntil: "2027-02-10T15:00:00Z", timezone: "America/Chicago", monthly: 99, yearly: 1188 },
   },
   "coin-confirmation": {
     label: "Confirm SEEDS coin email",

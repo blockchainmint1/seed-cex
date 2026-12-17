@@ -85,14 +85,27 @@ export function OfferList({ data: d }: { data: Data }) {
       <Card
         title={`My listings${d.offers.length ? ` (${d.offers.length})` : ""}`}
         desc="Sell ads and buy ads buyers and sellers see on the P2P marketplace."
-        right={d.profile && editing !== "new" ? <Button size="sm" onClick={() => setEditing("new")}>New listing</Button> : null}
+        right={d.profile && d.canList && editing !== "new" ? <Button size="sm" onClick={() => setEditing("new")}>New listing</Button> : null}
       >
+        {!d.canList ? (
+          <div data-testid="p2p-pro-needed" className="mb-4 rounded-md border border-primary p-4 text-sm">
+            <p className="font-semibold text-foreground">Posting offers needs Seeds Pro</p>
+            <p className="mt-1 text-muted-foreground">
+              {d.offers.length ? "Your offers are hidden from the marketplace until you join Pro. Trades already open still finish. " : ""}
+              Buying from or selling to someone else's offer stays free.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button asChild size="sm"><Link to="/account/billing">Join Seeds Pro</Link></Button>
+              <Button asChild size="sm" variant="outline"><Link to="/p2p/sell">How selling works</Link></Button>
+            </div>
+          </div>
+        ) : null}
         {!d.profile ? (
           <p className="text-sm text-muted-foreground">
             Set up your <Link to="/account/p2p" className="text-primary underline">trader profile</Link> first — buyers need a name to trade with.
           </p>
         ) : null}
-        {d.profile && !d.offers.length ? <p className="text-sm text-muted-foreground">No listings yet. Tap <b>New listing</b> to post your first ad.</p> : null}
+        {d.profile && d.canList && !d.offers.length ? <p className="text-sm text-muted-foreground">No listings yet. Tap <b>New listing</b> to post your first ad.</p> : null}
         <ul className="space-y-2">
           {d.offers.map((o) => (
             <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-border p-3">

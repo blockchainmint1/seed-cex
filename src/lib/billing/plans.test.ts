@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   GRACE_DAYS, activePlan, hasPlan, parseSpend, planInvoicePaid, planOrderId, planPrice, planRowFromOrderId,
-  planSaleStage, planState, purchaseBlock, purchaseKind, reminderDue, reminderStage, returnedPlanCheckoutId, topupSearch, yearlyPerMonth, yearlySaving,
+  planSaleStage, planState, purchaseBlock, purchaseKind, reminderDue, reminderStage, returnedPlanCheckoutId, topupSearch,
+  FREE_PLAN, PLANS, YEARLY_MONTHS, canListP2p, planById, planMonths, termLabel,
 } from "./plans";
 
 const DAY = 86_400_000;
@@ -10,26 +11,46 @@ const at = (days: number) => new Date(now + days * DAY).toISOString();
 const ID = "0b0e3a52-1111-4222-8333-444455556666";
 
 describe("plan prices", () => {
-  test("monthly plans are $9 and $49", () => {
-    expect(planPrice("plus", "month")).toBe(9);
-    expect(planPrice("pro", "month")).toBe(49);
+  test("three plans: Seeds Free, Seeds Starter at $9 and Seeds Pro at $99 a month", () => {
+    expect([FREE_PLAN.name, ...PLANS.map((p) => p.name)]).toEqual(["Free", "Starter", "Pro"]);
+    expect(planPrice("starter", "month")).toBe(9);
+    expect(planPrice("pro", "month")).toBe(99);
   });
-  test("a year up front costs ten months: two months free", () => {
-    expect(planPrice("plus", "year")).toBe(90);
-    expect(planPrice("pro", "year")).toBe(490);
-    expect(yearlyPerMonth("plus")).toBe(7.5);
-    expect(yearlyPerMonth("pro")).toBe(40.83);
-    expect(yearlySaving("plus")).toBe(18);
-    expect(yearlySaving("pro")).toBe(98);
+  test("a year up front is not discounted: pay 12 months, get 13", () => {
+    expect(planPrice("starter", "year")).toBe(108);
+    expect(planPrice("pro", "year")).toBe(1188);
+    expect(planMonths("year")).toBe(13);
+    expect(planMonths("month")).toBe(1);
+    expect(YEARLY_MONTHS).toBe(13);
+    expect(termLabel("year")).toBe("13 months");
   });
-  test("only testers can buy until Bobby opens it", () => expect(planSaleStage()).toBe("testers"));
+  test("Pro is on sale to everyone; Starter waits for its benefits", () => {
+    expect(planSaleStage("pro")).toBe("everyone");
+    expect(planSaleStage("starter")).toBe("testers");
+  });
+  test("a plan stored under the old Plus name still counts as Starter", () => {
+    expect(planById("plus")?.id).toBe("starter");
+  });
+});
+
+describe("P2P offers need Seeds Pro", () => {
+  test("only a Pro member can post or show offers", () => {
+    expect(canListP2p({ plan: "pro", paid_until: at(3) }, now)).toBe(true);
+    expect(canListP2p({ plan: "starter", paid_until: at(3) }, now)).toBe(false);
+    expect(canListP2p({ plan: "plus", paid_until: at(3) }, now)).toBe(false);
+    expect(canListP2p(null, now)).toBe(false);
+  });
+  test("offers stay up through the grace days, then hide", () => {
+    expect(canListP2p({ plan: "pro", paid_until: at(-2) }, now)).toBe(true);
+    expect(canListP2p({ plan: "pro", paid_until: at(-GRACE_DAYS) }, now)).toBe(false);
+  });
 });
 
 describe("access", () => {
   test("paid up, three days of grace, then paused", () => {
-    expect(planState({ plan: "plus", paid_until: at(1) }, now)).toBe("active");
-    expect(planState({ plan: "plus", paid_until: at(-1) }, now)).toBe("grace");
-    expect(planState({ plan: "plus", paid_until: at(-GRACE_DAYS) }, now)).toBe("ended");
+    expect(planState({ plan: "starter", paid_until: at(1) }, now)).toBe("active");
+    expect(planState({ plan: "starter", paid_until: at(-1) }, now)).toBe("grace");
+    expect(planState({ plan: "starter", paid_until: at(-GRACE_DAYS) }, now)).toBe("ended");
     expect(planState(null, now)).toBe("none");
     expect(planState({ plan: "gold", paid_until: at(5) }, now)).toBe("none");
   });
@@ -37,22 +58,22 @@ describe("access", () => {
     expect(activePlan({ plan: "pro", paid_until: at(-2) }, now)?.id).toBe("pro");
     expect(activePlan({ plan: "pro", paid_until: at(-4) }, now)).toBeNull();
   });
-  test("Pro covers Plus features; Plus does not cover Pro", () => {
-    expect(hasPlan({ plan: "pro", paid_until: at(3) }, "plus", now)).toBe(true);
-    expect(hasPlan({ plan: "plus", paid_until: at(3) }, "pro", now)).toBe(false);
-    expect(hasPlan(null, "plus", now)).toBe(false);
+  test("Pro covers Starter features; Starter does not cover Pro", () => {
+    expect(hasPlan({ plan: "pro", paid_until: at(3) }, "starter", now)).toBe(true);
+    expect(hasPlan({ plan: "starter", paid_until: at(3) }, "pro", now)).toBe(false);
+    expect(hasPlan(null, "starter", now)).toBe(false);
   });
 });
 
 describe("buying", () => {
-  test("a paid-up Pro member can't drop to Plus early", () => {
-    expect(purchaseBlock({ plan: "pro", paid_until: at(10) }, "plus", now)).toContain("once it ends");
-    expect(purchaseBlock({ plan: "pro", paid_until: at(-1) }, "plus", now)).toBeNull();
+  test("a paid-up Pro member can't drop to Starter early", () => {
+    expect(purchaseBlock({ plan: "pro", paid_until: at(10) }, "starter", now)).toContain("once it ends");
+    expect(purchaseBlock({ plan: "pro", paid_until: at(-1) }, "starter", now)).toBeNull();
   });
   test("renewing extends, moving up upgrades, otherwise it starts", () => {
-    expect(purchaseKind({ plan: "plus", paid_until: at(10) }, "plus", now)).toBe("extend");
-    expect(purchaseKind({ plan: "plus", paid_until: at(10) }, "pro", now)).toBe("upgrade");
-    expect(purchaseKind({ plan: "plus", paid_until: at(-1) }, "plus", now)).toBe("start");
+    expect(purchaseKind({ plan: "starter", paid_until: at(10) }, "starter", now)).toBe("extend");
+    expect(purchaseKind({ plan: "starter", paid_until: at(10) }, "pro", now)).toBe("upgrade");
+    expect(purchaseKind({ plan: "starter", paid_until: at(-1) }, "starter", now)).toBe("start");
     expect(purchaseKind(null, "pro", now)).toBe("start");
   });
 });

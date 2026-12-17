@@ -3,7 +3,7 @@
 // row, and a payment counts only after re-reading the invoice from NectarPay's API. The plan is
 // extended inside confirm_plan_payment (one database step), so a payment is never counted twice.
 import {
-  CHECKOUT_MINUTES, type PlanId, type Term, checkoutStillOpen, planById, planInvoicePaid, planOrderId, planPrice,
+  CHECKOUT_MINUTES, type PlanId, type Term, checkoutStillOpen, planById, planInvoicePaid, planMonths, planOrderId, planPrice, canListP2p,
   planRowFromOrderId, purchaseBlock, reminderDue, returnedPlanCheckoutId, termLabel, usd,
 } from "./plans";
 import { safeOrigin } from "../safe-origin";
@@ -17,6 +17,16 @@ export async function heldPlan(userId: string) {
   const { data, error } = await supabaseAdmin.from("member_plans").select("plan, term, paid_until").eq("user_id", userId).maybeSingle();
   if (error) throw new Error("Couldn't read your plan.");
   return data;
+}
+
+/** Which of these members may have P2P offers posted and shown right now (Seeds Pro, grace days included). */
+export async function p2pListers(userIds: string[]): Promise<Set<string>> {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (!ids.length) return new Set();
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("member_plans").select("user_id, plan, paid_until").in("user_id", ids);
+  if (error) throw new Error("Couldn't check seller plans.");
+  return new Set((data ?? []).filter((r) => canListP2p(r)).map((r) => r.user_id));
 }
 
 /** Opens (or reuses) a checkout for the signed-in member. The caller has already checked who they are and that sales are open to them. */
@@ -40,7 +50,7 @@ export async function openPlanCheckout(userId: string, plan: PlanId, term: Term,
 
   const amount = planPrice(plan, term);
   // The row comes first: its id is the order id NectarPay reports back, so a payment always finds it.
-  const { data: row, error } = await supabaseAdmin.from("plan_invoices").insert({ user_id: userId, plan, term, amount_usd: amount }).select("id").single();
+  const { data: row, error } = await supabaseAdmin.from("plan_invoices").insert({ user_id: userId, plan, term, amount_usd: amount, months: planMonths(term) }).select("id").single();
   if (error || !row) throw new Error("Couldn't start the checkout. Try again.");
   const inv = await createInvoice({
     amount, order_id: planOrderId(row.id), description: `Seeds ${def.name} plan — ${termLabel(term)}`,

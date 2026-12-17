@@ -26,7 +26,7 @@ export const getMyBilling = createServerFn({ method: "GET" })
       : { data: [] as { slug: string; name: string }[] };
     return {
       plan: held ? { plan: held.plan, term: held.term, paidUntil: held.paid_until, state: planState(held) } : null,
-      canBuy: planSaleStage() === "everyone" || tester,
+      canBuy: { starter: planSaleStage("starter") === "everyone" || tester, pro: planSaleStage("pro") === "everyone" || tester },
       invoices: (invoices ?? []).map((i) => ({
         id: i.id, plan: i.plan, term: i.term, amount: Number(i.amount_usd), status: i.status, paidAt: i.paid_at, periodStart: i.period_start, periodEnd: i.period_end,
       })),
@@ -44,9 +44,9 @@ export const startPlanCheckout = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const { planSaleStage } = await import("./plans");
-    if (planSaleStage() !== "everyone") {
+    if (planSaleStage(data.plan) !== "everyone") {
       const { hasTesterRole } = await import("../admin-guard");
-      if (!(await hasTesterRole(context))) throw new Error("Plans open soon. We'll announce it on Seeds.");
+      if (!(await hasTesterRole(context))) throw new Error("This plan opens soon. We'll announce it on Seeds.");
     }
     const { openPlanCheckout } = await import("./plans.server");
     return openPlanCheckout(context.userId, data.plan, data.term, data.origin);

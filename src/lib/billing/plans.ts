@@ -1,18 +1,30 @@
 // Pure rules for paid member plans, their reminders and the P2P buy link (tested in plans.test.ts).
 // Prices, periods and access all come from here; payment state never comes from the browser.
 
-export type PlanId = "plus" | "pro";
+export type PlanId = "starter" | "pro";
 export type Term = "month" | "year";
 
-export type Plan = { id: PlanId; name: string; monthlyUsd: number; rank: number; tagline: string; benefits: string[] };
+/** live = works today; planned = drafted, not switched on yet (shown under "Planned"). */
+export type Plan = { id: PlanId; name: string; monthlyUsd: number; rank: number; tagline: string; live: string[]; benefits: string[] };
+
+/** Seeds Free: what every member has without paying (Bobby, Dec 17 2026: three plans, Free / Starter / Pro). */
+export const FREE_PLAN = {
+  name: "Free", tagline: "Everything you need to hold, trade and buy.",
+  live: [
+    "Trading, ordinary swaps, deposits and withdrawals with no Seeds fee",
+    "Buy from or sell to any offer on the P2P marketplace",
+    "Your own wallet: Seeds never holds your coins",
+  ],
+} as const;
 
 /**
- * Benefits are a draft from the Dec 13 plan discussion for Bobby to edit (Dec 17). None is gated by a plan yet,
- * so the Billing page labels them as planned (BENEFITS_ARE_DRAFT) and plans stay testers-only.
+ * Planned benefits are a draft from the Dec 13 plan discussion for Bobby to edit (Dec 17). Only the `live` lines are
+ * switched on by a plan today; the Billing page labels the rest as planned (BENEFITS_ARE_DRAFT).
  */
 export const PLANS: readonly Plan[] = [
   {
-    id: "plus", name: "Plus", monthlyUsd: 9, rank: 1, tagline: "For members who trade every week.",
+    id: "starter", name: "Starter", monthlyUsd: 9, rank: 1, tagline: "For members who trade every week.",
+    live: [],
     benefits: [
       "Backup swap routes when the usual route is paused",
       "An alert when a paused route opens again, with a fresh quote one tap away",
@@ -23,27 +35,35 @@ export const PLANS: readonly Plan[] = [
     ],
   },
   {
-    id: "pro", name: "Pro", monthlyUsd: 49, rank: 2, tagline: "For active traders who want every tool.",
+    id: "pro", name: "Pro", monthlyUsd: 99, rank: 2, tagline: "For members who sell on the P2P marketplace.",
+    live: [
+      "Post your own sell and buy offers on the P2P marketplace",
+      "Set your own price, limits and payment methods; Seeds takes no cut of your trades",
+      "Your offers appear in the partner feed that other apps show their customers",
+    ],
     benefits: [
-      "Everything in Plus",
+      "Everything in Starter",
       "Expert routes: multi-step swaps, with cheapest or fastest your choice",
       "More live Seeds AI plans and side-by-side strategy comparisons",
       "Recurring buys and price-triggered orders as they launch, each still approved by you",
       "Higher API allowances",
-      "A step-by-step receipt for every route: each step, fee and price safeguard",
       "Priority support",
     ],
   },
 ];
-/** True while the benefit lists are a draft and no feature is switched on by a plan. */
+/** True while the planned benefit lists are a draft and not switched on by a plan. */
 export const BENEFITS_ARE_DRAFT = true;
 export const PLAN_IDS = PLANS.map((p) => p.id);
 export const TERMS: readonly Term[] = ["month", "year"];
 
-export const planById = (id: string | null | undefined): Plan | null => PLANS.find((p) => p.id === id) ?? null;
+/** "plus" is the Starter plan's name before Dec 17 2026; rows stored under it still count as Starter. */
+export const planById = (id: string | null | undefined): Plan | null => PLANS.find((p) => p.id === (id === "plus" ? "starter" : id)) ?? null;
 
-/** A year paid up front costs ten months: two months free (Bobby, Dec 17 2026). */
-export const YEARLY_PAID_MONTHS = 10;
+/** A year up front is not discounted: the member pays twelve months and gets thirteen (Bobby, Dec 17 2026). */
+export const YEARLY_PAID_MONTHS = 12;
+export const YEARLY_MONTHS = 13;
+/** Months of plan one checkout pays for. Stored on the checkout row; the database extends the plan by exactly this. */
+export const planMonths = (term: Term) => (term === "year" ? YEARLY_MONTHS : 1);
 /** Paid features keep working this long after the paid-until date while reminders continue (Bobby, Dec 13 2026). */
 export const GRACE_DAYS = 3;
 export const CHECKOUT_MINUTES = 60;
@@ -56,14 +76,14 @@ export function planPrice(id: PlanId, term: Term): number {
   if (!p) throw new Error("Unknown plan");
   return term === "year" ? cents(p.monthlyUsd * YEARLY_PAID_MONTHS) : p.monthlyUsd;
 }
-/** The yearly price shown per month. */
-export const yearlyPerMonth = (id: PlanId) => cents(planPrice(id, "year") / 12);
-/** Dollars saved by paying a year up front. */
-export const yearlySaving = (id: PlanId) => cents((planById(id)?.monthlyUsd ?? 0) * 12 - planPrice(id, "year"));
 
-/** Who can buy today. "testers" until the benefits are confirmed and the auditor has cleared it. */
+/** Who can buy each plan today. Pro is open to everyone; Starter waits until its benefits work (Bobby, Dec 17 2026). */
 export type SaleStage = "testers" | "everyone";
-export const planSaleStage = (): SaleStage => "testers";
+export const planSaleStage = (id: PlanId): SaleStage => (id === "pro" ? "everyone" : "testers");
+
+/** Posting a P2P sell or buy offer needs this plan (Bobby, Dec 17 2026: nobody sells without Pro). Taking an offer stays free. */
+export const P2P_LISTING_PLAN: PlanId = "pro";
+export const P2P_LISTING_PROBLEM = "Posting P2P offers needs Seeds Pro. Join Pro in Account → Billing, then come back to post your offer.";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const ROW_ID = new RegExp(`^${UUID}$`, "i");
@@ -114,6 +134,8 @@ export function activePlan(held: Held, nowMs = Date.now()): Plan | null {
 /** Does this member currently have at least this plan? */
 export const hasPlan = (held: Held, atLeast: PlanId, nowMs = Date.now()) =>
   (activePlan(held, nowMs)?.rank ?? 0) >= (planById(atLeast)?.rank ?? 99);
+/** May this member's P2P offers be posted and shown right now? Stays true through the grace days. */
+export const canListP2p = (held: Held, nowMs = Date.now()) => hasPlan(held, P2P_LISTING_PLAN, nowMs);
 
 /** Why this member can't buy this plan now, or null. A lower plan can't replace a paid-up higher one. */
 export function purchaseBlock(held: Held, want: PlanId, nowMs = Date.now()): string | null {
@@ -168,4 +190,4 @@ export function parseSpend(v: unknown): number | undefined {
 }
 
 export const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
-export const termLabel = (t: Term) => (t === "year" ? "1 year" : "1 month");
+export const termLabel = (t: Term) => (t === "year" ? `${YEARLY_MONTHS} months` : "1 month");

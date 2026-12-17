@@ -48,9 +48,9 @@ export function scoreTone(score: number) {
 /** Anti-scam tips shown in the trade room for each payment method. */
 export const METHOD_TIPS: Record<string, string[]> = {
   Zelle: ["Zelle can't be reversed by the sender, but check the name matches the trader.", "Never accept 'Zelle pending' emails — check your actual bank app."],
-  Venmo: ["Venmo payments can be charged back. Use 'Friends & Family' and confirm the money is in your balance.", "Ignore screenshots — open the Venmo app."],
+  Venmo: ["Venmo payments can be disputed after you receive them. Confirm the money is in your balance and keep limits low with new buyers.", "Ignore screenshots — open the Venmo app."],
   "Cash App": ["Confirm the payment in the Cash App activity tab, not a screenshot.", "Watch for fake 'pending' emails from look-alike addresses."],
-  PayPal: ["PayPal Goods & Services can be reversed for months. Friends & Family only.", "Check the payment shows 'Completed' in your PayPal account."],
+  PayPal: ["PayPal payments can be disputed for months, and PayPal's rules restrict currency exchange. See the payment training before you accept it.", "Check the payment shows 'Completed' in your PayPal account."],
   "Bank transfer (ACH)": ["ACH can bounce for days. Wait until the money is no longer 'pending'.", "The sender's name should match the trader's."],
   "Wire transfer": ["Wires are final once received. Confirm with your bank, not an email."],
   "Cash in person": ["Meet in a public place — bank lobbies or police-station safe-trade zones are best.", "Count the cash and check bills before releasing."],

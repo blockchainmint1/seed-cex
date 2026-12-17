@@ -6,8 +6,8 @@ import { ArrowRight, Check, GraduationCap, Handshake } from "lucide-react";
 import { getMyBilling, startPlanCheckout } from "@/lib/billing/plans.functions";
 import { getIgniteSeats } from "@/lib/ignite.functions";
 import {
-  BENEFITS_ARE_DRAFT, GRACE_DAYS, PLANS, type PlanId, type Term, planById, planPrice, purchaseBlock, purchaseKind, termLabel, topupSearch, usd,
-  returnedPlanCheckoutId, yearlyPerMonth, yearlySaving,
+  BENEFITS_ARE_DRAFT, FREE_PLAN, GRACE_DAYS, PLANS, YEARLY_MONTHS, YEARLY_PAID_MONTHS, type PlanId, type Term, planById, planPrice, purchaseBlock, purchaseKind, termLabel, topupSearch, usd,
+  returnedPlanCheckoutId,
 } from "@/lib/billing/plans";
 import { BUNDLES, bundleBuyable, bundleCoinValue } from "@/lib/billing/bundles";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/account/billing")({
   },
   head: () => ({
     meta: [
-      { title: "Billing — Seeds plans, starter bundles and classes" },
+      { title: "Billing — Seeds Free, Starter and Pro plans, bundles and classes" },
       { name: "description", content: "Your Seeds plan and payments, starter coin bundles, and registration for the next To the Moon class." },
       { property: "og:title", content: "Billing — Seeds" },
       { property: "og:description", content: "Plans, starter bundles and class registration in one place." },
@@ -67,7 +67,7 @@ function BillingTab() {
         {q.isPending ? (
           <p className="text-sm text-muted-foreground">Checking your plan…</p>
         ) : !d?.plan || !cur || d.plan.state === "none" ? (
-          <p className="text-sm text-muted-foreground">You're on the free plan. Trading, deposits and withdrawals have no Seeds fee on any plan.</p>
+          <p className="text-sm text-muted-foreground">You're on <b className="text-foreground">Seeds Free</b>. Trading, deposits and withdrawals have no Seeds fee on any plan. Posting your own P2P offers needs Seeds Pro.</p>
         ) : (
           <div className="space-y-2 text-sm">
             <p className="font-display text-xl font-bold text-foreground">Seeds {cur.name}</p>
@@ -80,7 +80,7 @@ function BillingTab() {
 
       <Card
         title="Plans"
-        desc="Pay in crypto through NectarPay. Pay a year up front and get two months free, or pay month by month and we'll remind you each time."
+        desc={`Pay in crypto through NectarPay. Pay for ${YEARLY_PAID_MONTHS} months up front and get ${YEARLY_MONTHS}, or pay month by month and we'll remind you each time.`}
         right={
           <div role="group" aria-label="How to pay" className="inline-flex rounded-sm border border-border p-0.5 text-sm">
             {(["year", "month"] as const).map((t) => (
@@ -88,13 +88,22 @@ function BillingTab() {
                 key={t} type="button" aria-pressed={term === t} onClick={() => setTerm(t)}
                 className={`rounded-sm px-3 py-1.5 font-semibold transition-colors ${term === t ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
               >
-                {t === "year" ? "Yearly · 2 months free" : "Monthly"}
+                {t === "year" ? "Yearly · 1 month free" : "Monthly"}
               </button>
             ))}
           </div>
         }
       >
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-3">
+          <div data-testid="plan-free" className={`flex flex-col rounded-md border p-5 ${!cur || d?.plan?.state === "ended" || d?.plan?.state === "none" ? "border-primary" : "border-border"}`}>
+            <p className="font-mono text-[11px] tracking-[0.24em] text-primary uppercase">Seeds {FREE_PLAN.name}</p>
+            <p className="mt-3 font-display text-4xl font-extrabold text-foreground">$0</p>
+            <p className="mt-1 text-sm text-muted-foreground">No payment, no end date.</p>
+            <p className="mt-4 text-sm text-foreground">{FREE_PLAN.tagline}</p>
+            <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
+              {FREE_PLAN.live.map((b) => <li key={b} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> {b}</li>)}
+            </ul>
+          </div>
           {PLANS.map((p) => {
             const block = purchaseBlock(held, p.id);
             const kind = purchaseKind(held, p.id);
@@ -103,14 +112,19 @@ function BillingTab() {
               <div key={p.id} data-testid={`plan-${p.id}`} className={`flex flex-col rounded-md border p-5 ${cur?.id === p.id && d?.plan?.state !== "ended" ? "border-primary" : "border-border"}`}>
                 <p className="font-mono text-[11px] tracking-[0.24em] text-primary uppercase">Seeds {p.name}</p>
                 <p className="mt-3 font-display text-4xl font-extrabold text-foreground">
-                  {usd(term === "year" ? yearlyPerMonth(p.id) : p.monthlyUsd)}
+                  {usd(p.monthlyUsd)}
                   <span className="ml-1 text-base font-medium text-muted-foreground">/ month</span>
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {term === "year" ? <>{usd(price)} paid once for the year. You save {usd(yearlySaving(p.id))}.</> : <>{usd(price)} each month. No automatic charge.</>}
+                  {term === "year" ? <>{usd(price)} paid once covers {YEARLY_MONTHS} months: {YEARLY_PAID_MONTHS} paid, 1 free.</> : <>{usd(price)} each month. No automatic charge.</>}
                 </p>
                 <p className="mt-4 text-sm text-foreground">{p.tagline}</p>
-                {BENEFITS_ARE_DRAFT ? <p className="mt-3 font-mono text-[11px] tracking-[0.18em] text-muted-foreground uppercase">Planned for {p.name}</p> : null}
+                {p.live.length ? (
+                  <ul className="mt-3 space-y-2 text-sm text-foreground">
+                    {p.live.map((b) => <li key={b} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> {b}</li>)}
+                  </ul>
+                ) : null}
+                {BENEFITS_ARE_DRAFT ? <p className="mt-4 font-mono text-[11px] tracking-[0.18em] text-muted-foreground uppercase">Planned for {p.name}, not on yet</p> : null}
                 {p.benefits.length ? (
                   <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
                     {p.benefits.map((b) => (
@@ -123,7 +137,7 @@ function BillingTab() {
                 <div className="mt-5 flex-1" />
                 {block ? (
                   <p className="text-sm text-muted-foreground">{block}</p>
-                ) : d?.canBuy ? (
+                ) : d?.canBuy[p.id] ? (
                   <Button onClick={() => buy.mutate(p.id)} disabled={buy.isPending}>
                     {buy.isPending && buy.variables === p.id ? "Opening checkout…" : kind === "extend" ? `Add ${termLabel(term)} · ${usd(price)}` : kind === "upgrade" ? `Upgrade to ${p.name} · ${usd(price)}` : `Get ${p.name} · ${usd(price)}`}
                   </Button>
@@ -136,8 +150,8 @@ function BillingTab() {
         </div>
         {buy.error ? <p role="alert" className="mt-3 text-sm text-destructive">{buy.error instanceof Error ? buy.error.message : "Couldn't open the checkout."}</p> : null}
         <p className="mt-4 text-sm text-muted-foreground">
-          Always free, with or without a plan: trading, ordinary swaps, P2P, deposits and withdrawals. A plan never stands between you and your own coins.
-          {BENEFITS_ARE_DRAFT ? " The plan features above are being switched on before plans open to everyone." : ""}
+          Always free, with or without a plan: trading, ordinary swaps, buying from or selling to a P2P offer, deposits and withdrawals. A plan never stands between you and your own coins. Posting your own P2P offers is part of Seeds Pro.{" "}
+          <Link to="/p2p/sell" className="font-semibold text-primary underline-offset-4 hover:underline">How selling on P2P works</Link>
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
           Upgrading to Pro starts a new Pro period today. Adding time to the plan you're on extends it from its current end date. If you don't renew, nothing is charged; plan features pause {GRACE_DAYS} days after the paid-until date.

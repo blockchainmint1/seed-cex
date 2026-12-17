@@ -250,6 +250,7 @@ function Overview() {
           <p className="mt-5 max-w-2xl text-lg text-muted-foreground">{P2P_TAGLINE} Start at seeds.honest.money/p2p.</p>
           <div data-export-hide className="mt-8 flex flex-wrap gap-3">
             <Link to="/p2p" className="seed-btn w-auto!">Browse offers <ArrowRight aria-hidden className="size-4" /></Link>
+            <Link to="/p2p/sell" className="seed-btn-ghost">Become a seller</Link>
             <Link to="/help" hash="p2p" className="seed-btn-ghost">P2P help guides</Link>
           </div>
           <p className="mt-10 font-mono text-[11px] tracking-[0.16em] text-muted-foreground uppercase">Seeds is part of the honest.money ecosystem · Not an offer or a promise of returns</p>

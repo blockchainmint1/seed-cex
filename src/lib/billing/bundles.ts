@@ -27,7 +27,7 @@ export const BUNDLES: readonly Bundle[] = [
   },
   {
     id: "trader", name: "Trader", priceUsd: 399,
-    blurb: "A funded pocket in the three ecosystem coins, plus the class and a month of Plus.",
+    blurb: "A funded pocket in the three ecosystem coins, plus the class and a month of Seeds Starter.",
     items: [
       { coin: "TXC", network: "texitcoin", usd: 100, label: "TXC" },
       { coin: "ISK", network: "iskcoin", usd: 100, label: "ISK" },
@@ -36,7 +36,7 @@ export const BUNDLES: readonly Bundle[] = [
       { coin: "ETH", network: "ethereum", usd: 25, label: "ETH on Ethereum" },
       { coin: "ETH", network: "base", usd: 10, label: "ETH on Base" },
     ],
-    extras: ["The next To the Moon class, free", "Bundle coins cover the class trade deposit — nothing extra to pay", "One month of Seeds Plus"],
+    extras: ["The next To the Moon class, free", "Bundle coins cover the class trade deposit — nothing extra to pay", "One month of Seeds Starter"],
   },
 ];
 

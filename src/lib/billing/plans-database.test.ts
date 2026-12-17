@@ -22,6 +22,7 @@ suite("member plans installed database rules", () => {
   beforeAll(async () => {
     await sql!.unsafe("DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public; CREATE SCHEMA auth; CREATE TABLE auth.users (id uuid PRIMARY KEY); GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role");
     await sql!.unsafe(readFileSync("drizzle/migrations/0255_member_plans_billing.sql", "utf8"));
+    await sql!.unsafe(readFileSync("drizzle/migrations/0258_plans_starter_pro_13_months.sql", "utf8"));
     await sql!.unsafe(`INSERT INTO auth.users VALUES ('${U}')`);
   });
   beforeEach(async () => { await sql!.unsafe("TRUNCATE public.member_plans, public.plan_invoices"); });
@@ -66,6 +67,14 @@ suite("member plans installed database rules", () => {
     await confirm(await checkout("plus", "month", "inv_f"), "inv_f");
     const r = await confirm(await checkout("plus", "month", "inv_g"), "inv_g", "2027-03-01T00:00:00Z");
     expect(new Date(r.paid_until!).toISOString()).toBe("2027-04-01T00:00:00.000Z");
+  });
+
+  test("a yearly checkout from the new version covers 13 months; a Starter row is accepted", async () => {
+    const r0 = await sql!.unsafe(`INSERT INTO public.plan_invoices (user_id, plan, term, amount_usd, invoice_id, months) VALUES ('${U}', 'starter', 'year', 108, 'inv_y', 13) RETURNING id`);
+    const r = await confirm(r0[0]!.id as string, "inv_y");
+    expect(r.result).toBe("confirmed");
+    expect(new Date(r.paid_until!).toISOString()).toBe("2028-02-10T00:00:00.000Z");
+    expect((await held())!.plan).toBe("starter");
   });
 
   test("upgrading to Pro starts Pro today", async () => {

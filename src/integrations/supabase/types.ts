@@ -5139,6 +5139,7 @@ export type Database = {
           id: string
           invoice_expires_at: string | null
           invoice_id: string | null
+          months: number | null
           paid_asset: string | null
           paid_at: string | null
           paid_chain: string | null
@@ -5158,6 +5159,7 @@ export type Database = {
           id?: string
           invoice_expires_at?: string | null
           invoice_id?: string | null
+          months?: number | null
           paid_asset?: string | null
           paid_at?: string | null
           paid_chain?: string | null
@@ -5176,6 +5178,7 @@ export type Database = {
           id?: string
           invoice_expires_at?: string | null
           invoice_id?: string | null
+          months?: number | null
           paid_asset?: string | null
           paid_at?: string | null
           paid_chain?: string | null

@@ -72,6 +72,8 @@ import { Route as NewsVoltrade50kCompetitionRouteImport } from './routes/news.vo
 import { Route as P2pIndexRouteImport } from './routes/p2p.index'
 import { Route as P2pDeckRouteImport } from './routes/p2p.deck'
 import { Route as P2pOverviewRouteImport } from './routes/p2p.overview'
+import { Route as P2pPaymentsRouteImport } from './routes/p2p.payments'
+import { Route as P2pSellRouteImport } from './routes/p2p.sell'
 import { Route as PayTokenRouteImport } from './routes/pay.$token'
 import { Route as ProofCodeRouteImport } from './routes/proof.code'
 import { Route as RegisterConfirmedRouteImport } from './routes/register_.confirmed'
@@ -529,6 +531,16 @@ const P2pDeckRoute = P2pDeckRouteImport.update({
 const P2pOverviewRoute = P2pOverviewRouteImport.update({
   id: '/p2p/overview',
   path: '/p2p/overview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const P2pPaymentsRoute = P2pPaymentsRouteImport.update({
+  id: '/p2p/payments',
+  path: '/p2p/payments',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const P2pSellRoute = P2pSellRouteImport.update({
+  id: '/p2p/sell',
+  path: '/p2p/sell',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PayTokenRoute = PayTokenRouteImport.update({
@@ -1357,6 +1369,8 @@ export interface FileRoutesByFullPath {
   '/news/voltrade-50k-competition': typeof NewsVoltrade50kCompetitionRoute
   '/p2p/deck': typeof P2pDeckRoute
   '/p2p/overview': typeof P2pOverviewRoute
+  '/p2p/payments': typeof P2pPaymentsRoute
+  '/p2p/sell': typeof P2pSellRoute
   '/pay/$token': typeof PayTokenRoute
   '/proof/code': typeof ProofCodeRoute
   '/register/confirmed': typeof RegisterConfirmedRoute
@@ -1560,6 +1574,8 @@ export interface FileRoutesByTo {
   '/news/voltrade-50k-competition': typeof NewsVoltrade50kCompetitionRoute
   '/p2p/deck': typeof P2pDeckRoute
   '/p2p/overview': typeof P2pOverviewRoute
+  '/p2p/payments': typeof P2pPaymentsRoute
+  '/p2p/sell': typeof P2pSellRoute
   '/pay/$token': typeof PayTokenRoute
   '/proof/code': typeof ProofCodeRoute
   '/register/confirmed': typeof RegisterConfirmedRoute
@@ -1764,6 +1780,8 @@ export interface FileRoutesById {
   '/news/voltrade-50k-competition': typeof NewsVoltrade50kCompetitionRoute
   '/p2p/deck': typeof P2pDeckRoute
   '/p2p/overview': typeof P2pOverviewRoute
+  '/p2p/payments': typeof P2pPaymentsRoute
+  '/p2p/sell': typeof P2pSellRoute
   '/pay/$token': typeof PayTokenRoute
   '/proof/code': typeof ProofCodeRoute
   '/register_/confirmed': typeof RegisterConfirmedRoute
@@ -1971,6 +1989,8 @@ export interface FileRouteTypes {
     | '/news/voltrade-50k-competition'
     | '/p2p/deck'
     | '/p2p/overview'
+    | '/p2p/payments'
+    | '/p2p/sell'
     | '/pay/$token'
     | '/proof/code'
     | '/register/confirmed'
@@ -2174,6 +2194,8 @@ export interface FileRouteTypes {
     | '/news/voltrade-50k-competition'
     | '/p2p/deck'
     | '/p2p/overview'
+    | '/p2p/payments'
+    | '/p2p/sell'
     | '/pay/$token'
     | '/proof/code'
     | '/register/confirmed'
@@ -2377,6 +2399,8 @@ export interface FileRouteTypes {
     | '/news/voltrade-50k-competition'
     | '/p2p/deck'
     | '/p2p/overview'
+    | '/p2p/payments'
+    | '/p2p/sell'
     | '/pay/$token'
     | '/proof/code'
     | '/register_/confirmed'
@@ -2575,6 +2599,8 @@ export interface RootRouteChildren {
   NewsVoltrade50kCompetitionRoute: typeof NewsVoltrade50kCompetitionRoute
   P2pDeckRoute: typeof P2pDeckRoute
   P2pOverviewRoute: typeof P2pOverviewRoute
+  P2pPaymentsRoute: typeof P2pPaymentsRoute
+  P2pSellRoute: typeof P2pSellRoute
   PayTokenRoute: typeof PayTokenRoute
   ProofCodeRoute: typeof ProofCodeRoute
   RegisterConfirmedRoute: typeof RegisterConfirmedRoute
@@ -3111,6 +3137,20 @@ declare module '@tanstack/react-router' {
       path: '/p2p/overview'
       fullPath: '/p2p/overview'
       preLoaderRoute: typeof P2pOverviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/p2p/payments': {
+      id: '/p2p/payments'
+      path: '/p2p/payments'
+      fullPath: '/p2p/payments'
+      preLoaderRoute: typeof P2pPaymentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/p2p/sell': {
+      id: '/p2p/sell'
+      path: '/p2p/sell'
+      fullPath: '/p2p/sell'
+      preLoaderRoute: typeof P2pSellRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pay/$token': {
@@ -4365,6 +4405,8 @@ const rootRouteChildren: RootRouteChildren = {
   NewsVoltrade50kCompetitionRoute: NewsVoltrade50kCompetitionRoute,
   P2pDeckRoute: P2pDeckRoute,
   P2pOverviewRoute: P2pOverviewRoute,
+  P2pPaymentsRoute: P2pPaymentsRoute,
+  P2pSellRoute: P2pSellRoute,
   PayTokenRoute: PayTokenRoute,
   ProofCodeRoute: ProofCodeRoute,
   RegisterConfirmedRoute: RegisterConfirmedRoute,

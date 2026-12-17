@@ -89,6 +89,9 @@ export const getSellerProfile = createServerFn({ method: "GET" })
         .limit(30),
     ]);
     const names = await namesFor((fb ?? []).map((f) => f.from_id));
+    // Offers show only while the seller has Seeds Pro; the track record stays public either way.
+    const { p2pListers } = await import("./billing/plans.server");
+    if (!(await p2pListers([p.user_id])).has(p.user_id)) offers?.splice(0);
     // Same rule as the marketplace: re-read stale pockets, and show only the range the pocket covers.
     const { refreshOffer } = await engine();
     await Promise.all(
@@ -166,8 +169,12 @@ export const getMyP2p = createServerFn({ method: "GET" })
       activeLink(me).then(Boolean).catch(() => false),
       touchSeen(me),
     ]);
+    const { p2pListers } = await import("./billing/plans.server");
+    const canList = (await p2pListers([me])).has(me);
     return {
       profile,
+      /** Seeds Pro (grace days included): may post offers, and existing offers show on the marketplace. */
+      canList,
       bundleSeller: bundleSeller ? {
         status: bundleSeller.status as "requested" | "approved" | "paused" | "declined",
         adminNote: bundleSeller.admin_note,
@@ -359,6 +366,12 @@ export const saveOffer = createServerFn({ method: "POST" })
     const db = await admin();
     const { data: prof } = await db.from("p2p_profiles").select("user_id").eq("user_id", context.userId).maybeSingle();
     if (!prof) throw new Error("Create your trader profile first");
+    // Posting or switching on an offer needs Seeds Pro; pausing one you already have never does.
+    if (!data.id || data.active) {
+      const { p2pListers } = await import("./billing/plans.server");
+      const { P2P_LISTING_PROBLEM } = await import("./billing/plans");
+      if (!(await p2pListers([context.userId])).has(context.userId)) throw new Error(P2P_LISTING_PROBLEM);
+    }
     const row = {
       seller_id: context.userId,
       side: data.side,
@@ -452,6 +465,10 @@ export const openTrade = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!o) throw new Error("Ad is no longer available");
     if (o.seller_id === me) throw new Error("You can't trade with your own ad");
+    {
+      const { p2pListers } = await import("./billing/plans.server");
+      if (!(await p2pListers([o.seller_id])).has(o.seller_id)) throw new Error("This ad isn't available any more.");
+    }
     const { isClosedAccount } = await import("./close-account/closed-guard.server");
     if (await isClosedAccount(o.seller_id) || await isClosedAccount(me)) throw new Error("This ad isn't available any more.");
     if (!o.payment_methods.includes(data.method)) throw new Error("That payment method isn't on this ad");
