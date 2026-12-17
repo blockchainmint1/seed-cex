@@ -25,13 +25,13 @@ export const BUNDLES: readonly Bundle[] = [
     extras: [],
   },
   {
-    id: "trader", name: "Trader", priceUsd: null,
+    id: "trader", name: "Trader", priceUsd: 399,
     blurb: "A funded pocket in the three ecosystem coins, plus the class and a month of Plus.",
     items: [
       { coin: "TXC", network: "texitcoin", usd: 100, label: "TXC" },
       { coin: "ISK", network: "iskcoin", usd: 100, label: "ISK" },
       { coin: "ZCU", network: "zerochill", usd: 100, label: "ZCU" },
-      { coin: "TSD", network: "texitcoin", usd: 50, label: "TSD" },
+      { coin: "TSD", network: "texitcoin", usd: 64, label: "TSD" },
       { coin: "ETH", network: "ethereum", usd: 25, label: "ETH on Ethereum" },
       { coin: "ETH", network: "base", usd: 10, label: "ETH on Base" },
     ],
