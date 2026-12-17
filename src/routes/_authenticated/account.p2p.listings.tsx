@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { OfferList, useMyP2p } from "@/components/p2p/desk";
+import { BundleSellerCard } from "@/components/p2p/BundleSellerCard";
 
 export const Route = createFileRoute("/_authenticated/account/p2p/listings")({
   staticData: { sitemap: false },
@@ -19,5 +20,5 @@ export const Route = createFileRoute("/_authenticated/account/p2p/listings")({
 function ListingsTab() {
   const { data } = useMyP2p();
   if (!data) return null;
-  return <OfferList data={data} />;
+  return <div className="space-y-5"><BundleSellerCard data={data} /><OfferList data={data} /></div>;
 }

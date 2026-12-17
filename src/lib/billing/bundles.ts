@@ -49,3 +49,37 @@ export const bundleCoinValue = (b: Bundle) => b.items.reduce((s, i) => s + i.usd
  */
 export const BUNDLES_ON_SALE = false;
 export const bundleBuyable = (b: Bundle) => BUNDLES_ON_SALE && b.priceUsd != null && b.priceUsd > 0;
+
+/** Team approval is separate from the live all-coin funding check required for every order. */
+export type BundleSellerStatus = "requested" | "approved" | "paused" | "declined";
+export type BundleSellerReview = "approve" | "pause" | "decline";
+export const BUNDLE_SELLER_STATUS_LABEL: Record<BundleSellerStatus, string> = {
+  requested: "Waiting for review",
+  approved: "Approved",
+  paused: "Paused",
+  declined: "Not approved",
+};
+export const canRequestBundleSeller = (status: BundleSellerStatus | null) => status === null || status === "paused" || status === "declined";
+export function bundleSellerReviewProblem(action: BundleSellerReview, note: string): string | null {
+  if ((action === "pause" || action === "decline") && note.trim().length < 3) return "Add a short reason for the seller.";
+  return null;
+}
+
+/** Existing P2P ad asset for a bundle item, or null when P2P cannot list that coin/network yet. */
+export function p2pAssetForBundleItem(item: BundleItem): "TXC" | "ISK" | "ZCU" | "TSD" | null {
+  if (item.coin === "TXC" && item.network === "texitcoin") return "TXC";
+  if (item.coin === "ISK" && item.network === "iskcoin") return "ISK";
+  if (item.coin === "ZCU" && item.network === "zerochill") return "ZCU";
+  if (item.coin === "TSD" && item.network === "texitcoin") return "TSD";
+  return null; // Native ETH on Ethereum/Base needs its own network-aware P2P delivery leg.
+}
+
+/** A checklist only: active ads do not prove funds. The order path must price and reserve every item live. */
+export function bundleListingCoverage(bundle: Bundle, activeAssets: readonly string[]) {
+  const available = new Set(activeAssets);
+  const missing = bundle.items.filter((item) => {
+    const asset = p2pAssetForBundleItem(item);
+    return !asset || !available.has(asset);
+  });
+  return { listed: bundle.items.length - missing.length, total: bundle.items.length, missing: missing.map((i) => i.label) };
+}

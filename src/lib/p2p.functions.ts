@@ -143,7 +143,7 @@ export const getMyP2p = createServerFn({ method: "GET" })
     const me = context.userId;
     // Fast part only: database rows. The slow live pocket re-read is checkMyP2pPockets,
     // so the trader profile shows at once instead of waiting on the TEXITcoin node.
-    const [{ data: profile }, { data: offers }, { data: trades }, { data: wallet }, { data: acct }, { data: blocks }] = await Promise.all([
+    const [{ data: profile }, { data: offers }, { data: trades }, { data: wallet }, { data: acct }, { data: blocks }, { data: bundleSeller }] = await Promise.all([
       db.from("p2p_profiles").select("*").eq("user_id", me).maybeSingle(),
       db.from("p2p_offers").select("*, p2p_offer_instructions(instructions)").eq("seller_id", me).is("removed_at", null).order("created_at", { ascending: false }),
       db
@@ -155,6 +155,7 @@ export const getMyP2p = createServerFn({ method: "GET" })
       db.from("wallets").select("txc_address, evm_address").eq("user_id", me).maybeSingle(),
       db.from("profiles").select("display_name").eq("id", me).maybeSingle(),
       db.from("p2p_blocks").select("blocked_id").eq("blocker_id", me),
+      db.from("p2p_bundle_sellers").select("status, admin_note, requested_at, reviewed_at").eq("user_id", me).maybeSingle(),
     ]);
     const { statsFor } = await engine();
     const { activeLink } = await import("@/lib/pocket-send/pocket.server");
@@ -167,6 +168,12 @@ export const getMyP2p = createServerFn({ method: "GET" })
     ]);
     return {
       profile,
+      bundleSeller: bundleSeller ? {
+        status: bundleSeller.status as "requested" | "approved" | "paused" | "declined",
+        adminNote: bundleSeller.admin_note,
+        requestedAt: bundleSeller.requested_at,
+        reviewedAt: bundleSeller.reviewed_at,
+      } : null,
       displayName: acct?.display_name ?? null,
       blocked: (blocks ?? []).map((b) => ({ id: b.blocked_id, handle: blockedNames[b.blocked_id] })),
       stats: stats[me],

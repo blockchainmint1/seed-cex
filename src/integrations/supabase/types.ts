@@ -4596,6 +4596,65 @@ export type Database = {
         }
         Relationships: []
       }
+      p2p_bundle_seller_events: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          id: string
+          note: string | null
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          seller_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          seller_id?: string
+        }
+        Relationships: []
+      }
+      p2p_bundle_sellers: {
+        Row: {
+          admin_note: string | null
+          requested_at: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string | null
+          requested_at?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          admin_note?: string | null
+          requested_at?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       p2p_dispute_votes: {
         Row: {
           created_at: string
@@ -8782,6 +8841,7 @@ export type Database = {
         Args: { _token: string; _trade: string }
         Returns: undefined
       }
+      request_p2p_bundle_seller: { Args: { _user: string }; Returns: string }
       reserve_ai_tsd_route: {
         Args: { _args: Json; _move_id: string }
         Returns: string
@@ -8972,6 +9032,15 @@ export type Database = {
       retry_ai_unstarted_day: {
         Args: { _check: string; _user: string }
         Returns: undefined
+      }
+      review_p2p_bundle_seller: {
+        Args: {
+          _action: string
+          _actor: string
+          _note?: string
+          _target: string
+        }
+        Returns: string
       }
       rewrap_pocket_key: {
         Args: { p_link: string; p_new: string; p_old: string }

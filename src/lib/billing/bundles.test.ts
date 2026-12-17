@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { BUNDLES, bundleBuyable, bundleById, bundleCoinValue } from "./bundles";
+import { BUNDLES, bundleBuyable, bundleById, bundleCoinValue, bundleListingCoverage, bundleSellerReviewProblem, canRequestBundleSeller } from "./bundles";
 
 describe("starter bundles", () => {
   test("Starter is $5 TXC + $4 ETH on Ethereum + $1 ETH on Base for $10", () => {
@@ -17,5 +17,27 @@ describe("starter bundles", () => {
   });
   test("no bundle can be bought while sales are off or its price is not set", () => {
     for (const b of BUNDLES) expect(bundleBuyable(b)).toBe(false);
+  });
+
+  test("new, paused and declined sellers can apply; waiting and approved sellers cannot duplicate", () => {
+    expect(canRequestBundleSeller(null)).toBe(true);
+    expect(canRequestBundleSeller("paused")).toBe(true);
+    expect(canRequestBundleSeller("declined")).toBe(true);
+    expect(canRequestBundleSeller("requested")).toBe(false);
+    expect(canRequestBundleSeller("approved")).toBe(false);
+  });
+
+  test("pause and decline need a seller-facing reason", () => {
+    expect(bundleSellerReviewProblem("pause", "")).toContain("reason");
+    expect(bundleSellerReviewProblem("decline", "x")).toContain("reason");
+    expect(bundleSellerReviewProblem("decline", "Need more history")).toBeNull();
+    expect(bundleSellerReviewProblem("approve", "")).toBeNull();
+  });
+
+  test("coverage checks every named coin and network, not just the coin symbol", () => {
+    const starter = bundleById("starter")!;
+    const c = bundleListingCoverage(starter, ["TXC", "ETH"]);
+    expect(c).toEqual({ listed: 1, total: 3, missing: ["ETH on Ethereum", "ETH on Base"] });
+    expect(bundleListingCoverage(bundleById("trader")!, ["TXC", "ISK", "ZCU", "TSD"])).toEqual({ listed: 4, total: 6, missing: ["ETH on Ethereum", "ETH on Base"] });
   });
 });

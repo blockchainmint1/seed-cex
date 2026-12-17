@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-r
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Bug, ClipboardCheck, CandlestickChart, Coins, ExternalLink, Rocket, LayoutDashboard, LockKeyhole, Map as MapIcon, Mail, Megaphone, Settings, Share2, ShieldCheck, Sparkles, UserCog, Users } from "lucide-react";
+import { ArrowLeft, Bug, ClipboardCheck, CandlestickChart, Coins, ExternalLink, Rocket, LayoutDashboard, LockKeyhole, Map as MapIcon, Mail, Megaphone, PackageCheck, Settings, Share2, ShieldCheck, Sparkles, UserCog, Users } from "lucide-react";
 import { getAdminGate } from "@/lib/admin.functions";
 import { MOON_ADMIN_PATHS } from "@/components/admin/MoonTabs";
 import { TRADE_ADMIN_PATHS, TradeTabs } from "@/components/admin/TradeTabs";
@@ -39,6 +39,7 @@ const NAV = [
   { to: "/admin/markets", label: "Trading", icon: CandlestickChart, also: TRADE_ADMIN_PATHS },
   { to: "/admin/ai", label: "Seeds AI", icon: Sparkles },
   { to: "/admin/listings", label: "Listings", icon: Coins },
+  { to: "/admin/bundles", label: "Bundles", icon: PackageCheck },
   { to: "/admin/bugs", label: "Bugs", icon: Bug },
   { to: "/admin/marketing", label: "Marketing", icon: Megaphone },
   { to: "/admin/communication/email", label: "Communication", icon: Mail },
