@@ -37,7 +37,7 @@ describe("invite clicks", () => {
 const row = (p: Partial<AffiliateRow>): AffiliateRow => ({
   code: "a", ownerId: null, ownerName: null, linkSeenAt: null, clicksAll: 0, clicksPeriod: 0, signupsAll: 0, signupsPeriod: 0,
   activeMembers: 0, trades: 0, tradedValue: 0, swaps: 0, swapUsd: 0, ignitePaid: 0, igniteStarted: 0, igniteUsd: 0,
-  setupLinked: 0, setupDone: 0, listingsPaid: 0, listingsStarted: 0, listingUsd: 0, ...p,
+  setupLinked: 0, setupDone: 0, listingsPaid: 0, listingsStarted: 0, listingUsd: 0, plansPaid: 0, plansStarted: 0, planUsd: 0, ...p,
 });
 
 describe("dashboard", () => {
@@ -104,5 +104,36 @@ describe("new dashboard sorts", () => {
     expect(affiliateSort("setupLinked")).toBe("setupLinked");
     const rows = [row({ code: "a", listingUsd: 10_000 }), row({ code: "b", listingUsd: 50_000 })];
     expect(sortAffiliates(rows, "listingUsd").map((r) => r.code)).toEqual(["b", "a"]);
+  });
+});
+
+describe("paid plans: who gets the credit", () => {
+  test("someone who joined through a link and later pays for Pro credits that link", async () => {
+    const { planRefCode } = await import("./affiliates");
+    expect(planRefCode({ browserCode: null, joinedCode: "alice", ownCode: "buyer" })).toBe("alice");
+  });
+  test("a link clicked later never takes the credit away from who brought the member in", async () => {
+    const { planRefCode } = await import("./affiliates");
+    expect(planRefCode({ browserCode: "mallory", joinedCode: "alice", ownCode: null })).toBe("alice");
+  });
+  test("a member who joined without a code credits the link this browser arrived with", async () => {
+    const { planRefCode } = await import("./affiliates");
+    expect(planRefCode({ browserCode: "bob", joinedCode: null, ownCode: null })).toBe("bob");
+  });
+  test("nobody is credited for their own payment, in any letter case", async () => {
+    const { planRefCode } = await import("./affiliates");
+    expect(planRefCode({ browserCode: "Buyer", joinedCode: null, ownCode: "buyer" })).toBeNull();
+    expect(planRefCode({ browserCode: "bob", joinedCode: "BUYER", ownCode: "buyer" })).toBe("bob");
+  });
+  test("a made-up or malformed code is ignored", async () => {
+    const { planRefCode } = await import("./affiliates");
+    expect(planRefCode({ browserCode: "<script>", joinedCode: null, ownCode: null })).toBeNull();
+    expect(planRefCode({ browserCode: undefined, joinedCode: null, ownCode: null })).toBeNull();
+  });
+  test("a member's own totals include the plans their link paid for", async () => {
+    const { myReferralStats } = await import("./affiliates");
+    const s = myReferralStats([row({ code: "alice", ownerId: "u1", plansPaid: 3, planUsd: 297 }), row({ code: "zed", ownerId: "u2", plansPaid: 9, planUsd: 891 })], "u1");
+    expect(s.plans).toBe(3);
+    expect(s.planUsd).toBe(297);
   });
 });

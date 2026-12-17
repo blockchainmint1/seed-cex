@@ -5186,6 +5186,7 @@ export type Database = {
           period_end: string | null
           period_start: string | null
           plan: string
+          ref_code: string | null
           status: string
           term: string
           updated_at: string
@@ -5206,6 +5207,7 @@ export type Database = {
           period_end?: string | null
           period_start?: string | null
           plan: string
+          ref_code?: string | null
           status?: string
           term: string
           updated_at?: string
@@ -5225,6 +5227,7 @@ export type Database = {
           period_end?: string | null
           period_start?: string | null
           plan?: string
+          ref_code?: string | null
           status?: string
           term?: string
           updated_at?: string
@@ -8235,6 +8238,9 @@ export type Database = {
           listings_paid: number
           listings_started: number
           owner_id: string
+          plan_usd: number
+          plans_paid: number
+          plans_started: number
           setup_done: number
           setup_linked: number
           signups_all: number

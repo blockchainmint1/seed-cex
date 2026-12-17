@@ -8,7 +8,7 @@ import {
 } from "./plans";
 import { safeOrigin } from "../safe-origin";
 
-const ROW_COLS = "id, user_id, plan, term, amount_usd, status, invoice_id, checkout_url, invoice_expires_at, paid_at, period_start, period_end, created_at, updated_at";
+const ROW_COLS = "id, user_id, plan, term, amount_usd, ref_code, status, invoice_id, checkout_url, invoice_expires_at, paid_at, period_start, period_end, created_at, updated_at";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** The member's stored plan row, or null. */
@@ -30,7 +30,7 @@ export async function p2pListers(userIds: string[]): Promise<Set<string>> {
 }
 
 /** Opens (or reuses) a checkout for the signed-in member. The caller has already checked who they are and that sales are open to them. */
-export async function openPlanCheckout(userId: string, plan: PlanId, term: Term, origin: string): Promise<{ checkoutUrl: string }> {
+export async function openPlanCheckout(userId: string, plan: PlanId, term: Term, origin: string, browserRef?: string | null): Promise<{ checkoutUrl: string }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { createInvoice, nectarpayConfigured } = await import("../nectarpay.server");
   if (!nectarpayConfigured()) throw new Error("Crypto checkout isn't open yet.");
@@ -49,8 +49,16 @@ export async function openPlanCheckout(userId: string, plan: PlanId, term: Term,
   if (!who?.email) throw new Error("Add an email to your account first, so we can send your receipt.");
 
   const amount = planPrice(plan, term);
+  // Affiliate credit (never changes the price): the code the buyer joined Seeds with, else the one this
+  // browser arrived with, never their own (planRefCode). Written here only; the browser can't set the column.
+  const [{ data: joined }, { data: own }] = await Promise.all([
+    supabaseAdmin.from("referrals").select("code").eq("user_id", userId).maybeSingle(),
+    supabaseAdmin.from("referral_codes").select("code").eq("user_id", userId).maybeSingle(),
+  ]);
+  const { planRefCode } = await import("../affiliates");
+  const refCode = planRefCode({ browserCode: browserRef, joinedCode: joined?.code ?? null, ownCode: own?.code ?? null });
   // The row comes first: its id is the order id NectarPay reports back, so a payment always finds it.
-  const { data: row, error } = await supabaseAdmin.from("plan_invoices").insert({ user_id: userId, plan, term, amount_usd: amount, months: planMonths(term) }).select("id").single();
+  const { data: row, error } = await supabaseAdmin.from("plan_invoices").insert({ user_id: userId, plan, term, amount_usd: amount, months: planMonths(term), ref_code: refCode }).select("id").single();
   if (error || !row) throw new Error("Couldn't start the checkout. Try again.");
   const inv = await createInvoice({
     amount, order_id: planOrderId(row.id), description: `Seeds ${def.name} plan — ${termLabel(term)}`,
@@ -125,7 +133,7 @@ export async function processPlanInvoiceEvent(type: string, rowId: string, data:
   try {
     const { data: prof } = await supabaseAdmin.from("profiles").select("hm_member_id").eq("id", row.user_id).maybeSingle();
     const { sendHubEvent } = await import("../hme-hub.server");
-    await sendHubEvent({ event: "purchase", member_id: prof?.hm_member_id ?? null, email: null, metadata: { product: "seeds_plan", plan: row.plan, term: row.term, amount_usd: Number(row.amount_usd) } });
+    await sendHubEvent({ event: "purchase", member_id: prof?.hm_member_id ?? null, email: null, ref: row.ref_code, metadata: { product: "seeds_plan", plan: row.plan, term: row.term, amount_usd: Number(row.amount_usd) } });
   } catch (e) {
     console.warn("[plans] HME purchase report failed", e instanceof Error ? e.message : e);
   }

@@ -67,7 +67,7 @@ export const getAdminAffiliates = createServerFn({ method: "POST" })
       supabaseAdmin.from("referrals").select("recorded_at").gte("recorded_at", chartFrom).limit(20_000),
     ]);
     if (aff.error) throw new Error("Couldn't load affiliates.");
-    type Raw = { code_lc: string; code: string; owner_id: string | null; link_seen_at: string | null; clicks_all: number; clicks_since: number; signups_all: number; signups_since: number; active_members: number; trades: number; traded_value: number | string; swaps: number; swap_usd: number | string; ignite_paid: number; ignite_started: number; ignite_usd: number | string; setup_linked: number; setup_done: number; listings_paid: number; listings_started: number; listing_usd: number | string };
+    type Raw = { code_lc: string; code: string; owner_id: string | null; link_seen_at: string | null; clicks_all: number; clicks_since: number; signups_all: number; signups_since: number; active_members: number; trades: number; traded_value: number | string; swaps: number; swap_usd: number | string; ignite_paid: number; ignite_started: number; ignite_usd: number | string; setup_linked: number; setup_done: number; listings_paid: number; listings_started: number; listing_usd: number | string; plans_paid: number; plans_started: number; plan_usd: number | string };
     const raw = (aff.data ?? []) as Raw[];
     const names = await namesFor([...new Set(raw.map((r) => r.owner_id).filter((x): x is string => !!x))]);
     const rows: AffiliateRow[] = raw.map((r) => ({
@@ -77,6 +77,7 @@ export const getAdminAffiliates = createServerFn({ method: "POST" })
       ignitePaid: Number(r.ignite_paid), igniteStarted: Number(r.ignite_started), igniteUsd: Number(r.ignite_usd),
       setupLinked: Number(r.setup_linked), setupDone: Number(r.setup_done),
       listingsPaid: Number(r.listings_paid), listingsStarted: Number(r.listings_started), listingUsd: Number(r.listing_usd),
+      plansPaid: Number(r.plans_paid), plansStarted: Number(r.plans_started), planUsd: Number(r.plan_usd),
     }));
     const perDay = new Map<string, { day: string; total: number; referred: number }>();
     const bump = (iso: string, k: "total" | "referred") => {
@@ -98,6 +99,8 @@ export const getAdminAffiliates = createServerFn({ method: "POST" })
         igniteUsdByRef: rows.reduce((s, r) => s + r.igniteUsd, 0),
         listingsPaidByRef: rows.reduce((s, r) => s + r.listingsPaid, 0),
         listingUsdByRef: rows.reduce((s, r) => s + r.listingUsd, 0),
+        plansPaidByRef: rows.reduce((s, r) => s + r.plansPaid, 0),
+        planUsdByRef: rows.reduce((s, r) => s + r.planUsd, 0),
         setupLinkedByRef: rows.reduce((s, r) => s + r.setupLinked, 0),
       },
       series: fillDays([...perDay.values()], chartDays),

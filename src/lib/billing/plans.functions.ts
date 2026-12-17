@@ -37,10 +37,10 @@ export const getMyBilling = createServerFn({ method: "GET" })
 /** Signed-in: open a NectarPay checkout for a plan. The price is set on the server. */
 export const startPlanCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { plan: string; term: string; origin: string }) => {
+  .inputValidator((d: { plan: string; term: string; origin: string; ref?: string | null }) => {
     if (!PLAN_IDS.includes(d?.plan as PlanId)) throw new Error("That plan doesn't exist.");
     if (!TERMS.includes(d?.term as Term)) throw new Error("Choose monthly or yearly.");
-    return { plan: d.plan as PlanId, term: d.term as Term, origin: String(d.origin ?? "").slice(0, 200) };
+    return { plan: d.plan as PlanId, term: d.term as Term, origin: String(d.origin ?? "").slice(0, 200), ref: typeof d.ref === "string" ? d.ref.slice(0, 64) : null };
   })
   .handler(async ({ data, context }) => {
     const { planSaleStage } = await import("./plans");
@@ -49,5 +49,5 @@ export const startPlanCheckout = createServerFn({ method: "POST" })
       if (!(await hasTesterRole(context))) throw new Error("This plan opens soon. We'll announce it on Seeds.");
     }
     const { openPlanCheckout } = await import("./plans.server");
-    return openPlanCheckout(context.userId, data.plan, data.term, data.origin);
+    return openPlanCheckout(context.userId, data.plan, data.term, data.origin, data.ref);
   });

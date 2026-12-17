@@ -5,7 +5,7 @@ const row = (o: Partial<AffiliateRow>): AffiliateRow => ({
   code: "x", ownerId: null, ownerName: "Someone", linkSeenAt: null,
   clicksAll: 0, clicksPeriod: 0, signupsAll: 0, signupsPeriod: 0, activeMembers: 0,
   trades: 0, tradedValue: 0, swaps: 0, swapUsd: 0, ignitePaid: 0, igniteStarted: 0, igniteUsd: 0,
-  setupLinked: 0, setupDone: 0, listingsPaid: 0, listingsStarted: 0, listingUsd: 0, ...o,
+  setupLinked: 0, setupDone: 0, listingsPaid: 0, listingsStarted: 0, listingUsd: 0, plansPaid: 0, plansStarted: 0, planUsd: 0, ...o,
 });
 
 describe("a member's own referral totals", () => {

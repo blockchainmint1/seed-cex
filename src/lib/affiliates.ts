@@ -58,8 +58,10 @@ export type AffiliateRow = {
   /** Members this code brought in who linked a wallet / finished the setup guide. */
   setupLinked: number; setupDone: number;
   listingsPaid: number; listingsStarted: number; listingUsd: number;
+  /** Paid member plans (Starter, Pro) credited to this code: every paid checkout, renewals included. */
+  plansPaid: number; plansStarted: number; planUsd: number;
 };
-export const AFFILIATE_SORTS = ["signupsPeriod", "signupsAll", "clicksPeriod", "tradedValue", "swapUsd", "activeMembers", "ignitePaid", "igniteUsd", "setupLinked", "listingUsd"] as const;
+export const AFFILIATE_SORTS = ["signupsPeriod", "signupsAll", "clicksPeriod", "tradedValue", "swapUsd", "activeMembers", "ignitePaid", "igniteUsd", "setupLinked", "listingUsd", "planUsd"] as const;
 export type AffiliateSort = (typeof AFFILIATE_SORTS)[number];
 export const affiliateSort = (v: unknown): AffiliateSort =>
   (AFFILIATE_SORTS as readonly string[]).includes(String(v)) ? (v as AffiliateSort) : "signupsPeriod";
@@ -79,6 +81,17 @@ export function purchaseRefCode(o: { browserCode: unknown; joinedCode: string | 
   const own = o.ownCode?.toLowerCase() ?? null;
   const ok = (c: string | null) => (c && c.toLowerCase() !== own ? c : null);
   return ok(cleanCode(o.browserCode)) ?? ok(cleanCode(o.joinedCode));
+}
+
+/**
+ * The invite code to credit a paid member plan to. A plan is paid again and again, so the member who
+ * brought the buyer to Seeds comes first and keeps the credit on every renewal; a code from this
+ * browser counts only when the buyer joined without one. Never the buyer's own code.
+ */
+export function planRefCode(o: { browserCode: unknown; joinedCode: string | null; ownCode: string | null }): string | null {
+  const own = o.ownCode?.toLowerCase() ?? null;
+  const ok = (c: string | null) => (c && c.toLowerCase() !== own ? c : null);
+  return ok(cleanCode(o.joinedCode)) ?? ok(cleanCode(o.browserCode));
 }
 
 /** An affiliate is "sharing" in a period when their link was clicked or brought someone in. */
@@ -118,6 +131,7 @@ export type MyReferralStats = {
   setupLinked: number; setupDone: number; activeMembers: number;
   classSeats: number; classUsd: number;
   listings: number; listingUsd: number;
+  plans: number; planUsd: number;
 };
 export function myReferralStats(rows: AffiliateRow[], ownerId: string): MyReferralStats {
   const mine = rows.filter((r) => r.ownerId === ownerId);
@@ -129,6 +143,7 @@ export function myReferralStats(rows: AffiliateRow[], ownerId: string): MyReferr
     setupLinked: sum("setupLinked"), setupDone: sum("setupDone"), activeMembers: sum("activeMembers"),
     classSeats: sum("ignitePaid"), classUsd: sum("igniteUsd"),
     listings: sum("listingsPaid"), listingUsd: sum("listingUsd"),
+    plans: sum("plansPaid"), planUsd: sum("planUsd"),
   };
 }
 

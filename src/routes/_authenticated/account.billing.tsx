@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, Check, GraduationCap, Handshake } from "lucide-react";
 import { getMyBilling, startPlanCheckout } from "@/lib/billing/plans.functions";
 import { getIgniteSeats } from "@/lib/ignite.functions";
+import { storedSignupRef } from "@/lib/referral-capture";
 import {
   BENEFITS_ARE_DRAFT, FREE_PLAN, GRACE_DAYS, PLANS, YEARLY_MONTHS, YEARLY_PAID_MONTHS, type PlanId, type Term, planById, planPrice, purchaseBlock, purchaseKind, termLabel, topupSearch, usd,
   returnedPlanCheckoutId,
@@ -46,7 +47,7 @@ function BillingTab() {
   const [term, setTerm] = useState<Term>("year");
   const start = useServerFn(startPlanCheckout);
   const buy = useMutation({
-    mutationFn: (plan: PlanId) => start({ data: { plan, term, origin: window.location.origin } }),
+    mutationFn: (plan: PlanId) => start({ data: { plan, term, origin: window.location.origin, ref: storedSignupRef() } }),
     onSuccess: (r) => { window.location.href = r.checkoutUrl; },
   });
 

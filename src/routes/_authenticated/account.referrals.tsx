@@ -94,10 +94,11 @@ function ReferralResults() {
             <Stat label="Trading on Seeds" value={n(s.activeMembers)} sub="made at least one trade or swap" />
             <Stat label="Class seats" value={n(s.classSeats)} sub={s.classSeats ? `${usd(s.classUsd)} paid` : "To the Moon seats paid"} />
             <Stat label="Coin listings" value={n(s.listings)} sub={s.listings ? `${usd(s.listingUsd)} paid` : "listings paid"} />
+            <Stat label="Seeds plans" value={n(s.plans)} sub={s.plans ? `${usd(s.planUsd)} paid` : "Starter and Pro payments"} />
           </div>
           <WhoJoined people={s.people} total={s.signupsAll} />
           <p className="text-xs text-muted-foreground">
-            Seeds' own counts. Class seats and listings count when the buyer used your link or joined Seeds through it. Honest.Money keeps the official referral credit.
+            Seeds' own counts. Class seats and listings count when the buyer used your link or joined Seeds through it. Seeds Starter and Pro payments count for whoever brought that member to Seeds, on every payment. Honest.Money keeps the official referral credit.
           </p>
         </div>
       )}

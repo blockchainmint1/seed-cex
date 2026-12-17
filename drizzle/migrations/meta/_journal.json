@@ -1821,6 +1821,13 @@
       "when": 1797528578381,
       "tag": "0259_admin_plan_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1797545840852,
+      "tag": "0260_plan_referral_credit",
+      "breakpoints": true
     }
   ]
 }

@@ -58,6 +58,7 @@ function AdminAffiliates() {
             <Stat label="Opened their invite link" value={num(q.data.totals.linksOpened)} />
             <Stat label="Class seats paid via invites" value={`${num(q.data.totals.ignitePaidByRef)} · ${usd(q.data.totals.igniteUsdByRef)}`} tone="good" />
             <Stat label="Listings paid via invites" value={`${num(q.data.totals.listingsPaidByRef)} · ${usd(q.data.totals.listingUsdByRef)}`} tone="good" />
+            <Stat label="Plans paid via invites" value={`${num(q.data.totals.plansPaidByRef)} · ${usd(q.data.totals.planUsdByRef)}`} tone="good" />
             <Stat label="Referred members set up" value={`${num(q.data.totals.setupLinkedByRef)} of ${num(q.data.totals.referredAll)}`} />
           </div>
           <JoinChart series={q.data.series} />
@@ -123,7 +124,7 @@ function AffiliateTable({ rows, days, newMembers }: { rows: Row[]; days: number;
   const onSort = (k: ColKey) => setSort((s) => (s.key === k ? { key: k, dir: s.dir === "asc" ? "desc" : "asc" } : { key: k, dir: k === "name" ? "asc" : "desc" }));
   const toggle = (k: string) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const h = (label: string, k: ColKey, align: "left" | "right" = "right") => <SortHeader label={label} k={k} sort={sort} onSort={onSort} align={align} />;
-  const COLS = 11;
+  const COLS = 12;
 
   return (
     <Panel
@@ -157,6 +158,7 @@ function AffiliateTable({ rows, days, newMembers }: { rows: Row[]; days: number;
             {h("TSD held", "tsd")}
             {h("Class seats", "igniteUsd")}
             {h("Listings", "listingUsd")}
+            {h("Plans", "planUsd")}
           </tr>
         </thead>
         <tbody>
@@ -196,6 +198,7 @@ function AffiliateTable({ rows, days, newMembers }: { rows: Row[]; days: number;
                   <td className="num px-3 py-2 text-right">{r.signupsAll === 0 ? "—" : tsdQ.isPending ? "…" : tsd(t)}</td>
                   <td className="num px-3 py-2 text-right">{r.igniteStarted === 0 ? "—" : <>{usd(r.igniteUsd)}<div className="text-xs text-muted-foreground">{num(r.ignitePaid)} paid{r.igniteStarted > r.ignitePaid ? ` · ${num(r.igniteStarted - r.ignitePaid)} unpaid` : ""}</div></>}</td>
                   <td className="num px-3 py-2 text-right">{r.listingsStarted === 0 ? "—" : <>{usd(r.listingUsd)}<div className="text-xs text-muted-foreground">{num(r.listingsPaid)} paid{r.listingsStarted > r.listingsPaid ? ` · ${num(r.listingsStarted - r.listingsPaid)} not paid` : ""}</div></>}</td>
+                  <td className="num px-3 py-2 text-right">{r.plansStarted === 0 ? "—" : <>{usd(r.planUsd)}<div className="text-xs text-muted-foreground">{num(r.plansPaid)} paid{r.plansStarted > r.plansPaid ? ` · ${num(r.plansStarted - r.plansPaid)} not paid` : ""}</div></>}</td>
                 </tr>
                 {on ? (
                   <tr className="border-b border-border">
