@@ -3,7 +3,11 @@ import { IDENTITY_LABEL } from "@/lib/key-signin/rules";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { FlaskConical, Search, ShieldCheck, ShieldOff } from "lucide-react";
+import { FlaskConical, Gift, Search, ShieldCheck, ShieldOff } from "lucide-react";
+import { endFreePlan, giveMemberPlan } from "@/lib/billing/plan-grants.functions";
+import { GRANT_LENGTHS, GRANT_NOTE_MAX, GRANT_PLANS, grantProblem, grantResultMessage, grantUntil } from "@/lib/billing/plan-grants";
+import { planById, type PlanId } from "@/lib/billing/plans";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { listAdminUsers, setAdminAccess, setBetaAccess, type AdminUserRow } from "@/lib/admin-users.functions";
 import { adminChangeProblem, adminResultMessage, matchesUserSearch } from "@/lib/admin-users-rules";
 import { Card, Note, TabTitle, inputCls } from "@/components/account/ui";
@@ -44,7 +48,25 @@ function AdminUsersPage() {
   const [sort, setSort] = useState<{ key: Key; dir: "asc" | "desc" }>({ key: "access", dir: "asc" });
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [giving, setGiving] = useState<AdminUserRow | null>(null);
+  const endFree = useServerFn(endFreePlan);
   const d = q.data;
+
+  async function endPlan(u: AdminUserRow) {
+    const name = planById(u.plan)?.name ?? "plan";
+    if (!window.confirm(`End ${u.name}'s free ${name} now?\n\nThey go back to what they had before (Seeds Free unless they paid for a plan). Any P2P offers they posted are hidden; trades already open still finish. They get an email.`)) return;
+    setBusy(`plan:${u.id}`);
+    setNotice(null);
+    try {
+      const r = await endFree({ data: { userId: u.id } });
+      setNotice({ tone: r.ok ? "ok" : "error", text: r.message });
+      await qc.invalidateQueries({ queryKey: ["admin-users"] });
+    } catch (e) {
+      setNotice({ tone: "error", text: (e as Error).message || "Couldn't end the free plan." });
+    } finally {
+      setBusy(null);
+    }
+  }
 
   const rows = useMemo(() => {
     if (!d) return [];
@@ -100,7 +122,7 @@ function AdminUsersPage() {
     <div className="space-y-5">
       <TabTitle
         title="Admin & beta access"
-        desc="Everyone signs in with Honest.Money. Choose which members can open this admin console, and who is a beta tester."
+        desc="Choose which members can open this admin console, who is a beta tester, and give a member a Seeds plan for free."
       />
       {q.isPending ? <Loading /> : q.error || !d ? <p role="alert" className="text-sm text-destructive">Couldn't load accounts. Refresh to retry.</p> : (
         <>
@@ -154,6 +176,7 @@ function AdminUsersPage() {
                     <th scope="col" className="px-3 py-2 text-left font-normal">Honest.Money</th>
                     <SortHeader label="Joined" k="createdAt" sort={sort} onSort={onSort} />
                     <SortHeader label="Last sign-in" k="lastSignInAt" sort={sort} onSort={onSort} />
+                    <th scope="col" className="px-3 py-2 text-left font-normal">Plan</th>
                     <th scope="col" className="px-3 py-2 text-left font-normal">Beta tester</th>
                     <SortHeader label="Access" k="access" sort={sort} onSort={onSort} align="right" />
                   </tr>
@@ -173,6 +196,20 @@ function AdminUsersPage() {
                         </td>
                         <td className="px-3 py-2 text-muted-foreground">{new Date(u.createdAt).toLocaleDateString()}</td>
                         <td className="px-3 py-2 text-muted-foreground">{u.lastSignInAt ? fmtAgo(u.lastSignInAt) : "never"}</td>
+                        <td className="px-3 py-2">
+                          <div className="flex items-center gap-2">
+                            {u.plan ? (
+                              <span className="text-xs">
+                                <span className="font-semibold">{planById(u.plan)?.name}</span>
+                                <span className="text-muted-foreground"> · {u.planFree ? "free" : "paid"} · until {u.planUntil ? new Date(u.planUntil).toLocaleDateString() : "—"}</span>
+                              </span>
+                            ) : <span className="text-xs text-muted-foreground">Free</span>}
+                            {u.planFree ? (
+                              <Button size="sm" variant="outline" disabled={busy === `plan:${u.id}`} onClick={() => endPlan(u)}>{busy === `plan:${u.id}` ? "Ending…" : "End free plan"}</Button>
+                            ) : null}
+                            <Button size="sm" variant="ghost" onClick={() => setGiving(u)} aria-label={`Give ${u.name} a plan`}><Gift /> Give plan</Button>
+                          </div>
+                        </td>
                         <td className="px-3 py-2">
                           {u.isAdmin ? (
                             <span className="font-mono text-[10px] text-primary uppercase">Yes · admin</span>
@@ -197,7 +234,7 @@ function AdminUsersPage() {
                       </tr>
                     );
                   })}
-                  {rows.length === 0 ? <tr><td colSpan={7} className="px-3 py-6 text-muted-foreground">No one matches.</td></tr> : null}
+                  {rows.length === 0 ? <tr><td colSpan={8} className="px-3 py-6 text-muted-foreground">No one matches.</td></tr> : null}
                 </tbody>
               </table>
             </div>
@@ -209,6 +246,22 @@ function AdminUsersPage() {
           <p className="text-xs text-muted-foreground">
             Beta testers ({d.betaCount} members plus every admin) can use swaps, TSD swaps, Seeds AI real buying and PulseChain withdrawals with real coins and no Seeds limits.
           </p>
+
+          <Card title="Free plans" desc="Every plan the team gave a member without a payment, and every one ended early. This list can't be edited.">
+            {d.planHistory.length === 0 ? <p className="text-sm text-muted-foreground">No free plans yet. Use “Give plan” next to a member above.</p> : (
+              <ul className="space-y-2 text-sm">
+                {d.planHistory.map((h, i) => (
+                  <li key={i} className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span>
+                      <span className="font-semibold">{h.actorName}</span> {h.action === "grant" ? `gave ${planById(h.plan)?.name ?? h.plan} until ${new Date(h.until).toLocaleDateString()} to` : `ended the free ${planById(h.plan)?.name ?? h.plan} of`} <span className="font-semibold">{h.targetName}</span>
+                      {h.note ? <span className="text-muted-foreground"> · {h.note}</span> : null}
+                    </span>
+                    <span className="font-mono text-xs text-muted-foreground">{fmtAgo(h.at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
 
           <Card title="History" desc="Every time admin or beta access was given or removed.">
             {d.history.length === 0 ? <p className="text-sm text-muted-foreground">No changes yet. Changes made here will show up in this list.</p> : (
@@ -224,6 +277,95 @@ function AdminUsersPage() {
           </Card>
         </>
       )}
+      {giving ? (
+        <GivePlanDialog
+          member={giving}
+          onClose={() => setGiving(null)}
+          onDone={async (r) => {
+            setNotice({ tone: r.ok ? "ok" : "error", text: r.message });
+            setGiving(null);
+            await qc.invalidateQueries({ queryKey: ["admin-users"] });
+          }}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/** Pick a plan and an end date for one member. The server and the database re-check everything. */
+function GivePlanDialog({ member, onClose, onDone }: { member: AdminUserRow; onClose: () => void; onDone: (r: { ok: boolean; message: string }) => void | Promise<void> }) {
+  const give = useServerFn(giveMemberPlan);
+  const [plan, setPlan] = useState<PlanId>("pro");
+  const [length, setLength] = useState<string>("1");
+  const [date, setDate] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // A picked date runs to the end of that day (UTC), so "until Jan 31" includes Jan 31.
+  const until = length === "date" ? (date ? `${date}T23:59:59.000Z` : "") : grantUntil(Number(length));
+  const held = member.plan && member.planUntil ? { plan: member.plan, paid_until: member.planUntil } : null;
+  const why = until ? grantProblem(held, plan, until) : "bad_date";
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onDone(await give({ data: { userId: member.id, plan, until, note } }));
+    } catch (e) {
+      setError((e as Error).message || "Couldn't give the plan.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Give {member.name} a plan for free</DialogTitle>
+          <DialogDescription>
+            Nothing is charged. They get an email, the team's Telegram group is told, and it's recorded under Free plans.
+            {member.plan ? ` They have ${planById(member.plan)?.name} (${member.planFree ? "free" : "paid"}) until ${new Date(member.planUntil ?? "").toLocaleDateString()}.` : " They're on Seeds Free now."}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 text-sm">
+          <fieldset>
+            <legend className="mb-1.5 font-semibold">Plan</legend>
+            <div className="flex gap-2">
+              {GRANT_PLANS.map((id) => (
+                <button key={id} type="button" aria-pressed={plan === id} onClick={() => setPlan(id)}
+                  className={`rounded-sm border px-3 py-1.5 ${plan === id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}>
+                  {planById(id)?.name}{id === "pro" ? " · can post P2P offers" : ""}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <label className="block">
+            <span className="mb-1.5 block font-semibold">How long</span>
+            <select className={inputCls} value={length} onChange={(e) => setLength(e.target.value)}>
+              {GRANT_LENGTHS.map((l) => <option key={l.months} value={String(l.months)}>{l.label}</option>)}
+              <option value="date">Until a date I choose</option>
+            </select>
+          </label>
+          {length === "date" ? (
+            <label className="block">
+              <span className="mb-1.5 block font-semibold">Last free day</span>
+              <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
+            </label>
+          ) : null}
+          <label className="block">
+            <span className="mb-1.5 block font-semibold">Why (optional, the team sees this)</span>
+            <input className={inputCls} maxLength={GRANT_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. founding seller, class prize" />
+          </label>
+          {until && !why ? <p className="text-muted-foreground">Free until <span className="font-semibold text-foreground">{new Date(until).toLocaleDateString()}</span>. After that they pay in Billing to keep it, or go back to Seeds Free. Seeds never charges automatically.</p> : null}
+          {until && why ? <p role="alert" className="text-destructive">{grantResultMessage(why)}</p> : null}
+          {error ? <p role="alert" className="text-destructive">{error}</p> : null}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button disabled={busy || !!why} onClick={submit}><Gift /> {busy ? "Saving…" : "Give plan"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

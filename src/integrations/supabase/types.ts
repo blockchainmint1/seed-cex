@@ -5131,6 +5131,46 @@ export type Database = {
           },
         ]
       }
+      plan_grant_events: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          id: string
+          note: string | null
+          paid_until: string
+          plan: string
+          prev_paid_until: string | null
+          prev_plan: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          paid_until: string
+          plan: string
+          prev_paid_until?: string | null
+          prev_plan?: string | null
+          user_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          paid_until?: string
+          plan?: string
+          prev_paid_until?: string | null
+          prev_plan?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       plan_invoices: {
         Row: {
           amount_usd: number
@@ -8216,6 +8256,21 @@ export type Database = {
       admin_close_unsigned_swap: {
         Args: { _id: string; _member: string }
         Returns: Json
+      }
+      admin_end_plan_grant: {
+        Args: { _actor: string; _now?: string; _user: string }
+        Returns: string
+      }
+      admin_grant_plan: {
+        Args: {
+          _actor: string
+          _note: string
+          _now?: string
+          _plan: string
+          _until: string
+          _user: string
+        }
+        Returns: string
       }
       admin_member_activity: {
         Args: { _ids: string[] }

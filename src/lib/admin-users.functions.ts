@@ -18,7 +18,14 @@ export type AdminUserRow = {
   lastSignInAt: string | null;
   /** How they signed up: hme, coin, evm or sol. */
   signup: string;
+  /** Plan whose features are on right now ("starter" | "pro"), else null (Seeds Free). */
+  plan: string | null;
+  planUntil: string | null;
+  /** True while that plan is exactly a free one given by the team (no payment since). */
+  planFree: boolean;
 };
+
+export type PlanGrantEvent = { at: string; action: "grant" | "end"; plan: string; until: string; note: string | null; targetName: string; actorName: string };
 
 export type AdminRoleEvent = { at: string; action: "grant" | "revoke"; role: "admin" | "beta"; targetName: string; actorName: string };
 
@@ -29,6 +36,8 @@ export const listAdminUsers = createServerFn({ method: "GET" })
     await requireAdmin(context as never);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { isPlaceholderEmail } = await import("./key-signin/rules");
+    const { activePlan } = await import("./billing/plans");
+    const { isFreePlan } = await import("./billing/plan-grants");
 
     const authUsers: { id: string; email: string | null; lastSignInAt: string | null }[] = [];
     for (let page = 1; page <= 20; page++) {
@@ -37,12 +46,18 @@ export const listAdminUsers = createServerFn({ method: "GET" })
       for (const u of data.users) authUsers.push({ id: u.id, email: u.email ?? null, lastSignInAt: u.last_sign_in_at ?? null });
       if (data.users.length < 1000) break;
     }
-    const [{ data: profiles }, { data: roles }, { data: events }, { data: betas }] = await Promise.all([
+    const [{ data: profiles }, { data: roles }, { data: events }, { data: betas }, { data: plans }, { data: grants }] = await Promise.all([
       supabaseAdmin.from("profiles").select("id, display_name, hm_member_id, hm_status, created_at, identity_kind"),
       supabaseAdmin.from("user_roles").select("user_id, created_at").eq("role", "admin"),
       supabaseAdmin.from("admin_role_events").select("target_id, actor_id, action, role, created_at").order("created_at", { ascending: false }).limit(50),
       supabaseAdmin.from("user_roles").select("user_id").eq("role", "beta"),
+      supabaseAdmin.from("member_plans").select("user_id, plan, paid_until").gt("paid_until", new Date(Date.now() - 4 * 86_400_000).toISOString()),
+      supabaseAdmin.from("plan_grant_events").select("user_id, actor_id, action, plan, paid_until, note, created_at").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(500),
     ]);
+    const planBy = new Map((plans ?? []).map((r) => [r.user_id, r]));
+    // Newest first, so the first event seen for a member is their latest.
+    const lastGrant = new Map<string, { action: string; plan: string; paid_until: string }>();
+    for (const g of grants ?? []) if (!lastGrant.has(g.user_id)) lastGrant.set(g.user_id, g);
     const betaIds = new Set((betas ?? []).map((b) => b.user_id));
     const authById = new Map(authUsers.map((u) => [u.id, u]));
     const adminSince = new Map((roles ?? []).map((r) => [r.user_id, r.created_at]));
@@ -58,12 +73,18 @@ export const listAdminUsers = createServerFn({ method: "GET" })
       isBeta: betaIds.has(p.id),
       createdAt: p.created_at,
       lastSignInAt: authById.get(p.id)?.lastSignInAt ?? null,
+      plan: activePlan(planBy.get(p.id))?.id ?? null,
+      planUntil: activePlan(planBy.get(p.id)) ? planBy.get(p.id)!.paid_until : null,
+      planFree: isFreePlan(planBy.get(p.id), lastGrant.get(p.id)),
     })).sort((a, b) => Number(b.isAdmin) - Number(a.isAdmin) || a.name.localeCompare(b.name));
     const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? "Deleted account";
     const history: AdminRoleEvent[] = (events ?? []).map((e) => ({
       at: e.created_at, action: e.action as "grant" | "revoke", role: (String(e.role ?? "admin") === "beta" ? "beta" : "admin") as "admin" | "beta", targetName: nameOf(e.target_id), actorName: nameOf(e.actor_id),
     }));
-    return { me: context.userId, adminCount: adminSince.size, betaCount: betaIds.size, users, history };
+    const planHistory: PlanGrantEvent[] = (grants ?? []).slice(0, 50).map((g) => ({
+      at: g.created_at, action: g.action as "grant" | "end", plan: g.plan, until: g.paid_until, note: g.note, targetName: nameOf(g.user_id), actorName: nameOf(g.actor_id),
+    }));
+    return { me: context.userId, adminCount: adminSince.size, betaCount: betaIds.size, users, history, planHistory };
   });
 
 /**
