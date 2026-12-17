@@ -29,7 +29,7 @@
 .s36 #gl{position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;display:none}
 .s36.gl #gl{display:block}
 .s36 .coin-slot{position:relative;aspect-ratio:1;width:100%;display:grid;place-items:center}
-.s36 .coin-fallback{width:78%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#F6CFA2,#C98A52 45%,#6B3F1D 100%);box-shadow:inset 0 0 0 10px rgba(62,32,10,.35),inset 0 0 0 16px rgba(255,233,206,.25),0 40px 80px -30px #000;display:grid;place-items:center;font:800 clamp(28px,5vw,56px)/1 var(--display);letter-spacing:-.04em;color:rgba(62,32,10,.75)}
+.s36 .coin-fallback{width:88%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:var(--r)}
 .s36.gl .coin-fallback{visibility:hidden}
 .s36 #stage{position:absolute;inset:0;width:100%;height:100%;display:block;background:#020A06}
 .s36 .stage-fallback{position:absolute;right:50%;transform:translateX(50%);top:12%;height:30%;width:auto;filter:drop-shadow(0 0 70px rgba(27,237,80,.6))}
@@ -453,4 +453,53 @@
 .s36 .final .cta-row{justify-content:center}
 .s36 .final-mark{position:absolute;left:50%;bottom:0;transform:translate(-50%,50%);z-index:2;width:68px;height:68px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:1px solid rgba(27,237,80,.5);animation:s36-hubpulse 2.4s ease-out infinite}
 .s36 .final-mark .leaf{width:28px;height:28px}
+
+/* Static-first layout for phones/tablets, touch devices and reduced motion. */
+@media (max-width:1023px), (hover:none), (pointer:coarse), (prefers-reduced-motion:reduce){
+.s36 *,.s36 *::before,.s36 *::after{animation:none!important;transition:none!important}
+.s36 #gl,.s36.gl #gl,.s36 #stage{display:none}
+.s36 .hero{min-height:0;padding:28px 0 64px}
+.s36 .hero::before,.s36 .hero::after{content:none}
+.s36 .stage-fallback,.s36.stage-on .stage-fallback{display:block;position:static;transform:none;width:clamp(120px,32vw,200px);height:auto;aspect-ratio:1;object-fit:contain;margin:0 auto 24px;filter:none}
+.s36 .hero-grid{padding:0 0 24px;align-items:center}
+.s36 .hero h1{font-size:clamp(36px,8vw,56px);margin:16px 0 20px}
+.s36 .hero p.mono span{background:none;color:var(--text);-webkit-text-fill-color:currentColor}
+.s36 .hero .lede{margin-bottom:24px}
+.s36 .hero .cta-row{gap:12px}
+.s36 .facts{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+.s36 .fact,.s36 .fact+.fact{padding:16px 8px;border-left:0;border-bottom:1px solid var(--line)}
+.s36 .fact:nth-child(even){border-left:1px solid var(--line)}
+.s36 .coin-fallback,.s36.gl .coin-fallback{visibility:visible}
+.s36 .coin-sec .coin-slot{cursor:default;max-width:320px}
+.s36 .drag-hint{display:none}
+.s36 .net2 .nd{transform:none}
+.s36 .net2 .ln{stroke-dashoffset:0}
+}
+@media (max-width:640px){
+.s36 section{padding-block:56px}
+.s36 .hero{padding:24px 0 64px}
+.s36 .btn{white-space:normal;text-align:center;justify-content:center;letter-spacing:.025em;padding-inline:18px}
+.s36 .cta-row{display:grid;grid-template-columns:minmax(0,1fr);width:100%}
+.s36 .ways-grid{display:block}
+.s36 .ways,.s36 .way{display:block}
+.s36 .way-btn{min-height:56px;padding:18px 0}
+.s36 .way-more{display:none;padding:0 0 24px;transform:none}
+.s36 .way.on .way-more{display:block}
+.s36 .way-stage{display:none}
+.s36 .way-more .way-t{font-size:28px}
+.s36 .connect-card{padding:24px 20px}
+.s36 .wallets{grid-template-columns:minmax(0,1fr);gap:10px}
+.s36 .wallets li,.s36 .wallets li:nth-child(odd){grid-column:auto;overflow-wrap:anywhere}
+.s36 .wallets li::after,.s36 .wallets li.hub{display:none}
+.s36 .wallets img,.s36 .wallets i{flex-shrink:0}
+.s36 .m-head .btn{width:100%}
+.s36 .m-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 60px;gap:8px;padding:14px 10px;font-size:14px}
+.s36 .pair{gap:4px;flex-wrap:wrap;white-space:normal}
+.s36 .m-row .price{overflow-wrap:anywhere}
+.s36 .m-row.th{font-size:10px}
+.s36 .f-foot{flex-wrap:wrap;gap:16px}
+.s36 .ledger div{grid-template-columns:minmax(0,1fr) 32px auto;gap:8px;font-size:14px}
+.s36 .ledger em{font-size:11px;letter-spacing:0}
+.s36 .proof .btn{width:100%}
+}
 .s36 .leaf{width:20px;height:20px;background:url(/__l5e/assets-v1/5a8f1f48-37c0-40bd-b8bc-645c9308f178/seeds-mark.svg) center/contain no-repeat}

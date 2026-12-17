@@ -11,6 +11,8 @@ import { HomeSpotlight } from "@/components/ads/AdSpots";
 import { liveAdsQuery } from "@/components/ads/live-ads";
 import { adsForSpot } from "@/lib/ads/ad-rules";
 import markAsset from "@/assets/home/seeds-mark.svg.asset.json";
+import stillMark from "@/assets/logo/seeds-symbol-green.png.asset.json";
+import stillCoin from "@/assets/seeds-cold-storage-coin.jpg.asset.json";
 import metamask from "@/assets/home/w-metamask.svg.asset.json";
 import phantom from "@/assets/home/w-phantom.svg.asset.json";
 import ledger from "@/assets/home/w-ledger.svg.asset.json";
@@ -52,22 +54,33 @@ export function StudioHome({ ads }: { ads: LiveAds | null }) {
   const [way, setWay] = useState(0);
   const [featured, setFeatured] = useState(0);
 
-  // 3D and scroll motion load after the page is readable, in the browser only.
+  // Phones, touch devices and reduced-motion visitors keep the server-rendered stills.
   useIsoLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
+    const motion = window.matchMedia("(min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
     let stop: (() => void) | null = null;
     let gone = false;
-    void import("./home-motion").then((m) => {
-      if (gone) return;
-      try {
-        stop = m.initHomeMotion(el);
-      } catch {
-        el.classList.remove("gl", "stage-on");
-      }
-    });
+    let generation = 0;
+    const syncMotion = () => {
+      const current = ++generation;
+      stop?.();
+      stop = null;
+      if (!motion.matches) return;
+      void import("./home-motion").then((m) => {
+        if (gone || current !== generation || !motion.matches) return;
+        try {
+          stop = m.initHomeMotion(el);
+        } catch {
+          el.classList.remove("gl", "stage-on");
+        }
+      }).catch(() => el.classList.remove("gl", "stage-on"));
+    };
+    syncMotion();
+    motion.addEventListener("change", syncMotion);
     return () => {
       gone = true;
+      motion.removeEventListener("change", syncMotion);
       stop?.();
     };
   }, []);
@@ -105,7 +118,7 @@ export function StudioHome({ ads }: { ads: LiveAds | null }) {
 
       <section className="hero">
         <canvas id="stage" aria-hidden="true" />
-        <img className="stage-fallback" src={markAsset.url} alt="" />
+        <img className="stage-fallback" src={stillMark.url} alt="" width={341} height={319} fetchPriority="high" data-testid="home-still-mark" />
         <div className="wrap">
           <div className="hero-grid">
             <div>
@@ -264,7 +277,7 @@ export function StudioHome({ ads }: { ads: LiveAds | null }) {
       <section className="coin-sec" id="coin">
         <div className="wrap">
           <div className="coin-grid">
-            <div className="coin-slot" data-coin="show" id="coinDrag"><div className="coin-fallback">seeds</div><span className="drag-hint">Tap or drag to spin</span></div>
+            <div className="coin-slot" data-coin="show" id="coinDrag"><img className="coin-fallback" src={stillCoin.url} alt="SEEDS physical cold-storage coin" width={1254} height={1254} loading="lazy" /><span className="drag-hint">Tap or drag to spin</span></div>
             <div>
               <p className="mono rv">Physical cold storage</p>
               <h2 data-split style={{ marginTop: 14 }}>The SEEDS coin.</h2>

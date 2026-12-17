@@ -1,3 +1,7 @@
+## Homepage phone compatibility (Bobby, Dec 17)
+- [x] Existing mark/coin stills on phones, touch devices and reduced-motion browsers; no 3D module download or scroll choreography. Simplified phone sections, readable market rows and reachable header menu at 320px. Chromium checks passed at 320, 390, 768 and 1280px, plus reduced motion and desktop-to-phone teardown; no runtime errors or horizontal overflow. Physical iPhone/Safari not checked.
+- [ ] Independent auditor clearance before publishing this homepage-only change.
+
 ## New bug reports (Bobby, Dec 16)
 - [x] QA-0130 / QA-0131: the records show two separate ZCU sell-order cancellations 1.6 seconds apart, not one bulk cancellation. Single-order Cancel now asks for confirmation with the exact side, remaining amount and price on both Trade and Activity; all Cancel buttons stay disabled until the refreshed orders return. Signed-in browser checks dismissed both dialogs and confirmed Bobby's real order stayed open. Tester notes added and QA-0130 is ready for retest; QA-0131 is linked as its correction.
 - [x] QA-0128: the already-reviewed P2P reservation fix now has its tester note and ready-for-retest status; ordinary seller approval should be retested, not emergency release.

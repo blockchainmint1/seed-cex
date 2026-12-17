@@ -15,7 +15,7 @@ export function DemoBanner() {
         <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs leading-snug">
           <span className="rounded-full bg-action px-2 py-0.5 text-[11px] font-bold uppercase text-action-foreground">Beta</span>
           <p className="font-medium">{BETA_BANNER_TEXT}</p>
-          <span className="whitespace-nowrap text-banner-foreground/75">
+          <span className="text-banner-foreground/75 sm:whitespace-nowrap">
             <LaunchCountdown compact /> · 01 Jan 2027 · 00:00 UTC
           </span>
         </div>
