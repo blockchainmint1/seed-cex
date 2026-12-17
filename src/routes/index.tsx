@@ -8,30 +8,37 @@ import { fmtTsdCompact, THOR_MARKETS, thorMarketForBookBase } from "@/lib/market
 import { Change, Price, thorMarketsQuery, marketsErrorText } from "@/components/markets/ThorMarketBits";
 import { PAIRS } from "@/lib/chains";
 import seedsCoin from "@/assets/seeds-cold-storage-coin.jpg.asset.json";
+import shareCard from "@/assets/share/seeds-share.jpg.asset.json";
 import { IgnitePromo } from "@/components/ignite/IgnitePromo";
 import { GenesisHero, GENESIS_FIRST_FRAME, GENESIS_POSTER } from "@/components/home/GenesisHero";
 import { HomeSpotlight } from "@/components/ads/AdSpots";
 import { liveAdsQuery } from "@/components/ads/live-ads";
 import { adsForSpot } from "@/lib/ads/ad-rules";
 
+const HOME_TITLE = "Seeds — Trade Crypto. Keep Your Keys.";
+const HOME_DESCRIPTION =
+  "Trade on a live order book and settle straight from your own wallet. Seeds is the non-custodial crypto exchange: trades settle wallet to wallet, and your coins stay yours.";
+/** Branded 1200x630 share card; link previews need an absolute address. */
+const HOME_SHARE_IMAGE = `https://seeds.honest.money${shareCard.url}`;
+
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
   head: () => ({
     meta: [
-      { title: "Seeds — The World's Only Non-Custodial Centralized Crypto Exchange" },
+      { title: HOME_TITLE },
+      { name: "description", content: HOME_DESCRIPTION },
       { property: "og:type", content: "website" },
+      { property: "og:title", content: HOME_TITLE },
+      { property: "og:description", content: HOME_DESCRIPTION },
+      { property: "og:url", content: "https://seeds.honest.money/" },
+      { property: "og:image", content: HOME_SHARE_IMAGE },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "Seeds: Trade crypto. Keep your keys." },
       { name: "twitter:card", content: "summary_large_image" },
-      {
-        name: "description",
-        content:
-          "Trade crypto on a centralized exchange that never takes your keys. Seeds is the easiest way to get started with cryptocurrency — like LocalBitcoins and Binance had a baby.",
-      },
-      { property: "og:title", content: "Seeds — The World's Only Non-Custodial Centralized Crypto Exchange" },
-      {
-        property: "og:description",
-        content:
-          "Trade crypto on a centralized exchange that never takes your keys. Seeds is the easiest way to get started with cryptocurrency — like LocalBitcoins and Binance had a baby.",
-      },
+      { name: "twitter:title", content: HOME_TITLE },
+      { name: "twitter:description", content: HOME_DESCRIPTION },
+      { name: "twitter:image", content: HOME_SHARE_IMAGE },
     ],
     links: [
       // First paint of the hero: the opening frame where the animation plays, the still tree on phones.

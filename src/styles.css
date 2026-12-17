@@ -137,8 +137,8 @@
 
   --destructive: oklch(0.501 0.178 28.7);        /* Red Deep */
   --destructive-foreground: oklch(0.98 0.022 87.1);
-  /* Site-wide demo-mode banner: the same deep red with ivory text in both themes. */
-  --banner: oklch(0.501 0.178 28.7);
+  /* Site-wide beta notice: calm Near Black with ivory text in both themes. */
+  --banner: oklch(0.182 0.037 168.6);
   --banner-foreground: oklch(0.98 0.022 87.1);
   /* QR codes: always dark marks on light, in both themes, so every phone camera can scan them */
   --qr: oklch(0.98 0.022 87.1);

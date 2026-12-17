@@ -145,9 +145,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Beta mode and full launch",
     summary: "Trading is live during beta. Full launch is January 1, 2027 at midnight UTC.",
     category: "start",
-    keywords: ["beta", "demo", "launch", "coming soon", "red banner", "live trading", "when"],
+    keywords: ["beta", "demo", "launch", "coming soon", "banner", "red banner", "live trading", "when"],
     blocks: [
-      { p: "The banner reads **BETA MODE — TRADING IS LIVE — USE AT YOUR OWN RISK**, with a countdown to the full launch at **00:00 UTC on January 1, 2027**." },
+      { p: "The bar at the top of every page reads **Beta: trading is live with real funds. Trades can't be undone, so start small**, with a countdown to the full launch at **00:00 UTC on January 1, 2027**." },
       { h: "Works today" },
       { list: ["Signing in and the setup guide", "Two-factor and Telegram alerts", "Linking your trading pocket and seeing your balances", "Markets, prices and charts", "Seeds AI plan testing", "To the Moon class registration"] },
       { h: "Live beta trading" },
