@@ -4,7 +4,7 @@
 // extended inside confirm_plan_payment (one database step), so a payment is never counted twice.
 import {
   CHECKOUT_MINUTES, type PlanId, type Term, checkoutStillOpen, planById, planInvoicePaid, planOrderId, planPrice,
-  planRowFromOrderId, purchaseBlock, reminderDue, termLabel, usd,
+  planRowFromOrderId, purchaseBlock, reminderDue, returnedPlanCheckoutId, termLabel, usd,
 } from "./plans";
 import { safeOrigin } from "../safe-origin";
 
@@ -123,13 +123,15 @@ export async function processPlanInvoiceEvent(type: string, rowId: string, data:
 }
 
 const lastCheck = new Map<string, number>();
-/** Re-checks the member's waiting checkouts with NectarPay so a missed notice can't strand a payment. Never throws. */
-export async function reconcilePlanPayments(userId: string): Promise<boolean> {
+/** Re-checks only the member's named return-from-NectarPay checkout, so a missed notice can't strand a payment. Never throws. */
+export async function reconcilePlanPayments(userId: string, rowId: string): Promise<boolean> {
   try {
+    const checkoutId = returnedPlanCheckoutId(rowId);
+    if (!checkoutId) return false;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
     const { data: rows } = await supabaseAdmin.from("plan_invoices").select("id, invoice_id")
-      .eq("user_id", userId).eq("status", "pending").not("invoice_id", "is", null).gte("created_at", since).order("created_at", { ascending: false }).limit(3);
+      .eq("id", checkoutId).eq("user_id", userId).eq("status", "pending").not("invoice_id", "is", null).gte("created_at", since).limit(1);
     let changed = false;
     for (const r of rows ?? []) {
       if (!r.invoice_id) continue;

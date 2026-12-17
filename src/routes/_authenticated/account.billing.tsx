@@ -7,19 +7,17 @@ import { getMyBilling, startPlanCheckout } from "@/lib/billing/plans.functions";
 import { getIgniteSeats } from "@/lib/ignite.functions";
 import {
   BENEFITS_ARE_DRAFT, GRACE_DAYS, PLANS, type PlanId, type Term, planById, planPrice, purchaseBlock, purchaseKind, termLabel, topupSearch, usd,
-  yearlyPerMonth, yearlySaving,
+  returnedPlanCheckoutId, yearlyPerMonth, yearlySaving,
 } from "@/lib/billing/plans";
 import { BUNDLES, bundleBuyable, bundleCoinValue } from "@/lib/billing/bundles";
 import { Button } from "@/components/ui/button";
 import { Card, Note, TabTitle } from "@/components/account/ui";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export const Route = createFileRoute("/_authenticated/account/billing")({
   staticData: { sitemap: false },
   validateSearch: (search: Record<string, unknown>): { paid?: string } => {
-    const paid = search["paid"];
-    return typeof paid === "string" && UUID.test(paid) ? { paid: paid.toLowerCase() } : {};
+    const paid = returnedPlanCheckoutId(search["paid"]);
+    return paid ? { paid } : {};
   },
   head: () => ({
     meta: [
@@ -40,8 +38,8 @@ function BillingTab() {
   const { paid } = Route.useSearch();
   const load = useServerFn(getMyBilling);
   const q = useQuery({
-    queryKey: ["my-billing"],
-    queryFn: () => load(),
+    queryKey: ["my-billing", paid ?? null],
+    queryFn: () => load({ data: { paid: paid ?? null } }),
     // Back from checkout: keep asking until NectarPay's confirmation has landed.
     refetchInterval: (query) => (paid && !query.state.data?.invoices.some((i) => i.id === paid) ? 5_000 : false),
   });

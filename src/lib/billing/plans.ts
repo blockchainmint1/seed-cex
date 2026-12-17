@@ -66,6 +66,13 @@ export type SaleStage = "testers" | "everyone";
 export const planSaleStage = (): SaleStage => "testers";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const ROW_ID = new RegExp(`^${UUID}$`, "i");
+/** Only a checkout id supplied by NectarPay's return link may trigger a fresh payment-status check. */
+export function returnedPlanCheckoutId(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const id = value.toLowerCase();
+  return ROW_ID.test(id) ? id : null;
+}
 /** NectarPay order id for one plan checkout row. */
 export const planOrderId = (rowId: string) => `plan-${rowId}`;
 export function planRowFromOrderId(orderId: string | null | undefined): string | null {

@@ -1,6 +1,7 @@
 # billing
 
 - Member plans: prices, access, reminder stages live only in plans.ts (tested). A checkout is one plan_invoices row whose id is the NectarPay order id (plan-<id>); a payment counts only after plans.server.ts re-reads the invoice from NectarPay (paid in full, same invoice, same order id) and confirm_plan_payment marks it paid and extends member_plans in one database step. Why: payment state never comes from the browser, and a repeated notice must never add a second period.
+- Billing reloads never poll NectarPay. getMyBilling calls reconcilePlanPayments only for the exact owned pending checkout named by NectarPay's validated ?paid= return link; webhook confirmation stays independent. Why: audit 81 MP1 — ordinary page views must not create repeatable third-party API calls.
 - Seeds never charges a plan automatically: renewals are checkouts the member starts; reminders (5 days, 1 day, due, paused) are claimed once each via claim_plan_reminder and sent from the minute job every 15 minutes. Features stay on for GRACE_DAYS after paid_until. Why: Bobby's rule — remind, never debit.
 - Gate a paid feature only with hasPlan/activePlan on the stored member_plans row read on the server. Who may buy is planSaleStage (testers until Bobby opens it). Why: one switch, no browser-trusted plan.
 - A payment for a lower plan while a higher one is paid up is stored as "extra", changes nothing and alerts the team. Why: a stale checkout must not downgrade anyone.

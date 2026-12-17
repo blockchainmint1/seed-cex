@@ -1,14 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { PLAN_IDS, TERMS, type PlanId, type Term } from "./plans";
+import { PLAN_IDS, TERMS, returnedPlanCheckoutId, type PlanId, type Term } from "./plans";
 
 /** Signed-in: my plan, my plan payments, whether I can buy today, and my class seats. */
 export const getMyBilling = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((d: { paid?: string | null } | undefined) => ({ paid: returnedPlanCheckoutId(d?.paid) }))
+  .handler(async ({ data, context }) => {
     const { heldPlan, reconcilePlanPayments } = await import("./plans.server");
     const { planSaleStage, planState } = await import("./plans");
-    await reconcilePlanPayments(context.userId);
+    // MP1: an ordinary Billing visit is a database read only. Only NectarPay's return link names a checkout to re-check.
+    if (data.paid) await reconcilePlanPayments(context.userId, data.paid);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { hasTesterRole } = await import("../admin-guard");
     const [held, { data: invoices }, tester, { data: seats }] = await Promise.all([

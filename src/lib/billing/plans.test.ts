@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   GRACE_DAYS, activePlan, hasPlan, parseSpend, planInvoicePaid, planOrderId, planPrice, planRowFromOrderId,
-  planSaleStage, planState, purchaseBlock, purchaseKind, reminderDue, reminderStage, topupSearch, yearlyPerMonth, yearlySaving,
+  planSaleStage, planState, purchaseBlock, purchaseKind, reminderDue, reminderStage, returnedPlanCheckoutId, topupSearch, yearlyPerMonth, yearlySaving,
 } from "./plans";
 
 const DAY = 86_400_000;
@@ -54,6 +54,17 @@ describe("buying", () => {
     expect(purchaseKind({ plan: "plus", paid_until: at(10) }, "pro", now)).toBe("upgrade");
     expect(purchaseKind({ plan: "plus", paid_until: at(-1) }, "plus", now)).toBe("start");
     expect(purchaseKind(null, "pro", now)).toBe("start");
+  });
+});
+
+describe("return-from-checkout payment rechecks", () => {
+  test("only a valid checkout id from the return link can trigger a fresh provider check", () => {
+    expect(returnedPlanCheckoutId(undefined)).toBeNull();
+    expect(returnedPlanCheckoutId(null)).toBeNull();
+    expect(returnedPlanCheckoutId("")).toBeNull();
+    expect(returnedPlanCheckoutId("plan-123")).toBeNull();
+    expect(returnedPlanCheckoutId(ID)).toBe(ID);
+    expect(returnedPlanCheckoutId(ID.toUpperCase())).toBe(ID);
   });
 });
 
