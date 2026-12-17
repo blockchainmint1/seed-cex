@@ -202,6 +202,7 @@ them, exactly like the other optional coins. Seeds' tests cross-check every one 
 own reference library (`@stellar/stellar-base`, `@ton/ton` WalletContractV5R1, `@mysten/sui`).
 
 Outside wallet. EVM private key `4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318`
+(the public example key from the web3.js documentation — a test vector only, never fund its address)
 (address `0x2c7536E3605D9C16a7a3D7b1898e529396a65c23`),
 `personal_sign(walletPocketMessage("key.example", "evm", address))` =
 `0xfb124074c5b142a7fd343341e1b7b0daab2d21761635b82c52e43dbaf9d6d88709a5754319c0595ec99cf2d791c3ee3e02786934a05147f1c79866f3cde4a4511c`

@@ -12,4 +12,9 @@ describe("public endpoint rate limits", () => {
   test("an unreadable count is not a pass", () => {
     expect(withinLimit(Number.NaN, IP_LIMITS.quote)).toBe(false);
   });
+  test("balance lookups allow 240 a minute from one connection, not 241 (audit UB1)", () => {
+    expect(IP_LIMITS.balance).toBe(240);
+    expect(withinLimit(240, IP_LIMITS.balance)).toBe(true);
+    expect(withinLimit(241, IP_LIMITS.balance)).toBe(false);
+  });
 });

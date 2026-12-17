@@ -71,6 +71,7 @@ export const getBtcBalance = createServerFn({ method: "POST" })
     z.object({ address: z.string().trim().min(20).max(120), fresh: z.boolean().optional() }).parse(input),
   )
   .handler(async ({ data }) => {
+    await (await import("./ip-rate.server")).requireIpAllowance("balance", (await import("./ip-rate")).IP_LIMITS.balance);
     const { fetchBtcBalance, fetchBtcArriving } = await import("./btc/io.server");
     const { shared } = await import("./cache/shared-cache.server");
     const { CACHE_TIMES, balanceKey } = await import("./cache/shared-cache-rules");

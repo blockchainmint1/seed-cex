@@ -13,6 +13,7 @@ export const getUtxoBalances = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
+    await (await import("./ip-rate.server")).requireIpAllowance("balance", (await import("./ip-rate")).IP_LIMITS.balance);
     const { loadDisplayUtxosFor, fetchArrivingFor, utxoChainOnline } = await import("./utxo/io.server");
     const { shared } = await import("./cache/shared-cache.server");
     const { CACHE_TIMES, balanceKey } = await import("./cache/shared-cache-rules");

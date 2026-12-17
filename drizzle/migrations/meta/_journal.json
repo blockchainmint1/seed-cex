@@ -1800,6 +1800,13 @@
       "when": 1797477583584,
       "tag": "0256_p2p_bundle_seller_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1797517099966,
+      "tag": "0257_db1_wl1_column_reads_wallet_writes",
+      "breakpoints": true
     }
   ]
 }

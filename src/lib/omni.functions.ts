@@ -16,6 +16,7 @@ export const getTsdBalance = createServerFn({ method: "POST" })
     z.object({ address: z.string().trim().min(20).max(120), fresh: z.boolean().optional() }).parse(input),
   )
   .handler(async ({ data }) => {
+    await (await import("./ip-rate.server")).requireIpAllowance("balance", (await import("./ip-rate")).IP_LIMITS.balance);
     const { fetchOmniBalance, fetchOmniArriving } = await import("./omni.server");
     const { shared } = await import("./cache/shared-cache.server");
     const { CACHE_TIMES, balanceKey } = await import("./cache/shared-cache-rules");
@@ -31,6 +32,7 @@ export const getTsdBalance = createServerFn({ method: "POST" })
 export const getWrappedBalances = createServerFn({ method: "POST" })
   .inputValidator(addressInput)
   .handler(async ({ data }) => {
+    await (await import("./ip-rate.server")).requireIpAllowance("balance", (await import("./ip-rate")).IP_LIMITS.balance);
     const { fetchOmniBalance } = await import("./omni.server");
     const { OMNI_LEG_IDS, omniLegAsset, RETIRED_LEG_IDS } = await import("@/lib/chains");
     return Promise.all(
@@ -48,6 +50,7 @@ export const getTsdBalances = createServerFn({ method: "POST" })
     z.object({ addresses: z.array(z.string().trim().min(20).max(120)).max(10) }).parse(input),
   )
   .handler(async ({ data }) => {
+    await (await import("./ip-rate.server")).requireIpAllowance("balance", (await import("./ip-rate")).IP_LIMITS.balance);
     const { fetchOmniBalance } = await import("./omni.server");
     return Promise.all(data.addresses.map((a) => fetchOmniBalance(a)));
   });

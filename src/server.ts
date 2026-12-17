@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { frameHeadersFor } from "./lib/frame-guard";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -44,18 +45,29 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+/** Audit HD1: live HTML pages refuse to be shown inside another site's frame. */
+function withFrameGuard(request: Request, response: Response): Response {
+  let hostname = "";
+  try { hostname = new URL(request.url).hostname; } catch { /* treated as live */ }
+  const add = frameHeadersFor(hostname, response.headers.get("content-type"), (n) => response.headers.has(n));
+  if (!add.length) return response;
+  const guarded = new Response(response.body, response);
+  for (const [name, value] of add) guarded.headers.set(name, value);
+  return guarded;
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return withFrameGuard(request, await normalizeCatastrophicSsrResponse(response));
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
+      return withFrameGuard(request, new Response(renderErrorPage(), {
         status: 500,
         headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      }));
     }
   },
 };
