@@ -30,7 +30,7 @@ export type MinerGiftSummary = {
   /** Of those, how many have 100+ MH/s. */ qualified: number;
   /** Given the free month in this run. */ given: number;
   /** Had their miner gift before this run. */ alreadyGiven: number;
-  /** Left for the next run because one run asks about a limited number of members. */ notChecked: number;
+  /** Where the next group starts (a Seeds account id), or null when the whole member list has been walked. */ next: string | null;
   /** Already on Pro for at least as long (paid or gifted), so nothing was changed. */ alreadyCovered: number;
   /** Honest.Money gave no answer for them this time; run again later. */ unanswered: number;
   until: string;
@@ -40,8 +40,36 @@ export function minerGiftMessage(s: MinerGiftSummary): string {
   const parts = [`${s.given} miner${s.given === 1 ? "" : "s"} got Seeds Pro free until ${s.until.slice(0, 10)}.`];
   parts.push(`${s.qualified} of the ${s.checked} Honest.Money members checked have ${MINER_GIFT_MIN_MHS}+ MH/s.`);
   if (s.alreadyGiven) parts.push(`${s.alreadyGiven} had their free month before.`);
-  if (s.notChecked) parts.push(`${s.notChecked} more members weren't checked this time; press again.`);
+  if (s.next) parts.push("Stopped before the end of the member list; press again to finish.");
   if (s.alreadyCovered) parts.push(`${s.alreadyCovered} already have Pro for longer.`);
   if (s.unanswered) parts.push(`Honest.Money gave no answer for ${s.unanswered}; run this again later.`);
   return parts.join(" ");
+}
+
+/** Most members asked about in one server call (30 Honest.Money calls); a press keeps calling until the list ends. */
+export const MINER_GIFT_GROUP = 300;
+
+/**
+ * Audit MG1: one step of walking the member list in account-id order. Takes the members still to ask about from a page
+ * until the group is full, and reports the last row looked at, which is where the next page or group starts. A row is
+ * never looked at twice in one walk, and none is skipped however long the list is.
+ */
+export function nextMinerBatch<T extends { id: string }>(page: readonly T[], wanted: (row: T) => boolean, room: number): { take: T[]; lastSeen: string | null } {
+  const take: T[] = [];
+  let lastSeen: string | null = null;
+  for (const row of page) {
+    if (take.length >= room) break;
+    lastSeen = row.id;
+    if (wanted(row)) take.push(row);
+  }
+  return { take, lastSeen };
+}
+
+/** Adds the groups of one press into one summary; "had it before" is what was true when the press began. */
+export function addMinerGiftSummaries(a: MinerGiftSummary | null, b: MinerGiftSummary): MinerGiftSummary {
+  if (!a) return b;
+  return {
+    checked: a.checked + b.checked, qualified: a.qualified + b.qualified, given: a.given + b.given, alreadyGiven: a.alreadyGiven,
+    alreadyCovered: a.alreadyCovered + b.alreadyCovered, unanswered: a.unanswered + b.unanswered, next: b.next, until: a.until,
+  };
 }

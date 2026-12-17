@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { FlaskConical, Gift, Search, ShieldCheck, ShieldOff } from "lucide-react";
 import { endFreePlan, giveMemberPlan, giveMinersFreeMonth } from "@/lib/billing/plan-grants.functions";
+import { addMinerGiftSummaries, minerGiftMessage, type MinerGiftSummary } from "@/lib/billing/miner-gift";
 import { GRANT_LENGTHS, GRANT_NOTE_MAX, GRANT_PLANS, grantProblem, grantResultMessage, grantUntil } from "@/lib/billing/plan-grants";
 import { planById, type PlanId } from "@/lib/billing/plans";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -54,17 +55,27 @@ function AdminUsersPage() {
   const d = q.data;
 
   async function giveMiners() {
-    if (!window.confirm("Give every Honest.Money miner with 100+ MH/s one free month of Seeds Pro?\n\nSeeds asks Honest.Money for each member's hash power now. Anyone who already had their miner month is skipped. Each member who gets it is emailed. This can take a minute.")) return;
+    if (!window.confirm("Give every Honest.Money miner with 100+ MH/s one free month of Seeds Pro?\n\nSeeds asks Honest.Money for each member's hash power now. Anyone who already had their miner month is skipped. Each member who gets it is emailed. This works through every member and can take a few minutes; keep this page open.")) return;
     setBusy("miner-gift");
     setNotice(null);
+    let total: MinerGiftSummary | null = null;
     try {
-      const r = await minerGift();
-      setNotice({ tone: r.ok ? "ok" : "error", text: r.message });
-      await qc.invalidateQueries({ queryKey: ["admin-users"] });
+      // Audit MG1: one call checks one group; keep going until the whole member list has been walked.
+      for (let after: string | null = null, groups = 0; groups < 500; groups += 1) {
+        const r = await minerGift({ data: { after } });
+        if (!r.ok) throw new Error(r.message);
+        total = addMinerGiftSummaries(total, r.summary);
+        after = r.summary.next;
+        if (!after) break;
+        setNotice({ tone: "ok", text: `Checked ${total.checked} members so far, ${total.given} given. Still going…` });
+      }
+      setNotice({ tone: "ok", text: total ? minerGiftMessage(total) : "No members to check." });
     } catch (e) {
-      setNotice({ tone: "error", text: (e as Error).message || "Couldn't finish the miner gift." });
+      const done = total ? ` Before that: ${minerGiftMessage({ ...total, next: null })}` : "";
+      setNotice({ tone: "error", text: `${(e as Error).message || "Couldn't finish the miner gift."} Press again to carry on; nobody gets it twice.${done}` });
     } finally {
       setBusy(null);
+      await qc.invalidateQueries({ queryKey: ["admin-users"] });
     }
   }
 

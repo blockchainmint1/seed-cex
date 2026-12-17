@@ -1,12 +1,10 @@
 // Gives every qualifying Honest.Money miner their one free month of Seeds Pro (rules: miner-gift.ts).
 // Hash amounts are private member information: they are read, compared and dropped, never stored or returned.
-import { MINER_GIFT_MONTHS, MINER_GIFT_NOTE, MINER_GIFT_PLAN, hadMinerGift, minerTotalMhs, qualifiesForMinerGift, type MinerGiftSummary } from "./miner-gift";
+import { MINER_GIFT_GROUP, MINER_GIFT_MONTHS, MINER_GIFT_NOTE, MINER_GIFT_PLAN, hadMinerGift, minerTotalMhs, nextMinerBatch, qualifiesForMinerGift, type MinerGiftSummary } from "./miner-gift";
 import { grantUntil } from "./plan-grants";
 
 const HME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE = 1000;
-/** Most members asked about in one run (60 Honest.Money calls); the newest accounts go first, since they are the ones not yet checked. */
-const MAX_PER_RUN = 600;
 
 /** Total recorded MH/s per Seeds account id; accounts Honest.Money didn't answer for are left out. */
 async function minerTotals(members: { id: string; hmeId: string }[]): Promise<Map<string, number>> {
@@ -33,11 +31,12 @@ async function minerTotals(members: { id: string; hmeId: string }[]): Promise<Ma
 }
 
 /**
- * Checks every open Honest.Money account and gives the ones with 100+ MH/s one free month of Pro through
- * admin_grant_plan (which re-checks the admin and never takes time away). Safe to run again: a member who already
- * had the miner gift is skipped. `notify` emails each member; the team group always gets one summary.
+ * Checks one group of open Honest.Money accounts (account-id order, starting after `after`) and gives the ones with
+ * 100+ MH/s one free month of Pro through admin_grant_plan (which re-checks the admin and never takes time away).
+ * The caller repeats with the returned `next` until it is null, so the whole list is walked however long it is
+ * (audit MG1). Safe to run again: a member who already had the miner gift is skipped. `notify` emails each member.
  */
-export async function runMinerGift(opts: { actorId: string; notify: boolean }): Promise<MinerGiftSummary> {
+export async function runMinerGift(opts: { actorId: string; notify: boolean; after?: string | null }): Promise<MinerGiftSummary> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const had = new Set<string>();
   for (let from = 0; ; from += PAGE) {
@@ -49,19 +48,25 @@ export async function runMinerGift(opts: { actorId: string; notify: boolean }): 
   }
 
   // Members who already had the gift are not asked about again (Honest.Money logs every lookup in the member's own history).
-  const open: { id: string; hmeId: string }[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabaseAdmin.from("profiles").select("id, hm_member_id")
-      .not("hm_member_id", "is", null).is("closed_at", null).order("created_at", { ascending: false }).order("id").range(from, from + PAGE - 1);
+  const members: { id: string; hmeId: string }[] = [];
+  let after = opts.after ?? null;
+  let next: string | null = null;
+  for (;;) {
+    let q = supabaseAdmin.from("profiles").select("id, hm_member_id").not("hm_member_id", "is", null).is("closed_at", null).order("id").limit(PAGE);
+    if (after) q = q.gt("id", after);
+    const { data, error } = await q;
     if (error) throw new Error("Couldn't read the member list.");
-    for (const p of data ?? []) if (p.hm_member_id && HME_ID.test(p.hm_member_id) && !had.has(p.id)) open.push({ id: p.id, hmeId: p.hm_member_id });
-    if ((data?.length ?? 0) < PAGE) break;
+    const page = data ?? [];
+    const step = nextMinerBatch(page, (p) => !!p.hm_member_id && HME_ID.test(p.hm_member_id) && !had.has(p.id), MINER_GIFT_GROUP - members.length);
+    for (const p of step.take) if (p.hm_member_id) members.push({ id: p.id, hmeId: p.hm_member_id });
+    if (step.lastSeen) after = step.lastSeen;
+    if (members.length >= MINER_GIFT_GROUP) { next = after; break; }
+    if (page.length === 0 || !step.lastSeen) break;
   }
-  const members = open.slice(0, MAX_PER_RUN);
 
   const totals = await minerTotals(members);
   const until = grantUntil(MINER_GIFT_MONTHS);
-  const s: MinerGiftSummary = { checked: members.length, qualified: 0, given: 0, alreadyGiven: had.size, alreadyCovered: 0, unanswered: members.length - totals.size, notChecked: open.length - members.length, until };
+  const s: MinerGiftSummary = { checked: members.length, qualified: 0, given: 0, alreadyGiven: had.size, alreadyCovered: 0, unanswered: members.length - totals.size, next, until };
   const givenTo: string[] = [];
   for (const m of members) {
     if (!qualifiesForMinerGift(totals.get(m.id))) continue;
