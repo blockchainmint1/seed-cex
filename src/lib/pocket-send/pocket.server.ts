@@ -366,19 +366,16 @@ export async function sendFromPocket(p: {
   if (def.kind === "btc") {
     // Real Bitcoin. Shared spend lock plus pending-network checks prevent reusing uncertain payment inputs.
     const { withPocketSpendLock } = await import("@/lib/set-asides.server");
-    const { btcFeeProblem } = await import("@/lib/btc/p2p-btc");
     return withPocketSpendLock(owner.user_id, async () => {
       const { fetchBtcFeeRate, fetchBtcUtxos, broadcastBtcTx } = await import("@/lib/btc/io.server");
-      const { buildAndSignBtcTransfer } = await import("@/lib/btc/tx.server");
+      const { buildAndSignBtcTransfer, feeCheckedBtcTransfer } = await import("@/lib/btc/tx.server");
       const readTotal = async () => Math.round((await fetchBtcUtxos(p.from)).reduce((s, u) => s + u.amount, 0) * 1e8) / 1e8;
       const [utxos, feeRate] = await Promise.all([fetchBtcUtxos(p.from), fetchBtcFeeRate()]);
       const have = Math.round(utxos.reduce((s, u) => s + u.amount, 0) * 1e8) / 1e8;
       await reserve("input", "BTC.BTC", p.amount, readTotal);
-      const built = await withPocketKey(p.link, pocket, p.from, async (priv) =>
-        buildAndSignBtcTransfer({ privateKeyHex: bytesToHex(priv), fromAddress: p.from, toAddress: p.to, amount: p.amount, utxos, feeRate }));
-      const feeProblem = btcFeeProblem(built.feeSats);
-      if (feeProblem) throw new Error(feeProblem);
-      if (built.amountSats !== Math.round(p.amount * 1e8)) throw new Error("The signed Bitcoin amount doesn't match the approved amount. Nothing was sent.");
+      const built = await feeCheckedBtcTransfer({ amount: p.amount, utxos, feeRate }, () =>
+        withPocketKey(p.link, pocket, p.from, async (priv) =>
+          buildAndSignBtcTransfer({ privateKeyHex: bytesToHex(priv), fromAddress: p.from, toAddress: p.to, amount: p.amount, utxos, feeRate })));
       await reserve("fee_btc", "BTC.BTC", built.feeSats / 1e8, readTotal);
       await assertTsdLinkSpend(p.link.id, "BTC.BTC", have, p.amount + built.feeSats / 1e8, undefined, capacity);
       await p.beforeBroadcast?.({ txid: built.txid, raw: built.hex, chain: "btc", from: p.from });

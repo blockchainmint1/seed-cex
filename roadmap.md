@@ -1219,3 +1219,9 @@
 - [x] Fence legacy BTC/TSD orders and approvals from the new native market without altering historical trades (0248–0252 installed); exact signed-input fencing and request/tap identities covered.
 - [x] Tests and preview checks, corrected overview/deck PDFs, and external-auditor handoff prepared with the saved commit.
 - [ ] External auditor clearance and funded native BTC/TSD settlement/recovery test before opening; no publication in this batch.
+
+## Bitcoin audit 79 follow-ups (Bobby, Dec 17)
+- [x] NB2: replay a saved withdrawal only after an unknown lookup and more than twenty minutes since sent_at; known mempool payments are not resent.
+- [x] NB3: shared fee check before key opening for P2P/exchange and withdrawals; retain signed fee/amount checks and the existing 0.0001 BTC ceiling.
+- [x] Seven new regressions, including isolated actual pocket/withdrawal senders and the withdrawal sweep; 17 focused tests pass, full suite 2,622 pass / 87 skip / 0 fail. Build OK; auditor handoff prepared.
+- [ ] Independent review before publication; no funded sends or stage changes. NB1 independent database transaction-id hashing and NB4 opening conditions remain separate.

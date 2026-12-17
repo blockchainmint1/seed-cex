@@ -78,6 +78,7 @@ export const SECTIONS: Section[] = [
     { title: "Remaining coin withdrawals (Stellar, TON, Sui, TRON) and “Confirmed” status for every coin", status: "doing" },
     { title: "Monero on P2P and Bobby's personal Monero test", status: "waiting" },
     { title: "Real Bitcoin on P2P: audit, then one small funded sale watched to a Bitcoin block", status: "waiting", note: "All three TEXITcoin wraps are retired. Real Bitcoin P2P is testers-first; native BTC/TSD stays paused pending audit and funded testing." },
+    { title: "Bitcoin audit 79: quieter withdrawal retries and fee check before key opening", status: "waiting", note: "Prepared for independent review. Known pending payments are not resent; the existing fee ceiling also applies to withdrawals. No Bitcoin stage changes." },
     { title: "Advertiser portal phase 1", status: "doing" },
     { title: "Coin listings: goal of 1,000 paid listings", status: "doing" },
     { title: "Whitepaper approval (still unlinked draft)", status: "waiting" },

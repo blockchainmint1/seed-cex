@@ -349,10 +349,11 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
     }
     case "btc": {
       const { fetchBtcFeeRate, fetchBtcUtxos, broadcastBtcTx } = await import("@/lib/btc/io.server");
-      const { buildAndSignBtcTransfer } = await import("@/lib/btc/tx.server");
+      const { buildAndSignBtcTransfer, feeCheckedBtcTransfer } = await import("@/lib/btc/tx.server");
       const [utxos, feeRate] = await Promise.all([fetchBtcUtxos(from), fetchBtcFeeRate()]);
-      const tx = await withPocketKey(link, "BTC", from, async (priv) =>
-        buildAndSignBtcTransfer({ privateKeyHex: bytesToHex(priv), fromAddress: from, toAddress: to, amount: coins, utxos, feeRate }));
+      const tx = await feeCheckedBtcTransfer({ amount: coins, utxos, feeRate }, () =>
+        withPocketKey(link, "BTC", from, async (priv) =>
+          buildAndSignBtcTransfer({ privateKeyHex: bytesToHex(priv), fromAddress: from, toAddress: to, amount: coins, utxos, feeRate })));
       const { assertTsdLinkSpend } = await import("@/lib/xchain/tsd-holds.server");
       const b = await readBalance(c,from);
       await reserveFee("fee_btc","BTC.BTC",tx.feeSats/1e8,async()=>{

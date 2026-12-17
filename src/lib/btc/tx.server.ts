@@ -10,6 +10,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { ripemd160 } from "@noble/hashes/legacy.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { base58check, bech32 } from "@scure/base";
+import { btcFeeProblem } from "./p2p-btc";
 
 const b58check = base58check(sha256);
 
@@ -184,6 +185,20 @@ export function estimateBtcTransferFeeSats(amount: number, utxos: BtcUtxo[], fee
     if (total >= target + fee) return total - target - fee < DUST_SATS ? total - target : fee;
   }
   throw new Error("Not enough Bitcoin for the amount and network fee. Nothing was sent.");
+}
+
+/** Check the same selected inputs before opening a key; retain checks on the signed result. */
+export async function feeCheckedBtcTransfer(
+  params: Pick<BuildBtcParams, "amount" | "utxos" | "feeRate">,
+  sign: () => Promise<BuiltBtcTx>,
+): Promise<BuiltBtcTx> {
+  const previewProblem = btcFeeProblem(estimateBtcTransferFeeSats(params.amount, params.utxos, params.feeRate));
+  if (previewProblem) throw new Error(previewProblem);
+  const built = await sign();
+  const signedProblem = btcFeeProblem(built.feeSats);
+  if (signedProblem) throw new Error(signedProblem);
+  if (built.amountSats !== Math.round(params.amount * SATS)) throw new Error("The signed Bitcoin amount doesn't match the approved amount. Nothing was sent.");
+  return built;
 }
 
 /**

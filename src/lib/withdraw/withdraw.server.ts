@@ -13,7 +13,7 @@
  *     rules, pilot access, pause and address are re-checked; the key is opened, the transaction is
  *     signed, its id stored, then broadcast. A crashed send is never re-signed.
  */
-import { btcWithdrawalEvidence } from "@/lib/btc/withdraw-recovery.server";
+import { btcWithdrawalEvidence, shouldReplayBtcWithdrawal } from "@/lib/btc/withdraw-recovery.server";
 import { XMR_CONFIRMATIONS } from "@/lib/monero/rules";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { limitsFor } from "@/lib/withdraw-limits.server";
@@ -455,13 +455,13 @@ export async function advanceWithdrawals(onlyId?: string) {
       .eq("id", s.id).eq("status", "approving");
   }
 
-  const { data: sent } = await supabaseAdmin.from("pocket_withdrawals").select("id, user_id, chain, coin, amount, amount_units, to_address, from_address, txid, send_meta").in("status", ["sent", "unknown"]).not("txid", "is", null).order("updated_at").limit(25);
+  const { data: sent } = await supabaseAdmin.from("pocket_withdrawals").select("id, user_id, chain, coin, amount, amount_units, to_address, from_address, txid, send_meta, sent_at").in("status", ["sent", "unknown"]).not("txid", "is", null).order("updated_at").limit(25);
   const { txStatus } = await import("./send.server");
   for (const s of sent ?? []) {
     const coin = withdrawCoin(s.coin, s.chain);
     if (!coin || !s.txid) continue;
     const st = await txStatus(coin, s.txid, s.to_address, BigInt(s.amount_units), s.from_address, s.send_meta).catch(() => null);
-    if (coin.kind === "btc" && (!st || !st.confirmations)) {
+    if (coin.kind === "btc" && shouldReplayBtcWithdrawal(st, s.sent_at)) {
       // Same bytes only: a worker may have died after saving the hash but before submission.
       const { replayBtcWithdrawal } = await import("@/lib/btc/withdraw-recovery.server");
       await replayBtcWithdrawal(s.txid, s.send_meta).catch(() => undefined);
