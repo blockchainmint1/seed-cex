@@ -6119,6 +6119,34 @@ export type Database = {
         }
         Relationships: []
       }
+      seeds_coin_waitlist: {
+        Row: {
+          consent_text: string
+          created_at: string
+          email: string
+          id: string
+          source: string
+          unsubscribed_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          consent_text: string
+          created_at?: string
+          email: string
+          id?: string
+          source?: string
+          unsubscribed_at?: string | null
+        }
+        Update: {
+          consent_text?: string
+          created_at?: string
+          email?: string
+          id?: string
+          source?: string
+          unsubscribed_at?: string | null
+        }
+        Relationships: []
+      }
       send_approvals: {
         Row: {
           amount: number
@@ -8364,6 +8392,7 @@ export type Database = {
         Args: { _trade_id: string; _user_id: string }
         Returns: boolean
       }
+      join_seeds_coin_waitlist: { Args: { _email: string }; Returns: undefined }
       legacy_user_for_email: { Args: { _email: string }; Returns: string }
       links_due_balance_snapshot: {
         Args: { p_limit: number }

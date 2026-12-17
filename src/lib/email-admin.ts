@@ -51,7 +51,7 @@ export function draftProblem(d: Draft): string | null {
 /** class = everyone with a paid seat in one class (not an opt-in list); news = the subscriber list. */
 export type AudienceKind = "class" | "news";
 export function audienceKind(key: string): { kind: AudienceKind; classId?: string } | null {
-  if (key === "subscribers") return { kind: "news" };
+  if (key === "subscribers" || key === "coin_waitlist") return { kind: "news" };
   const m = /^class:(.+)$/.exec(key);
   if (m?.[1] && UUID_RE.test(m[1])) return { kind: "class", classId: m[1] };
   return null;

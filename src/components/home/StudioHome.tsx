@@ -16,6 +16,7 @@ import phantom from "@/assets/home/w-phantom.svg.asset.json";
 import ledger from "@/assets/home/w-ledger.svg.asset.json";
 import trezor from "@/assets/home/w-trezor.svg.asset.json";
 import { POCKET_ICON, WAY_ART, ZERO_ART } from "./home-art";
+import { CoinWaitlist } from "./CoinWaitlist";
 
 // Primary THORChain markets plus the order-book pairs THORChain doesn't trade.
 const ACTIVE_MARKETS = THOR_MARKETS.length + PAIRS.filter((p) => !(p.quote === "TSD" && thorMarketForBookBase(p.base))).length;
@@ -274,7 +275,7 @@ export function StudioHome({ ads }: { ads: LiveAds | null }) {
                 <li>No app stores and no seed sheets</li>
               </ul>
               <div className="price-tag rv"><b>$20</b><span>ships worldwide</span></div>
-              <p className="wait-msg rv" role="status">Pre-orders are not open yet.</p>
+              <CoinWaitlist />
             </div>
           </div>
         </div>

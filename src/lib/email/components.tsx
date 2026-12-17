@@ -30,7 +30,7 @@ export const C = {
 const FONT = "Manrope, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const NUM: React.CSSProperties = { fontVariantNumeric: "tabular-nums", fontFeatureSettings: "'tnum'" };
 
-export type FooterKind = "security" | "transactional" | "weekly" | "peer" | "interest" | "class" | "news";
+export type FooterKind = "security" | "transactional" | "weekly" | "peer" | "interest" | "class" | "news" | "coin";
 
 export function Layout(props: {
   preview: string;
@@ -147,6 +147,8 @@ function Footer({ kind, unsubscribeUrl }: { kind: FooterKind; unsubscribeUrl?: s
   const link = { color: C.stone, textDecoration: "underline" };
   const reason = kind === "class"
     ? "You're receiving this because you have a seat in a Seeds To the Moon class."
+    : kind === "coin"
+    ? "You're receiving this because you asked for SEEDS coin pre-order updates. You did not join general Seeds news by joining this waitlist."
     : kind === "news"
     ? "You're receiving this because you subscribed to Seeds news."
     : kind === "interest"
@@ -165,8 +167,8 @@ function Footer({ kind, unsubscribeUrl }: { kind: FooterKind; unsubscribeUrl?: s
       </Text>
       <Text style={{ margin: "0 0 12px", fontSize: 13, lineHeight: "19px", color: C.stone }}>
         {reason}{" "}
-        {kind !== "security" && kind !== "peer" && kind !== "interest" && kind !== "class" && kind !== "news" ? <Link href={`${SITE}/account/alerts`} style={link}>Email settings</Link> : null}
-        {unsubscribeUrl ? <>{kind === "news" ? "" : " · "}<Link href={unsubscribeUrl} style={link}>{kind === "interest" ? "Unsubscribe from class news" : kind === "news" ? "Unsubscribe from Seeds news" : "Unsubscribe from weekly updates"}</Link></> : null}
+        {kind !== "security" && kind !== "peer" && kind !== "interest" && kind !== "class" && kind !== "news" && kind !== "coin" ? <Link href={`${SITE}/account/alerts`} style={link}>Email settings</Link> : null}
+        {unsubscribeUrl ? <>{kind === "news" || kind === "coin" ? "" : " · "}<Link href={unsubscribeUrl} style={link}>{kind === "coin" ? "Unsubscribe from SEEDS coin updates" : kind === "interest" ? "Unsubscribe from class news" : kind === "news" ? "Unsubscribe from Seeds news" : "Unsubscribe from weekly updates"}</Link></> : null}
       </Text>
       <Hr style={{ borderColor: C.line, margin: "16px 0" }} />
       <Text style={{ margin: "0 0 6px", fontSize: 13, lineHeight: "19px", fontWeight: 500, color: C.forest }}>

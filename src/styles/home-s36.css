@@ -353,6 +353,10 @@
 .s36 .wait input{flex:1;min-width:0;border:0;background:none;color:var(--text);font:500 16px var(--display);padding:0 16px;outline:0}
 .s36 .wait input::placeholder{color:#8FA89A}
 .s36 .wait .btn{min-height:46px}
+.s36 .wait .btn:disabled{opacity:.55;cursor:not-allowed}
+.s36 .wait .coin-consent{display:flex;align-items:flex-start;gap:10px;font-weight:400;line-height:1.6;color:var(--muted)}
+.s36 .wait .coin-consent input{flex:none;width:18px;height:18px;margin-top:4px;padding:0;accent-color:var(--green)}
+.s36 .wait-msg a{text-decoration:underline}
 .s36 .wait-msg{min-height:24px;font-size:15px;color:var(--muted)}
 .s36 .wait-msg.ok{color:var(--green)}
 .s36 .wait-msg.err{color:var(--down)}

@@ -70,6 +70,7 @@ export const SECTIONS: Section[] = [
     { title: "Show class progress / certificates on the member's account", status: "todo" },
   ]},
   { id: "open", title: "Everything else on the list", why: "Open items still on the roadmap.", items: [
+    { title: "Studio36 homepage and SEEDS coin waitlist", status: "waiting", note: "Prepared in preview with private coin-only consent and Admin → Communication → Email. Independent review required before publication." },
     { title: "Finish the 100 TSD order-book buy settlement (36.76 TSD unsent, disputed)", status: "doing" },
     { title: "Two order-book recovery fixes from the auditor", status: "todo" },
     { title: "One-tap anything → TXC/ISK/ZCU", status: "doing" },

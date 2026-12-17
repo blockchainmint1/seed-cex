@@ -14,8 +14,9 @@ import { Loading, Panel, Stat } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtAgo } from "@/lib/format";
+import { getCoinWaitlist, unsubscribeCoinWaitlist } from "@/lib/coin-waitlist.functions";
 
-const TABS = [["send", "Write an email"], ["sent", "Sent emails"], ["person", "Look up a person"], ["subscribers", "Subscribers"]] as const;
+const TABS = [["send", "Write an email"], ["sent", "Sent emails"], ["person", "Look up a person"], ["subscribers", "Subscribers"], ["coin", "Coin waitlist"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 export const Route = createFileRoute("/_authenticated/admin/communication/email")({
@@ -90,6 +91,7 @@ function EmailPage() {
           ) : null}
           {tab === "person" ? <PersonLookup /> : null}
           {tab === "subscribers" ? <Subscribers subscribed={q.data.subscribed} unsubscribed={q.data.unsubscribed} /> : null}
+          {tab === "coin" ? <CoinList /> : null}
         </>
       )}
       <Dialog open={openId !== null} onOpenChange={(o) => { if (!o) setOpenId(null); }}>
@@ -155,7 +157,7 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
               {audiences.map((a) => <option key={a.key} value={a.key}>{a.label} ({a.count})</option>)}
             </select>
             <span className="mt-1 block text-xs text-muted-foreground">
-              {aud?.kind === "class" ? "Everyone with a paid seat in this class. Use it only for news about this class: it has no unsubscribe link. Anything else, such as another class or a product, goes to the subscriber list." : "Everyone on the subscriber list. Every copy carries a one-click unsubscribe link."}
+              {aud?.key === "coin_waitlist" ? "Only SEEDS coin pre-order updates. These people did not join general Seeds news. Every copy carries a coin-only unsubscribe link." : aud?.kind === "class" ? "Everyone with a paid seat in this class. Use it only for news about this class: it has no unsubscribe link. Anything else, such as another class or a product, goes to the subscriber list." : "Everyone on the subscriber list. Every copy carries a one-click unsubscribe link."}
             </span>
           </label>
           <label className="block">
@@ -182,9 +184,9 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
           {progress ? <Note>{progress}</Note> : null}
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" disabled={Boolean(problem) || busy !== null || !aud}
-              onClick={() => void run("preview", async () => { setHtml((await preview({ data: { draft: d, kind: aud!.kind } })).html); })}><Eye /> Preview</Button>
+              onClick={() => void run("preview", async () => { setHtml((await preview({ data: { draft: d, kind: aud!.kind, coinUpdates: aud!.key === "coin_waitlist" } })).html); })}><Eye /> Preview</Button>
             <Button type="button" variant="outline" size="sm" disabled={Boolean(problem) || busy !== null || !aud}
-              onClick={() => void run("test", async () => { const r = await test({ data: { draft: d, kind: aud!.kind } }); toast.success(`Test sent to ${r.to}.`); })}>Send me a test</Button>
+              onClick={() => void run("test", async () => { const r = await test({ data: { draft: d, kind: aud!.kind, coinUpdates: aud!.key === "coin_waitlist" } }); toast.success(`Test sent to ${r.to}.`); })}>Send me a test</Button>
             <Button type="submit" size="sm" disabled={Boolean(problem) || busy !== null || !aud?.count}><Send /> {busy === "send" ? "Sending…" : `Send to ${aud?.count ?? 0}`}</Button>
           </div>
         </form>
@@ -299,7 +301,34 @@ function PersonLookup() {
   );
 }
 
-const SOURCE: Record<string, string> = { admin: "Changed by an admin", admin_list: "Added by an admin", unsubscribe_link: "Unsubscribe link in an email", admin_reason: "Switched back on by an admin" };
+const SOURCE: Record<string, string> = { admin: "Changed by an admin", admin_list: "Added by an admin", unsubscribe_link: "Unsubscribe link in an email", admin_reason: "Switched back on by an admin", coin_waitlist: "SEEDS coin waitlist (coin updates only)" };
+
+function CoinList() {
+  const qc = useQueryClient();
+  const load = useServerFn(getCoinWaitlist);
+  const unsubscribe = useServerFn(unsubscribeCoinWaitlist);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const q = useQuery({ queryKey: ["admin-coin-waitlist", search, page], queryFn: () => load({ data: { q: search, page } }), placeholderData: keepPreviousData, retry: false });
+  return <div className="space-y-4">
+    <Note>These people asked for SEEDS coin pre-order emails only, not general news. Joining isn't an order or payment. Use Write an email → SEEDS coin waitlist to contact them; every copy includes an unsubscribe link. No automatic emails are sent when someone joins.</Note>
+    <Panel title={`SEEDS coin waitlist (${q.data?.total ?? 0})`} right={<input aria-label="Search coin waitlist" className={`${inputCls} w-48 py-1.5`} value={search} placeholder="Search email" onChange={(e) => { setSearch(e.target.value); setPage(0); }} />}>
+      {q.isPending ? <Loading /> : q.error ? <p role="alert">{errText(q.error)}</p> : <div className="overflow-x-auto"><table className="w-full whitespace-nowrap text-sm">
+        <thead><tr>{["Email", "Joined", "Status", ""].map((h) => <th key={h} className={th} scope="col">{h}</th>)}</tr></thead>
+        <tbody>{q.data.rows.map((r) => <tr key={r.id} className="border-b border-border/50">
+          <td className={td} title={r.consent_text}>{r.email}</td><td className={td}>{when(r.created_at)}</td><td className={td}>{r.unsubscribed_at ? "Unsubscribed" : "On the waitlist"}</td>
+          <td className={td}>{!r.unsubscribed_at ? <Button variant="outline" size="sm" disabled={busy} onClick={async () => {
+            setBusy(true);
+            try { await unsubscribe({ data: { id: r.id } }); await Promise.all([qc.invalidateQueries({ queryKey: ["admin-coin-waitlist"] }), qc.invalidateQueries({ queryKey: ["admin-email"] })]); }
+            catch (e) { toast.error(errText(e)); } finally { setBusy(false); }
+          }}>Unsubscribe</Button> : null}</td>
+        </tr>)}{!q.data.rows.length ? <tr><td className={td} colSpan={4}>No one matches this list yet.</td></tr> : null}</tbody>
+      </table></div>}
+    </Panel>
+    <div className="flex items-center gap-3"><Button variant="outline" size="sm" disabled={page === 0 || q.isFetching} onClick={() => setPage(page - 1)}>Previous</Button><span className="text-sm">Page {page + 1}</span><Button variant="outline" size="sm" disabled={q.isFetching || (page + 1) * 50 >= (q.data?.total ?? 0)} onClick={() => setPage(page + 1)}>Next</Button></div>
+  </div>;
+}
 
 function Subscribers({ subscribed, unsubscribed }: { subscribed: number; unsubscribed: number }) {
   const qc = useQueryClient();

@@ -16,6 +16,7 @@ import type { AnnouncementProps } from "./email/templates/announcement";
 import { EMAIL_FROM, EMAIL_REPLY_TO } from "./email/send.server";
 import { sesConfigured, sesSend } from "./email/ses.server";
 import { isPlaceholderEmail } from "./key-signin/rules";
+import { isCoinAudience } from "./coin-waitlist";
 import { audienceKind, BATCH_SIZE, cleanEmail, cleanSearch, draftProblem, MAX_RECIPIENTS, parseSubscriberLines, resubscribeReasonProblem, uniquePeople, type Draft, type Person } from "./email-admin";
 
 async function db() {
@@ -31,6 +32,16 @@ async function recipientsFor(audience: string): Promise<{ people: Person[]; labe
   const a = audienceKind(audience);
   if (!a) return null;
   const sb = await db();
+  if (isCoinAudience(audience)) {
+    const rows: { email: string }[] = [];
+    for (let from = 0; from < MAX_RECIPIENTS; from += 1000) {
+      const { data, error } = await sb.from("seeds_coin_waitlist").select("email").is("unsubscribed_at", null).order("email").range(from, from + 999);
+      if (error) return null;
+      rows.push(...(data ?? []));
+      if ((data ?? []).length < 1000) break;
+    }
+    return { kind: "news", label: "SEEDS coin waitlist", people: uniquePeople(rows, isPlaceholderEmail) };
+  }
   if (a.kind === "class") {
     const [{ data: cls }, { data: regs, error }] = await Promise.all([
       sb.from("ignite_classes").select("name").eq("id", a.classId!).maybeSingle(),
@@ -69,6 +80,9 @@ export async function emailOverview(): Promise<{ audiences: AudienceOption[]; ca
     if (r) audiences.push({ key: `class:${c.id}`, label: r.label, count: r.people.length, kind: "class" });
   }
   audiences.push({ key: "subscribers", label: "Seeds news subscribers", count: sub.count ?? 0, kind: "news" });
+  const coin = await sb.from("seeds_coin_waitlist").select("id", { count: "exact", head: true }).is("unsubscribed_at", null);
+  if (coin.error) throw new Error("Couldn't load the coin waitlist.");
+  audiences.push({ key: "coin_waitlist", label: "SEEDS coin waitlist — coin updates only", count: coin.count ?? 0, kind: "news" });
   const ids = (camps ?? []).map((c) => c.id);
   const { data: stats } = ids.length ? await sb.rpc("email_campaign_stats", { _ids: ids }) : { data: [] };
   const by = new Map((stats ?? []).map((s) => [s.campaign_id, s]));
@@ -83,12 +97,13 @@ export async function emailOverview(): Promise<{ audiences: AudienceOption[]; ca
   };
 }
 
-function propsFor(d: { subject: string; body: string; eyebrow: string | null; button_label: string | null; button_url: string | null; kind: string }, name: string | null, unsubscribeUrl?: string): AnnouncementProps {
+function propsFor(d: { subject: string; body: string; eyebrow: string | null; button_label: string | null; button_url: string | null; kind: string; audience?: string }, name: string | null, unsubscribeUrl?: string): AnnouncementProps {
   return {
     subject: personalize(d.subject, name).slice(0, 160),
     eyebrow: d.eyebrow?.trim() || (d.kind === "class" ? "To the Moon class" : "Seeds news"),
     blocks: parseBody(personalize(d.body, name)),
     kind: d.kind === "news" ? "news" : "class",
+    coinUpdates: isCoinAudience(d.audience ?? ""),
     ...(d.button_label && d.button_url ? { button: { label: d.button_label, url: d.button_url } } : {}),
     ...(unsubscribeUrl ? { unsubscribeUrl } : {}),
   };
@@ -99,8 +114,8 @@ const draftRow = (d: Draft, kind: "class" | "news") => ({
 });
 
 /** The email exactly as it will look, for the on-page preview. Sends nothing. */
-export async function previewDraft(d: Draft, kind: "class" | "news"): Promise<{ html: string; subject: string }> {
-  const r = await renderTemplate("announcement", propsFor(draftRow(d, kind), "Alex", kind === "news" ? `${SITE}/api/public/email/unsubscribe?t=preview` : undefined));
+export async function previewDraft(d: Draft, kind: "class" | "news", coinUpdates = false): Promise<{ html: string; subject: string }> {
+  const r = await renderTemplate("announcement", propsFor({ ...draftRow(d, kind), audience: coinUpdates ? "coin_waitlist" : "" }, "Alex", kind === "news" ? `${SITE}/api/public/email/unsubscribe?t=preview` : undefined));
   return { html: r.html, subject: r.subject };
 }
 
@@ -131,15 +146,21 @@ export async function createCampaign(input: Draft & { audience: string; trackLin
 export async function sendCampaignBatch(campaignId: string): Promise<{ sent: number; failed: number; skipped: number; left: number }> {
   if (!sesConfigured()) throw new Error("Email isn't set up right now.");
   const sb = await db();
-  const { data: camp } = await sb.from("email_campaigns").select("id, subject, body, eyebrow, button_label, button_url, kind, track_links").eq("id", campaignId).maybeSingle();
+  const { data: camp } = await sb.from("email_campaigns").select("id, subject, body, eyebrow, button_label, button_url, kind, track_links, audience").eq("id", campaignId).maybeSingle();
   if (!camp) throw new Error("That email wasn't found.");
   const { data: claimed, error } = await sb.rpc("claim_email_batch", { _campaign: campaignId, _n: BATCH_SIZE });
   if (error) throw new Error("Couldn't start sending. Nothing was sent in this step.");
   const rows = claimed ?? [];
   const subs = new Map<string, { id: string; status: string }>();
   if (camp.kind === "news" && rows.length) {
-    const { data } = await sb.from("email_subscribers").select("id, email, status").in("email", rows.map((r) => r.to_email));
-    for (const s of data ?? []) subs.set(s.email, { id: s.id, status: s.status });
+    if (isCoinAudience(camp.audience)) {
+      const { data, error } = await sb.from("seeds_coin_waitlist").select("id, email, unsubscribed_at").in("email", rows.map((r) => r.to_email));
+      if (error) throw new Error("Couldn't check coin email choices. Nothing was sent in this step.");
+      for (const s of data ?? []) subs.set(s.email, { id: s.id, status: s.unsubscribed_at ? "unsubscribed" : "subscribed" });
+    } else {
+      const { data } = await sb.from("email_subscribers").select("id, email, status").in("email", rows.map((r) => r.to_email));
+      for (const s of data ?? []) subs.set(s.email, { id: s.id, status: s.status });
+    }
   }
   const out = { sent: 0, failed: 0, skipped: 0, left: 0 };
   const one = async (m: (typeof rows)[number]) => {
@@ -150,7 +171,7 @@ export async function sendCampaignBatch(campaignId: string): Promise<{ sent: num
       const s = subs.get(m.to_email);
       // Someone who unsubscribed after the send was lined up is never emailed.
       if (!s || s.status !== "subscribed") { out.skipped++; await done({ status: "skipped", note: "Unsubscribed before this was sent." }); return; }
-      unsubscribeUrl = `${SITE}/api/public/email/unsubscribe?t=${encodeURIComponent(makeUnsubToken(linkSecret(), "news", s.id))}`;
+      unsubscribeUrl = `${SITE}/api/public/email/unsubscribe?t=${encodeURIComponent(makeUnsubToken(linkSecret(), isCoinAudience(camp.audience) ? "coin" : "news", s.id))}`;
     }
     try {
       const r = await renderTemplate("announcement", propsFor(camp, m.to_name, unsubscribeUrl));
@@ -172,12 +193,12 @@ export async function sendCampaignBatch(campaignId: string): Promise<{ sent: num
 }
 
 /** One copy to the admin's own address, marked [Test]. Links are not tracked. */
-export async function sendTest(d: Draft, kind: "class" | "news", admin: { userId: string; email: string; name: string }): Promise<void> {
+export async function sendTest(d: Draft, kind: "class" | "news", admin: { userId: string; email: string; name: string }, coinUpdates = false): Promise<void> {
   const problem = draftProblem(d);
   if (problem) throw new Error(problem);
   if (!sesConfigured()) throw new Error("Email isn't set up right now.");
   const { deliver } = await import("./email/send.server");
-  await deliver(admin.email, "announcement", propsFor(draftRow(d, kind), admin.name), { subjectPrefix: "[Test] ", userId: admin.userId, sentBy: admin.userId });
+  await deliver(admin.email, "announcement", propsFor({ ...draftRow(d, kind), audience: coinUpdates ? "coin_waitlist" : "" }, admin.name), { subjectPrefix: "[Test] ", userId: admin.userId, sentBy: admin.userId });
 }
 
 export type MessageRow = { id: string; toEmail: string; toName: string | null; what: string; subject: string; status: string; note: string | null; at: string; clicks: number; lastClickedAt: string | null; campaignId: string | null };
@@ -212,10 +233,11 @@ export async function emailHistory(qRaw: string) {
   if (!q) throw new Error("Type at least 3 letters of an email address.");
   const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const sb = await db();
-  const [{ data: msgs }, { data: subs }, { data: events }] = await Promise.all([
+  const [{ data: msgs }, { data: subs }, { data: events }, { data: coin }] = await Promise.all([
     sb.from("email_messages").select(MSG_COLS).ilike("to_email", like).order("created_at", { ascending: false }).limit(200),
     sb.from("email_subscribers").select("email, name, status, source, created_at, updated_at").ilike("email", like).order("email").limit(20),
     sb.from("email_subscriber_events").select("email, action, source, at, reason").ilike("email", like).order("at", { ascending: false }).limit(100),
+    sb.from("seeds_coin_waitlist").select("email, created_at, unsubscribed_at").ilike("email", like).order("email").limit(20),
   ]);
   const clicked = (msgs ?? []).filter((m) => m.click_count > 0).map((m) => m.id);
   const { data: clicks } = clicked.length
@@ -224,7 +246,7 @@ export async function emailHistory(qRaw: string) {
   return {
     messages: (msgs ?? []).map(toRow),
     clicks: (clicks ?? []).map((c) => ({ messageId: c.message_id, url: c.url, at: c.clicked_at })),
-    subscribers: (subs ?? []).map((s) => ({ email: s.email, name: s.name, status: s.status, source: s.source, since: s.updated_at })),
+    subscribers: [...(subs ?? []).map((s) => ({ email: s.email, name: s.name, status: s.status, source: s.source, since: s.updated_at })), ...(coin ?? []).map((s) => ({ email: s.email, name: null, status: s.unsubscribed_at ? "unsubscribed" : "subscribed", source: "coin_waitlist", since: s.unsubscribed_at ?? s.created_at }))],
     events: (events ?? []).map((e) => ({ email: e.email, action: e.action, source: e.source, at: e.at, reason: e.reason })),
   };
 }

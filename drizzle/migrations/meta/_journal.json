@@ -1772,6 +1772,13 @@
       "when": 1797466964484,
       "tag": "0252_bitcoin_trade_history_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1797471282835,
+      "tag": "0253_seeds_coin_waitlist",
+      "breakpoints": true
     }
   ]
 }

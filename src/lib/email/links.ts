@@ -5,7 +5,7 @@ import { base64urlnopad } from "@scure/base";
 
 const enc = new TextEncoder();
 /** weekly = profile id; ignite = Ignite interest-list row id; news = email_subscribers row id. */
-export const LISTS = ["weekly", "ignite", "news"] as const;
+export const LISTS = ["weekly", "ignite", "news", "coin"] as const;
 export type EmailList = (typeof LISTS)[number];
 
 function mac(secret: string, list: EmailList, userId: string): string {
