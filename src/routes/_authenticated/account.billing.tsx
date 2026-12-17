@@ -147,7 +147,7 @@ function BillingTab() {
       </Card>
 
       <Card title="Starter bundles" desc="A ready-made mix of coins sent to your own trading pocket for one price, so you can trade from day one. Amounts are in dollars at the time they are sent.">
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {BUNDLES.map((b) => (
             <div key={b.id} data-testid={`bundle-${b.id}`} className="flex flex-col rounded-md border border-border p-5">
               <p className="font-mono text-[11px] tracking-[0.24em] text-primary uppercase">{b.name} bundle</p>
@@ -165,6 +165,14 @@ function BillingTab() {
               <Button disabled>{bundleBuyable(b) ? `Get ${b.name}` : "Opens soon"}</Button>
             </div>
           ))}
+          <div data-testid="bundle-mining" className="flex flex-col rounded-md border border-dashed border-border bg-muted/40 p-5 text-muted-foreground">
+            <p className="font-mono text-[11px] tracking-[0.24em] uppercase">Mining bundle · planned</p>
+            <p className="mt-3 font-display text-4xl font-extrabold">Trader + $995</p>
+            <p className="mt-1 text-sm">Everything in Trader, plus 100 MH/s of mining power.</p>
+            <p className="mt-4 text-sm">Coming soon. Mining arrangements, ongoing costs and terms are still being worked out. No mining purchase or activation is available yet.</p>
+            <div className="mt-5 flex-1" />
+            <Button variant="outline" disabled>Coming soon</Button>
+          </div>
         </div>
         <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
           <Handshake className="mt-0.5 h-4 w-4 shrink-0 text-primary" />

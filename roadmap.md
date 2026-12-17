@@ -74,7 +74,9 @@
 - [x] Dec 17: draft Plus/Pro benefit lists on Billing, labelled "planned" (Bobby to clean up).
 - [ ] Bobby cleans up the benefit lists; then build/gate each listed feature with hasPlan, set BENEFITS_ARE_DRAFT false and open plans to everyone (planSaleStage).
 - [x] Dec 17: Starter bundles shown on Billing and the setup guide (Starter $10; Trader $399 for $399 of coins, including $64 TSD, + class + a month of Plus), not yet buyable.
-- [ ] Starter bundles: Bobby sets third bundle, class deposit rule and delivery method; then build checkout, funded sending wallet, delivery with evidence, auditor review (blocked: Bobby's answers). P2P bundle sales are a proposed extension, not supported by today's single-coin listings.
+- [x] Add greyed-out coming-soon Trader + $995 / 100 MH/s mining card and show Trader class-deposit inclusion (Bobby, Dec 17). Signed-in Billing checked at desktop and phone sizes; $399 Trader / $64 TSD shown, mining button disabled, no phone overflow.
+- [ ] Starter bundle checkout and automatic delivery from Seeds: blocked on a dedicated funded sending wallet, then delivery with evidence and auditor clearance. Trader coins cover the class deposit; no extra class payment. Mining fulfillment is deferred.
+- [ ] P2P bundle sale extension: proposed one-payment, per-coin delivery tracking and once-only class/Plus grants; blocked on funded bundle fulfillment and review. Today's listings settle only one coin.
 - [ ] Admin view of plan subscribers and payments; hand tools for "extra" and part-paid plan payments.
 - [ ] Build the plan catalog, member subscription/invoice history, server-enforced entitlements, admin controls and member renewal/cancellation screens without activating charges.
 - [ ] Add idempotent renewal invoices and exact per-invoice approval: dollar price, coin/network, converted amount, receiving address, quote expiry and billing period bound together; spend once, record evidence before broadcast, and mark paid only after finality. Decline/expiry/insufficient funds never debit; no standing authorization or silent renewal debit.

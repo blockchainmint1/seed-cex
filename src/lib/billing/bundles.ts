@@ -35,7 +35,7 @@ export const BUNDLES: readonly Bundle[] = [
       { coin: "ETH", network: "ethereum", usd: 25, label: "ETH on Ethereum" },
       { coin: "ETH", network: "base", usd: 10, label: "ETH on Base" },
     ],
-    extras: ["The next To the Moon class, free", "One month of Seeds Plus"],
+    extras: ["The next To the Moon class, free", "Bundle coins cover the class trade deposit — nothing extra to pay", "One month of Seeds Plus"],
   },
 ];
 

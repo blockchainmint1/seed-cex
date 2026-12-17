@@ -13,7 +13,7 @@ describe("starter bundles", () => {
     expect(b.priceUsd).toBe(399);
     expect(b.items.map((i) => [i.label, i.usd])).toEqual([["TXC", 100], ["ISK", 100], ["ZCU", 100], ["TSD", 64], ["ETH on Ethereum", 25], ["ETH on Base", 10]]);
     expect(bundleCoinValue(b)).toBe(399);
-    expect(b.extras).toEqual(["The next To the Moon class, free", "One month of Seeds Plus"]);
+    expect(b.extras).toEqual(["The next To the Moon class, free", "Bundle coins cover the class trade deposit — nothing extra to pay", "One month of Seeds Plus"]);
   });
   test("no bundle can be bought while sales are off or its price is not set", () => {
     for (const b of BUNDLES) expect(bundleBuyable(b)).toBe(false);
