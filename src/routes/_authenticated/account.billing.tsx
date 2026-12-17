@@ -6,7 +6,7 @@ import { ArrowRight, Check, GraduationCap, Handshake } from "lucide-react";
 import { getMyBilling, startPlanCheckout } from "@/lib/billing/plans.functions";
 import { getIgniteSeats } from "@/lib/ignite.functions";
 import {
-  GRACE_DAYS, PLANS, TOPUP_PACKS, type PlanId, type Term, planById, planPrice, purchaseBlock, purchaseKind, termLabel, topupSearch, usd,
+  BENEFITS_ARE_DRAFT, GRACE_DAYS, PLANS, TOPUP_PACKS, type PlanId, type Term, planById, planPrice, purchaseBlock, purchaseKind, termLabel, topupSearch, usd,
   yearlyPerMonth, yearlySaving,
 } from "@/lib/billing/plans";
 import { Button } from "@/components/ui/button";
@@ -81,7 +81,7 @@ function BillingTab() {
 
       <Card
         title="Plans"
-        desc="Pay in crypto through NectarPay. Pay a year up front and save 20%, or pay month by month and we'll remind you each time."
+        desc="Pay in crypto through NectarPay. Pay a year up front and get two months free, or pay month by month and we'll remind you each time."
         right={
           <div role="group" aria-label="How to pay" className="inline-flex rounded-sm border border-border p-0.5 text-sm">
             {(["year", "month"] as const).map((t) => (
@@ -89,7 +89,7 @@ function BillingTab() {
                 key={t} type="button" aria-pressed={term === t} onClick={() => setTerm(t)}
                 className={`rounded-sm px-3 py-1.5 font-semibold transition-colors ${term === t ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
               >
-                {t === "year" ? "Yearly · save 20%" : "Monthly"}
+                {t === "year" ? "Yearly · 2 months free" : "Monthly"}
               </button>
             ))}
           </div>
@@ -111,6 +111,7 @@ function BillingTab() {
                   {term === "year" ? <>{usd(price)} paid once for the year. You save {usd(yearlySaving(p.id))}.</> : <>{usd(price)} each month. No automatic charge.</>}
                 </p>
                 <p className="mt-4 text-sm text-foreground">{p.tagline}</p>
+                {BENEFITS_ARE_DRAFT ? <p className="mt-3 font-mono text-[11px] tracking-[0.18em] text-muted-foreground uppercase">Planned for {p.name}</p> : null}
                 {p.benefits.length ? (
                   <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
                     {p.benefits.map((b) => (
@@ -135,7 +136,11 @@ function BillingTab() {
           })}
         </div>
         {buy.error ? <p role="alert" className="mt-3 text-sm text-destructive">{buy.error instanceof Error ? buy.error.message : "Couldn't open the checkout."}</p> : null}
-        <p className="mt-4 text-xs text-muted-foreground">
+        <p className="mt-4 text-sm text-muted-foreground">
+          Always free, with or without a plan: trading, ordinary swaps, P2P, deposits and withdrawals. A plan never stands between you and your own coins.
+          {BENEFITS_ARE_DRAFT ? " The plan features above are being switched on before plans open to everyone." : ""}
+        </p>
+        <p className="mt-2 text-xs text-muted-foreground">
           Upgrading to Pro starts a new Pro period today. Adding time to the plan you're on extends it from its current end date. If you don't renew, nothing is charged; plan features pause {GRACE_DAYS} days after the paid-until date.
         </p>
       </Card>

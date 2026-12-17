@@ -14,13 +14,13 @@ describe("plan prices", () => {
     expect(planPrice("plus", "month")).toBe(9);
     expect(planPrice("pro", "month")).toBe(49);
   });
-  test("a year up front is 20% off twelve months", () => {
-    expect(planPrice("plus", "year")).toBe(86.4);
-    expect(planPrice("pro", "year")).toBe(470.4);
-    expect(yearlyPerMonth("plus")).toBe(7.2);
-    expect(yearlyPerMonth("pro")).toBe(39.2);
-    expect(yearlySaving("plus")).toBe(21.6);
-    expect(yearlySaving("pro")).toBe(117.6);
+  test("a year up front costs ten months: two months free", () => {
+    expect(planPrice("plus", "year")).toBe(90);
+    expect(planPrice("pro", "year")).toBe(490);
+    expect(yearlyPerMonth("plus")).toBe(7.5);
+    expect(yearlyPerMonth("pro")).toBe(40.83);
+    expect(yearlySaving("plus")).toBe(18);
+    expect(yearlySaving("pro")).toBe(98);
   });
   test("only testers can buy until Bobby opens it", () => expect(planSaleStage()).toBe("testers"));
 });

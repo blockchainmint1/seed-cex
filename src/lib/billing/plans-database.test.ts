@@ -36,7 +36,7 @@ suite("member plans installed database rules", () => {
   });
 
   test("a year paid ends one year later", async () => {
-    const id = await checkout("pro", "year", "inv_y", 470.4);
+    const id = await checkout("pro", "year", "inv_y", 490);
     expect(new Date((await confirm(id, "inv_y")).paid_until!).toISOString()).toBe("2028-01-10T00:00:00.000Z");
   });
 
@@ -69,7 +69,7 @@ suite("member plans installed database rules", () => {
   });
 
   test("upgrading to Pro starts Pro today", async () => {
-    await confirm(await checkout("plus", "year", "inv_h", 86.4), "inv_h");
+    await confirm(await checkout("plus", "year", "inv_h", 90), "inv_h");
     const r = await confirm(await checkout("pro", "month", "inv_i", 49), "inv_i", "2027-01-20T00:00:00Z");
     expect(r.result).toBe("confirmed");
     const h = await held();
@@ -78,7 +78,7 @@ suite("member plans installed database rules", () => {
   });
 
   test("a Plus payment while Pro is paid up changes nothing and is flagged", async () => {
-    await confirm(await checkout("pro", "year", "inv_j", 470.4), "inv_j");
+    await confirm(await checkout("pro", "year", "inv_j", 490), "inv_j");
     const id = await checkout("plus", "month", "inv_k");
     expect((await confirm(id, "inv_k", "2027-01-20T00:00:00Z")).result).toBe("extra");
     const h = await held();

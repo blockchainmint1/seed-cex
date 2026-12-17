@@ -22,7 +22,7 @@ export const SECTIONS: Section[] = [
     { title: "Monthly billing, 3-day grace period, member picks TSD/TXC/USDT/USDC each bill", status: "done", note: "Rules agreed Dec 13." },
     { title: "Feature list for each plan", status: "waiting", note: "Bobby's list is on its way." },
     { title: "Seeds receiving addresses for renewal payments", status: "waiting", note: "Public addresses only." },
-    { title: "Billing page: Plus $9 / Pro $49 through NectarPay, yearly 20% off, reminders, payment history", status: "done", note: "Built Dec 17; testers only, not published." },
+    { title: "Billing page: Plus $9 / Pro $49 through NectarPay, yearly = 2 months free ($90 / $490), draft benefit lists, reminders, payment history", status: "done", note: "Built Dec 17; testers only, not published." },
     { title: "Top-up packs (TSD via P2P) and next-class registration on Billing", status: "done", note: "Built Dec 17." },
     { title: "Admin view of subscribers and plan payments", status: "todo" },
     { title: "“Your $X is due — approve?” message with exact coin, amount and expiry", status: "todo" },

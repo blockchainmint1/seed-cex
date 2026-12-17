@@ -6,18 +6,44 @@ export type Term = "month" | "year";
 
 export type Plan = { id: PlanId; name: string; monthlyUsd: number; rank: number; tagline: string; benefits: string[] };
 
-/** Benefits are Bobby's to supply; until then the cards say so rather than promise anything. */
+/**
+ * Benefits are a draft from the Dec 13 plan discussion for Bobby to edit (Dec 17). None is gated by a plan yet,
+ * so the Billing page labels them as planned (BENEFITS_ARE_DRAFT) and plans stay testers-only.
+ */
 export const PLANS: readonly Plan[] = [
-  { id: "plus", name: "Plus", monthlyUsd: 9, rank: 1, tagline: "For members who trade every week.", benefits: [] },
-  { id: "pro", name: "Pro", monthlyUsd: 49, rank: 2, tagline: "For active traders who want every tool.", benefits: [] },
+  {
+    id: "plus", name: "Plus", monthlyUsd: 9, rank: 1, tagline: "For members who trade every week.",
+    benefits: [
+      "Backup swap routes when the usual route is paused",
+      "An alert when a paused route opens again, with a fresh quote one tap away",
+      "More price and portfolio alerts",
+      "More watchlists and practice Seeds AI plans",
+      "Full activity exports for your records",
+      "A monthly report of your routes and what each one cost",
+    ],
+  },
+  {
+    id: "pro", name: "Pro", monthlyUsd: 49, rank: 2, tagline: "For active traders who want every tool.",
+    benefits: [
+      "Everything in Plus",
+      "Expert routes: multi-step swaps, with cheapest or fastest your choice",
+      "More live Seeds AI plans and side-by-side strategy comparisons",
+      "Recurring buys and price-triggered orders as they launch, each still approved by you",
+      "Higher API allowances",
+      "A step-by-step receipt for every route: each step, fee and price safeguard",
+      "Priority support",
+    ],
+  },
 ];
+/** True while the benefit lists are a draft and no feature is switched on by a plan. */
+export const BENEFITS_ARE_DRAFT = true;
 export const PLAN_IDS = PLANS.map((p) => p.id);
 export const TERMS: readonly Term[] = ["month", "year"];
 
 export const planById = (id: string | null | undefined): Plan | null => PLANS.find((p) => p.id === id) ?? null;
 
-/** A year paid up front costs 20% less than twelve months. */
-export const YEARLY_DISCOUNT = 0.2;
+/** A year paid up front costs ten months: two months free (Bobby, Dec 17 2026). */
+export const YEARLY_PAID_MONTHS = 10;
 /** Paid features keep working this long after the paid-until date while reminders continue (Bobby, Dec 13 2026). */
 export const GRACE_DAYS = 3;
 export const CHECKOUT_MINUTES = 60;
@@ -28,7 +54,7 @@ const cents = (n: number) => Math.round(n * 100) / 100;
 export function planPrice(id: PlanId, term: Term): number {
   const p = planById(id);
   if (!p) throw new Error("Unknown plan");
-  return term === "year" ? cents(p.monthlyUsd * 12 * (1 - YEARLY_DISCOUNT)) : p.monthlyUsd;
+  return term === "year" ? cents(p.monthlyUsd * YEARLY_PAID_MONTHS) : p.monthlyUsd;
 }
 /** The yearly price shown per month. */
 export const yearlyPerMonth = (id: PlanId) => cents(planPrice(id, "year") / 12);
