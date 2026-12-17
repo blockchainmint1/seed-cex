@@ -1,4 +1,4 @@
-// Pure rules for paid member plans, top-up packs and their reminders (tested in plans.test.ts).
+// Pure rules for paid member plans, their reminders and the P2P buy link (tested in plans.test.ts).
 // Prices, periods and access all come from here; payment state never comes from the browser.
 
 export type PlanId = "plus" | "pro";
@@ -150,14 +150,9 @@ export function reminderDue(row: { paid_until: string; reminder_stage: number },
   return stage;
 }
 
-/** Top-up packs: dollars of TSD bought from a member on the P2P marketplace. Seeds sells nothing here. */
+/** Starter bundles live in bundles.ts. This is the link for buying TSD from a member on the P2P marketplace instead. */
 export const TOPUP_ASSET = "TSD" as const;
-export const TOPUP_PACKS = [
-  { usd: 50, label: "Starter" },
-  { usd: 100, label: "Trader" },
-  { usd: 250, label: "Builder" },
-] as const;
-/** Search for the P2P marketplace link behind a pack. */
+/** Search for a P2P marketplace link with a dollar amount filled in. */
 export const topupSearch = (usd: number) => ({ asset: TOPUP_ASSET, spend: usd });
 /** Reads ?spend= on /p2p: whole dollars from 1 to 100,000, else nothing. */
 export function parseSpend(v: unknown): number | undefined {

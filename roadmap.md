@@ -73,6 +73,8 @@
 - [x] Dec 17: /account/billing built (unpublished): Plus $9 and Pro $49 plans paid through NectarPay (monthly, or a year with two months free: $90 / $490), reminders instead of automatic charges, payment history, TSD top-up packs linking to P2P, next To the Moon class registration. Testers-only until Bobby supplies plan benefits and the auditor clears it.
 - [x] Dec 17: draft Plus/Pro benefit lists on Billing, labelled "planned" (Bobby to clean up).
 - [ ] Bobby cleans up the benefit lists; then build/gate each listed feature with hasPlan, set BENEFITS_ARE_DRAFT false and open plans to everyone (planSaleStage).
+- [x] Dec 17: Starter bundles shown on Billing and the setup guide (Starter $10; Trader $385 of coins + class + a month of Plus), not yet buyable.
+- [ ] Starter bundles: Bobby sets Trader price, third bundle, class deposit rule and delivery method; then build checkout, funded sending wallet, delivery with evidence, auditor review (blocked: Bobby's answers).
 - [ ] Admin view of plan subscribers and payments; hand tools for "extra" and part-paid plan payments.
 - [ ] Build the plan catalog, member subscription/invoice history, server-enforced entitlements, admin controls and member renewal/cancellation screens without activating charges.
 - [ ] Add idempotent renewal invoices and exact per-invoice approval: dollar price, coin/network, converted amount, receiving address, quote expiry and billing period bound together; spend once, record evidence before broadcast, and mark paid only after finality. Decline/expiry/insufficient funds never debit; no standing authorization or silent renewal debit.

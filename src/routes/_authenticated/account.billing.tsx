@@ -6,9 +6,10 @@ import { ArrowRight, Check, GraduationCap, Handshake } from "lucide-react";
 import { getMyBilling, startPlanCheckout } from "@/lib/billing/plans.functions";
 import { getIgniteSeats } from "@/lib/ignite.functions";
 import {
-  BENEFITS_ARE_DRAFT, GRACE_DAYS, PLANS, TOPUP_PACKS, type PlanId, type Term, planById, planPrice, purchaseBlock, purchaseKind, termLabel, topupSearch, usd,
+  BENEFITS_ARE_DRAFT, GRACE_DAYS, PLANS, type PlanId, type Term, planById, planPrice, purchaseBlock, purchaseKind, termLabel, topupSearch, usd,
   yearlyPerMonth, yearlySaving,
 } from "@/lib/billing/plans";
+import { BUNDLES, bundleBuyable, bundleCoinValue } from "@/lib/billing/bundles";
 import { Button } from "@/components/ui/button";
 import { Card, Note, TabTitle } from "@/components/account/ui";
 
@@ -22,10 +23,10 @@ export const Route = createFileRoute("/_authenticated/account/billing")({
   },
   head: () => ({
     meta: [
-      { title: "Billing — Seeds plans, top-ups and classes" },
-      { name: "description", content: "Your Seeds plan and payments, crypto top-up packs from the P2P marketplace, and registration for the next To the Moon class." },
+      { title: "Billing — Seeds plans, starter bundles and classes" },
+      { name: "description", content: "Your Seeds plan and payments, starter coin bundles, and registration for the next To the Moon class." },
       { property: "og:title", content: "Billing — Seeds" },
-      { property: "og:description", content: "Plans, top-up packs and class registration in one place." },
+      { property: "og:description", content: "Plans, starter bundles and class registration in one place." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -58,7 +59,7 @@ function BillingTab() {
 
   return (
     <div className="space-y-5">
-      <TabTitle title="Billing" desc="Your plan, crypto top-ups and class registration. Seeds never charges you automatically: every payment is one you start yourself." />
+      <TabTitle title="Billing" desc="Your plan, starter bundles and class registration. Seeds never charges you automatically: every payment is one you start yourself." />
 
       {paid && !justPaid ? <Note>Waiting for NectarPay to confirm your payment. This usually takes a minute or two; the page updates on its own.</Note> : null}
       {justPaid?.status === "paid" ? <Note tone="ok">Payment received. Your {planById(justPaid.plan)?.name} plan is paid until {day(justPaid.periodEnd)}.</Note> : null}
@@ -145,25 +146,31 @@ function BillingTab() {
         </p>
       </Card>
 
-      <Card title="Top up with crypto" desc="Buy TSD from another member on the P2P marketplace and pay with Zelle, Venmo, Cash App, a bank transfer or cash. The coins land in your own trading pocket.">
-        <div className="grid gap-3 sm:grid-cols-3">
-          {TOPUP_PACKS.map((t) => (
-            <Link
-              key={t.usd} to="/p2p" search={topupSearch(t.usd)}
-              className="group flex items-center justify-between gap-3 rounded-md border border-border p-4 transition-colors hover:border-primary"
-            >
-              <span>
-                <span className="block font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">{t.label}</span>
-                <span className="mt-1 block font-display text-2xl font-extrabold text-foreground">{usd(t.usd)}</span>
-                <span className="block text-xs text-muted-foreground">of TSD</span>
-              </span>
-              <ArrowRight className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:translate-x-0.5" />
-            </Link>
+      <Card title="Starter bundles" desc="A ready-made mix of coins sent to your own trading pocket for one price, so you can trade from day one. Amounts are in dollars at the time they are sent.">
+        <div className="grid gap-4 md:grid-cols-2">
+          {BUNDLES.map((b) => (
+            <div key={b.id} data-testid={`bundle-${b.id}`} className="flex flex-col rounded-md border border-border p-5">
+              <p className="font-mono text-[11px] tracking-[0.24em] text-primary uppercase">{b.name} bundle</p>
+              <p className="mt-3 font-display text-4xl font-extrabold text-foreground">{b.priceUsd != null ? usd(b.priceUsd) : "Price coming"}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{usd(bundleCoinValue(b))} of coins. {b.blurb}</p>
+              <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+                {b.items.map((i) => (
+                  <li key={i.label} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> {usd(i.usd)} of {i.label}</li>
+                ))}
+                {b.extras.map((x) => (
+                  <li key={x} className="flex gap-2 text-foreground"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> {x}</li>
+                ))}
+              </ul>
+              <div className="mt-5 flex-1" />
+              <Button disabled>{bundleBuyable(b) ? `Get ${b.name}` : "Opens soon"}</Button>
+            </div>
           ))}
         </div>
         <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
           <Handshake className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-          <span>Each pack opens the marketplace with that amount filled in, showing sellers who can cover it. The seller sets the price, and Seeds takes no cut. Seeds is not the seller.</span>
+          <span>
+            Rather buy from another member today? <Link to="/p2p" search={topupSearch(100)} className="font-semibold text-primary underline-offset-4 hover:underline">Buy TSD on the P2P marketplace</Link> with Zelle, Venmo, Cash App, a bank transfer or cash. The seller sets the price and Seeds takes no cut.
+          </span>
         </p>
       </Card>
 
