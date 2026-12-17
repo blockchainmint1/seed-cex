@@ -39,7 +39,7 @@
 - Setup guide = /welcome (onboarding.ts, tested); /account beforeLoad sends members with no profiles.onboarding_status there. Why: skippable once, stored server-side.
 - /stats traffic = Seeds' own counter (site-traffic.ts; /api/public/track), read only via site_stats_* totals. Why: Lovable analytics isn't runtime-readable; never expose single visits.
 - /admin/plan business plan: src/lib/AGENTS.md.
-- Homepage hero = src/components/home/GenesisHero.tsx: the video mounts after hydration only where motion is allowed, plays once per browser tab (sessionStorage) and fades to its own extracted last frame; phones, reduced motion and no-JS show the supplied still. Why: no flash or jump between video and still, and no video download on phones.
+- Homepage: rules in src/components/home/AGENTS.md; the previous homepage lives unlisted at /home2. Why: Studio36's look, Seeds' true claims.
 - Sponsored spots (homepage spotlight, markets row, coin side card/story/banner): which ads run, where, how many, allowed links and Seeds' own fill-ins only in src/lib/ads/ad-rules.ts (tested); ad_placements is admin-written via ads.functions.ts (pause/end, never delete) and visitors read a column-limited, running-only view; views/clicks are daily totals via /api/public/ad-event (live host, IP-capped). Ads never render on money, account, sign-in or admin pages and never change prices, rankings or AI plans. Why: ads must stay labelled and away from anything that moves coins, with no third-party code or tracking.
 - Member history (/activity, deposit records): src/lib/activity/AGENTS.md.
 - Prelaunch Feedback & QA Center (/feedback, /admin/bugs, Feedback button): src/lib/qa/AGENTS.md.

@@ -572,6 +572,8 @@
 - [x] Audit #3 follow-up 2: EVM double-check before freezing (two servers + receipt re-check), 5-min resend backoff, 1-min retry after a TXC/ISK index-check failure (Nov 20)
 - [ ] Live test #4 before publishing: low-fee Base first payment dropped → watcher resends, no freeze (blocked: real funded test)
 - [x] Homepage "Seeds Genesis" hero from Cory: video plays once then rests on the final tree, phones get the still, new headline/buttons (Nov 20)
+- [x] Studio36 homepage concept rebuilt as the homepage with live numbers; previous homepage kept at /home2 (Dec 17; not published)
+- [ ] SEEDS coin waitlist on the homepage (blocked: Bobby decides whether to collect emails)
 - [ ] Higher-resolution Genesis master for big screens (blocked: Cory's team supplies a 1920px+ export)
 - [x] /admin/settings withdrawal levels: low limits for new members, automatic step-ups from history, per-member set level / pause with notes, logged (Nov 18)
 - [ ] Confirm the starting withdrawal levels (blocked: Bobby's numbers)

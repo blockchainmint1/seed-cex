@@ -313,6 +313,16 @@
 
 /* Ignite pages (/ignite, /to-the-moon/confirmed, /pay): same brand tokens as the
    rest of Seeds, so they follow light/dark mode; only larger sheet radii. */
+/* Homepage (Studio36 concept): one always-dark world. Green is for actions only, copper for data and highlights. */
+.s36 {
+  --bg: #03120c; --surface: #0a2118; --raised: #103024; --line: rgba(233, 245, 236, 0.12);
+  --text: #f4f8ef; --muted: #b4c9bc; --green: #1bed50; --ink: #00170f; --copper: #e7a873; --down: #ff8a73;
+  --display: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --r: 24px; --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: dark;
+}
+
 .ignite-theme {
   --radius: 0.75rem;
   background-color: var(--background);

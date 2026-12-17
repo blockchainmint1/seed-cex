@@ -17,6 +17,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BrandRouteImport } from './routes/brand'
 import { Route as ComingSoonRouteImport } from './routes/coming-soon'
 import { Route as CustodyRouteImport } from './routes/custody'
+import { Route as Home2RouteImport } from './routes/home2'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as IgniteRouteImport } from './routes/ignite'
 import { Route as InfluencersRouteImport } from './routes/influencers'
@@ -247,6 +248,11 @@ const ComingSoonRoute = ComingSoonRouteImport.update({
 const CustodyRoute = CustodyRouteImport.update({
   id: '/custody',
   path: '/custody',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Home2Route = Home2RouteImport.update({
+  id: '/home2',
+  path: '/home2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HowItWorksRoute = HowItWorksRouteImport.update({
@@ -1282,6 +1288,7 @@ export interface FileRoutesByFullPath {
   '/brand': typeof BrandRoute
   '/coming-soon': typeof ComingSoonRoute
   '/custody': typeof CustodyRoute
+  '/home2': typeof Home2Route
   '/how-it-works': typeof HowItWorksRoute
   '/ignite': typeof IgniteRoute
   '/influencers': typeof InfluencersRoute
@@ -1483,6 +1490,7 @@ export interface FileRoutesByTo {
   '/brand': typeof BrandRoute
   '/coming-soon': typeof ComingSoonRoute
   '/custody': typeof CustodyRoute
+  '/home2': typeof Home2Route
   '/how-it-works': typeof HowItWorksRoute
   '/ignite': typeof IgniteRoute
   '/influencers': typeof InfluencersRoute
@@ -1681,6 +1689,7 @@ export interface FileRoutesById {
   '/brand': typeof BrandRoute
   '/coming-soon': typeof ComingSoonRoute
   '/custody': typeof CustodyRoute
+  '/home2': typeof Home2Route
   '/how-it-works': typeof HowItWorksRoute
   '/ignite': typeof IgniteRoute
   '/influencers': typeof InfluencersRoute
@@ -1884,6 +1893,7 @@ export interface FileRouteTypes {
     | '/brand'
     | '/coming-soon'
     | '/custody'
+    | '/home2'
     | '/how-it-works'
     | '/ignite'
     | '/influencers'
@@ -2085,6 +2095,7 @@ export interface FileRouteTypes {
     | '/brand'
     | '/coming-soon'
     | '/custody'
+    | '/home2'
     | '/how-it-works'
     | '/ignite'
     | '/influencers'
@@ -2282,6 +2293,7 @@ export interface FileRouteTypes {
     | '/brand'
     | '/coming-soon'
     | '/custody'
+    | '/home2'
     | '/how-it-works'
     | '/ignite'
     | '/influencers'
@@ -2485,6 +2497,7 @@ export interface RootRouteChildren {
   BrandRoute: typeof BrandRoute
   ComingSoonRoute: typeof ComingSoonRoute
   CustodyRoute: typeof CustodyRoute
+  Home2Route: typeof Home2Route
   HowItWorksRoute: typeof HowItWorksRoute
   IgniteRoute: typeof IgniteRoute
   InfluencersRoute: typeof InfluencersRoute
@@ -2673,6 +2686,13 @@ declare module '@tanstack/react-router' {
       path: '/custody'
       fullPath: '/custody'
       preLoaderRoute: typeof CustodyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/home2': {
+      id: '/home2'
+      path: '/home2'
+      fullPath: '/home2'
+      preLoaderRoute: typeof Home2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/how-it-works': {
@@ -4240,6 +4260,7 @@ const rootRouteChildren: RootRouteChildren = {
   BrandRoute: BrandRoute,
   ComingSoonRoute: ComingSoonRoute,
   CustodyRoute: CustodyRoute,
+  Home2Route: Home2Route,
   HowItWorksRoute: HowItWorksRoute,
   IgniteRoute: IgniteRoute,
   InfluencersRoute: InfluencersRoute,
