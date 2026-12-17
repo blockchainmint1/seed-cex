@@ -87,6 +87,27 @@ export function setAsidesByLeg(i: {
   return out;
 }
 
+/**
+ * Capacity reservations that set-asides already count as "trades" / "P2P sales" until their
+ * payment is signed, and that end about a minute after it confirms. Everything else (an open
+ * swap's coins and fees, withdrawals, loans) is a longer promise the order book must respect.
+ */
+const COUNTED_AS_TRADES = new Set(["escrow", "p2p_trade"]);
+export function swapHoldRows<T extends { owner_kind: string }>(rows: T[]): T[] {
+  return rows.filter((r) => !COUNTED_AS_TRADES.has(r.owner_kind));
+}
+
+/**
+ * Trade d9b98833 (Dec 16 2026): can a trade side be paid without spending coins that belong
+ * to the payer's unfinished swap? `swapHeld` = this coin on the paying network promised to
+ * swaps. Plain reason for the payer, or null. An unreadable balance is left to the cover check.
+ */
+export function swapHeldTradeProblem(i: { symbol: string; balance: number | null; swapHeld: number; need: number }): string | null {
+  if (!(i.swapHeld > EPS) || i.balance == null) return null;
+  if (i.balance - i.swapHeld + EPS >= i.need) return null;
+  return `${fmt(i.swapHeld)} ${i.symbol} in your trading pocket belongs to a swap that hasn't finished, which leaves ${fmt(i.balance - i.swapHeld)} ${i.symbol} for this ${fmt(i.need)} ${i.symbol} trade. Finish or stop that swap in My swaps, or add ${i.symbol}.`;
+}
+
 /** Plain words for what the coins are set aside for. */
 export function setAsideWhat(s: SetAside): string {
   const parts: string[] = [];

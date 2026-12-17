@@ -42,14 +42,19 @@ export function committedOnLeg(orders: OpenOrderRow[], leg: LegId): number {
 }
 
 /** Plain reason the member can't place this order, or null. `balance` null = couldn't read it. */
-export function orderCoverProblem(i: { symbol: string; balance: number | null; committed: number; need: number; feeReserve?: number }): string | null {
+export function orderCoverProblem(i: { symbol: string; balance: number | null; committed: number; need: number; feeReserve?: number; swapHeld?: number }): string | null {
   if (i.balance == null) return `Couldn't check your ${i.symbol} balance right now, so the order wasn't placed. Try again in a minute.`;
-  const free = i.balance - i.committed;
+  // Trade d9b98833: coins that belong to an unfinished swap are not free for a new order.
+  const swapHeld = Math.max(0, i.swapHeld ?? 0);
+  const free = i.balance - i.committed - swapHeld;
   const reserve = i.feeReserve ?? 0;
   if (free + 1e-8 >= i.need + reserve) return null;
   // QA (trade cd56394b): a coin that pays its own network fee can't be sold down to the last coin.
   if (reserve > 0 && free + 1e-8 >= i.need) {
     return `This order needs ${fmt(i.need)} ${i.symbol} plus about ${fmt(reserve)} ${i.symbol} for the network fee. Lower the amount to ${fmt(Math.max(0, free - reserve))} ${i.symbol} or add a little ${i.symbol} first.`;
+  }
+  if (swapHeld > 1e-8) {
+    return `This order needs ${fmt(i.need)} ${i.symbol}. Your trading pocket holds ${fmt(i.balance)} ${i.symbol}, but ${fmt(swapHeld)} of it belongs to a swap that hasn't finished${i.committed > 1e-8 ? ` and ${fmt(i.committed)} is set aside for your other open orders and trades` : ""}. You can place up to ${fmt(Math.max(0, free - reserve))} ${i.symbol} right now. Finish or stop that swap in My swaps, or add ${i.symbol} first.`;
   }
   if (i.committed > 1e-8) {
     return `This order needs ${fmt(i.need)} ${i.symbol}. Your trading pocket holds ${fmt(i.balance)} ${i.symbol}, and ${fmt(i.committed)} of it is already set aside for your other open orders and trades. Cancel one or add ${i.symbol} first.`;

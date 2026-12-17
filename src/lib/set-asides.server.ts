@@ -6,7 +6,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { CHAINS, getLeg, getPair, type ChainId, type LegId } from "@/lib/chains";
 import { delivererOf, legAmount, legRole, type TradeShape } from "@/lib/leg-roles";
-import { NOTHING_SET_ASIDE, setAsidesByLeg, spendProblem, type SetAside, type UnsentLeg } from "@/lib/set-asides";
+import { NOTHING_SET_ASIDE, setAsidesByLeg, spendProblem, swapHoldRows, type SetAside, type UnsentLeg } from "@/lib/set-asides";
 import { capacityHeldForAsset, type CapacityOwner } from "@/lib/capacity";
 
 /** Trades still settling: one side may not have been sent yet. */
@@ -174,6 +174,30 @@ async function noteSlowSpendLock(tookMs: number, userId: string): Promise<void> 
       _source: "server:set-asides.withPocketSpendLock", _page: "", _browser: "server", _os: "", _viewport: "", _version: "", _host: "other", _account: userId,
     });
   } catch { /* logging must never block the request */ }
+}
+
+/**
+ * This coin promised to the member's unfinished swaps (and other long reservations), per EVM
+ * network. loadSetAsides leaves EVM reservations out because they belong to one network;
+ * orders and trade fills must still not spend them (trade d9b98833). Throws when unreadable.
+ */
+export async function evmSwapHeldByNetwork(userId: string, leg: LegId): Promise<Partial<Record<ChainId, number>>> {
+  const def = getLeg(leg);
+  if (def.kind !== "evm") return {};
+  const { loadTsdCoinHolds } = await import("@/lib/xchain/tsd-holds.server");
+  const { loadAssetCapacityHolds } = await import("@/lib/capacity.server");
+  const { tsdHeldForAsset, tsdEvmAsset } = await import("@/lib/xchain/tsd-holds");
+  const [routes, capacity] = await Promise.all([loadTsdCoinHolds(userId), loadAssetCapacityHolds(userId)]);
+  const rows = swapHoldRows(capacity);
+  const out: Partial<Record<ChainId, number>> = {};
+  for (const c of CHAINS) {
+    const a = c.assets.find((x) => x.symbol === def.symbol);
+    const asset = a ? tsdEvmAsset(c.id, a.symbol, a.contract ?? null) : null;
+    if (!asset) continue;
+    const held = tsdHeldForAsset(routes, asset) + capacityHeldForAsset(rows, asset);
+    if (held > 0) out[c.id] = held;
+  }
+  return out;
 }
 
 export async function setAsideFor(userId: string, leg: LegId, opts: SetAsideOptions = {}): Promise<SetAside> {

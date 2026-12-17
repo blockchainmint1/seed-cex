@@ -1,3 +1,9 @@
+## Orders backed by an unfinished swap's coins (Bobby, Dec 17)
+- [x] Root cause of trade d9b98833 (alert "coins are already committed to another payment"): Stephanie's 149.253 TSD buy was accepted against all 150 USDC in her pocket while 30 USDC belonged to her paused 30 TSD → BTC swap. Orders and the fill preflight now subtract an unfinished swap's coins; new cause label "Coins belonged to another payment".
+- [ ] Independent auditor clearance before publishing this change.
+- [ ] Trade d9b98833 itself: jpiii65 paid 101.2132859 TSD (confirmed) and is still owed 101.71935233 USDC. It can finish once Stephanie stops her paused swap in My swaps (frees the 30 USDC) or the swap completes, then Ask to finish from Admin → Team issues. Nothing was changed on the live trade.
+- [ ] Not covered yet: the every-few-minutes order watch (order-cover) still ignores swap reservations on EVM coins; a member with USDC on two networks may be refused although the other network could pay.
+
 ## Homepage phone compatibility (Bobby, Dec 17)
 - [x] Existing mark/coin stills on phones, touch devices and reduced-motion browsers; no 3D module download or scroll choreography. Simplified phone sections, readable market rows and reachable header menu at 320px. Chromium checks passed at 320, 390, 768 and 1280px, plus reduced motion and desktop-to-phone teardown; no runtime errors or horizontal overflow. Physical iPhone/Safari not checked.
 - [ ] Independent auditor clearance before publishing this homepage-only change.

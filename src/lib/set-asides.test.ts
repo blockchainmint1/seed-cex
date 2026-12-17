@@ -103,3 +103,26 @@ describe("which Seeds coin is it", () => {
     expect(rowSetAsides(rows, { usdc: held(50) })).toEqual({ "USDC-ethereum": 50 });
   });
 });
+
+describe("trade fills never spend an unfinished swap's coins (trade d9b98833)", () => {
+  test("101.72 USDC with 30 promised to a swap can't pay a 101.71935233 USDC trade", async () => {
+    const { swapHeldTradeProblem } = await import("@/lib/set-asides");
+    const why = swapHeldTradeProblem({ symbol: "USDC", balance: 101.7201, swapHeld: 30, need: 101.71935233 });
+    expect(why).toContain("belongs to a swap");
+    expect(why).toContain("71.7201 USDC");
+  });
+  test("a trade the rest can cover goes ahead, and no swap means no refusal", async () => {
+    const { swapHeldTradeProblem } = await import("@/lib/set-asides");
+    expect(swapHeldTradeProblem({ symbol: "USDC", balance: 150, swapHeld: 30, need: 120 })).toBeNull();
+    expect(swapHeldTradeProblem({ symbol: "USDC", balance: 100, swapHeld: 0, need: 100 })).toBeNull();
+  });
+  test("an unreadable balance is left to the balance check", async () => {
+    const { swapHeldTradeProblem } = await import("@/lib/set-asides");
+    expect(swapHeldTradeProblem({ symbol: "USDC", balance: null, swapHeld: 30, need: 1 })).toBeNull();
+  });
+  test("reservations already counted as trades or P2P sales aren't counted again", async () => {
+    const { swapHoldRows } = await import("@/lib/set-asides");
+    const rows = [{ owner_kind: "tsd_route" }, { owner_kind: "escrow" }, { owner_kind: "p2p_trade" }, { owner_kind: "withdrawal" }];
+    expect(swapHoldRows(rows).map((r) => r.owner_kind)).toEqual(["tsd_route", "withdrawal"]);
+  });
+});

@@ -58,3 +58,9 @@ describe("diagnoseTrade", () => {
     expect(diagnoseTrade([leg({}), leg({ leg: "txc" })], [{ event: "payment_needs_review", detail: null }]).action).toEqual({ kind: "review" });
   });
 });
+
+test("coins promised to another payment get their own cause (trade d9b98833)", async () => {
+  const { causeFromError, CAUSES } = await import("./diagnose");
+  expect(causeFromError("Some ETH.USDC-0XA0B86991C6218B36C1D19D4A2E9EB0CE3606EB48 coins are already committed to another payment. Nothing was sent.")).toBe("coins_promised");
+  expect(CAUSES.coins_promised.label).toBe("Coins belonged to another payment");
+});

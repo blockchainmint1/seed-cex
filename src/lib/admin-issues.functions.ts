@@ -144,7 +144,7 @@ export const callOffIssue = createServerFn({ method: "POST" })
     return callOff(context.userId, data.tradeId);
   });
 
-const CAUSE_IDS = ["pocket_busy", "approval_ended", "fee_short", "not_enough_coins", "payment_unconfirmed", "payment_vanished", "worker_cut_off", "network_error", "setup_missing", "other"] as const;
+const CAUSE_IDS = ["pocket_busy", "approval_ended", "fee_short", "not_enough_coins", "payment_unconfirmed", "payment_vanished", "coins_promised", "worker_cut_off", "network_error", "setup_missing", "other"] as const;
 
 export const setIssueCause = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

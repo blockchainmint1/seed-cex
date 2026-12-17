@@ -111,3 +111,21 @@ describe("network fee room (trade cd56394b)", () => {
     expect(feeReserveFor("usdc")).toBe(0);
   });
 });
+
+describe("coins that belong to an unfinished swap (trade d9b98833)", () => {
+  test("150 USDC with 30 promised to a swap can't back a 150 USDC order", () => {
+    const why = orderCoverProblem({ symbol: "USDC", balance: 150, committed: 0, need: 150, swapHeld: 30 });
+    expect(why).toContain("belongs to a swap");
+    expect(why).toContain("up to 120 USDC");
+  });
+  test("the same pocket can still place 120 USDC", () => {
+    expect(orderCoverProblem({ symbol: "USDC", balance: 150, committed: 0, need: 120, swapHeld: 30 })).toBeNull();
+  });
+  test("swap coins and other open orders both count", () => {
+    expect(orderCoverProblem({ symbol: "USDC", balance: 150, committed: 100, need: 30, swapHeld: 30 })).toContain("other open orders");
+    expect(orderCoverProblem({ symbol: "USDC", balance: 150, committed: 100, need: 20, swapHeld: 30 })).toBeNull();
+  });
+  test("no swap, no change", () => {
+    expect(orderCoverProblem({ symbol: "USDC", balance: 150, committed: 0, need: 150 })).toBeNull();
+  });
+});

@@ -80,6 +80,16 @@ export async function previewPocketLeg(userId: string, tradeId: string, leg: Leg
   const problem = coverProblem(leg, bal, amount, true);
   // An unreadable balance is our servers' problem, not the payer's.
   if (problem) return { ...withBal, fault: bal.balance == null ? "network" : "payer", reason: sender === userId ? problem : "The other side's trading pocket can't cover this trade" };
+  // Trade d9b98833: coins that belong to the payer's unfinished swap can't pay a trade. Checked
+  // before either side sends, so the other side never pays first and then waits.
+  if (bal.chain) {
+    const { evmSwapHeldByNetwork } = await import("@/lib/set-asides.server");
+    const { swapHeldTradeProblem } = await import("@/lib/set-asides");
+    const heldBy = await evmSwapHeldByNetwork(sender, leg).catch(() => null);
+    if (!heldBy) return { ...withBal, fault: "network", reason: "Couldn't check the coins promised to swaps right now" };
+    const swapProblem = swapHeldTradeProblem({ symbol: getLeg(leg).symbol, balance: bal.balance, swapHeld: heldBy[bal.chain] ?? 0, need: amount });
+    if (swapProblem) return { ...withBal, fault: "payer", reason: sender === userId ? swapProblem : "The other side's trading pocket can't cover this trade" };
+  }
   const feeProblem = await pocketFeeProblem(leg, s.address, to, amount, bal);
   if (feeProblem) return { ...withBal, fault: feeProblem.startsWith("Couldn't") ? "network" : "payer", reason: sender === userId ? feeProblem : "The other side's trading pocket can't cover this trade's network fee" };
   return { ...withBal, ready: true };
@@ -213,14 +223,19 @@ export async function orderPayProblem(userId: string, leg: LegId, need: number):
   // always re-checks live. This check is advisory only.
   const { shared } = await import("@/lib/cache/shared-cache.server");
   const { placeCheckNeedsLiveRead } = await import("@/lib/order-readiness");
-  const [recent, held] = await Promise.all([
+  const { evmSwapHeldByNetwork } = await import("@/lib/set-asides.server");
+  const [recent, held, swapHeldBy] = await Promise.all([
     shared(`place-check:${leg}:${s.address}`, { freshMs: 5_000, maxStaleMs: 15_000, good: (b) => b.balance != null }, () => pocketLegBalance(s.address, leg, need)),
     setAsideFor(userId, leg).catch(() => null),
+    evmSwapHeldByNetwork(userId, leg).catch(() => null),
   ]);
   if (!held) return "Couldn't check your open orders right now, so the order wasn't placed. Try again in a minute.";
+  if (!swapHeldBy) return "Couldn't check the coins promised to your swaps right now, so the order wasn't placed. Try again in a minute.";
   const committed = held.total;
   const problemWith = (bal: Awaited<ReturnType<typeof pocketLegBalance>>) => {
-    const short = orderCoverProblem({ symbol, balance: bal.balance, committed, need, feeReserve: feeReserveFor(leg) });
+    // Coins on the paying network that belong to an unfinished swap (trade d9b98833).
+    const swapHeld = bal.chain ? swapHeldBy[bal.chain] ?? 0 : 0;
+    const short = orderCoverProblem({ symbol, balance: bal.balance, committed, need, feeReserve: feeReserveFor(leg), swapHeld });
     if (short) return short;
     // Fee coins (Omni carrier TXC, EVM gas) — same rule a fill would apply.
     const fee = coverProblem(leg, bal, need, true);

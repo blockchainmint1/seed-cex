@@ -6,7 +6,7 @@
 
 export type CauseId =
   | "pocket_busy" | "approval_ended" | "fee_short" | "not_enough_coins" | "payment_unconfirmed"
-  | "payment_vanished" | "worker_cut_off" | "network_error" | "setup_missing" | "other";
+  | "payment_vanished" | "coins_promised" | "worker_cut_off" | "network_error" | "setup_missing" | "other";
 
 export const CAUSES: Record<CauseId, { label: string; explain: string; appFix: string }> = {
   pocket_busy: {
@@ -28,6 +28,11 @@ export const CAUSES: Record<CauseId, { label: string; explain: string; appFix: s
     label: "Not enough coins",
     explain: "The pocket no longer held enough coins to pay this side.",
     appFix: "Coins in trades must be set aside; repeats mean coins left the pocket while a trade was open.",
+  },
+  coins_promised: {
+    label: "Coins belonged to another payment",
+    explain: "The pocket held the coins, but some of them were already promised to another payment, such as the member's unfinished swap.",
+    appFix: "Since Dec 17 orders and fills refuse coins that belong to an unfinished swap; repeats mean another kind of promise isn't counted when an order is placed.",
   },
   payment_unconfirmed: {
     label: "Payment still clearing",
@@ -65,6 +70,7 @@ export const CAUSES: Record<CauseId, { label: string; explain: string; appFix: s
 export function causeFromError(message: string | null | undefined): CauseId | null {
   const m = (message ?? "").trim();
   if (!m) return null;
+  if (/already committed to another payment|belongs to a swap|promised to your TSD swap/i.test(m)) return "coins_promised";
   if (/already being sent|going out right now|already in progress|pocket is busy/i.test(m)) return "pocket_busy";
   if (/hasn't been approved|approval ended|approval (was )?already used|just ended|expired/i.test(m)) return "approval_ended";
   if (/need [\d.]+ \w+, have|fee/i.test(m) && /fee|0000\d/i.test(m)) return "fee_short";
