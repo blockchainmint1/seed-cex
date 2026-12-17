@@ -17,17 +17,17 @@ export const Route = createFileRoute("/how-it-works")({
   staticData: { sitemap: true },
   head: () => ({
     meta: [
-      { title: "How Seeds Works — Non-Custodial Exchange with HME Wallet" },
+      { title: "How Seeds Works — Non-Custodial Exchange, Your Own Wallet" },
       {
         name: "description",
         content:
-          "Seeds is an exchange with no deposits. You sign in with Honest.Money and link a separate trading pocket from HME Wallet. Your recovery phrase and savings never leave your phone.",
+          "Seeds is an exchange with no deposits. You link a separate trading pocket from your own wallet: HME Wallet, a Cold Storage Coin, HME Vault, MetaMask, Ledger and more. Your recovery phrase and savings stay with you.",
       },
       { property: "og:title", content: "How Seeds Works — No Deposits, Ever" },
       {
         property: "og:description",
         content:
-          "Sign in with Honest.Money, link your HME Wallet trading pocket, and trade wallet to wallet. Seeds never sees your recovery phrase or your savings.",
+          "Link a trading pocket from your own wallet and trade wallet to wallet. Seeds never sees your recovery phrase or your savings.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -39,18 +39,18 @@ export const Route = createFileRoute("/how-it-works")({
 const steps = [
   {
     icon: Sprout,
-    title: "Sign in with Honest.Money",
-    body: "Seeds uses your Honest.Money membership login. There is no separate Seeds password, and Seeds never creates, imports or stores a recovery phrase. Your wallet lives in HME Wallet on your phone.",
+    title: "Sign in your way",
+    body: "Use your Honest.Money membership login, or start with a Cold Storage Coin or a wallet such as MetaMask, Ledger or Phantom. There is no separate Seeds password, and Seeds never creates, imports or stores a recovery phrase.",
   },
   {
     icon: Wallet,
     title: "Savings and a separate trading pocket",
-    body: "HME Wallet keeps your savings apart from a trading pocket made just for Seeds (always pocket 1106 on TEXITcoin, also after a revoke and re-link). Seeds never receives savings keys.",
+    body: "Your savings stay in your own wallet, apart from a trading pocket made just for Seeds (always pocket 1106, also after a revoke and re-link). Seeds never receives savings keys.",
   },
   {
     icon: KeyRound,
-    title: "Link the pocket with a QR code",
-    body: "Turn on two-factor, then scan a 10-minute QR code in HME Wallet. Choose instant access until you revoke it, or approve every trade in HME Wallet so Seeds holds no key at all. Linking moves no coins.",
+    title: "Link the pocket",
+    body: "Turn on two-factor, then link. With HME Wallet you scan a 10-minute QR code. With a Cold Storage Coin, HME Vault, MetaMask, Ledger or another wallet you link on the separate Seeds Key page. Linking moves no coins.",
   },
   {
     icon: ArrowLeftRight,
@@ -60,7 +60,7 @@ const steps = [
   {
     icon: Flame,
     title: "Revoke any time → the key is deleted",
-    body: "Revoke on Seeds (or with the Telegram button) and Seeds' trading key for your pocket is deleted and waiting requests are cancelled. Your coins stay in your pocket. Revoke in HME Wallet too to retire that pocket.",
+    body: "Revoke on Seeds (or with the Telegram button) and Seeds' trading key for your pocket is deleted and waiting requests are cancelled. Your coins stay in your pocket. If you linked HME Wallet, revoke there too to retire that pocket.",
   },
   {
     icon: Eye,
@@ -72,7 +72,7 @@ const steps = [
 const contrasts = [
   {
     theirs: "You deposit funds into the exchange's omnibus wallet.",
-    ours: "No deposits. Coins stay in your own HME Wallet trading pocket.",
+    ours: "No deposits. Coins stay in your own trading pocket.",
   },
   {
     theirs: "They hold 100% of your balance, for as long as you use them.",
@@ -80,7 +80,7 @@ const contrasts = [
   },
   {
     theirs: "Withdrawals are a permission slip you request from them.",
-    ours: "Most coins leave straight from HME Wallet. Every send from your pocket needs your Telegram tap.",
+    ours: "Your coins leave only when you say so. Every send from your pocket needs your approval.",
   },
   {
     theirs: "A breach or insolvency can mean total loss (see: Mt. Gox, FTX, Celsius…).",
@@ -103,7 +103,7 @@ function HowItWorks() {
         </h1>
         <p className="text-lg leading-relaxed text-muted-foreground">
           Every centralized exchange asks you to hand over your coins first. Seeds never does. Your
-          wallet and recovery phrase stay in HME Wallet on your phone; you link one separate trading
+          wallet and recovery phrase stay with you; you link one separate trading
           pocket to Seeds, and you can cut that link at any time.
         </p>
       </header>
@@ -153,11 +153,11 @@ function HowItWorks() {
           One wallet, two separate parts
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          Your HME Wallet recovery phrase creates both your savings and your trading pocket. Seeds
+          Your own wallet creates both your savings and your trading pocket. Seeds
           only ever sees the trading pocket you link. Your savings are out of its reach.
         </p>
         <pre className="mt-5 overflow-x-auto rounded-sm border border-border bg-background p-4 font-mono text-xs leading-relaxed text-foreground">
-{`HME Wallet recovery phrase (stays on your phone, never sent to Seeds)
+{`Your wallet (the recovery phrase stays with you, never sent to Seeds)
 ├── SAVINGS
 │    └─ yours alone. Seeds never receives these keys.
 └── TRADING POCKET (TEXITcoin m/44'/696969'/1106'/…, always)
@@ -200,7 +200,7 @@ function HowItWorks() {
         </h2>
         <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground">
           <li>
-            <strong className="text-foreground">Your HME Wallet recovery phrase is your root of trust.</strong>{" "}
+            <strong className="text-foreground">Your recovery phrase is your root of trust.</strong>{" "}
             Lose it and no one — including us — can recover your funds. Write it down. Keep it
             offline. Seeds will never ask for it.
           </li>

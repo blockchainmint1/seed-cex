@@ -91,7 +91,7 @@ export async function emailWeeklyUpdate(userId: string, end: Date) {
   if (stale) attention.push(`${stale} open order${stale === 1 ? " has" : "s have"} been waiting more than 5 days.`);
   const disputed = (p2p.data ?? []).filter((x) => x.status === "disputed").length;
   if (disputed) attention.push(`${disputed} P2P trade${disputed === 1 ? " is" : "s are"} in dispute.`);
-  if (!link.data) attention.push("Your HME Wallet isn't linked, so you can't trade yet.");
+  if (!link.data) attention.push("Your trading pocket isn't linked, so you can't trade yet.");
   return emailUser(userId, "weekly-update", (r) => ({
     name: r.name, weekLabel: w.label,
     exchangeTrades: trades.data?.length ?? 0, p2pTrades: p2pDone.length, openOrders: open.data?.length ?? 0,

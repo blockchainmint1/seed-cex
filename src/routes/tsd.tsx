@@ -137,7 +137,7 @@ export default function TsdPage() {
           </p>
           <p className="mt-2 font-display text-xl font-bold">On-chain, direct</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Seeds settles TSD wallet-to-wallet from your own HME Wallet trading pocket. No
+            Seeds settles TSD wallet-to-wallet from your own trading pocket. No
             exchange deposits.
           </p>
         </div>
@@ -150,7 +150,7 @@ export default function TsdPage() {
             <h2 className="font-display text-xl font-bold">How to start trading with TSD</h2>
             <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground">
               <li>
-                Sign in with Honest.Money and link your HME Wallet trading pocket on{" "}
+                Sign in with Honest.Money and link your trading pocket on{" "}
                 <Link to="/account/security" className="text-primary underline-offset-4 hover:underline">
                   Account → Security
                 </Link>
@@ -193,7 +193,7 @@ export default function TsdPage() {
             <h2 className="font-display text-xl font-bold">Non-custodial, end to end</h2>
             <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground">
               TSD on Seeds is never "deposited" into an exchange account. Your balance stays in your own
-              HME Wallet trading pocket. Every coin that leaves it needs your Telegram approval,
+              trading pocket. Every coin that leaves it needs your Telegram approval,
               and when you revoke the link, Seeds&rsquo; trading key is deleted — the count of keys
               Seeds holds is published on the{" "}
               <Link to="/custody" className="text-primary underline-offset-4 hover:underline">

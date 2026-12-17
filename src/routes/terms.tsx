@@ -61,14 +61,14 @@ function Terms() {
     <LegalShell title="Terms of Use" updated="December 2026">
       <Section heading="1. What Seeds is">
         <p>
-          Seeds is non-custodial software. It connects to the trading pocket in your HME Wallet and
+          Seeds is non-custodial software. It connects to the trading pocket you link from your own wallet and
           helps you find a counterparty for trades. Seeds is not a bank, broker, money transmitter, or
           investment adviser, and it does not hold your assets on your behalf.
         </p>
       </Section>
       <Section heading="2. You own your keys">
         <p>
-          Your wallet and its recovery phrase are created and kept by HME Wallet, not by Seeds. Seeds
+          Your wallet and its recovery phrase are created and kept by the wallet you choose (such as HME Wallet, a Cold Storage Coin, HME Vault or another wallet), not by Seeds. Seeds
           never creates, imports, receives or stores a recovery phrase, and never receives the keys to
           your savings. If you lose your recovery phrase, <strong className="text-foreground">nobody
           — including us — can restore access to your funds.</strong> Back up your phrase offline

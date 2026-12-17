@@ -23,7 +23,7 @@ export function WithdrawalCodeEmail(p: WithdrawalCodeProps) {
         ["To", p.to],
       ]} />
       <P>After the code, Seeds also asks for your authenticator code and a tap in Telegram. Nothing moves before all three.</P>
-      <Note tone="warn">If you didn't ask for this: don't enter the code, revoke your trading pocket in HME Wallet, sign out of Honest.Money everywhere and contact support@honest.money. Seeds will never ask for this code by phone, chat or email.</Note>
+      <Note tone="warn">If you didn't ask for this: don't enter the code, revoke your trading pocket (Seeds → Account → Security), sign out of Honest.Money everywhere and contact support@honest.money. Seeds will never ask for this code by phone, chat or email.</Note>
     </Layout>
   );
 }

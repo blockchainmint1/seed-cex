@@ -24,10 +24,10 @@ export const Route = createFileRoute("/proof/code")({
 });
 
 const facts: { k: string; v: string }[] = [
-  { k: "Recovery phrase", v: "Created and kept in HME Wallet on your phone. Seeds never creates, imports or receives one" },
-  { k: "Savings", v: "Stay in HME Wallet. Seeds never receives savings keys" },
+  { k: "Recovery phrase", v: "Stays with your own wallet: HME Wallet, a Cold Storage Coin, HME Vault or another wallet. Seeds never creates, imports or receives one" },
+  { k: "Savings", v: "Stay in your own wallet. Seeds never receives savings keys" },
   { k: "Trading pocket", v: "TEXITcoin m/44'/696969'/1106'/0/0, always pocket 1106, also after a revoke and re-link" },
-  { k: "Wallet link", v: "Scanned from HME Wallet. Seeds gets the pocket's public keys, plus an encrypted pocket key only in instant-access mode" },
+  { k: "Wallet link", v: "From HME Wallet (QR scan) or the Seeds Key page (coin, HME Vault, other wallets). Seeds gets the pocket's public keys, plus an encrypted pocket key only in instant-access mode" },
   { k: "TEXITcoin coin type", v: "SLIP-0044 696969, address version byte 66" },
   { k: "TSD", v: "Omni Layer property #39 on TEXITcoin, Omni Core 0.9.1" },
   { k: "EVM branch", v: "One address shared across Ethereum, Base, BNB Chain and ZeroChill" },
@@ -114,8 +114,8 @@ function CodePage() {
         <h2 className="font-display text-xl font-bold">How to verify it yourself</h2>
         <ol className="space-y-3 text-sm text-muted-foreground">
           <li>
-            <span className="text-foreground">1. Compare addresses.</span> The receive addresses on
-            Account → Balances should match your trading pocket in HME Wallet. Never type your
+            <span className="text-foreground">1. Compare addresses.</span> If you linked HME Wallet, the receive addresses on
+            Account → Balances should match your trading pocket there. Never type your
             recovery phrase into any website or tool to check — not even ours.
           </li>
           <li>
@@ -146,8 +146,8 @@ function CodePage() {
             exposes depth, trades and klines with no key, so the book you see is the book bots see.
           </li>
           <li>
-            <span className="text-foreground">5. Revoke at any time.</span> Revoke on Seeds or in HME
-            Wallet and move coins back to your savings in HME Wallet. Nothing on our side can stop
+            <span className="text-foreground">5. Revoke at any time.</span> Revoke on Seeds (or in HME
+            Wallet, if you linked it) and move your coins wherever you like. Nothing on our side can stop
             it — we do not hold your savings keys.
           </li>
         </ol>

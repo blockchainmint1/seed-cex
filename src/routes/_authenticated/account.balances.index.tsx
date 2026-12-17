@@ -75,7 +75,7 @@ function SpotBalances() {
   if (!l)
     return (
       <div className="space-y-4">
-        <TabTitle title="Spot balances" desc="Balances show here once your HME Wallet trading pocket is linked." />
+        <TabTitle title="Spot balances" desc="Balances show here once your trading pocket is linked." />
         <HmeWalletLinkCard showBalances={false} />
       </div>
     );
@@ -156,7 +156,7 @@ function SpotBalances() {
         <Note>
           Some coins are <strong>in trades</strong>: set aside for your open orders, trades being paid, P2P sales, or withdrawals and swaps waiting for your approval (going out). They stay in your pocket, but Seeds
           won't withdraw, swap or promise them to another order until the order is cancelled or the trade finishes. If they leave your pocket another
-          way (for example from HME Wallet), Seeds cancels the newest orders they no longer cover and tells you.{" "}
+          way (for example from your own wallet), Seeds cancels the newest orders they no longer cover and tells you.{" "}
           <Link to="/activity" className="text-primary underline">See your open orders</Link>
         </Note>
       ) : null}
@@ -322,7 +322,7 @@ function SpotBalances() {
       ) : null}
       {stranded.length ? (
         <Note tone="warn">
-          You hold {listCoins(stranded.map((s) => s.coin))} in this pocket. HME Wallet can't hold {stranded.length > 1 ? "these coins" : "this coin"} —{" "}
+          You hold {listCoins(stranded.map((s) => s.coin))} in this pocket. If you linked HME Wallet, it can't hold {stranded.length > 1 ? "these coins" : "this coin"} —{" "}
           {strandedPair ? (
             <SwapLink pair={strandedPair} className="text-primary underline">swap back to TSD</SwapLink>
           ) : (
@@ -334,7 +334,7 @@ function SpotBalances() {
       {balances.isError ? <Note tone="error">Balances could not be synced. Refresh to retry.</Note> : null}
       {tokens.isError ? <Note tone="error">Token lists could not be synced. <Button variant="link" size="sm" onClick={() => void tokens.refetch()}>Retry</Button></Note> : null}
       <p className="text-xs text-muted-foreground">
-        These are the coins at your trading pocket's own addresses — your HME Wallet holds the keys. Tokens on Ethereum and Base marked "not checked by Seeds" were found in your pocket but aren't on Seeds' list — check them before trusting their value. Stellar, TON and Sui deposits and withdrawals await security review and small live send tests.
+        These are the coins at your trading pocket's own addresses — they come from your own wallet. Tokens on Ethereum and Base marked "not checked by Seeds" were found in your pocket but aren't on Seeds' list — check them before trusting their value. Stellar, TON and Sui deposits and withdrawals await security review and small live send tests.
       </p>
     </div>
   );

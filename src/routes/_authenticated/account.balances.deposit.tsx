@@ -61,9 +61,9 @@ function Deposit() {
 
   return (
     <div className="space-y-5">
-      <TabTitle title="Deposit" desc="Coins go straight to your own HME trading pocket. Seeds never holds them — your HME Wallet keeps the keys." />
+      <TabTitle title="Deposit" desc="Coins go straight to your own trading pocket. Seeds never holds them." />
       {!link.isPending && !l ? (
-        <Note tone="warn">Link your HME Wallet trading pocket first — <Link to="/account/security" className="text-primary underline">go to Security</Link>.</Note>
+        <Note tone="warn">Link your trading pocket first — <Link to="/account/security" className="text-primary underline">go to Security</Link>.</Note>
       ) : null}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <Card>
@@ -106,7 +106,7 @@ function Deposit() {
                         <li key={n} className="flex gap-2 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" /> <span className="min-w-0 [overflow-wrap:anywhere]">{n}</span></li>
                       ))}
                     </ul>
-                    {withdrawRoute(net) === "swap" ? <Note tone="warn">HME Wallet can't send this coin. To take it out, withdraw it through Seeds (Withdraw tab) or swap it to TSD.</Note> : null}
+                    {withdrawRoute(net) === "swap" ? <Note tone="warn">To take this coin out, withdraw it through Seeds (Withdraw tab) or swap it to TSD.</Note> : null}
                   </div>
                 </div>
               ) : (
@@ -118,10 +118,10 @@ function Deposit() {
         <aside className="space-y-4 text-sm">
           <Card title="Good to know">
             <ul className="space-y-3 text-muted-foreground">
-              <li><b className="text-foreground">Your address, not ours.</b> This is your trading pocket's own receive address from HME Wallet.</li>
+              <li><b className="text-foreground">Your address, not ours.</b> This is your trading pocket's own receive address.</li>
               <li><b className="text-foreground">How long?</b> Balances show once the network confirms the payment — minutes for most coins, longer for Bitcoin when the network is busy.</li>
               <li><b className="text-foreground">Wrong network?</b> Coins sent on a network you didn't pick may only be recoverable with your recovery phrase in another wallet.</li>
-              <li><b className="text-foreground">From HME Wallet?</b> Move funds from your main wallet into the Trading pocket inside HME Wallet — same result, no copy-paste.</li>
+              <li><b className="text-foreground">Using HME Wallet?</b> Move funds from your main wallet into the Trading pocket inside HME Wallet — same result, no copy-paste.</li>
             </ul>
           </Card>
           <Button asChild variant="ghost" className="w-full"><Link to="/account/balances">See all balances</Link></Button>

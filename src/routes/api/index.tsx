@@ -286,8 +286,8 @@ function ApiDocs() {
 
       <Section id="quick-start" title="Quick start">
         <ol className="list-decimal space-y-3 pl-5">
-          <li>Sign in to Seeds with Honest.Money using your own account.</li>
-          <li>On Profile, link your HME Wallet trading pocket. A link is not a deposit into a Seeds balance.</li>
+          <li>Sign in to Seeds using your own account.</li>
+          <li>On Account → Security, link your trading pocket. A link is not a deposit into a Seeds balance.</li>
           <li>Open Profile → <Link to="/account/api-keys" className="text-primary underline underline-offset-2">API keys</Link>.</li>
           <li>Create a key with a descriptive label. Choose read for a dashboard, or read + trade for a bot that places and cancels orders. Optionally restrict it to your bot’s public outbound IP addresses.</li>
           <li>Copy the key ID and the secret immediately: the secret is shown once. Store them in your server’s secret manager or environment as <C>SEEDS_KEY</C> and <C>SEEDS_SECRET</C>. If you lose the secret, create another key.</li>
@@ -336,8 +336,8 @@ curl -sS "${BASE}${V1}/time"`}</Code>
       <Section id="differences" title="How Seeds differs from a normal exchange">
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <strong className="text-foreground">No exchange balance.</strong> Members sign in with
-            Honest.Money and link a trading pocket from HME Wallet. Savings never leave the wallet.{" "}
+            <strong className="text-foreground">No exchange balance.</strong> Members link a trading pocket from
+            their own wallet (HME Wallet, a coin, HME Vault or another wallet). Savings never leave the wallet.{" "}
             <C>/account</C> returns that pocket and its addresses instead of exchange credits.
           </li>
           <li>

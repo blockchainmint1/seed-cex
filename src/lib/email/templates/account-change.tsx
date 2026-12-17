@@ -27,7 +27,7 @@ export function AccountChangeEmail(p: AccountChangeProps) {
         ["When", when(p.at, p.timezone)],
       ]} />
       <P>{p.swapPaymentSent ? "Check My swaps for the latest progress and confirmation that your destination coins arrived." : "If this was you, there's nothing else to do."}</P>
-      <Note tone="warn">{p.swapPaymentSent ? "If you didn't approve this swap: " : "If you didn't make this change: "}{p.ifNotYou ?? "revoke your HME Wallet link from your profile, sign out of Honest.Money everywhere, and contact support@honest.money."} Seeds will never ask for your recovery phrase.</Note>
+      <Note tone="warn">{p.swapPaymentSent ? "If you didn't approve this swap: " : "If you didn't make this change: "}{p.ifNotYou ?? "revoke your wallet link (Seeds → Account → Security), sign out of Honest.Money everywhere, and contact support@honest.money."} Seeds will never ask for your recovery phrase.</Note>
       <Cta href={`${SITE}${p.swapPaymentSent ? "/swap" : "/account/security"}`}>{p.swapPaymentSent ? "View My swaps" : "Review your account"}</Cta>
     </Layout>
   );

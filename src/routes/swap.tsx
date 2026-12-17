@@ -563,7 +563,7 @@ function SwapPage() {
             ) : null}
             {landsOutside && (toPocket || !hasXchain) ? (
               <p className="border-l-2 border-warn pl-3 text-xs text-foreground">
-                HME Wallet can’t hold {landsOutside.symbol}. It stays in your Seeds trading pocket — swap it back to TSD before you revoke Seeds’ access.
+                {landsOutside.symbol} stays in your Seeds trading pocket. If you linked HME Wallet, it can’t hold {landsOutside.symbol} — swap it back to TSD before you revoke Seeds’ access.
               </p>
             ) : null}
 

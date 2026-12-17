@@ -96,7 +96,7 @@ function Privacy() {
         <List
           items={[
             <><B>Your recovery phrase.</B> Seeds will never ask for it &mdash; not on the site, not by email, not on Telegram. Anyone who asks is a scammer.</>,
-            <><B>The keys to your savings.</B> HME Wallet keeps your savings separate from your trading pocket, and Seeds never receives keys to savings.</>,
+            <><B>The keys to your savings.</B> Your savings stay separate from your trading pocket, and Seeds never receives keys to savings.</>,
             <><B>Your Honest.Money password or sign-in codes.</B> You enter those on Honest.Money, not on Seeds.</>,
             <><B>Card or bank numbers.</B> Seeds doesn&rsquo;t take card payments. To the Moon payments go through NectarPay.</>,
             <><B>Identity documents.</B> No passport, no selfie, no proof of address. See <Link to="/about/kyc" className={linkCls}>No KYC</Link> for why we never need them.</>,
@@ -134,7 +134,7 @@ function Privacy() {
       </Section>
 
       <Section id="pocket" n={5} title="Your trading pocket">
-        <p>When you link a trading pocket from HME Wallet, we store:</p>
+        <p>When you link a trading pocket (from HME Wallet, a Cold Storage Coin, HME Vault or another wallet), we store:</p>
         <List
           items={[
             "which access mode you chose (approve every trade, or instant access) and the pocket number;",
@@ -144,7 +144,7 @@ function Privacy() {
           ]}
         />
         <Callout>
-          <B>Instant access only:</B> if you choose instant access, HME Wallet sends Seeds an
+          <B>Instant access only:</B> with instant access, Seeds receives an
           encrypted key for that trading pocket so trades can settle without asking you. We store it
           encrypted and unlock it only while a trade is settling. In approve-every-trade mode,
           Seeds holds no key at all. See section 10 of the <Link to="/risk" className={linkCls}>Risk Disclosure</Link>.
@@ -422,7 +422,7 @@ function Privacy() {
             <><B>See your information:</B> most of it is on your Profile, Trades and P2P pages. Ask us for a copy of the rest.</>,
             <><B>Fix it:</B> your name and email come from Honest.Money, so change them there. Edit seller details and settings on Seeds.</>,
             <><B>Delete it:</B> ask us to close your account and delete your information. We will delete what we can and tell you what we must keep (for example, trade records needed for disputes or the law). Blockchain records can&rsquo;t be deleted by anyone.</>,
-            <><B>Revoke wallet access</B> anytime from HME Wallet.</>,
+            <><B>Revoke wallet access</B> anytime on Seeds (Account → Security), and in HME Wallet if you linked it.</>,
             <><B>Stop emails and alerts</B> from your Profile, the unsubscribe link, or by disconnecting Telegram. Security notices still arrive.</>,
             <><B>Clear browser storage</B> to remove what Seeds and Honest.Money saved in your browser.</>,
           ]}

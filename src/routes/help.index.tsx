@@ -8,7 +8,7 @@ import type { HelpCategoryId } from "@/lib/help/types";
 
 const title = "Help Center — Guides & FAQ | Seeds";
 const description =
-  "Step-by-step guides and answers for Seeds: signing in with Honest.Money, linking your HME Wallet trading pocket, two-factor, deposits, withdrawals, trading, P2P, swaps and Seeds AI.";
+  "Step-by-step guides and answers for Seeds: signing in with Honest.Money, linking your trading pocket, two-factor, deposits, withdrawals, trading, P2P, swaps and Seeds AI.";
 
 export const Route = createFileRoute("/help/")({
   staticData: { sitemap: true },

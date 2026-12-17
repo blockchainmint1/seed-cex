@@ -124,7 +124,7 @@ function Index() {
             {
               n: "02",
               title: "Your wallet, your keys, your coins",
-              body: "Link the separate trading pocket in your HME Wallet with a QR code. Your recovery phrase and savings never leave your phone.",
+              body: "Link a separate trading pocket from HME Wallet, a Cold Storage Coin, MetaMask, Ledger or another wallet. Your recovery phrase and savings stay with you.",
             },
             {
               n: "03",
@@ -271,7 +271,7 @@ function Index() {
           </p>
           <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground">
             <strong className="text-foreground">Seeds is non-custodial.</strong> You control the
-            keys in HME Wallet and link one separate trading pocket for settlement. Trades are
+            keys in your own wallet and link one separate trading pocket for settlement. Trades are
             irreversible once broadcast. Start small, keep only what you are actively trading in the
             pocket, and never share your recovery phrase with anyone.
           </p>

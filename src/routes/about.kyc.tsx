@@ -46,7 +46,7 @@ function NoKyc() {
         <p>
           Seeds does not ask who you are. No passport, no driver&rsquo;s licence, no selfie holding
           it up to the camera, no utility bill, no bank statement, no &ldquo;source of funds&rdquo;
-          letter. You sign in with your Honest.Money account, link a trading pocket from HME Wallet,
+          letter. You sign in, link a trading pocket from your own wallet,
           and you can trade. This page explains why we can say that honestly, what we do keep, and
           what you are still responsible for.
         </p>
@@ -88,7 +88,7 @@ function NoKyc() {
             <><B>Source-of-funds paperwork.</B> No pay slips, no letters, no questionnaires about where your money came from.</>,
             <><B>Tax identifiers.</B> No SSN, no NI number, no &ldquo;tax ID&rdquo; field.</>,
             <><B>Your recovery phrase or your Honest.Money password.</B> Those never come to us. Anyone who asks for them is a scammer.</>,
-            <><B>Keys to your savings.</B> HME Wallet keeps your savings separate from your trading pocket, and Seeds never receives savings keys.</>,
+            <><B>Keys to your savings.</B> Your savings stay separate from your trading pocket, and Seeds never receives savings keys.</>,
           ]}
         />
         <Sub title="Why the list is this short">
@@ -227,8 +227,8 @@ function NoKyc() {
             Telegram message or DM saying your Seeds account needs verification, your ID is
             &ldquo;expired&rdquo;, or you must pay a small amount to unlock a withdrawal:{" "}
             <B>it is a scam.</B> Do not send documents, do not send coins, do not type your recovery
-            phrase anywhere. The only thing we ever need from you is the authorisation you give
-            inside HME Wallet.
+            phrase anywhere. The only thing we ever need from you is your own approval, given
+            in your wallet or on Seeds.
           </p>
         </Callout>
       </Section>

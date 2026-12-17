@@ -274,8 +274,8 @@ const theses: { n: string; title: string; body: ReactNode }[] = [
     body: (
       <>
         If a website can read your recovery phrase, so can its staff, its attackers and anyone who
-        compels it. Seeds never asks for your recovery phrase. You sign in with Honest.Money. Your
-        savings stay in HME Wallet. Seeds only ever sees the trading pocket you choose to link, and
+        compels it. Seeds never asks for your recovery phrase. Your
+        savings stay in your own wallet. Seeds only ever sees the trading pocket you choose to link, and
         you can revoke that link at any time. If anyone claiming to be Seeds asks for your phrase,
         it is not us.
       </>
@@ -410,7 +410,7 @@ const practices: { title: string; status: Status; body: string }[] = [
   {
     title: "Savings never touch Seeds",
     status: "Live",
-    body: "HME Wallet keeps your savings and your trading pocket apart. Seeds only ever asks to link the trading pocket. If you revoke the link, Seeds deletes its copy of the pocket key and can no longer trade from it.",
+    body: "Your savings and your trading pocket are kept apart. Seeds only ever asks to link the trading pocket. If you revoke the link, Seeds deletes its copy of the pocket key and can no longer trade from it.",
   },
   {
     title: "Approve every trade",
@@ -833,7 +833,7 @@ function Manifesto() {
                 </li>
                 <li>
                   <span className="font-semibold text-foreground">You can still lose your keys.</span>{" "}
-                  Self-custody moves the responsibility to you. If you lose your HME Wallet recovery
+                  Self-custody moves the responsibility to you. If you lose your recovery
                   phrase, nobody — not Seeds, not Honest.Money — can rebuild it.
                 </li>
                 <li>

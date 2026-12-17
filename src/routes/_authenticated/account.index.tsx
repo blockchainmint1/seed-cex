@@ -66,7 +66,7 @@ function Overview() {
     { done: withdrawals.data?.readiness === "ready", label: `Sign in again with ${keyThing(keyKind)} to turn on withdrawals`, to: "/account/security" as const },
   ] : [
     { done: p?.hm_status === "active" || p?.hm_status === "oceanfront", label: "Honest.Money membership active", to: "/account/profile" as const },
-    { done: Boolean(l), label: "Link your HME Wallet trading pocket", to: "/account/security" as const },
+    { done: Boolean(l), label: "Link your trading pocket", to: "/account/security" as const },
     { done: funded, label: "Deposit into your trading pocket", to: "/account/balances/deposit" as const },
     feeStep,
     { done: Boolean(p?.telegram_verified), label: "Connect Telegram alerts", to: "/account/alerts" as const },

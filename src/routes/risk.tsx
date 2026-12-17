@@ -162,8 +162,8 @@ function RiskPage() {
                   Honest Money Ecosystem
                 </a>
                 . It matches buyers and sellers, shows prices, and helps trades settle between
-                members&rsquo; own wallets. You sign in with your Honest.Money account and trade
-                from a trading pocket in HME Wallet.
+                members&rsquo; own wallets. You sign in and trade
+                from a trading pocket you link from your own wallet.
               </p>
               <p>Seeds is not:</p>
               <List
@@ -360,7 +360,7 @@ function RiskPage() {
 
             <Section id="keys" n={9} title="Your keys and your wallet">
               <p>
-                Your coins are controlled by the private keys in your HME Wallet, which come from
+                Your coins are controlled by the private keys in your own wallet, which come from
                 your recovery phrase. Whoever has the phrase has the coins.
               </p>
               <List
@@ -384,7 +384,7 @@ function RiskPage() {
 
             <Section id="pocket" n={10} title="Trading pocket access modes">
               <p>
-                You trade on Seeds from a separate trading pocket in HME Wallet, kept apart from
+                You trade on Seeds from a separate trading pocket made from your own wallet, kept apart from
                 your savings. When you link it, you choose how much Seeds may do on its own.
               </p>
               <Sub title="Approve every trade">

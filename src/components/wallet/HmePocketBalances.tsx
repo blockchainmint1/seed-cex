@@ -97,7 +97,7 @@ export function HmePocketBalances({ addresses, linkId }: { addresses: Record<str
     {rows.length > 5 ? <Button variant="ghost" size="sm" className="mt-2" onClick={() => setShowAll((v) => !v)}>{showAll ? "Hide empty EVM balances" : "Show all networks"}</Button> : null}
     {stranded.length ? (
       <p role="status" className="mt-3 border-l-2 border-warn pl-3 text-sm text-foreground">
-        You have {listCoins(stranded.map((r) => r.coin))} here. HME Wallet can’t hold {stranded.length > 1 ? "these coins" : "this coin"}, so{" "}
+        You have {listCoins(stranded.map((r) => r.coin))} here. If you linked HME Wallet, it can’t hold {stranded.length > 1 ? "these coins" : "this coin"}, so{" "}
         <Link to="/swap" search={swapPairForCoinSymbol(stranded[0]?.coin ?? "") ?? {}} className="text-primary underline">swap {stranded.length > 1 ? "them" : "it"} back to TSD</Link> before you revoke Seeds’ access.
       </p>
     ) : null}

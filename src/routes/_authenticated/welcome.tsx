@@ -298,8 +298,8 @@ function StepWallet() {
   }
   return (
     <>
-      <Heading title="Link your HME Wallet">
-        Seeds trades from a separate <b className="text-foreground">trading pocket</b> inside your HME Wallet, never your savings. Linking lets Seeds see that pocket and, if you choose, trade from it. Linking moves no coins, and you can revoke it any time.
+      <Heading title="Link your trading pocket">
+        Seeds trades from a separate <b className="text-foreground">trading pocket</b> made from your own wallet, never your savings. HME Wallet is the recommended way; a Cold Storage Coin, HME Vault, MetaMask, Ledger or another wallet works too. Linking lets Seeds see that pocket and, if you choose, trade from it. Linking moves no coins, and you can revoke it any time.
       </Heading>
       {link.data ? <div className="mb-4"><Note tone="ok">Linked: trading pocket #{link.data.account}. You're good to continue.</Note></div> : null}
       {!link.data && tf.isSuccess && !tf.data ? (
@@ -384,7 +384,7 @@ function StepFees({ onSkip }: { onSkip: () => void }) {
       </Heading>
 
       {!d?.linked && !q.isPending ? (
-        <div className="mb-4"><Note tone="warn">Link your HME Wallet first (the step before this one), so Seeds can check what's already in your pocket.</Note></div>
+        <div className="mb-4"><Note tone="warn">Link your trading pocket first (the step before this one), so Seeds can check what's already in your pocket.</Note></div>
       ) : null}
       {q.isError ? <div className="mb-4"><Note tone="warn">We couldn't check your pocket just now. The suggestions below still apply.</Note></div> : null}
 
