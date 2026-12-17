@@ -3,7 +3,11 @@ import { cleanEmail } from "./email-admin";
 import { isPlaceholderEmail } from "./key-signin/rules";
 
 export const COIN_CONSENT = "Email me about SEEDS coin pre-orders. This is not an order or payment.";
-export const COIN_JOINED = "Thanks! Your request has been received. Pre-orders aren't open yet. This isn't an order or payment. If you previously unsubscribed, this won't switch emails back on.";
+export const COIN_JOINED = "Check your inbox for a confirmation link. Only confirmed addresses receive coin updates. If you're already confirmed or unsubscribed, no new confirmation is sent. Another link can be requested after 24 hours. This isn't an order or payment.";
+
+export function coinEmailStatus(row: { confirmed_at: string | null; unsubscribed_at: string | null }): string {
+  return row.unsubscribed_at ? "Unsubscribed" : row.confirmed_at ? "Confirmed" : "Awaiting confirmation";
+}
 export const coinWaitlistInput = z.object({
   email: z.string().max(254).transform((v, ctx) => {
     const email = cleanEmail(v);

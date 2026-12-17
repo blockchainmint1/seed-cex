@@ -30,7 +30,7 @@ export const C = {
 const FONT = "Manrope, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const NUM: React.CSSProperties = { fontVariantNumeric: "tabular-nums", fontFeatureSettings: "'tnum'" };
 
-export type FooterKind = "security" | "transactional" | "weekly" | "peer" | "interest" | "class" | "news" | "coin";
+export type FooterKind = "security" | "transactional" | "weekly" | "peer" | "interest" | "class" | "news" | "coin" | "coin-confirmation";
 
 export function Layout(props: {
   preview: string;
@@ -145,7 +145,9 @@ export function Mono({ children }: { children: React.ReactNode }) {
 
 function Footer({ kind, unsubscribeUrl }: { kind: FooterKind; unsubscribeUrl?: string }) {
   const link = { color: C.stone, textDecoration: "underline" };
-  const reason = kind === "class"
+  const reason = kind === "coin-confirmation"
+    ? "This is a one-time confirmation request, not a coin update. Ignore it if you didn't ask for it."
+    : kind === "class"
     ? "You're receiving this because you have a seat in a Seeds To the Moon class."
     : kind === "coin"
     ? "You're receiving this because you asked for SEEDS coin pre-order updates. You did not join general Seeds news by joining this waitlist."
@@ -167,7 +169,7 @@ function Footer({ kind, unsubscribeUrl }: { kind: FooterKind; unsubscribeUrl?: s
       </Text>
       <Text style={{ margin: "0 0 12px", fontSize: 13, lineHeight: "19px", color: C.stone }}>
         {reason}{" "}
-        {kind !== "security" && kind !== "peer" && kind !== "interest" && kind !== "class" && kind !== "news" && kind !== "coin" ? <Link href={`${SITE}/account/alerts`} style={link}>Email settings</Link> : null}
+        {kind !== "security" && kind !== "peer" && kind !== "interest" && kind !== "class" && kind !== "news" && kind !== "coin" && kind !== "coin-confirmation" ? <Link href={`${SITE}/account/alerts`} style={link}>Email settings</Link> : null}
         {unsubscribeUrl ? <>{kind === "news" || kind === "coin" ? "" : " · "}<Link href={unsubscribeUrl} style={link}>{kind === "coin" ? "Unsubscribe from SEEDS coin updates" : kind === "interest" ? "Unsubscribe from class news" : kind === "news" ? "Unsubscribe from Seeds news" : "Unsubscribe from weekly updates"}</Link></> : null}
       </Text>
       <Hr style={{ borderColor: C.line, margin: "16px 0" }} />

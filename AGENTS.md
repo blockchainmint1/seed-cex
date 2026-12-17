@@ -55,3 +55,5 @@
 - PostgreSQL races use only the disposable connection in tsd-database-races.test.ts. Why: never touch member records.
 - /tokens Omni launches: src/lib/tokens/AGENTS.md. Why: exact approved terms, read-back and same-byte recovery.
 - Admin → Launch readiness (/admin/launch) is a display-only checklist from src/lib/launch-readiness.ts; update it with roadmap.md. Why: one place to see what's left before launch without touching any switch.
+
+- Coin confirmation: coin-confirmation*.ts, private token hashes + atomic claim/redeem, GET review/POST confirm; coin sends re-check confirmed active rows. Why: prove inbox ownership without sign-in or reversing opt-outs.

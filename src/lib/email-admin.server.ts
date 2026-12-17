@@ -16,7 +16,7 @@ import type { AnnouncementProps } from "./email/templates/announcement";
 import { EMAIL_FROM, EMAIL_REPLY_TO } from "./email/send.server";
 import { sesConfigured, sesSend } from "./email/ses.server";
 import { isPlaceholderEmail } from "./key-signin/rules";
-import { isCoinAudience } from "./coin-waitlist";
+import { isCoinAudience, coinEmailStatus } from "./coin-waitlist";
 import { audienceKind, BATCH_SIZE, cleanEmail, cleanSearch, draftProblem, MAX_RECIPIENTS, parseSubscriberLines, resubscribeReasonProblem, uniquePeople, type Draft, type Person } from "./email-admin";
 
 async function db() {
@@ -35,7 +35,7 @@ async function recipientsFor(audience: string): Promise<{ people: Person[]; labe
   if (isCoinAudience(audience)) {
     const rows: { email: string }[] = [];
     for (let from = 0; from < MAX_RECIPIENTS; from += 1000) {
-      const { data, error } = await sb.from("seeds_coin_waitlist").select("email").is("unsubscribed_at", null).order("email").range(from, from + 999);
+      const { data, error } = await sb.from("seeds_coin_waitlist").select("email").not("confirmed_at", "is", null).is("unsubscribed_at", null).order("email").range(from, from + 999);
       if (error) return null;
       rows.push(...(data ?? []));
       if ((data ?? []).length < 1000) break;
@@ -80,9 +80,9 @@ export async function emailOverview(): Promise<{ audiences: AudienceOption[]; ca
     if (r) audiences.push({ key: `class:${c.id}`, label: r.label, count: r.people.length, kind: "class" });
   }
   audiences.push({ key: "subscribers", label: "Seeds news subscribers", count: sub.count ?? 0, kind: "news" });
-  const coin = await sb.from("seeds_coin_waitlist").select("id", { count: "exact", head: true }).is("unsubscribed_at", null);
+  const coin = await sb.from("seeds_coin_waitlist").select("id", { count: "exact", head: true }).not("confirmed_at", "is", null).is("unsubscribed_at", null);
   if (coin.error) throw new Error("Couldn't load the coin waitlist.");
-  audiences.push({ key: "coin_waitlist", label: "SEEDS coin waitlist — coin updates only", count: coin.count ?? 0, kind: "news" });
+  audiences.push({ key: "coin_waitlist", label: "SEEDS coin waitlist — confirmed, coin updates only", count: coin.count ?? 0, kind: "news" });
   const ids = (camps ?? []).map((c) => c.id);
   const { data: stats } = ids.length ? await sb.rpc("email_campaign_stats", { _ids: ids }) : { data: [] };
   const by = new Map((stats ?? []).map((s) => [s.campaign_id, s]));
@@ -154,9 +154,9 @@ export async function sendCampaignBatch(campaignId: string): Promise<{ sent: num
   const subs = new Map<string, { id: string; status: string }>();
   if (camp.kind === "news" && rows.length) {
     if (isCoinAudience(camp.audience)) {
-      const { data, error } = await sb.from("seeds_coin_waitlist").select("id, email, unsubscribed_at").in("email", rows.map((r) => r.to_email));
+      const { data, error } = await sb.from("seeds_coin_waitlist").select("id, email, unsubscribed_at, confirmed_at").in("email", rows.map((r) => r.to_email));
       if (error) throw new Error("Couldn't check coin email choices. Nothing was sent in this step.");
-      for (const s of data ?? []) subs.set(s.email, { id: s.id, status: s.unsubscribed_at ? "unsubscribed" : "subscribed" });
+      for (const s of data ?? []) subs.set(s.email, { id: s.id, status: !s.unsubscribed_at && s.confirmed_at ? "subscribed" : "unavailable" });
     } else {
       const { data } = await sb.from("email_subscribers").select("id, email, status").in("email", rows.map((r) => r.to_email));
       for (const s of data ?? []) subs.set(s.email, { id: s.id, status: s.status });
@@ -174,6 +174,12 @@ export async function sendCampaignBatch(campaignId: string): Promise<{ sent: num
       unsubscribeUrl = `${SITE}/api/public/email/unsubscribe?t=${encodeURIComponent(makeUnsubToken(linkSecret(), isCoinAudience(camp.audience) ? "coin" : "news", s.id))}`;
     }
     try {
+      if (isCoinAudience(camp.audience)) {
+        const { data: eligible, error: eligibilityError } = await sb.from("seeds_coin_waitlist").select("id")
+          .eq("email", m.to_email).not("confirmed_at", "is", null).is("unsubscribed_at", null).maybeSingle();
+        if (eligibilityError) throw new Error("Couldn't verify coin-email consent.");
+        if (!eligible) { out.skipped++; await done({ status: "skipped", note: "Coin email not confirmed or unsubscribed." }); return; }
+      }
       const r = await renderTemplate("announcement", propsFor(camp, m.to_name, unsubscribeUrl));
       const html = camp.track_links ? trackLinks(r.html, linkSecret(), SITE, m.id, unsubscribeUrl ? [unsubscribeUrl] : []) : r.html;
       const res = await sesSend({ from: EMAIL_FROM, replyTo: EMAIL_REPLY_TO, to: m.to_email, subject: r.subject, html, text: r.text, ...(unsubscribeUrl ? { unsubscribeUrl } : {}) });
@@ -237,7 +243,7 @@ export async function emailHistory(qRaw: string) {
     sb.from("email_messages").select(MSG_COLS).ilike("to_email", like).order("created_at", { ascending: false }).limit(200),
     sb.from("email_subscribers").select("email, name, status, source, created_at, updated_at").ilike("email", like).order("email").limit(20),
     sb.from("email_subscriber_events").select("email, action, source, at, reason").ilike("email", like).order("at", { ascending: false }).limit(100),
-    sb.from("seeds_coin_waitlist").select("email, created_at, unsubscribed_at").ilike("email", like).order("email").limit(20),
+    sb.from("seeds_coin_waitlist").select("email, created_at, unsubscribed_at, confirmed_at").ilike("email", like).order("email").limit(20),
   ]);
   const clicked = (msgs ?? []).filter((m) => m.click_count > 0).map((m) => m.id);
   const { data: clicks } = clicked.length
@@ -246,7 +252,7 @@ export async function emailHistory(qRaw: string) {
   return {
     messages: (msgs ?? []).map(toRow),
     clicks: (clicks ?? []).map((c) => ({ messageId: c.message_id, url: c.url, at: c.clicked_at })),
-    subscribers: [...(subs ?? []).map((s) => ({ email: s.email, name: s.name, status: s.status, source: s.source, since: s.updated_at })), ...(coin ?? []).map((s) => ({ email: s.email, name: null, status: s.unsubscribed_at ? "unsubscribed" : "subscribed", source: "coin_waitlist", since: s.unsubscribed_at ?? s.created_at }))],
+    subscribers: [...(subs ?? []).map((s) => ({ email: s.email, name: s.name, status: s.status, source: s.source, since: s.updated_at })), ...(coin ?? []).map((s) => ({ email: s.email, name: null, status: coinEmailStatus(s), source: "coin_waitlist", since: s.unsubscribed_at ?? s.created_at }))],
     events: (events ?? []).map((e) => ({ email: e.email, action: e.action, source: e.source, at: e.at, reason: e.reason })),
   };
 }

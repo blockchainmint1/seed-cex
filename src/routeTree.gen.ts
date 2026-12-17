@@ -156,6 +156,7 @@ import { Route as ApiPublicCmcAssetsRouteImport } from './routes/api/public/cmc/
 import { Route as ApiPublicCmcSummaryRouteImport } from './routes/api/public/cmc/summary'
 import { Route as ApiPublicCmcTickerRouteImport } from './routes/api/public/cmc/ticker'
 import { Route as ApiPublicCreativeFilenameRouteImport } from './routes/api/public/creative.$filename'
+import { Route as ApiPublicEmailCoinConfirmRouteImport } from './routes/api/public/email/coin-confirm'
 import { Route as ApiPublicEmailUnsubscribeRouteImport } from './routes/api/public/email/unsubscribe'
 import { Route as ApiPublicEmailWeeklyRouteImport } from './routes/api/public/email/weekly'
 import { Route as ApiPublicHmeLinkRevokeRouteImport } from './routes/api/public/hme-link/revoke'
@@ -991,6 +992,12 @@ const ApiPublicCreativeFilenameRoute =
     path: '/api/public/creative/$filename',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEmailCoinConfirmRoute =
+  ApiPublicEmailCoinConfirmRouteImport.update({
+    id: '/api/public/email/coin-confirm',
+    path: '/api/public/email/coin-confirm',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicEmailUnsubscribeRoute =
   ApiPublicEmailUnsubscribeRouteImport.update({
     id: '/api/public/email/unsubscribe',
@@ -1421,6 +1428,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cmc/summary': typeof ApiPublicCmcSummaryRoute
   '/api/public/cmc/ticker': typeof ApiPublicCmcTickerRoute
   '/api/public/creative/$filename': typeof ApiPublicCreativeFilenameRoute
+  '/api/public/email/coin-confirm': typeof ApiPublicEmailCoinConfirmRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/email/weekly': typeof ApiPublicEmailWeeklyRoute
   '/api/public/hme-link/revoke': typeof ApiPublicHmeLinkRevokeRoute
@@ -1618,6 +1626,7 @@ export interface FileRoutesByTo {
   '/api/public/cmc/summary': typeof ApiPublicCmcSummaryRoute
   '/api/public/cmc/ticker': typeof ApiPublicCmcTickerRoute
   '/api/public/creative/$filename': typeof ApiPublicCreativeFilenameRoute
+  '/api/public/email/coin-confirm': typeof ApiPublicEmailCoinConfirmRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/email/weekly': typeof ApiPublicEmailWeeklyRoute
   '/api/public/hme-link/revoke': typeof ApiPublicHmeLinkRevokeRoute
@@ -1822,6 +1831,7 @@ export interface FileRoutesById {
   '/api/public/cmc/summary': typeof ApiPublicCmcSummaryRoute
   '/api/public/cmc/ticker': typeof ApiPublicCmcTickerRoute
   '/api/public/creative/$filename': typeof ApiPublicCreativeFilenameRoute
+  '/api/public/email/coin-confirm': typeof ApiPublicEmailCoinConfirmRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/email/weekly': typeof ApiPublicEmailWeeklyRoute
   '/api/public/hme-link/revoke': typeof ApiPublicHmeLinkRevokeRoute
@@ -2026,6 +2036,7 @@ export interface FileRouteTypes {
     | '/api/public/cmc/summary'
     | '/api/public/cmc/ticker'
     | '/api/public/creative/$filename'
+    | '/api/public/email/coin-confirm'
     | '/api/public/email/unsubscribe'
     | '/api/public/email/weekly'
     | '/api/public/hme-link/revoke'
@@ -2223,6 +2234,7 @@ export interface FileRouteTypes {
     | '/api/public/cmc/summary'
     | '/api/public/cmc/ticker'
     | '/api/public/creative/$filename'
+    | '/api/public/email/coin-confirm'
     | '/api/public/email/unsubscribe'
     | '/api/public/email/weekly'
     | '/api/public/hme-link/revoke'
@@ -2426,6 +2438,7 @@ export interface FileRouteTypes {
     | '/api/public/cmc/summary'
     | '/api/public/cmc/ticker'
     | '/api/public/creative/$filename'
+    | '/api/public/email/coin-confirm'
     | '/api/public/email/unsubscribe'
     | '/api/public/email/weekly'
     | '/api/public/hme-link/revoke'
@@ -2574,6 +2587,7 @@ export interface RootRouteChildren {
   ApiPublicCmcSummaryRoute: typeof ApiPublicCmcSummaryRoute
   ApiPublicCmcTickerRoute: typeof ApiPublicCmcTickerRoute
   ApiPublicCreativeFilenameRoute: typeof ApiPublicCreativeFilenameRoute
+  ApiPublicEmailCoinConfirmRoute: typeof ApiPublicEmailCoinConfirmRoute
   ApiPublicEmailUnsubscribeRoute: typeof ApiPublicEmailUnsubscribeRoute
   ApiPublicEmailWeeklyRoute: typeof ApiPublicEmailWeeklyRoute
   ApiPublicHmeLinkRevokeRoute: typeof ApiPublicHmeLinkRevokeRoute
@@ -3661,6 +3675,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCreativeFilenameRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/email/coin-confirm': {
+      id: '/api/public/email/coin-confirm'
+      path: '/api/public/email/coin-confirm'
+      fullPath: '/api/public/email/coin-confirm'
+      preLoaderRoute: typeof ApiPublicEmailCoinConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/email/unsubscribe': {
       id: '/api/public/email/unsubscribe'
       path: '/api/public/email/unsubscribe'
@@ -4338,6 +4359,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCmcSummaryRoute: ApiPublicCmcSummaryRoute,
   ApiPublicCmcTickerRoute: ApiPublicCmcTickerRoute,
   ApiPublicCreativeFilenameRoute: ApiPublicCreativeFilenameRoute,
+  ApiPublicEmailCoinConfirmRoute: ApiPublicEmailCoinConfirmRoute,
   ApiPublicEmailUnsubscribeRoute: ApiPublicEmailUnsubscribeRoute,
   ApiPublicEmailWeeklyRoute: ApiPublicEmailWeeklyRoute,
   ApiPublicHmeLinkRevokeRoute: ApiPublicHmeLinkRevokeRoute,

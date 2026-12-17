@@ -12,9 +12,8 @@ export const joinCoinWaitlist = createServerFn({ method: "POST" })
     const { requireIpAllowance } = await import("./ip-rate.server");
     const { IP_LIMITS } = await import("./ip-rate");
     await requireIpAllowance("coin-waitlist", IP_LIMITS.igniteInterest);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.rpc("join_seeds_coin_waitlist", { _email: data.email });
-    if (error) throw new Error("Couldn't save your request. Please try again.");
+    const { requestCoinConfirmation } = await import("./coin-confirmation.server");
+    await requestCoinConfirmation(data.email);
     return { ok: true };
   });
 

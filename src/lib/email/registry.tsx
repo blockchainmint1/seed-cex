@@ -21,8 +21,10 @@ import { CloseAccountCodeEmail, type CloseAccountCodeProps } from "./templates/c
 import { fmt, usd } from "./components";
 import { MemberMessageEmail, type MemberMessageProps } from "./templates/member-message";
 import { AnnouncementEmail, type AnnouncementProps } from "./templates/announcement";
+import { CoinConfirmationEmail, type CoinConfirmationProps } from "./templates/coin-confirmation";
 
 export type TemplateProps = {
+  "coin-confirmation": CoinConfirmationProps;
   announcement: AnnouncementProps;
   "member-message": MemberMessageProps;
   welcome: WelcomeProps;
@@ -54,6 +56,13 @@ type Def<K extends TemplateName> = {
 };
 
 export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
+  "coin-confirmation": {
+    label: "Confirm SEEDS coin email",
+    category: "invite",
+    subject: () => "Confirm your SEEDS coin waitlist email",
+    render: (p) => <CoinConfirmationEmail {...p} />,
+    sample: { confirmationUrl: "https://seeds.honest.money/api/public/email/coin-confirm?t=sample" },
+  },
   announcement: {
     label: "Announcement from Seeds",
     category: "announcement",

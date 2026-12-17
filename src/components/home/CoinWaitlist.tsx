@@ -25,7 +25,7 @@ export function CoinWaitlist() {
       </div>
       <label className="coin-consent"><input type="checkbox" checked={consent} required onChange={(e) => setConsent(e.target.checked)} /><span>{COIN_CONSENT}</span></label>
       <div hidden aria-hidden="true"><input tabIndex={-1} autoComplete="off" aria-label="Leave this field empty" value={website} onChange={(e) => setWebsite(e.target.value)} /></div>
-      <p className="wait-msg">Coin updates only—not the general Seeds news list. <Link to="/privacy">Privacy</Link></p>
+      <p className="wait-msg">Confirm by email before receiving coin updates—not the general Seeds news list. <Link to="/privacy">Privacy</Link></p>
       {request.isSuccess ? <p className="wait-msg ok" role="status">{COIN_JOINED}</p> : null}
       {request.error ? <p className="wait-msg err" role="alert">{request.error instanceof Error ? request.error.message : "Couldn't save your request. Please try again."}</p> : null}
     </form>

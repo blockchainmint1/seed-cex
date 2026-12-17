@@ -6121,6 +6121,10 @@ export type Database = {
       }
       seeds_coin_waitlist: {
         Row: {
+          confirmation_expires_at: string | null
+          confirmation_hash: string | null
+          confirmation_requested_at: string | null
+          confirmed_at: string | null
           consent_text: string
           created_at: string
           email: string
@@ -6130,6 +6134,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          confirmation_expires_at?: string | null
+          confirmation_hash?: string | null
+          confirmation_requested_at?: string | null
+          confirmed_at?: string | null
           consent_text: string
           created_at?: string
           email: string
@@ -6138,6 +6146,10 @@ export type Database = {
           unsubscribed_at?: string | null
         }
         Update: {
+          confirmation_expires_at?: string | null
+          confirmation_hash?: string | null
+          confirmation_requested_at?: string | null
+          confirmed_at?: string | null
           consent_text?: string
           created_at?: string
           email?: string
@@ -8181,6 +8193,10 @@ export type Database = {
         Args: { _n: number; _student: boolean }
         Returns: number
       }
+      claim_coin_confirmation: {
+        Args: { _email: string; _hash: string }
+        Returns: string
+      }
       claim_email_batch: {
         Args: { _campaign: string; _n: number }
         Returns: {
@@ -8322,6 +8338,7 @@ export type Database = {
           quote_volume: number
         }[]
       }
+      confirm_coin_waitlist: { Args: { _hash: string }; Returns: boolean }
       custody_snapshot: {
         Args: Record<PropertyKey, never>
         Returns: {

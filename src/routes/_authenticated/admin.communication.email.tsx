@@ -1,3 +1,4 @@
+import { coinEmailStatus } from "@/lib/coin-waitlist";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -157,7 +158,7 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
               {audiences.map((a) => <option key={a.key} value={a.key}>{a.label} ({a.count})</option>)}
             </select>
             <span className="mt-1 block text-xs text-muted-foreground">
-              {aud?.key === "coin_waitlist" ? "Only SEEDS coin pre-order updates. These people did not join general Seeds news. Every copy carries a coin-only unsubscribe link." : aud?.kind === "class" ? "Everyone with a paid seat in this class. Use it only for news about this class: it has no unsubscribe link. Anything else, such as another class or a product, goes to the subscriber list." : "Everyone on the subscriber list. Every copy carries a one-click unsubscribe link."}
+              {aud?.key === "coin_waitlist" ? "Only confirmed addresses receive SEEDS coin pre-order updates. These people did not join general Seeds news. Every copy carries a coin-only unsubscribe link." : aud?.kind === "class" ? "Everyone with a paid seat in this class. Use it only for news about this class: it has no unsubscribe link. Anything else, such as another class or a product, goes to the subscriber list." : "Everyone on the subscriber list. Every copy carries a one-click unsubscribe link."}
             </span>
           </label>
           <label className="block">
@@ -312,12 +313,12 @@ function CoinList() {
   const [busy, setBusy] = useState(false);
   const q = useQuery({ queryKey: ["admin-coin-waitlist", search, page], queryFn: () => load({ data: { q: search, page } }), placeholderData: keepPreviousData, retry: false });
   return <div className="space-y-4">
-    <Note>These people asked for SEEDS coin pre-order emails only, not general news. Joining isn't an order or payment. Use Write an email → SEEDS coin waitlist to contact them; every copy includes an unsubscribe link. No automatic emails are sent when someone joins.</Note>
+    <Note>These people asked for SEEDS coin pre-order emails only, not general news. Joining isn't an order or payment. Use Write an email → SEEDS coin waitlist to contact them; every copy includes an unsubscribe link. Joining sends one confirmation request, not a coin update. Only confirmed addresses can receive campaigns; existing unconfirmed entries must confirm from the homepage. Confirmation never reverses an unsubscribe.</Note>
     <Panel title={`SEEDS coin waitlist (${q.data?.total ?? 0})`} right={<input aria-label="Search coin waitlist" className={`${inputCls} w-48 py-1.5`} value={search} placeholder="Search email" onChange={(e) => { setSearch(e.target.value); setPage(0); }} />}>
       {q.isPending ? <Loading /> : q.error ? <p role="alert">{errText(q.error)}</p> : <div className="overflow-x-auto"><table className="w-full whitespace-nowrap text-sm">
         <thead><tr>{["Email", "Joined", "Status", ""].map((h) => <th key={h} className={th} scope="col">{h}</th>)}</tr></thead>
         <tbody>{q.data.rows.map((r) => <tr key={r.id} className="border-b border-border/50">
-          <td className={td} title={r.consent_text}>{r.email}</td><td className={td}>{when(r.created_at)}</td><td className={td}>{r.unsubscribed_at ? "Unsubscribed" : "On the waitlist"}</td>
+          <td className={td} title={r.consent_text}>{r.email}</td><td className={td}>{when(r.created_at)}</td><td className={td}>{coinEmailStatus(r)}</td>
           <td className={td}>{!r.unsubscribed_at ? <Button variant="outline" size="sm" disabled={busy} onClick={async () => {
             setBusy(true);
             try { await unsubscribe({ data: { id: r.id } }); await Promise.all([qc.invalidateQueries({ queryKey: ["admin-coin-waitlist"] }), qc.invalidateQueries({ queryKey: ["admin-email"] })]); }
