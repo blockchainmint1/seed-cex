@@ -29,7 +29,7 @@ export type LegId =
   | "hype"
   | "avax"
   | "xmr"
-  /** Real Bitcoin on the Bitcoin network. P2P only; the order book never uses it. */
+  /** Real Bitcoin on the Bitcoin network, for P2P and the native BTC/TSD order book. */
   | "btc";
 
 /** HEX's contract: the same address on Ethereum and PulseChain, but two separate coins with their own prices. */
@@ -78,10 +78,7 @@ export const CHAINS: ChainDef[] = [
       { symbol: "TXC", contract: null, decimals: 8 },
       // Texas Stable Dollar — Omni Layer property #39 on TEXITcoin.
       { symbol: "TSD", contract: null, decimals: 8, omniPropertyId: 39 },
-      // Reserve-backed wrapped majors, issued by the TSD Swap wrap desk.
-      { symbol: "wBTC", contract: null, decimals: 8, omniPropertyId: 43 },
-      { symbol: "wLTC", contract: null, decimals: 8, omniPropertyId: 44 },
-      { symbol: "wETH", contract: null, decimals: 8, omniPropertyId: 45 },
+      // TEXITcoin wrapped BTC/ETH/LTC are retired; retain their leg ids only for history.
     ],
     explorer: "https://mempool.texitcoin.org/address/",
   },
@@ -148,8 +145,7 @@ export const CHAINS: ChainDef[] = [
     explorer: "https://explorer.iskandercoin.com/address/",
   },
   {
-    // Bitcoin mainnet, BIP-84 native segwit. BTC is deposit-to-trade only:
-    // the branch balance is swept to the wrap issuer when you authorize.
+    // Bitcoin mainnet, BIP-84 native segwit. Sends use the owner's Bitcoin pocket, never a wrap issuer.
     id: "btc",
     name: "Bitcoin",
     evmChainId: null,
@@ -270,7 +266,7 @@ export const LEGS: Record<LegId, LegDef> = {
   hype: { id: "hype", symbol: "HYPE", kind: "evm", evmChains: ["hyperevm"], native: true },
   avax: { id: "avax", symbol: "AVAX", kind: "evm", evmChains: ["avalanche"], native: true },
   xmr: { id: "xmr", symbol: "XMR", kind: "xmr" },
-  btc: { id: "btc", symbol: "BTC", kind: "btc" },
+  btc: { id: "btc", symbol: "BTC", kind: "btc", chain: "btc" },
 };
 
 /** Every leg that settles as an Omni property on TEXITcoin. */
@@ -283,6 +279,8 @@ export function isOmniLeg(id: string): id is OmniLegId {
 
 /** Symbol + Omni property id for a leg that lives on the TEXITcoin L2. */
 export function omniLegAsset(leg: OmniLegId): { symbol: string; propertyId: number } {
+  const retired = retiredLegProblem(leg);
+  if (retired) throw new Error(retired);
   const symbol = LEGS[leg].symbol;
   const asset = getChain("txc").assets.find((a) => a.symbol === symbol);
   if (!asset?.omniPropertyId) throw new Error(`No Omni property configured for ${symbol}`);
@@ -296,16 +294,29 @@ export function getLeg(id: string): LegDef {
 }
 
 /**
- * Coins that no longer exist (Bobby, Dec 16 2026: wBTC is gone). Old records keep the id;
+ * Coins that no longer exist (Bobby, Dec 17 2026: all three TEXITcoin wraps are gone). Old records keep the id;
  * nothing new may be promised or settled in one.
  */
-export const RETIRED_LEG_IDS: readonly LegId[] = ["wbtc"];
+export const RETIRED_LEG_IDS: readonly LegId[] = ["wbtc", "weth", "wltc"];
+
+export function retiredLegProblem(leg: string): string | null {
+  return (RETIRED_LEG_IDS as readonly string[]).includes(leg)
+    ? "TEXITcoin wrapped Bitcoin, Ether and Litecoin are retired. Use the coin on its own network instead. Nothing was sent."
+    : null;
+}
+
+/** Review gate: native Bitcoin stays closed until independent audit and funded testing. */
+export function nativeBtcMarketStage(): "review" | "open" { return "review"; }
+export function nativeBtcMarketProblem(stage: "review" | "open" = nativeBtcMarketStage()): string | null {
+  return stage === "open" ? null : "The BTC / TSD order book is paused while real Bitcoin settlement is reviewed and tested. Bitcoin will be sent on the Bitcoin network, not TEXITcoin. Nothing was placed.";
+}
 
 /** Why this market can't take new orders, or null. Pure; the server refuses on it and the trade page shows it. */
 export function retiredMarketProblem(pair: { label: string; baseLeg: string; quoteLeg: string }): string | null {
+  if (pair.baseLeg === "btc" || pair.quoteLeg === "btc") return nativeBtcMarketProblem();
   const gone = [pair.baseLeg, pair.quoteLeg].find((l) => (RETIRED_LEG_IDS as readonly string[]).includes(l));
   if (!gone) return null;
-  return `The ${pair.label} order book is paused. It settled in ${LEGS[gone as LegId].symbol}, which no longer exists. Nothing was placed. You can still buy or sell Bitcoin through Swap or P2P.`;
+  return `The ${pair.label} order book is paused. It settled in ${LEGS[gone as LegId].symbol}, which no longer exists. Nothing was placed. Use Swap for supported coins on their own networks.`;
 }
 
 /* ---------------------------------- pairs --------------------------------- */
@@ -328,7 +339,7 @@ export type PairId =
   | "AVAX_TSD";
 
 /** Coins with an exchange order-book pair. XMR is P2P-only and PYUSD is pool-only, not exchange escrow legs. */
-export type ExchangeLegId = Exclude<LegId, "xmr" | "pyusd" | "btc">;
+export type ExchangeLegId = Exclude<LegId, "xmr" | "pyusd">;
 
 export type PairDef = {
   id: PairId;
@@ -413,9 +424,9 @@ export const PAIRS: PairDef[] = [
     label: "BTC / TSD",
     base: "BTC",
     quote: "TSD",
-    baseLeg: "wbtc",
+    baseLeg: "btc",
     quoteLeg: "tsd",
-    blurb: "Bitcoin priced in Texas Stable Dollars. Deposit native BTC — it settles on the TEXITcoin chain instantly.",
+    blurb: "Real Bitcoin priced in Texas Stable Dollars — BTC on Bitcoin, TSD on TEXITcoin. Opening waits for review and a funded test.",
     native: false,
   },
   {
@@ -426,7 +437,7 @@ export const PAIRS: PairDef[] = [
     quote: "TSD",
     baseLeg: "weth",
     quoteLeg: "tsd",
-    blurb: "Ether priced in Texas Stable Dollars. Deposit native ETH — it settles on the TEXITcoin chain instantly.",
+    blurb: "ETH/TSD is paused: its TEXITcoin wrapped Ether is retired. Native ETH deposits, withdrawals and supported swaps remain separate.",
     native: false,
   },
   {

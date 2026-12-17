@@ -50,11 +50,13 @@ function aggregate(rows: Array<{ price: string | number; amount: string | number
 
 export async function fetchOrderBook(pair: string): Promise<OrderBook> {
   const supabase = publicClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from("orders")
     .select("side, price, amount, filled")
     .eq("pair", pair)
     .in("status", ["open", "partial"]);
+  if (pair === "BTC_TSD") query = query.eq("settlement_model", "native_btc");
+  const { data, error } = await query;
 
   if (error) {
     console.error("[market] order book read failed", error);
@@ -94,12 +96,14 @@ export async function fetchOrderBook(pair: string): Promise<OrderBook> {
 
 /** Every open order with something left to fill, unaggregated (CoinMarketCap feed: full depth, level 3). */
 export async function fetchOpenOrders(pair: string): Promise<{ side: "buy" | "sell"; price: number; remaining: number }[] | null> {
-  const { data, error } = await publicClient()
+  let query = publicClient()
     .from("orders")
     .select("side, price, amount, filled")
     .eq("pair", pair)
     .in("status", ["open", "partial"])
     .order("created_at", { ascending: true });
+  if (pair === "BTC_TSD") query = query.eq("settlement_model", "native_btc");
+  const { data, error } = await query;
   if (error) {
     console.error("[market] open orders read failed", error);
     return null;
@@ -122,6 +126,9 @@ export type TapeEntry = {
   createdAt: string;
 };
 
+/** Shared with approval references; current trade exclusion and outside prices remain caller-specific. */
+export const PRINTED_TRADE_FILTER = "and(first_sent_at.not.is.null,status.not.in.(timed_out,refunded),or(pair.neq.BTC_TSD,settlement_model.eq.native_btc))";
+
 export async function fetchTape(pair: string, limit = 30): Promise<TapeEntry[]> {
   const supabase = publicClient();
   const { data, error } = await supabase
@@ -130,10 +137,9 @@ export async function fetchTape(pair: string, limit = 30): Promise<TapeEntry[]> 
     .eq("pair", pair)
     // A match cancelled before anything moved never traded: it must not show on the
     // tape or set the last price, 24h volume, charts or the API (Nov 22 2026).
-    .not("status", "in", "(timed_out,refunded)")
+    .or(PRINTED_TRADE_FILTER)
     // Audit R4: a trade prints only once its first payment is on the way, so a match
     // cancelled minutes later never moves the last price backwards (API + CMC included).
-    .not("first_sent_at", "is", null)
     .order("created_at", { ascending: false })
     .limit(limit);
 

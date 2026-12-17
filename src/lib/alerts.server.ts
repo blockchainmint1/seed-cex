@@ -170,7 +170,7 @@ async function remember(userId: string, s: Sighting): Promise<void> {
 async function collectSightings(wallet: WalletRow): Promise<Sighting[]> {
   const jobs: Array<Promise<Sighting | Sighting[] | null>> = [];
 
-  // TEXITcoin and the Omni tokens that ride on it (TSD, wBTC, wLTC, wETH).
+  // TEXITcoin and TSD. Retired wraps are not active assets in the chain registry.
   if (wallet.txc_address) {
     jobs.push(
       (async () => {

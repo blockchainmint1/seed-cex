@@ -97,7 +97,7 @@ const legInput = (input: unknown) =>
   z
     .object({
       tradeId: z.string().uuid(),
-      leg: z.enum(["txc", "tsd", "usdc", "usdt", "ltc", "isk", "zcu", "wbtc", "wltc", "weth", "pls", "hex", "phex", "hype", "avax"]),
+      leg: z.enum(["txc", "tsd", "usdc", "usdt", "ltc", "isk", "zcu", "wbtc", "wltc", "weth", "btc", "pls", "hex", "phex", "hype", "avax"]),
     })
     .parse(input);
 
@@ -106,6 +106,11 @@ export const previewLeg = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(legInput)
   .handler(async ({ data, context }) => {
+    if (data.leg === "btc") {
+      const { previewPocketLeg } = await import("./pocket-send/trade.server");
+      const p = await previewPocketLeg(context.userId, data.tradeId, data.leg);
+      return { kind: "utxo" as const, ...p };
+    }
     if (isOmniLeg(data.leg)) {
       const { previewTsdSettlement } = await import("./tsd-settlement.server");
       const p = await previewTsdSettlement(context.userId, data.tradeId, data.leg);
@@ -126,6 +131,11 @@ export const settleLeg = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(legInput)
   .handler(async ({ data, context }) => {
+    if (data.leg === "btc") {
+      const { settlePocketLeg } = await import("./pocket-send/trade.server");
+      const p = await settlePocketLeg(context.userId, data.tradeId, data.leg);
+      return { id: p.txid, amount: p.amount, to: p.to, chain: p.chain };
+    }
     if (isOmniLeg(data.leg)) {
       const { settleTsdLeg } = await import("./tsd-settlement.server");
       const r = await settleTsdLeg(context.userId, data.tradeId, data.leg);
@@ -146,6 +156,10 @@ export const watchLeg = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(legInput)
   .handler(async ({ data, context }) => {
+    if (data.leg === "btc") {
+      const { watchBtcExchangeLeg } = await import("./btc/exchange.server");
+      return watchBtcExchangeLeg(context.userId, data.tradeId);
+    }
     if (isOmniLeg(data.leg)) {
       const { watchTsdLeg } = await import("./tsd-settlement.server");
       const r = await watchTsdLeg(context.userId, data.tradeId, data.leg);

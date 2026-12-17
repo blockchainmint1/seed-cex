@@ -1204,8 +1204,8 @@ function SharedAccessPanel({
           {enable.isPending ? "Authorizing…" : `Authorize on ${chain.name}`}
         </button>
         <p className="mt-3 font-mono text-[11px] text-muted-foreground">
-          One live authorization per asset — authorizing again replaces the previous one. Authorizing
-          BTC also moves that branch into settlement so trades clear in seconds. This form is for
+          One live authorization per asset — authorizing again replaces the previous one. Native BTC
+          stays on the Bitcoin network; the old TEXITcoin settlement tokens are retired. This form is for
           vaults made in this browser; an HME Wallet link needs neither a cap nor an expiry.
         </p>
 

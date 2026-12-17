@@ -1737,6 +1737,41 @@
       "when": 1797464372383,
       "tag": "0247_p2p_btc_real_bitcoin",
       "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1797466118008,
+      "tag": "0248_native_bitcoin_exchange_model",
+      "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "7",
+      "when": 1797466350147,
+      "tag": "0249_retired_wrap_requests_and_native_book",
+      "breakpoints": true
+    },
+    {
+      "idx": 250,
+      "version": "7",
+      "when": 1797466740178,
+      "tag": "0250_bitcoin_signed_input_fence",
+      "breakpoints": true
+    },
+    {
+      "idx": 251,
+      "version": "7",
+      "when": 1797466853845,
+      "tag": "0251_bitcoin_proof_input_validation",
+      "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1797466964484,
+      "tag": "0252_bitcoin_trade_history_identity",
+      "breakpoints": true
     }
   ]
 }

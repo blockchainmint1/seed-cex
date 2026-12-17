@@ -8,7 +8,7 @@
  * trading pocket and its addresses instead.
  */
 
-import { PAIRS, getPair, type PairDef } from "@/lib/chains";
+import { PAIRS, getPair, retiredMarketProblem, type PairDef } from "@/lib/chains";
 import { fetchOrderBook, fetchTape, fetchStats, type TapeEntry } from "@/lib/market.server";
 import { filtersForQuote } from "@/lib/order-filters";
 
@@ -105,7 +105,7 @@ export function buildExchangeInfo() {
       return {
         symbol: symbolOf(p),
         seedsPairId: p.id,
-        status: "TRADING",
+        status: retiredMarketProblem(p) ? "BREAK" : "TRADING",
         baseAsset: p.base,
         baseAssetPrecision: 8,
         quoteAsset: p.quote,
@@ -114,7 +114,7 @@ export function buildExchangeInfo() {
         quoteSettlementChain: p.quoteLeg,
         orderTypes: ["LIMIT", "MARKET"],
         timeInForce: ["GTC"],
-        isSpotTradingAllowed: true,
+        isSpotTradingAllowed: !retiredMarketProblem(p),
         isMarginTradingAllowed: false,
         makerCommission: "0",
         takerCommission: "0",

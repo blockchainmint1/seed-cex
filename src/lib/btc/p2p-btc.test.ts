@@ -13,11 +13,9 @@ test("P2P Bitcoin is real Bitcoin from the BTC pocket, never the wrapped token",
   expect((OMNI_LEG_IDS as readonly string[]).includes("btc")).toBe(false);
 });
 
-test("the exchange order book cannot use the real-Bitcoin leg", () => {
-  for (const p of PAIRS) {
-    expect(p.baseLeg as string).not.toBe("btc");
-    expect(p.quoteLeg as string).not.toBe("btc");
-  }
+test("BTC/TSD uses real Bitcoin and no market settles in wrapped Bitcoin", () => {
+  expect(getPair("BTC_TSD").baseLeg).toBe("btc");
+  for (const p of PAIRS) expect(p.baseLeg as string).not.toBe("wbtc");
 });
 
 test("Bitcoin promised to a P2P sale counts against withdrawals and swaps", () => {
@@ -42,6 +40,6 @@ test("only beta testers can sell Bitcoin on P2P until it is opened", () => {
 });
 
 test("the wBTC order book takes no new orders, and no other market is paused by it", () => {
-  expect(retiredMarketProblem(getPair("BTC_TSD"))).toMatch(/BTC \/ TSD order book is paused.*no longer exists/);
-  for (const p of PAIRS) if (p.id !== "BTC_TSD") expect(retiredMarketProblem(p)).toBeNull();
+  expect(retiredMarketProblem(getPair("BTC_TSD"))).toMatch(/BTC \/ TSD order book is paused.*real Bitcoin/);
+  for (const p of PAIRS) if (p.id !== "BTC_TSD" && p.id !== "ETH_TSD") expect(retiredMarketProblem(p)).toBeNull();
 });

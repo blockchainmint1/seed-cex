@@ -3,7 +3,7 @@ import { TradeTerminal } from "@/components/trade/TradeTerminal";
 
 const title = "ETH / TSD Order Book — Seeds";
 const description =
-  "Live Ethereum/Texas Stable Dollar order book on Seeds. Deposit native ETH, trade from your own keys, settle in seconds.";
+  "Ethereum / Texas Stable Dollar order book on Seeds. This book is paused after retirement of the TEXITcoin Ether token. Native Ethereum swaps and withdrawals remain separate.";
 
 export const Route = createFileRoute("/trade/eth-tsd")({
   staticData: { sitemap: true },

@@ -3,7 +3,7 @@ import { TradeTerminal } from "@/components/trade/TradeTerminal";
 
 const title = "BTC / TSD Order Book — Seeds";
 const description =
-  "Live Bitcoin/Texas Stable Dollar order book on Seeds. Deposit native BTC, trade from your own keys, settle in seconds.";
+  "Bitcoin / Texas Stable Dollar order book on Seeds. Paused pending review and a funded native Bitcoin settlement test; Bitcoin delivery uses the Bitcoin network.";
 
 export const Route = createFileRoute("/trade/btc-tsd")({
   staticData: { sitemap: true },

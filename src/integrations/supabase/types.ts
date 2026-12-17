@@ -1247,6 +1247,52 @@ export type Database = {
           },
         ]
       }
+      btc_signed_inputs: {
+        Row: {
+          prev_txid: string
+          txid: string
+          vout: number
+        }
+        ComputedFields: never
+        Insert: {
+          prev_txid: string
+          txid: string
+          vout: number
+        }
+        Update: {
+          prev_txid?: string
+          txid?: string
+          vout?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "btc_signed_inputs_txid_fkey"
+            columns: ["txid"]
+            isOneToOne: false
+            referencedRelation: "btc_signed_transactions"
+            referencedColumns: ["txid"]
+          },
+        ]
+      }
+      btc_signed_transactions: {
+        Row: {
+          created_at: string
+          raw: string
+          txid: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          raw: string
+          txid: string
+        }
+        Update: {
+          created_at?: string
+          raw?: string
+          txid?: string
+        }
+        Relationships: []
+      }
       chain_snapshots: {
         Row: {
           address: string | null
@@ -4407,6 +4453,7 @@ export type Database = {
           pair: string
           price: number
           result: Json | null
+          settlement_model: string
           side: string
           slippage_pct: number | null
           status: string
@@ -4424,6 +4471,7 @@ export type Database = {
           pair: string
           price: number
           result?: Json | null
+          settlement_model?: string
           side: string
           slippage_pct?: number | null
           status?: string
@@ -4440,6 +4488,7 @@ export type Database = {
           pair?: string
           price?: number
           result?: Json | null
+          settlement_model?: string
           side?: string
           slippage_pct?: number | null
           status?: string
@@ -4459,6 +4508,7 @@ export type Database = {
           order_type: string
           pair: string
           price: number
+          settlement_model: string
           side: Database["public"]["Enums"]["order_side"]
           status: Database["public"]["Enums"]["order_status"]
           updated_at: string
@@ -4475,6 +4525,7 @@ export type Database = {
           order_type?: string
           pair?: string
           price: number
+          settlement_model?: string
           side: Database["public"]["Enums"]["order_side"]
           status?: Database["public"]["Enums"]["order_status"]
           updated_at?: string
@@ -4490,6 +4541,7 @@ export type Database = {
           order_type?: string
           pair?: string
           price?: number
+          settlement_model?: string
           side?: Database["public"]["Enums"]["order_side"]
           status?: Database["public"]["Enums"]["order_status"]
           updated_at?: string
@@ -6737,6 +6789,7 @@ export type Database = {
           price: number
           settle_retry_at: string | null
           settle_started_at: string | null
+          settlement_model: string
           side: Database["public"]["Enums"]["order_side"]
           status: Database["public"]["Enums"]["trade_status"]
           taker_id: string | null
@@ -6759,6 +6812,7 @@ export type Database = {
           price: number
           settle_retry_at?: string | null
           settle_started_at?: string | null
+          settlement_model?: string
           side: Database["public"]["Enums"]["order_side"]
           status?: Database["public"]["Enums"]["trade_status"]
           taker_id?: string | null
@@ -6780,6 +6834,7 @@ export type Database = {
           price?: number
           settle_retry_at?: string | null
           settle_started_at?: string | null
+          settlement_model?: string
           side?: Database["public"]["Enums"]["order_side"]
           status?: Database["public"]["Enums"]["trade_status"]
           taker_id?: string | null
@@ -8065,6 +8120,14 @@ export type Database = {
           title: string
         }[]
       }
+      btc_compact_size: {
+        Args: { _b: string; _p: number }
+        Returns: {
+          n: number
+          nextpos: number
+        }[]
+      }
+      btc_signed_input_refs: { Args: { _raw: string }; Returns: Json }
       bump_referral_click: { Args: { _code: string }; Returns: undefined }
       cancel_my_pin_hold: { Args: { _user_id: string }; Returns: boolean }
       cancel_p2p_trade: {
@@ -8437,6 +8500,10 @@ export type Database = {
       reconcile_tsd_route_capacity: {
         Args: { _expected: Json; _route_id: string }
         Returns: undefined
+      }
+      record_btc_signed_inputs: {
+        Args: { _inputs: Json; _raw: string; _txid: string }
+        Returns: boolean
       }
       record_client_error: {
         Args: {
@@ -8951,6 +9018,7 @@ export type Database = {
         | "phex"
         | "hype"
         | "avax"
+        | "btc"
       escrow_status:
         | "awaiting_funding"
         | "funding_seen"
@@ -9124,6 +9192,7 @@ export const Constants = {
         "phex",
         "hype",
         "avax",
+        "btc",
       ],
       escrow_status: [
         "awaiting_funding",

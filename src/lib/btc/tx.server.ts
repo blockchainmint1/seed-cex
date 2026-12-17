@@ -170,6 +170,22 @@ export function opReturnScript(memo: string): Uint8Array {
   return concat(Uint8Array.of(0x6a), m.length < 0x4c ? Uint8Array.of(m.length) : Uint8Array.of(0x4c, m.length), m);
 }
 
+/** Read-only fee check for a plain pocket-to-pocket transfer; same selection/dust rules as signing. */
+export function estimateBtcTransferFeeSats(amount: number, utxos: BtcUtxo[], feeRate: number): number {
+  const target = Math.round(amount * SATS);
+  if (!Number.isSafeInteger(target) || target < DUST_SATS) throw new Error("Amount is below the Bitcoin dust limit.");
+  const rate = Math.max(1, Math.round(feeRate));
+  let total = 0;
+  let count = 0;
+  for (const u of [...utxos].filter((u) => u.amount > 0).sort((a, b) => b.amount - a.amount)) {
+    count++;
+    total += Math.round(u.amount * SATS);
+    const fee = estimateVBytes(count, 2) * rate;
+    if (total >= target + fee) return total - target - fee < DUST_SATS ? total - target : fee;
+  }
+  throw new Error("Not enough Bitcoin for the amount and network fee. Nothing was sent.");
+}
+
 /**
  * Select coins, build, and sign a P2WPKH spend with BIP-143 sighashes.
  *

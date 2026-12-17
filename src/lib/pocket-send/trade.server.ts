@@ -3,7 +3,7 @@
  * settlement files whenever the payer has no old-style authorization.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getLeg, type ExchangeLegId, type LegId } from "@/lib/chains";
+import { getLeg, retiredMarketProblem, getPair, type ExchangeLegId, type LegId } from "@/lib/chains";
 import { assertDeliverer, claimLeg } from "@/lib/settle-guard.server";
 import { delivererOf, legAmount, legRole, receiverOf, type TradeShape } from "@/lib/leg-roles";
 import { coverProblem, pocketFeeProblem, pocketLegBalance, pocketSender, receiveAddress, sendFromPocket, validDestination } from "./pocket.server";
@@ -91,6 +91,8 @@ export type PocketLegResult = { txid: string; chain: string; amount: number; to:
 async function preparePocketLeg(userId: string, tradeId: string, leg: LegId) {
   const def = getLeg(leg);
   const t = await loadTrade(userId, tradeId);
+  const marketProblem = retiredMarketProblem(getPair(t.pair ?? "TSD_TXC"));
+  if (marketProblem) throw new Error(marketProblem);
   if (t.status === "settled" || t.status === "released") throw new Error("This trade is already settled");
   if (t.status === "disputed") throw new Error("This trade is in dispute");
   if (t.status === "timed_out" || t.status === "refunded") throw new Error("This trade was cancelled");

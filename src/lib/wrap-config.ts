@@ -1,14 +1,7 @@
 /**
- * Wrap desk — client-safe config.
- *
- * Seeds does NOT issue wrapped assets. A separate reserve-backed issuer
- * (the TSD Swap service) holds the reserve, owns the Omni issuer key, and
- * publishes its own proof-of-reserves. Seeds is a partner API client:
- * it opens wrap/unwrap orders on the user's behalf and mirrors their status.
- *
- * This split is deliberate. Two apps holding mint authority over reserve
- * assets means two reserve ledgers and two things to audit; one issuer means
- * one seed, one cold vault, one attestation feed.
+ * Historical TEXITcoin wrap desk types. All three assets are retired.
+ * Never use these records to offer new wraps or deposits; native coins use
+ * their own networks. Stored order history remains unchanged.
  */
 
 export type WrapAssetDef = {
@@ -32,53 +25,14 @@ export type WrapAssetDef = {
   addressHint: string;
 };
 
-export const WRAP_ASSETS: WrapAssetDef[] = [
-  {
-    baseSymbol: "BTC",
-    wrappedSymbol: "wBTC",
-    name: "Bitcoin",
-    decimals: 8,
-    omniPropertyId: 43,
-    custodyNote:
-      "Native BTC is held in the issuer's cold reserve while wBTC circulates. Redeemable 1:1 at any time.",
-    nativeExplorer: "https://mempool.space/address/",
-    confirmations: 2,
-    minAmount: 0.0005,
-    addressHint: "Bitcoin mainnet address (bech32 bc1… or legacy 1…/3…)",
-  },
-  {
-    baseSymbol: "LTC",
-    wrappedSymbol: "wLTC",
-    name: "Litecoin",
-    decimals: 8,
-    omniPropertyId: 44,
-    custodyNote:
-      "Native LTC is held in the issuer's cold reserve while wLTC circulates. Redeemable 1:1 at any time.",
-    nativeExplorer: "https://litecoinspace.org/address/",
-    confirmations: 6,
-    minAmount: 0.05,
-    addressHint: "Litecoin mainnet address (bech32 ltc1… or legacy L…/M…)",
-  },
-  {
-    baseSymbol: "ETH",
-    wrappedSymbol: "wETH",
-    name: "Ethereum",
-    decimals: 18,
-    omniPropertyId: 45,
-    custodyNote:
-      "Native ETH is held in the issuer's reserve while wETH circulates. Redeemable 1:1 at any time.",
-    nativeExplorer: "https://etherscan.io/address/",
-    confirmations: 15,
-    minAmount: 0.005,
-    addressHint: "Ethereum mainnet address (0x…)",
-  },
-];
+/** All former TEXITcoin wrapped assets are retired. History remains readable. */
+export const WRAP_ASSETS: WrapAssetDef[] = [];
 
 export function getWrapAsset(baseSymbol: string): WrapAssetDef {
   const found = WRAP_ASSETS.find(
     (a) => a.baseSymbol.toLowerCase() === baseSymbol.toLowerCase(),
   );
-  if (!found) throw new Error(`No wrap desk for ${baseSymbol}`);
+  if (!found) throw new Error(`TEXITcoin wraps are retired; no wrap or unwrap is available for ${baseSymbol}`);
   return found;
 }
 

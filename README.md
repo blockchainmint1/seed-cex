@@ -37,7 +37,7 @@ No HME Wallet yet? Start with a **Cold Storage Coin** (scan its QR on the separa
 
 | Feature | What you get |
 |---|---|
-| **Spot markets** | TXC/TSD, TSD/USDC, BTC/TSD, ETH/TSD, LTC/TSD, ISK/TSD and ZCU/TSD, with order books, charts and trade history. Settlement is in **TSD** (Texas Stable Dollar, Omni property #39 on TEXITcoin). |
+| **Spot markets** | TXC/TSD, TSD/USDC, LTC/TSD, ISK/TSD and ZCU/TSD, with order books, charts and trade history. **BTC/TSD is paused** while native Bitcoin settlement is reviewed and tested; **ETH/TSD is paused** after retirement of the old TEXITcoin Ether token. TSD is Texas Stable Dollar, Omni property #39 on TEXITcoin; each other leg stays on its own supported network. |
 | **P2P desk** | Buy and sell TSD and TXC with real people. A seller's coins are checked on-chain and watched until the trade finishes. Also: payment instructions, trust scores, seller profiles, receipts, chat, block/report and disputes. |
 | **Cross-chain swaps** | Live THORChain routes across dozens of coins and networks, plus Maya quotes. Each route is checked first: the swap instructions are validated, two separate servers must agree on where the coins go, and price limits are enforced. Pay in TSD through TSD Bridge. |
 | **Seeds AI** | Test basket and momentum strategies on historical prices, then lock in a plan and get a daily Telegram check-in. TSD works as the "cash" position. |

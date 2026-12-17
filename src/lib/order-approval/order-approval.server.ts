@@ -9,7 +9,7 @@
  *   Decline / no tap in time → nothing is placed.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getLeg, getPair, type LegId } from "@/lib/chains";
+import { getLeg, getPair, retiredMarketProblem, type LegId } from "@/lib/chains";
 import type { PlaceOrderInput } from "@/lib/trading.server";
 import type { ApprovalRow } from "@/lib/pocket-send/approvals.server";
 import type { PreflightFault } from "@/lib/order-readiness";
@@ -33,6 +33,8 @@ export async function requestOrder(userId: string, pair: string, input: PlaceOrd
   const { orderGateProblem } = await import("@/lib/trading.server");
   const gate = await orderGateProblem(userId);
   if (gate) throw new Error(gate);
+  const marketProblem = retiredMarketProblem(getPair(pair));
+  if (marketProblem) throw new Error(marketProblem);
   const { baseLeg, quoteLeg } = getPair(pair);
   const isMarket = input.type === "market";
 
@@ -68,7 +70,7 @@ export async function requestOrder(userId: string, pair: string, input: PlaceOrd
   if (!s.ok) throw new Error(`Before you can place this order: ${s.reason}`);
 
   const { data: req, error } = await supabaseAdmin.from("order_requests").insert({
-    user_id: userId, pair, side: input.side, order_type: isMarket ? "market" : "limit", price, amount: input.amount,
+    user_id: userId, pair, settlement_model: pair === "BTC_TSD" ? "native_btc" : "legacy", side: input.side, order_type: isMarket ? "market" : "limit", price, amount: input.amount,
     slippage_pct: isMarket ? (input.slippagePct ?? null) : null,
   }).select("id").single();
   if (error || !req) throw new Error("Couldn't start your order. Try again.");
@@ -92,7 +94,7 @@ export async function requestOrder(userId: string, pair: string, input: PlaceOrd
       userId, linkId: s.link.id, purpose: "order", refId: req.id, leg: payLeg,
       amount: orderApprovalCap(input.side, input.amount, price), from: s.address, to: ORDER_BOOK_DESTINATION,
       what: line, text: tap.text, ttlMs,
-      meta: { side: input.side, price: priceKey(price), order_type: isMarket ? "market" : "limit", pair, line },
+      meta: { settlement_model: pair === "BTC_TSD" ? "native_btc" : "legacy", side: input.side, price: priceKey(price), order_type: isMarket ? "market" : "limit", pair, line },
     });
     return {
       requestId: req.id, awaitingApproval: true, type: isMarket ? "market" : "limit", side: input.side,
@@ -208,7 +210,7 @@ async function placeApprovedOrder(r: ApprovalRow): Promise<void> {
     .update({ status: "placing", working_until: new Date(Date.now() + ORDER_PLACING_LEASE_MS).toISOString() })
     .eq("id", r.ref_id).eq("user_id", r.user_id)
     .or(`status.eq.pending,and(status.eq.placing,working_until.lt.${nowIso})`)
-    .select("id, user_id, pair, side, order_type, price, amount, slippage_pct");
+    .select("id, user_id, pair, side, order_type, price, amount, slippage_pct, settlement_model");
   const req = claimed?.[0];
   if (!req) return;
   // Matching already ran under an earlier worker: never match the same order twice.
@@ -222,6 +224,10 @@ async function placeApprovedOrder(r: ApprovalRow): Promise<void> {
   if (!live || live.status !== "approved" || Date.parse(live.expires_at) <= Date.now()) {
     await endUnplacedOrder(r, req.id);
     return;
+  }
+  if (req.pair === "BTC_TSD" && (req.settlement_model !== "native_btc" || r.meta["settlement_model"] !== "native_btc")) {
+    await endUnplacedOrder(r, req.id);
+    return; // a legacy TSD-paying buy tap can never authorize native Bitcoin delivery
   }
   const side = req.side as "buy" | "sell";
   const isMarket = req.order_type === "market";
@@ -349,7 +355,7 @@ export type DerivedFillApproval =
  * "none" = the order predates order taps: it never trades (autosettle calls the match off; reapprove.server.ts).
  */
 export async function fillApprovalFromOrder(
-  trade: { id: string; side: string; price: number | string; taker_id: string | null; maker_id: string | null; taker_order_id: string | null; maker_order_id: string | null },
+  trade: { id: string; pair?: string | null; side: string; price: number | string; taker_id: string | null; maker_id: string | null; taker_order_id: string | null; maker_order_id: string | null },
   leg: LegId,
   payer: string,
   fill: { amount: number; to: string | null },
@@ -363,6 +369,15 @@ export async function fillApprovalFromOrder(
   // Ended (revoke, Telegram change, time) before anything else is read: never the member's fault (audit O2).
   if (oa.status !== "approved" || Date.parse(oa.expires_at) <= Date.now()) {
     return { kind: "problem", reason: "This order's Telegram approval has ended.", fault: "payer", notMemberFault: true };
+  }
+  let settlementModel = "legacy";
+  // Only the replacement Bitcoin market needs this extra read. Other markets retain their recovery path.
+  if (trade.pair === "BTC_TSD" || leg === "btc" || (oa.meta as Record<string, unknown> | null)?.["pair"] === "BTC_TSD") {
+    const { data: order, error: orderError } = await supabaseAdmin.from("orders").select("pair,settlement_model").eq("id", orderId).maybeSingle();
+    if (orderError || !order) return { kind: "problem", reason: "Couldn't verify this order's settlement identity.", fault: "network" };
+    if (order.pair !== "BTC_TSD" || order.settlement_model !== "native_btc" || (oa.meta as Record<string, unknown> | null)?.["settlement_model"] !== "native_btc")
+      return { kind: "problem", reason: "This old approval cannot authorize native Bitcoin. Place a new order.", fault: "payer", notMemberFault: true };
+    settlementModel = order.settlement_model;
   }
   if (!fill.to) return { kind: "problem", reason: `The receiving side has no valid ${getLeg(leg).symbol} address`, fault: "receiver" };
 
@@ -399,7 +414,7 @@ export async function fillApprovalFromOrder(
     user_id: payer, link_id: s.link.id, purpose: "trade_leg", ref_id: trade.id, leg, asset: getLeg(leg).symbol,
     amount: fill.amount, from_address: s.address, to_address: fill.to, status: "approved", decided_at: now.toISOString(),
     expires_at: new Date(now.getTime() + APPROVAL_TTL_MS).toISOString(), telegram_chat_id: null,
-    meta: { side: memberSide, price: priceKey(trade.price), order_approval_id: oa.id } as never,
+    meta: { settlement_model: settlementModel, side: memberSide, price: priceKey(trade.price), order_approval_id: oa.id } as never,
   }).select("id, user_id, link_id, purpose, ref_id, leg, asset, amount, from_address, to_address, status, meta, expires_at, telegram_chat_id, telegram_message_id").single();
   const asRow = (r: NonNullable<typeof ins>): DerivedFillApproval =>
     ({ kind: "approved", row: { ...(r as unknown as ApprovalRow), amount: Number(r.amount), meta: (r.meta ?? {}) as Record<string, unknown> } });

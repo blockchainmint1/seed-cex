@@ -76,7 +76,7 @@ export const SECTIONS: Section[] = [
     { title: "Trade approval choice: PIN, Telegram tap or both (approve-mode links blocked)", status: "doing" },
     { title: "Remaining coin withdrawals (Stellar, TON, Sui, TRON) and “Confirmed” status for every coin", status: "doing" },
     { title: "Monero on P2P and Bobby's personal Monero test", status: "waiting" },
-    { title: "Real Bitcoin on P2P: audit, then one small funded sale watched to a Bitcoin block", status: "waiting", note: "wBTC is retired. Beta testers only until this passes; BTC/TSD order book paused." },
+    { title: "Real Bitcoin on P2P: audit, then one small funded sale watched to a Bitcoin block", status: "waiting", note: "All three TEXITcoin wraps are retired. Real Bitcoin P2P is testers-first; native BTC/TSD stays paused pending audit and funded testing." },
     { title: "Advertiser portal phase 1", status: "doing" },
     { title: "Coin listings: goal of 1,000 paid listings", status: "doing" },
     { title: "Whitepaper approval (still unlinked draft)", status: "waiting" },

@@ -582,49 +582,5 @@ export type WrapDeskStatus = {
  * never block trading of assets that are already wrapped.
  */
 export async function getWrapDeskStatus(): Promise<WrapDeskStatus> {
-  if (!wrapDeskConfigured()) {
-    return {
-      configured: false,
-      online: false,
-      reserves: [],
-      message:
-        "The wrap desk is not connected yet. Native BTC deposits are disabled until the issuer endpoint is configured.",
-    };
-  }
-  try {
-    const res = await issuerFetch<{
-      assets?: {
-        asset?: string;
-        symbol?: string;
-        wrappedSymbol?: string;
-        live?: boolean;
-        reserve?: number;
-        reserves?: number;
-        supply?: number | null;
-        collateralization?: number | null;
-      }[];
-    }>("/api/public/v1/wrap/assets");
-    const reserves = (res.assets ?? []).map((a) => ({
-      asset: a.asset ?? a.symbol ?? "?",
-      reserve: a.reserve ?? a.reserves ?? 0,
-      supply: a.supply ?? 0,
-      collateralization: a.collateralization ?? 0,
-    }));
-    const anyLive = (res.assets ?? []).some((a) => a.live);
-    return {
-      configured: true,
-      online: true,
-      reserves,
-      message: anyLive
-        ? null
-        : "Connected to the issuer. Desks go live once the issuer enables each asset.",
-    };
-  } catch (err) {
-    return {
-      configured: true,
-      online: false,
-      reserves: [],
-      message: err instanceof Error ? err.message : "Issuer unreachable.",
-    };
-  }
+  return { configured: false, online: false, reserves: [], message: "The TEXITcoin BTC, ETH and LTC wraps are retired. Use native coins on their own networks." };
 }

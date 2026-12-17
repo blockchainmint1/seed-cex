@@ -30,6 +30,10 @@ export type AutoLegResult = {
 };
 
 async function previewOne(actorId: string, tradeId: string, leg: LegId) {
+  if (leg === "btc") {
+    const { previewPocketLeg } = await import("./pocket-send/trade.server");
+    return previewPocketLeg(actorId, tradeId, leg);
+  }
   if (isOmniLeg(leg)) {
     const { previewTsdSettlement } = await import("./tsd-settlement.server");
     return previewTsdSettlement(actorId, tradeId, leg);
@@ -43,6 +47,11 @@ async function previewOne(actorId: string, tradeId: string, leg: LegId) {
 }
 
 export async function settleOne(actorId: string, tradeId: string, leg: LegId): Promise<AutoLegResult> {
+  if (leg === "btc") {
+    const { settlePocketLeg } = await import("./pocket-send/trade.server");
+    const r = await settlePocketLeg(actorId, tradeId, leg);
+    return { leg, ok: true, txid: r.txid, amount: r.amount, to: r.to };
+  }
   if (isOmniLeg(leg)) {
     const { settleTsdLeg } = await import("./tsd-settlement.server");
     const r = await settleTsdLeg(actorId, tradeId, leg);
@@ -114,15 +123,17 @@ export async function pairReference(pairId: string, excludeTradeId?: string) {
   const pair = getPair(pairId);
   const baseSymbol = getLeg(pair.baseLeg).symbol;
   const quoteSymbol = getLeg(pair.quoteLeg).symbol;
+  const { PRINTED_TRADE_FILTER } = await import("./market.server");
   let lastQ = supabaseAdmin.from("trades").select("price").eq("pair", pairId);
+  const nativeBook = "pair.neq.BTC_TSD,settlement_model.eq.native_btc";
   if (excludeTradeId) lastQ = lastQ.neq("id", excludeTradeId);
   const [{ data: last }, { data: bid }, { data: ask }, quotes] = await Promise.all([
     lastQ
-      .not("first_sent_at", "is", null).not("status", "in", "(timed_out,refunded)")
+      .or(PRINTED_TRADE_FILTER)
       .order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    supabaseAdmin.from("orders").select("price").eq("pair", pairId).eq("side", "buy").in("status", ["open", "partial"])
+    supabaseAdmin.from("orders").select("price").eq("pair", pairId).eq("side", "buy").in("status", ["open", "partial"]).or(nativeBook)
       .order("price", { ascending: false }).limit(1).maybeSingle(),
-    supabaseAdmin.from("orders").select("price").eq("pair", pairId).eq("side", "sell").in("status", ["open", "partial"])
+    supabaseAdmin.from("orders").select("price").eq("pair", pairId).eq("side", "sell").in("status", ["open", "partial"]).or(nativeBook)
       .order("price", { ascending: true }).limit(1).maybeSingle(),
     // Outside USD prices (CoinMarketCap, plus CoinGecko for PLS/HEX/pHEX); a failed read only drops the outside price.
     import("./cmc.server").then(({ fetchQuotes, TRACKED }) => fetchQuotes(TRACKED)).catch(() => null),

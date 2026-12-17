@@ -20,6 +20,7 @@ export async function opposingBook(
     .eq("side", opposite)
     .in("status", ["open", "partial"])
     .neq("user_id", userId);
+  if (pair === "BTC_TSD") query = query.eq("settlement_model", "native_btc");
   if (limitPrice != null) {
     query = takerSide === "buy" ? query.lte("price", limitPrice) : query.gte("price", limitPrice);
   }

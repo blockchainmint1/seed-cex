@@ -44,7 +44,7 @@ const NOTHING_SENT_AFTER_MS = 30 * 60_000;
 function networkOf(leg: LegId, recorded: string | null): string | null {
   const def = getLeg(leg);
   if (isOmniLeg(leg)) return "txc";
-  if (def.kind === "utxo") return def.chain as string;
+  if (def.kind === "utxo" || def.kind === "btc") return def.chain as string;
   return recorded ?? null;
 }
 
@@ -57,6 +57,12 @@ export async function checkSentLeg(leg: LegId, txid: string, network: string | n
       const t = await fetchOmniTx(txid);
       // Omni judges validity once the carrier transaction is in a block.
       return { kind: "omni", found: t.found, confirmations: t.confirmations, rejected: (t.confirmations ?? 0) >= 1 && t.valid === false, ageMs };
+    }
+    if (def.kind === "btc") {
+      const { fetchBtcTransaction } = await import("@/lib/btc/io.server");
+      const tx = await fetchBtcTransaction(txid);
+      // Missing or unreachable Bitcoin lookups stay unknown; never blame on one indexer.
+      return { kind: "utxo", found: tx ? true : null, confirmations: tx?.confirmations ?? null, rejected: false, ageMs };
     }
     if (def.kind === "utxo") {
       if (def.chain === "ltc") {
@@ -149,6 +155,13 @@ export async function advanceOne(t: TradeRow): Promise<string> {
     const ageMs = Date.now() - Date.parse(l.rebroadcast_at ?? l.sent_at ?? l.updated_at);
     const check = await checkSentLeg(l.leg, l.release_txid as string, network, ageMs);
     check.canResend = Boolean(l.sent_raw) && !l.rebroadcast_at;
+    // A saved Bitcoin payment may have been cut off before submission. Replaying only
+    // those bytes is safe even when lookup is unknown; never make a fresh signature.
+    if (l.leg === "btc" && check.found === null && check.canResend && ageMs > 20 * 60_000) {
+      const recovered = await resendLeg(t, l, "btc");
+      view.push({ leg: l.leg, sent: true, state: recovered, ageMs });
+      continue;
+    }
     if (check.found === false && check.kind === "evm" && network && l.sent_from && l.sent_nonce != null) {
       // Before calling it replaced: the server that reports the nonce must not hold our receipt
       // (if it does, the nonce moved because of our own send — keep waiting, blame nobody).
@@ -284,6 +297,9 @@ async function resendLeg(
       const id = await rpc<string>("txc", "sendrawtransaction", [raw]);
       const { recordSeedsBroadcast } = await import("@/lib/utxo/seeds-made.server");
       await recordSeedsBroadcast("txc", id);
+    } else if (def.kind === "btc") {
+      const { broadcastBtcTx } = await import("@/lib/btc/io.server");
+      await broadcastBtcTx(raw);
     } else if (def.kind === "utxo") {
       const { broadcastFor } = await import("@/lib/utxo/io.server");
       await broadcastFor(def.chain as never, raw);
@@ -295,6 +311,12 @@ async function resendLeg(
     error = e instanceof Error ? e.message : String(e);
   }
   let outcome = resendOutcome(error);
+  if (l.leg === "btc" && outcome === "spent_elsewhere" && l.release_txid) {
+    const { fetchBtcTransaction } = await import("@/lib/btc/io.server");
+    // A node can reject an already mined payment as missing inputs. Unknown is
+    // never proof of a member double-spend; keep the signed evidence for review.
+    outcome = await fetchBtcTransaction(l.release_txid) ? "accepted" : "retry";
+  }
   // EVM "nonce too low" is also the answer when our own send was just mined: look again on
   // every server before calling it spent elsewhere.
   if (outcome === "spent_elsewhere" && getLeg(l.leg).kind === "evm" && network && l.release_txid) {

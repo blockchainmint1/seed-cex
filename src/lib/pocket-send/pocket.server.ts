@@ -7,7 +7,7 @@ import { MAX_SEND_FEE } from "@/lib/utxo/fee-cap";
  * what they hold, and how to sign one transfer with the pocket key.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getChain, getLeg, isOmniLeg, omniLegAsset, type ChainId, type LegId, type UtxoChainId } from "@/lib/chains";
+import { getChain, getLeg, isOmniLeg, retiredLegProblem, omniLegAsset, type ChainId, type LegId, type UtxoChainId } from "@/lib/chains";
 import { feeReserveFor } from "@/lib/order-readiness";
 import { pocketForLeg, pocketSendBlocker, type PocketId, type PocketSendUse } from "./rules";
 
@@ -33,6 +33,8 @@ export async function activeLink(userId: string): Promise<PocketLink | null> {
 export async function pocketSender(userId: string, leg: LegId, use: PocketSendUse = "send"): Promise<
   { ok: true; link: PocketLink; pocket: PocketId; address: string } | { ok: false; reason: string; link: PocketLink | null }
 > {
+  const retired = retiredLegProblem(leg);
+  if (retired) return { ok: false, reason: retired, link: null };
   const pocket = pocketForLeg(leg);
   const link = await activeLink(userId);
   const address = link?.addresses[pocket] ?? null;
@@ -138,6 +140,8 @@ export const OMNI_CARRIER_FEE_TXC = 0.001;
  */
 export async function pocketLegBalance(address: string, leg: LegId, need = 0, opts: { balanceOnly?: boolean; display?: boolean } = {}): Promise<PocketBalance> {
   const def = getLeg(leg);
+  const retired = retiredLegProblem(leg);
+  if (retired) return { balance: null, feeBalance: null, chain: null, reason: retired };
   try {
     if (isOmniLeg(leg)) {
       const { fetchOmniBalance } = await import("@/lib/omni.server");
@@ -240,6 +244,15 @@ export function coverProblem(leg: LegId, b: PocketBalance, amount: number, keepF
 
 /** Live EVM fee preflight used before a match pays either side. */
 export async function pocketFeeProblem(leg: LegId, from: string, to: string, amount: number, bal: PocketBalance): Promise<string | null> {
+  if (leg === "btc") {
+    try {
+      const { fetchBtcUtxos, fetchBtcFeeRate } = await import("@/lib/btc/io.server");
+      const { estimateBtcTransferFeeSats } = await import("@/lib/btc/tx.server");
+      const { btcFeeProblem } = await import("@/lib/btc/p2p-btc");
+      const [utxos, rate] = await Promise.all([fetchBtcUtxos(from), fetchBtcFeeRate()]);
+      return btcFeeProblem(estimateBtcTransferFeeSats(amount, utxos, rate));
+    } catch { return "Couldn't check the Bitcoin network fee or earlier payments. Nothing was sent."; }
+  }
   if (getLeg(leg).kind !== "evm") return null;
   if (!bal.chain) return "Couldn't check the network fee. Nothing was sent.";
   const asset = evmAssetFor(bal.chain, leg);
@@ -280,6 +293,8 @@ export async function sendFromPocket(p: {
   /** Exchange legs must prove the same fenced claim for every capacity acquisition. */
   escrowClaim?: string;
 }): Promise<PocketSendResult> {
+  const retired = retiredLegProblem(p.leg);
+  if (retired) throw new Error(retired);
   if (!p.capacity) throw new Error("Every pocket payment needs its own capacity reservation. Nothing was sent.");
   if (p.capacity.kind === "escrow" && !p.escrowClaim) throw new Error("Exchange capacity needs its fenced worker claim. Nothing was sent.");
   const { data: owner, error: ownerError } = await supabaseAdmin.from("hme_links").select("user_id").eq("id",p.link.id).single();
@@ -349,7 +364,7 @@ export async function sendFromPocket(p: {
   }
 
   if (def.kind === "btc") {
-    // Real Bitcoin (P2P only). One Bitcoin send at a time per member, so two releases can never sign the same coins.
+    // Real Bitcoin. Shared spend lock plus pending-network checks prevent reusing uncertain payment inputs.
     const { withPocketSpendLock } = await import("@/lib/set-asides.server");
     const { btcFeeProblem } = await import("@/lib/btc/p2p-btc");
     return withPocketSpendLock(owner.user_id, async () => {

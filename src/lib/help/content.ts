@@ -7,7 +7,7 @@ import type { HelpArticle, HelpCategory, HelpCategoryId, HelpFaq, HelpLink } fro
 import { GENERAL_TIPS, METHOD_TIPS } from "../p2p-config";
 import { P2P_EMERGENCY, P2P_FACTS, P2P_SCORE, P2P_SELLER_PRIVACY, P2P_STRAIGHT_TALK } from "../p2p-guide";
 
-export const HELP_REVIEWED = "December 16, 2026";
+export const HELP_REVIEWED = "December 17, 2026";
 
 export const HELP_CATEGORIES: HelpCategory[] = [
   { id: "start", title: "Getting started", blurb: "What Seeds is, signing in and the setup guide." },
@@ -599,7 +599,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         "Your one tap only pays fills of that order, at its price or better, and never more than the order's size. Cancel the order and the tap stops working.",
         "If you don't approve in time, or tap Decline, the order is never placed and nothing is sent.",
         "If a pocket doesn't have the coins ready, the trade is cancelled before anything is sent.",
-        "BTC and ETH trades settle with TEXITcoin-based tokens of BTC and ETH, so each fill doesn't need a Bitcoin or Ethereum transfer.",
+        "BTC/TSD is being prepared for real Bitcoin delivery on the Bitcoin network; it stays paused pending review and a funded test. ETH/TSD is paused because its TEXITcoin wrapped coin is retired. Native deposits, withdrawals and supported swaps are separate.",
       ] },
     ],
     links: [{ label: "Activity", to: "/activity" }, { label: "Telegram alerts", to: "/account/alerts" }],

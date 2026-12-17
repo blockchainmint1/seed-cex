@@ -61,6 +61,11 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
   const retired = retiredMarketProblem(getPair(pair));
   if (retired) throw new Error(retired);
 
+  if (pair === "BTC_TSD") {
+    if (!opts.orderId) throw new Error("Native Bitcoin requires a fresh order approval.");
+    const { data: req, error } = await supabaseAdmin.from("order_requests").select("user_id,settlement_model").eq("id", opts.orderId).maybeSingle();
+    if (error || !req || req.user_id !== userId || req.settlement_model !== "native_btc") throw new Error("This old request cannot authorize native Bitcoin. Place a new order.");
+  }
   const isMarket = input.type === "market";
 
   // Approval and matching share this lookup: self-orders are excluded before
@@ -108,6 +113,7 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
     .insert({
       ...(opts.orderId ? { id: opts.orderId } : {}),
       user_id: userId,
+      settlement_model: pair === "BTC_TSD" ? "native_btc" : "legacy",
       pair,
       side: input.side,
       // For a market order this is the price protection: the worst price it

@@ -41,7 +41,7 @@ export function btcOnline(): boolean {
 
 async function book<T>(path: string): Promise<T | null> {
   try {
-    const res = await fetch(`${BOOK}${path}`, { headers: headers() });
+    const res = await fetch(`${BOOK}${path}`, { headers: headers(), signal: AbortSignal.timeout(10_000) });
     if (!res.ok) {
       console.error(`[btc] blockbook ${path} failed [${res.status}]`);
       return null;
@@ -82,7 +82,8 @@ export async function fetchBtcUtxos(address: string): Promise<BtcUtxo[]> {
   const { bookSpendableRows } = await import("@/lib/utxo/book-self-change.server");
   const rows = await bookSpendableRows("btc", BOOK, headers(), address);
   if (!rows) throw new Error("Could not read Bitcoin UTXOs (indexer unreachable)");
-  return rows.map((r) => ({
+  const { unreservedBtcInputs } = await import("./payment.server");
+  return (await unreservedBtcInputs(rows)).map((r) => ({
     txid: r.txid,
     vout: r.vout,
     amount: Number(r.value) / 1e8,
@@ -105,7 +106,10 @@ export async function fetchBtcFeeRate(): Promise<number> {
 
 /** Push a signed transaction. Returns the network's txid. */
 export async function broadcastBtcTx(hex: string): Promise<string> {
+  const { recordBtcPayment } = await import("./payment.server");
+  const expected = await recordBtcPayment(hex);
   const txid = await broadcastBtcTxRaw(hex);
+  if (txid.toLowerCase() !== expected) throw new Error("Bitcoin returned a different transaction id; check the saved payment. Do not retry with a new signature.");
   const { recordSeedsBroadcast } = await import("@/lib/utxo/seeds-made.server");
   await recordSeedsBroadcast("btc", txid);
   return txid;
@@ -141,4 +145,17 @@ async function broadcastBtcTxRaw(hex: string): Promise<string> {
     throw new Error(parsed?.error ?? `Bitcoin broadcast failed (${res.status})`);
   }
   return parsed.result;
+}
+
+/** Confirmed depth from Bitcoin, never an EVM receipt or TEXITcoin token. Unknown stays unknown. */
+export async function fetchBtcTransaction(txid: string): Promise<{ confirmations: number } | null> {
+  if (!/^[a-f0-9]{64}$/i.test(txid)) return null;
+  const row = await book<{ txid?: string; confirmations?: number }>(`/tx/${txid}`);
+  if (row?.txid?.toLowerCase() === txid.toLowerCase() && Number.isInteger(row.confirmations) && row.confirmations! >= 0)
+    return { confirmations: row.confirmations! };
+  const alt = await alchemyBtc<{ txid?: string; confirmations?: number }>("getrawtransaction", [txid, true]);
+  const tx = alt?.result;
+  if (tx?.txid?.toLowerCase() === txid.toLowerCase() && Number.isInteger(tx.confirmations) && tx.confirmations! >= 0)
+    return { confirmations: tx.confirmations! };
+  return null;
 }

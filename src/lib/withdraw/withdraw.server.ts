@@ -13,6 +13,7 @@
  *     rules, pilot access, pause and address are re-checked; the key is opened, the transaction is
  *     signed, its id stored, then broadcast. A crashed send is never re-signed.
  */
+import { btcWithdrawalEvidence } from "@/lib/btc/withdraw-recovery.server";
 import { XMR_CONFIRMATIONS } from "@/lib/monero/rules";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { limitsFor } from "@/lib/withdraw-limits.server";
@@ -391,10 +392,10 @@ async function sendOne(r: Row): Promise<"sent" | "failed" | "unknown"> {
     if (from !== r.from_address) throw new Error("Your pocket address changed since you asked. Nothing was sent.");
     const { destinationProblem, sendWithdrawal } = await import("./send.server");
     if (await destinationProblem(coin, r.to_address, from)) throw new Error("The destination is no longer allowed. Nothing was sent.");
-    const sent = await sendWithdrawal(coin, link, from, r.to_address, BigInt(r.amount_units), async (id, meta) => {
+    const sent = await sendWithdrawal(coin, link, from, r.to_address, BigInt(r.amount_units), async (id, meta, raw) => {
       // Audit EF3: record only onto a row still signing; a row the sweep already closed never broadcasts.
       const { data: rec, error: recErr } = await supabaseAdmin.from("pocket_withdrawals")
-        .update({ txid: id, sent_at: new Date().toISOString(), ...(meta ? { send_meta: meta } : {}), updated_at: new Date().toISOString() } as never)
+        .update({ txid: id, sent_at: new Date().toISOString(), ...(coin.kind === "btc" && raw ? { send_meta: btcWithdrawalEvidence(raw) } : meta ? { send_meta: meta } : {}), updated_at: new Date().toISOString() } as never)
         .eq("id", r.id).eq("status", "signing").select("id");
       if (recErr) throw new Error(`Could not record the withdrawal: ${recErr.message}`);
       if (!rec?.length) throw new Error("This withdrawal was closed while it was being prepared. Nothing was sent.");
@@ -407,7 +408,7 @@ async function sendOne(r: Row): Promise<"sent" | "failed" | "unknown"> {
     return "sent";
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    const nativeEd = coin && ["xlm", "ton", "sui", "ton_usdt", "tron_usdt", "sol_spl"].includes(coin.kind);
+    const nativeEd = coin && ["xlm", "ton", "sui", "ton_usdt", "tron_usdt", "sol_spl", "btc"].includes(coin.kind);
     const definiteRejection = msg === "Stellar rejected this transaction." || msg === "Sui rejected this transaction.";
     const unsure = txid !== null && (maybeBroadcast(msg) || (nativeEd && !definiteRejection));
     await supabaseAdmin.from("pocket_withdrawals").update({ status: unsure ? "unknown" : "failed", error: msg.slice(0, 500), updated_at: new Date().toISOString() }).eq("id", r.id);
@@ -438,7 +439,7 @@ export async function advanceWithdrawals(onlyId?: string) {
   // A killed request cannot run its catch block. Adopt its recorded id independently of
   // another withdrawal being requested; never re-sign or infer expiry from request age.
   const { data: interrupted } = await supabaseAdmin.from("pocket_withdrawals").select("id, chain, txid, updated_at")
-    .eq("status", "signing").in("chain", ["xlm", "ton", "sui", "trx", "sol"]).lt("updated_at", new Date(Date.now() - 600_000).toISOString()).limit(25);
+    .eq("status", "signing").in("chain", ["xlm", "ton", "sui", "trx", "sol", "btc"]).lt("updated_at", new Date(Date.now() - 600_000).toISOString()).limit(25);
   for (const row of interrupted ?? []) {
     const outcome = interruptedSendRecovery(row.chain, row.txid, Date.parse(row.updated_at), Date.now());
     if (!outcome) continue;
@@ -460,6 +461,11 @@ export async function advanceWithdrawals(onlyId?: string) {
     const coin = withdrawCoin(s.coin, s.chain);
     if (!coin || !s.txid) continue;
     const st = await txStatus(coin, s.txid, s.to_address, BigInt(s.amount_units), s.from_address, s.send_meta).catch(() => null);
+    if (coin.kind === "btc" && (!st || !st.confirmations)) {
+      // Same bytes only: a worker may have died after saving the hash but before submission.
+      const { replayBtcWithdrawal } = await import("@/lib/btc/withdraw-recovery.server");
+      await replayBtcWithdrawal(s.txid, s.send_meta).catch(() => undefined);
+    }
     if (!st || st.confirmations == null) {
       await supabaseAdmin.from("pocket_withdrawals").update({ updated_at: new Date().toISOString() }).eq("id", s.id).in("status", ["sent", "unknown"]);
       continue;

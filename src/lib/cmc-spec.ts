@@ -8,8 +8,8 @@
 /**
  * CoinMarketCap's own coin numbers (UCID), each read from CMC's coin map on 16 Dec 2026.
  * A coin CMC does not list has no entry and the field is left out (never null, never guessed):
- * TSD, ISK and ZCU are not listed. BTC and ETH are left out on purpose: Seeds settles them as
- * wrapped coins on TEXITcoin, so claiming Bitcoin's or Ether's own number is CoinMarketCap's call.
+ * TSD, ISK and ZCU are not listed. BTC and ETH remain unnumbered while their books are paused. Native BTC/TSD
+ * is under review; add the verified Bitcoin id with its audited market opening. ETH/TSD remains retired.
  */
 export const CMC_UCID: Readonly<Record<string, number>> = {
   TXC: 32744,

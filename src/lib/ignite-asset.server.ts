@@ -38,7 +38,9 @@ export function parseOmniSendPayload(scriptPubkeyHex: string | null | undefined)
 
 /** Symbol for an Omni property id on the TEXITcoin chain, or null if we don't list it. */
 export function omniSymbolForProperty(propertyId: number): string | null {
-  return getChain("txc").assets.find((a) => a.omniPropertyId === propertyId)?.symbol ?? null;
+  // Retired property labels are historical evidence only, never a supported coin list.
+  const historical: Record<number, string> = { 43: "wBTC", 44: "wLTC", 45: "wETH" };
+  return getChain("txc").assets.find((a) => a.omniPropertyId === propertyId)?.symbol ?? historical[propertyId] ?? null;
 }
 
 /**

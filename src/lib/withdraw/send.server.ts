@@ -360,7 +360,7 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
         return current.units===null ? null : Number(current.units)/1e8;
       });
       await assertTsdLinkSpend(link.id,"BTC.BTC",b.units===null ? null : Number(b.units)/1e8,coins+tx.feeSats/1e8,undefined,capacity);
-      await record(tx.txid);
+      await record(tx.txid, undefined, tx.hex);
       await broadcastBtcTx(tx.hex);
       return tx.txid;
     }

@@ -101,7 +101,7 @@ export function HmePocketBalances({ addresses, linkId }: { addresses: Record<str
         <Link to="/swap" search={swapPairForCoinSymbol(stranded[0]?.coin ?? "") ?? {}} className="text-primary underline">swap {stranded.length > 1 ? "them" : "it"} back to TSD</Link> before you revoke Seeds’ access.
       </p>
     ) : null}
-    <p className="mt-3 text-xs text-muted-foreground">Confirmed funds at this pocket’s receive addresses; coins still waiting for a block show as “arriving” and can’t be spent yet. Native BTC, LTC and ETH are separate from their exchange-settlement tokens.</p>
+    <p className="mt-3 text-xs text-muted-foreground">Confirmed funds at this pocket’s receive addresses; coins still waiting for a block show as “arriving” and can’t be spent yet. Native BTC, LTC and ETH stay on their own networks; their old TEXITcoin settlement tokens are retired.</p>
     {query.isError ? <p role="alert" className="mt-2 text-sm text-destructive">Balances could not be synced. Refresh to retry.</p> : null}
     <Dialog open={Boolean(receive)} onOpenChange={(open) => { if (!open) setReceive(null); }}>
       <DialogContent className="w-[calc(100%-2rem)] max-w-sm">

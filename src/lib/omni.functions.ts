@@ -32,9 +32,9 @@ export const getWrappedBalances = createServerFn({ method: "POST" })
   .inputValidator(addressInput)
   .handler(async ({ data }) => {
     const { fetchOmniBalance } = await import("./omni.server");
-    const { OMNI_LEG_IDS, omniLegAsset } = await import("@/lib/chains");
+    const { OMNI_LEG_IDS, omniLegAsset, RETIRED_LEG_IDS } = await import("@/lib/chains");
     return Promise.all(
-      OMNI_LEG_IDS.filter((id) => id !== "tsd").map(async (id) => {
+      OMNI_LEG_IDS.filter((id) => id !== "tsd" && !RETIRED_LEG_IDS.includes(id)).map(async (id) => {
         const { symbol, propertyId } = omniLegAsset(id);
         const res = await fetchOmniBalance(data.address, propertyId);
         return { symbol, balance: res.balance, online: res.online };

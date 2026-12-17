@@ -41,7 +41,7 @@ export type PocketSpec = {
 };
 
 export const POCKET_SPECS: Record<PocketCoin, PocketSpec> = {
-  TXC: { id: "TXC", name: "TEXITcoin", curve: "secp256k1", purpose: 44, coinType: 696969, covers: ["TXC", "TSD", "wBTC", "wLTC", "wETH"], hmeToday: true, signing: "ready", balanceReadable: true },
+  TXC: { id: "TXC", name: "TEXITcoin", curve: "secp256k1", purpose: 44, coinType: 696969, covers: ["TXC", "TSD"], hmeToday: true, signing: "ready", balanceReadable: true },
   ISK: { id: "ISK", name: "ISK", curve: "secp256k1", purpose: 44, coinType: 969696, covers: ["ISK"], hmeToday: true, signing: "ready", balanceReadable: true },
   BTC: { id: "BTC", name: "Bitcoin", curve: "secp256k1", purpose: 84, coinType: 0, covers: ["BTC"], hmeToday: true, signing: "ready", balanceReadable: true },
   LTC: { id: "LTC", name: "Litecoin", curve: "secp256k1", purpose: 44, coinType: 2, covers: ["LTC"], hmeToday: true, signing: "ready", balanceReadable: true },

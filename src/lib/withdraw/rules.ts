@@ -204,7 +204,7 @@ export function emailCodeProblem(result: string): string | null {
 /** Plain-English status for the member. */
 /** After ten interrupted minutes, adopt a recorded id for checking; never re-sign. */
 export function interruptedSendRecovery(chain: string, txid: string | null, updatedAtMs: number, nowMs: number): "failed" | "unknown" | null {
-  if (!["xlm", "ton", "sui", "trx", "sol"].includes(chain)) return null;
+  if (!["xlm", "ton", "sui", "trx", "sol", "btc"].includes(chain)) return null;
   return edSigningRecovery(txid, updatedAtMs, nowMs);
 }
 

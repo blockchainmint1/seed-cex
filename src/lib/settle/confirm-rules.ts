@@ -15,6 +15,7 @@ export const CONFIRMATIONS_NEEDED: Record<string, number> = {
   txc: 2, // TEXITcoin, and TSD / wrapped coins on Omni (they ride TEXITcoin blocks)
   isk: 2,
   ltc: 2,
+  btc: 2, // native Bitcoin; first side must be two blocks deep before the second pays
   ethereum: 3,
   base: 12, // cheap blocks: a deeper wait
   bsc: 15,

@@ -1205,7 +1205,14 @@
 - [ ] Auditor review of real-Bitcoin P2P before publishing
 - [ ] Funded test: one small real-Bitcoin P2P sale watched to a Bitcoin block, then open to all members (p2pBtcStage → "open")
 - [ ] Bobby: confirm the 0.0001 BTC fee limit and testers-first opening
-- [ ] Bobby: BTC/TSD market — keep paused, rebuild on real Bitcoin, or remove (and what to do with the one open order)
-- [ ] Bobby: are wETH and wLTC gone too? (ETH/TSD and wrap desk still use them)
+- [x] Bobby chose real Bitcoin for BTC/TSD (Dec 17); native settlement preparation is below, opening stays gated.
+- [x] Bobby confirmed wBTC, wETH and wLTC on TEXITcoin are all retired (Dec 17).
 - [ ] P2P Bitcoin trade shows "Completed" when the payment is broadcast, not when a block confirms it (same as other P2P coins); decide whether Bitcoin should wait for a block
-- [ ] Old wrap-desk and legacy wallet code still mention wBTC (unreachable pages); remove once the wrapped-coin answers are in
+- [x] Retired wrap desk is read-only history; no creation, deposit QR or unwrap form remains. Legacy /wallet still redirects to /account/balances.
+
+## Retired TEXITcoin wraps and native BTC/TSD (Bobby, Dec 17)
+- [x] Retire wBTC, wETH and wLTC across active coin lists, sender checks and old wrap requests; preserve history and unrelated Ethereum tokens.
+- [x] Prepare BTC/TSD native Bitcoin settlement, balances, fee protection, two-block confirmation and same-byte recovery; keep opening gated pending audit and a funded test.
+- [x] Fence legacy BTC/TSD orders and approvals from the new native market without altering historical trades (0248–0252 installed); exact signed-input fencing and request/tap identities covered.
+- [x] Tests and preview checks, corrected overview/deck PDFs, and external-auditor handoff prepared with the saved commit.
+- [ ] External auditor clearance and funded native BTC/TSD settlement/recovery test before opening; no publication in this batch.
