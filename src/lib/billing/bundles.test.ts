@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { BUNDLES, bundleBuyable, bundleById, bundleCoinValue, bundleListingCoverage, bundleSellerReviewProblem, canRequestBundleSeller } from "./bundles";
 
 describe("starter bundles", () => {
-  test("Starter is $5 TXC + $4 ETH on Ethereum + $1 ETH on Base for $10", () => {
+  test("Starter is $99 with $89 TSD plus the unchanged $10 of fee coins", () => {
     const b = bundleById("starter")!;
-    expect(b.priceUsd).toBe(10);
-    expect(b.items.map((i) => [i.coin, i.network, i.usd])).toEqual([["TXC", "texitcoin", 5], ["ETH", "ethereum", 4], ["ETH", "base", 1]]);
-    expect(bundleCoinValue(b)).toBe(10);
+    expect(b.priceUsd).toBe(99);
+    expect(b.items.map((i) => [i.coin, i.network, i.usd])).toEqual([["TXC", "texitcoin", 5], ["ETH", "ethereum", 4], ["ETH", "base", 1], ["TSD", "texitcoin", 89]]);
+    expect(bundleCoinValue(b)).toBe(99);
   });
   test("Trader costs $399 for $399 of coins, with $64 TSD, the class and a month of Plus", () => {
     const b = bundleById("trader")!;
@@ -37,7 +37,8 @@ describe("starter bundles", () => {
   test("coverage checks every named coin and network, not just the coin symbol", () => {
     const starter = bundleById("starter")!;
     const c = bundleListingCoverage(starter, ["TXC", "ETH"]);
-    expect(c).toEqual({ listed: 1, total: 3, missing: ["ETH on Ethereum", "ETH on Base"] });
+    expect(c).toEqual({ listed: 1, total: 4, missing: ["ETH on Ethereum", "ETH on Base", "TSD"] });
+    expect(bundleListingCoverage(starter, ["TXC", "TSD"])).toEqual({ listed: 2, total: 4, missing: ["ETH on Ethereum", "ETH on Base"] });
     expect(bundleListingCoverage(bundleById("trader")!, ["TXC", "ISK", "ZCU", "TSD"])).toEqual({ listed: 4, total: 6, missing: ["ETH on Ethereum", "ETH on Base"] });
   });
 });

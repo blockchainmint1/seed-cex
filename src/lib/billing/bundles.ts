@@ -15,12 +15,13 @@ export type Bundle = {
 
 export const BUNDLES: readonly Bundle[] = [
   {
-    id: "starter", name: "Starter", priceUsd: 10,
-    blurb: "Enough network-fee money to make your first trades.",
+    id: "starter", name: "Starter", priceUsd: 99,
+    blurb: "TSD for your first trades, plus network-fee money.",
     items: [
       { coin: "TXC", network: "texitcoin", usd: 5, label: "TXC" },
       { coin: "ETH", network: "ethereum", usd: 4, label: "ETH on Ethereum" },
       { coin: "ETH", network: "base", usd: 1, label: "ETH on Base" },
+      { coin: "TSD", network: "texitcoin", usd: 89, label: "TSD" },
     ],
     extras: [],
   },
