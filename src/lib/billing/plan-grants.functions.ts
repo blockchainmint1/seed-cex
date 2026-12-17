@@ -91,3 +91,26 @@ export const endFreePlan = createServerFn({ method: "POST" })
     await tellListingAdmins(`🎁 <b>Free plan ended</b>\n${esc(targetName)}\nBy ${esc(actorName)}`).catch(() => {});
     return { ok: true, message: `${targetName}'s free plan has ended.` };
   });
+
+/**
+ * Admins only: give every Honest.Money miner with 100+ MH/s their one free month of Pro (miner-gift.ts). Safe to press
+ * again: nobody gets it twice. Each member is emailed and the team's Telegram group gets one summary.
+ */
+export const giveMinersFreeMonth = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context as never);
+    const { runMinerGift } = await import("./miner-gift.server");
+    const { minerGiftMessage } = await import("./miner-gift");
+    try {
+      const s = await runMinerGift({ actorId: context.userId, notify: true });
+      const message = minerGiftMessage(s);
+      const { actorName } = await names(context.userId, context.userId);
+      const { tellListingAdmins } = await import("../listing-pay.server");
+      await tellListingAdmins(`🎁 <b>Miner gift</b>\n${esc(message)}\nBy ${esc(actorName)}`).catch(() => {});
+      return { ok: true, message };
+    } catch (e) {
+      console.error("[miner-gift] run failed", e instanceof Error ? e.message : e);
+      return { ok: false, message: e instanceof Error ? e.message : "Couldn't finish the miner gift. Run it again; nobody gets it twice." };
+    }
+  });
