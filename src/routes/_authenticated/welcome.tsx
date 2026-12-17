@@ -439,7 +439,7 @@ function StepFees({ onSkip }: { onSkip: () => void }) {
       </div>
       <div className="mt-4 rounded-lg border border-border bg-card p-5">
         <p className="font-semibold text-foreground">Nothing in your pocket yet?</p>
-        <p className="mt-1 text-sm text-muted-foreground">Starter bundles put a ready-made mix of coins and network-fee money in your own trading pocket for one price; they open soon. Today you can buy TSD from another member on the P2P marketplace with Zelle, Venmo, Cash App, a bank transfer or cash.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Planned starter bundles match you with a P2P seller who supplies the coins and network-fee money to your trading pocket. Seeds arranges the purchase but does not sell the coins. Bundle matching is coming soon; today you can buy TSD from another member on the P2P marketplace with Zelle, Venmo, Cash App, a bank transfer or cash.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm"><Link to="/account/billing">See starter bundles</Link></Button>
           <Button asChild variant="outline" size="sm"><Link to="/p2p" search={topupSearch(100)}>Buy TSD on P2P</Link></Button>

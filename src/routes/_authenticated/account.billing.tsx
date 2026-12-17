@@ -146,7 +146,7 @@ function BillingTab() {
         </p>
       </Card>
 
-      <Card title="Starter bundles" desc="A ready-made mix of coins sent to your own trading pocket for one price, so you can trade from day one. Amounts are in dollars at the time they are sent.">
+      <Card title="Starter bundles" desc="Planned: choose a ready-made mix of coins and buy it from a matching P2P seller. The seller supplies the coins to your trading pocket; Seeds arranges the purchase, not the sale. Dollar allocations are shown below.">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {BUNDLES.map((b) => (
             <div key={b.id} data-testid={`bundle-${b.id}`} className="flex flex-col rounded-md border border-border p-5">
@@ -174,10 +174,11 @@ function BillingTab() {
             <Button variant="outline" disabled>Coming soon</Button>
           </div>
         </div>
+        <p className="mt-4 text-sm text-muted-foreground">Bundle matching is coming soon. Before you pay, you will see the seller, exact coin amounts on each network, total price and payment instructions. If no seller can deliver the whole bundle, there is no order to pay. Seeds does not sell or supply these coins.</p>
         <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
           <Handshake className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
           <span>
-            Rather buy from another member today? <Link to="/p2p" search={topupSearch(100)} className="font-semibold text-primary underline-offset-4 hover:underline">Buy TSD on the P2P marketplace</Link> with Zelle, Venmo, Cash App, a bank transfer or cash. The seller sets the price and Seeds takes no cut.
+            For a single-coin purchase today, <Link to="/p2p" search={topupSearch(100)} className="font-semibold text-primary underline-offset-4 hover:underline">buy TSD on the P2P marketplace</Link> with Zelle, Venmo, Cash App, a bank transfer or cash. This is not a bundle purchase. The seller sets the price and Seeds takes no cut.
           </span>
         </p>
       </Card>

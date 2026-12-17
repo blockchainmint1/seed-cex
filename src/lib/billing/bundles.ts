@@ -1,5 +1,5 @@
-// Starter bundles: coins Seeds sends to a member's own trading pocket for one price (Bobby, Dec 17 2026).
-// Contents are dollar amounts at the moment of delivery. Pure rules, tested in bundles.test.ts.
+// Starter bundles: a matching P2P seller supplies the coins; Seeds facilitates, never sells them (Bobby, Dec 17 2026).
+// Contents are dollar allocations; a seller's fixed quote must bind exact coin amounts before payment. Pure rules, tested in bundles.test.ts.
 
 export type BundleItem = { coin: "TXC" | "ISK" | "ZCU" | "TSD" | "ETH"; network: "texitcoin" | "iskcoin" | "zerochill" | "ethereum" | "base"; usd: number; label: string };
 export type Bundle = {
@@ -44,8 +44,8 @@ export const bundleById = (id: string | null | undefined): Bundle | null => BUND
 export const bundleCoinValue = (b: Bundle) => b.items.reduce((s, i) => s + i.usd, 0);
 
 /**
- * Bundles are shown but cannot be bought until every price is set, the wallet Seeds sends from is funded,
- * delivery is built and the auditor has cleared it. Never take a bundle payment before then.
+ * Bundles are shown but cannot be bought until seller matching, all-coin funding checks, fixed quotes,
+ * delivery and recovery are built and the auditor has cleared them. Seeds never supplies the coins.
  */
 export const BUNDLES_ON_SALE = false;
 export const bundleBuyable = (b: Bundle) => BUNDLES_ON_SALE && b.priceUsd != null && b.priceUsd > 0;
