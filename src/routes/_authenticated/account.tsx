@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  ArrowDownToLine, ArrowUpFromLine, Bell, ExternalLink, Gift, Handshake, KeyRound, LayoutDashboard, ShieldCheck, Sparkles, User, Wallet,
+  ArrowDownToLine, ArrowUpFromLine, Bell, CreditCard, ExternalLink, Gift, Handshake, KeyRound, LayoutDashboard, ShieldCheck, Sparkles, User, Wallet,
 } from "lucide-react";
 import { getMyProfile } from "@/lib/profile.functions";
 import { amIAdmin } from "@/lib/admin.functions";
@@ -50,6 +50,7 @@ const NAV = [
   { to: "/account/api-keys", label: "API keys", icon: KeyRound },
   { to: "/account/p2p", label: "P2P trading", icon: Handshake },
   { to: "/account/ai", label: "AI strategies", icon: Sparkles },
+  { to: "/account/billing", label: "Billing", icon: CreditCard },
   { to: "/account/referrals", label: "Referrals", icon: Gift },
 ] as const;
 

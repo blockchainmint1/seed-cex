@@ -7,6 +7,7 @@ import { getMyProfile, updateMyProfile } from "@/lib/profile.functions";
 import { setMyOnboarding } from "@/lib/onboarding.functions";
 import { getMyFeePrep } from "@/lib/fee-prep.functions";
 import { FEE_PREP } from "@/lib/fee-prep";
+import { TOPUP_PACKS, topupSearch, usd as topupUsd } from "@/lib/billing/plans";
 import { getIgniteSeats, getMyIgnite } from "@/lib/ignite.functions";
 import {
   afterOnboarding, cleanStep, ONBOARDING_QUERY, nextStep, prevStep, STEP_LABELS, stepNumber, stepsFor, type OnboardingStep,
@@ -435,6 +436,15 @@ function StepFees({ onSkip }: { onSkip: () => void }) {
             )
           }
         />
+      </div>
+      <div className="mt-4 rounded-lg border border-border bg-card p-5">
+        <p className="font-semibold text-foreground">Nothing in your pocket yet? Top up from another member</p>
+        <p className="mt-1 text-sm text-muted-foreground">Buy TSD on the P2P marketplace with Zelle, Venmo, Cash App, a bank transfer or cash. It lands in your own trading pocket, and Seeds takes no cut.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {TOPUP_PACKS.map((t) => (
+            <Button key={t.usd} asChild variant="outline" size="sm"><Link to="/p2p" search={topupSearch(t.usd)}>{topupUsd(t.usd)} of TSD</Link></Button>
+          ))}
+        </div>
       </div>
       <button
         type="button"

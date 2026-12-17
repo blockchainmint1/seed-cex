@@ -4225,6 +4225,34 @@ export type Database = {
           },
         ]
       }
+      member_plans: {
+        Row: {
+          paid_until: string
+          plan: string
+          reminder_stage: number
+          term: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          paid_until: string
+          plan: string
+          reminder_stage?: number
+          term: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          paid_until?: string
+          plan?: string
+          reminder_stage?: number
+          term?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       miner_check_health: {
         Row: {
           fails_in_a_row: number
@@ -5043,6 +5071,64 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      plan_invoices: {
+        Row: {
+          amount_usd: number
+          checkout_url: string | null
+          created_at: string
+          id: string
+          invoice_expires_at: string | null
+          invoice_id: string | null
+          paid_asset: string | null
+          paid_at: string | null
+          paid_chain: string | null
+          period_end: string | null
+          period_start: string | null
+          plan: string
+          status: string
+          term: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_usd: number
+          checkout_url?: string | null
+          created_at?: string
+          id?: string
+          invoice_expires_at?: string | null
+          invoice_id?: string | null
+          paid_asset?: string | null
+          paid_at?: string | null
+          paid_chain?: string | null
+          period_end?: string | null
+          period_start?: string | null
+          plan: string
+          status?: string
+          term: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_usd?: number
+          checkout_url?: string | null
+          created_at?: string
+          id?: string
+          invoice_expires_at?: string | null
+          invoice_id?: string | null
+          paid_asset?: string | null
+          paid_at?: string | null
+          paid_chain?: string | null
+          period_end?: string | null
+          period_start?: string | null
+          plan?: string
+          status?: string
+          term?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       platform_balance_published: {
         Row: {
@@ -8274,6 +8360,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      claim_plan_reminder: {
+        Args: { _paid_until: string; _stage: number; _user: string }
+        Returns: boolean
+      }
       claim_pocket_spend_lock: {
         Args: { _token: string; _ttl_seconds: number; _user: string }
         Returns: boolean
@@ -8339,6 +8429,19 @@ export type Database = {
         }[]
       }
       confirm_coin_waitlist: { Args: { _hash: string }; Returns: boolean }
+      confirm_plan_payment: {
+        Args: {
+          _asset: string
+          _chain: string
+          _id: string
+          _invoice: string
+          _now?: string
+        }
+        Returns: {
+          paid_until: string
+          result: string
+        }[]
+      }
       custody_snapshot: {
         Args: Record<PropertyKey, never>
         Returns: {

@@ -1786,6 +1786,13 @@
       "when": 1797473400701,
       "tag": "0254_coin_waitlist_email_confirmation",
       "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1797475129797,
+      "tag": "0255_member_plans_billing",
+      "breakpoints": true
     }
   ]
 }

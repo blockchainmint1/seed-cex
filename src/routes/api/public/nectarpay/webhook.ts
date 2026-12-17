@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// NectarPay signed invoice events (nectar-pay.com/api §6) for Ignite seats and coin listings. Settle only on invoice.confirmed, re-checked against the API.
+// NectarPay signed invoice events (nectar-pay.com/api §6) for Ignite seats, coin listings and member plans. Settle only on invoice.confirmed, re-checked against the API.
 export const Route = createFileRoute("/api/public/nectarpay/webhook")({
   staticData: { sitemap: false },
   server: {
@@ -22,6 +22,13 @@ export const Route = createFileRoute("/api/public/nectarpay/webhook")({
         if (dup && !webhookNeedsWork(ev.type)) return Response.json({ ok: true, duplicate: true });
 
         try {
+          // Member-plan checkouts are their own plan_invoices rows (order id plan-<row id>).
+          const { planRowForInvoice, processPlanInvoiceEvent } = await import("@/lib/billing/plans.server");
+          const planRow = await planRowForInvoice(ev.data.invoice_id, ev.type, ev.data.order_id);
+          if (planRow) {
+            const result = await processPlanInvoiceEvent(ev.type, planRow, { invoice_id: ev.data.invoice_id, chain: ev.data.chain });
+            return Response.json({ ok: true, result });
+          }
           // Listing checkouts are remembered in listing_invoices (or named listing-<id> by NectarPay); everything else is Ignite.
           const { listingApplicationForInvoice, processListingInvoiceEvent } = await import("@/lib/listing-pay.server");
           const appId = await listingApplicationForInvoice(ev.data.invoice_id, ev.type);

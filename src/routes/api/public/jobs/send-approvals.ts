@@ -34,7 +34,13 @@ export const Route = createFileRoute("/api/public/jobs/send-approvals")({
         // Unpaid class sign-ups whose checkout ran out move to the interest list (ignite-classes.server.ts).
         const { sweepLapsedCheckouts } = await import("@/lib/ignite-classes.server");
         const lapsed = await sweepLapsedCheckouts().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
-        return Response.json({ ok: true, ...result, orders, unstarted, settling, reapprove, cover, seatNotices, lapsed });
+        // Plan renewal reminders: checked every 15 minutes, each sent once.
+        let planReminders: unknown = "skipped";
+        if (new Date().getUTCMinutes() % 15 === 0) {
+          const { sendPlanReminders } = await import("@/lib/billing/plans.server");
+          planReminders = await sendPlanReminders().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+        }
+        return Response.json({ ok: true, ...result, orders, unstarted, settling, reapprove, cover, seatNotices, lapsed, planReminders });
       },
     },
   },

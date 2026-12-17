@@ -3,6 +3,7 @@ import { BackToBalances } from "@/components/site/BackToBalances";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
+import { parseSpend } from "@/lib/billing/plans";
 import { BadgeCheck, Lock, Users } from "lucide-react";
 import { listOffers, openTrade } from "@/lib/p2p.functions";
 import { fmtCoinPrice, P2P_ASSET_IDS, P2P_ASSETS, PAYMENT_METHODS, type P2pAsset } from "@/lib/p2p-config";
@@ -23,10 +24,12 @@ export const Route = createFileRoute("/p2p/")({
   staticData: { sitemap: true },
   // ?asset=TSD opens the list already filtered (used by partner apps linking in).
   // offer / to / app: a partner wallet's hand-off (rules in src/lib/p2p-deliver.ts).
-  validateSearch: (search: Record<string, unknown>): { asset?: P2pAsset } & DeliverSearch => {
+  validateSearch: (search: Record<string, unknown>): { asset?: P2pAsset; spend?: number } & DeliverSearch => {
     const raw = typeof search["asset"] === "string" ? search["asset"].toUpperCase() : "";
     const asset = P2P_ASSET_IDS.find((a) => a === raw);
-    return { ...(asset ? { asset } : {}), ...parseDeliverSearch(search) };
+    // ?spend= fills "I want to spend $" (top-up packs on Billing and the setup guide).
+    const spend = parseSpend(search["spend"]);
+    return { ...(asset ? { asset } : {}), ...(spend ? { spend } : {}), ...parseDeliverSearch(search) };
   },
   head: () => ({
     meta: [
@@ -51,7 +54,9 @@ function Market() {
   const deliver = parseDeliverSearch(search as Record<string, unknown>);
   const [asset, setAsset] = useState<P2pAsset | undefined>(search.asset);
   const [method, setMethod] = useState<string>("");
-  const [amount, setAmount] = useState("");
+  // Re-checked here for the same reason as the address parts above.
+  const spend = parseSpend((search as Record<string, unknown>)["spend"]);
+  const [amount, setAmount] = useState(spend ? String(spend) : "");
   const [buying, setBuying] = useState<Offer | null>(null);
   const fetchOffers = useServerFn(listOffers);
   const offers = useQuery({

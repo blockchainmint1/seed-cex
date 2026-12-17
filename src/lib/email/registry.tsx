@@ -22,8 +22,12 @@ import { fmt, usd } from "./components";
 import { MemberMessageEmail, type MemberMessageProps } from "./templates/member-message";
 import { AnnouncementEmail, type AnnouncementProps } from "./templates/announcement";
 import { CoinConfirmationEmail, type CoinConfirmationProps } from "./templates/coin-confirmation";
+import { PlanReceiptEmail, type PlanReceiptProps } from "./templates/plan-receipt";
+import { PlanReminderEmail, planReminderSubject, type PlanReminderProps } from "./templates/plan-reminder";
 
 export type TemplateProps = {
+  "plan-receipt": PlanReceiptProps;
+  "plan-reminder": PlanReminderProps;
   "coin-confirmation": CoinConfirmationProps;
   announcement: AnnouncementProps;
   "member-message": MemberMessageProps;
@@ -56,6 +60,20 @@ type Def<K extends TemplateName> = {
 };
 
 export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
+  "plan-receipt": {
+    label: "Plan payment receipt",
+    category: "receipt",
+    subject: (p) => `Your Seeds ${p.planName} plan is active`,
+    render: (p) => <PlanReceiptEmail {...p} />,
+    sample: { name: "Alex", planName: "Plus", term: "1 month", amount: 9, paidUntil: "2027-02-10T15:00:00Z", timezone: "America/Chicago" },
+  },
+  "plan-reminder": {
+    label: "Plan renewal reminder",
+    category: "receipt",
+    subject: (p) => planReminderSubject(p),
+    render: (p) => <PlanReminderEmail {...p} />,
+    sample: { name: "Alex", planName: "Plus", stage: 1, paidUntil: "2027-02-10T15:00:00Z", timezone: "America/Chicago", monthly: 9, yearly: 86.4 },
+  },
   "coin-confirmation": {
     label: "Confirm SEEDS coin email",
     category: "invite",

@@ -98,6 +98,7 @@ import { Route as AuthenticatedAccountAiRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAccountAlertsRouteImport } from './routes/_authenticated/account.alerts'
 import { Route as AuthenticatedAccountApiKeysRouteImport } from './routes/_authenticated/account.api-keys'
 import { Route as AuthenticatedAccountBalancesRouteImport } from './routes/_authenticated/account.balances'
+import { Route as AuthenticatedAccountBillingRouteImport } from './routes/_authenticated/account.billing'
 import { Route as AuthenticatedAccountP2pRouteImport } from './routes/_authenticated/account.p2p'
 import { Route as AuthenticatedAccountProfileRouteImport } from './routes/_authenticated/account.profile'
 import { Route as AuthenticatedAccountReferralsRouteImport } from './routes/_authenticated/account.referrals'
@@ -661,6 +662,12 @@ const AuthenticatedAccountBalancesRoute =
   AuthenticatedAccountBalancesRouteImport.update({
     id: '/balances',
     path: '/balances',
+    getParentRoute: () => AuthenticatedAccountRoute,
+  } as any)
+const AuthenticatedAccountBillingRoute =
+  AuthenticatedAccountBillingRouteImport.update({
+    id: '/billing',
+    path: '/billing',
     getParentRoute: () => AuthenticatedAccountRoute,
   } as any)
 const AuthenticatedAccountP2pRoute = AuthenticatedAccountP2pRouteImport.update({
@@ -1375,6 +1382,7 @@ export interface FileRoutesByFullPath {
   '/account/alerts': typeof AuthenticatedAccountAlertsRoute
   '/account/api-keys': typeof AuthenticatedAccountApiKeysRoute
   '/account/balances': typeof AuthenticatedAccountBalancesRouteWithChildren
+  '/account/billing': typeof AuthenticatedAccountBillingRoute
   '/account/p2p': typeof AuthenticatedAccountP2pRouteWithChildren
   '/account/profile': typeof AuthenticatedAccountProfileRoute
   '/account/referrals': typeof AuthenticatedAccountReferralsRoute
@@ -1575,6 +1583,7 @@ export interface FileRoutesByTo {
   '/account/ai': typeof AuthenticatedAccountAiRoute
   '/account/alerts': typeof AuthenticatedAccountAlertsRoute
   '/account/api-keys': typeof AuthenticatedAccountApiKeysRoute
+  '/account/billing': typeof AuthenticatedAccountBillingRoute
   '/account/profile': typeof AuthenticatedAccountProfileRoute
   '/account/referrals': typeof AuthenticatedAccountReferralsRoute
   '/account/security': typeof AuthenticatedAccountSecurityRoute
@@ -1778,6 +1787,7 @@ export interface FileRoutesById {
   '/_authenticated/account/alerts': typeof AuthenticatedAccountAlertsRoute
   '/_authenticated/account/api-keys': typeof AuthenticatedAccountApiKeysRoute
   '/_authenticated/account/balances': typeof AuthenticatedAccountBalancesRouteWithChildren
+  '/_authenticated/account/billing': typeof AuthenticatedAccountBillingRoute
   '/_authenticated/account/p2p': typeof AuthenticatedAccountP2pRouteWithChildren
   '/_authenticated/account/profile': typeof AuthenticatedAccountProfileRoute
   '/_authenticated/account/referrals': typeof AuthenticatedAccountReferralsRoute
@@ -1983,6 +1993,7 @@ export interface FileRouteTypes {
     | '/account/alerts'
     | '/account/api-keys'
     | '/account/balances'
+    | '/account/billing'
     | '/account/p2p'
     | '/account/profile'
     | '/account/referrals'
@@ -2183,6 +2194,7 @@ export interface FileRouteTypes {
     | '/account/ai'
     | '/account/alerts'
     | '/account/api-keys'
+    | '/account/billing'
     | '/account/profile'
     | '/account/referrals'
     | '/account/security'
@@ -2385,6 +2397,7 @@ export interface FileRouteTypes {
     | '/_authenticated/account/alerts'
     | '/_authenticated/account/api-keys'
     | '/_authenticated/account/balances'
+    | '/_authenticated/account/billing'
     | '/_authenticated/account/p2p'
     | '/_authenticated/account/profile'
     | '/_authenticated/account/referrals'
@@ -3269,6 +3282,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountBalancesRouteImport
       parentRoute: typeof AuthenticatedAccountRoute
     }
+    '/_authenticated/account/billing': {
+      id: '/_authenticated/account/billing'
+      path: '/billing'
+      fullPath: '/account/billing'
+      preLoaderRoute: typeof AuthenticatedAccountBillingRouteImport
+      parentRoute: typeof AuthenticatedAccountRoute
+    }
     '/_authenticated/account/p2p': {
       id: '/_authenticated/account/p2p'
       path: '/p2p'
@@ -4107,6 +4127,7 @@ interface AuthenticatedAccountRouteChildren {
   AuthenticatedAccountAlertsRoute: typeof AuthenticatedAccountAlertsRoute
   AuthenticatedAccountApiKeysRoute: typeof AuthenticatedAccountApiKeysRoute
   AuthenticatedAccountBalancesRoute: typeof AuthenticatedAccountBalancesRouteWithChildren
+  AuthenticatedAccountBillingRoute: typeof AuthenticatedAccountBillingRoute
   AuthenticatedAccountP2pRoute: typeof AuthenticatedAccountP2pRouteWithChildren
   AuthenticatedAccountProfileRoute: typeof AuthenticatedAccountProfileRoute
   AuthenticatedAccountReferralsRoute: typeof AuthenticatedAccountReferralsRoute
@@ -4120,6 +4141,7 @@ const AuthenticatedAccountRouteChildren: AuthenticatedAccountRouteChildren = {
   AuthenticatedAccountApiKeysRoute: AuthenticatedAccountApiKeysRoute,
   AuthenticatedAccountBalancesRoute:
     AuthenticatedAccountBalancesRouteWithChildren,
+  AuthenticatedAccountBillingRoute: AuthenticatedAccountBillingRoute,
   AuthenticatedAccountP2pRoute: AuthenticatedAccountP2pRouteWithChildren,
   AuthenticatedAccountProfileRoute: AuthenticatedAccountProfileRoute,
   AuthenticatedAccountReferralsRoute: AuthenticatedAccountReferralsRoute,
