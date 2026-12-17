@@ -170,7 +170,11 @@ export const getMyP2p = createServerFn({ method: "GET" })
       touchSeen(me),
     ]);
     const { p2pListers } = await import("./billing/plans.server");
-    const canList = (await p2pListers([me])).has(me);
+    // Display flag only (audit PP1): a plan-lookup failure must not take the desk and its open trades down; saveOffer still checks for real.
+    const canList = await p2pListers([me]).then((s) => s.has(me)).catch((e: unknown) => {
+      console.error("[p2p] plan lookup failed for the desk", e instanceof Error ? e.message : e);
+      return false;
+    });
     return {
       profile,
       /** Seeds Pro (grace days included): may post offers, and existing offers show on the marketplace. */
