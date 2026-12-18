@@ -57,4 +57,3 @@
 - Admin → Launch readiness (/admin/launch) is a display-only checklist from src/lib/launch-readiness.ts; update it with roadmap.md. Why: one place to see what's left before launch without touching any switch.
 
 - Coin confirmation: coin-confirmation*.ts, hashed tokens, atomic claim/redeem, GET review/POST confirm; coin sends re-check confirmed rows. Why: prove inbox ownership without sign-in or reversing opt-outs.
-- Spending-access expiry: spend-expiry.ts (pure, tested) + spend-expiry.server.ts, guard in the hme_links trigger (0270). Optional, member-chosen; ending erases the key and keeps the link active as view-only (never revokes), only when nothing is mid-flight and under the pocket spend lock; extensions are CAS on the end date the signed Telegram button was issued for, from the owner's trusted chat only. Why: view must survive, an erased key must never come back without a fresh link, and expiry must not strand a paid counterparty.
