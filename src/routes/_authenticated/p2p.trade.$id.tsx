@@ -206,8 +206,8 @@ function TradeRoom() {
             {t.releaseRequest.status === "approved"
               ? t.releaseRequest.emergency ? "Emergency release authorized by Seeds — sending now. The seller did not approve this in Telegram." : "Approved in Telegram — sending now."
               : seller
-                ? "Open Telegram and tap Approve to send the coins. The request ends 15 minutes after you asked; nothing moves until you tap."
-                : "The seller is approving the release in Telegram."}
+                ? `Open Telegram and tap Approve to send the coins, once the money is in your account. The button works until ${new Date(t.releaseRequest.expiresAt).toLocaleString()}; nothing moves until you tap.`
+                : "The seller has a one-tap approval waiting in Telegram. Coins are sent as soon as they approve."}
           </p>
         ) : null}
         {!ended && t.releaseRequest?.status === "used" ? (

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { BlockedList, ProfileForm, useMyP2p } from "@/components/p2p/desk";
+import { OneTapSwitch } from "@/components/p2p/OneTapSwitch";
 
 export const Route = createFileRoute("/_authenticated/account/p2p/")({
   staticData: { sitemap: false },
@@ -22,7 +23,10 @@ function TraderProfileTab() {
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] xl:items-start">
       <ProfileForm data={data} />
-      <BlockedList data={data} />
+      <div className="space-y-5">
+        {data.profile ? <OneTapSwitch on={data.profile.one_tap_release === true} /> : null}
+        <BlockedList data={data} />
+      </div>
     </div>
   );
 }

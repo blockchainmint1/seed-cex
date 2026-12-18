@@ -5061,6 +5061,8 @@ export type Database = {
           languages: string[]
           last_seen_at: string | null
           location: string
+          one_tap_changed_at: string | null
+          one_tap_release: boolean
           payment_details: NonNullable<Json>
           postal_code: string | null
           quick_replies: string[]
@@ -5081,6 +5083,8 @@ export type Database = {
           languages?: string[]
           last_seen_at?: string | null
           location?: string
+          one_tap_changed_at?: string | null
+          one_tap_release?: boolean
           payment_details?: NonNullable<Json>
           postal_code?: string | null
           quick_replies?: string[]
@@ -5100,6 +5104,8 @@ export type Database = {
           languages?: string[]
           last_seen_at?: string | null
           location?: string
+          one_tap_changed_at?: string | null
+          one_tap_release?: boolean
           payment_details?: NonNullable<Json>
           postal_code?: string | null
           quick_replies?: string[]

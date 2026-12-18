@@ -60,7 +60,7 @@ export const P2P_STEPS: GuidePoint[] = [
   { title: "Seeds sets the coins aside", body: "Opening a trade reserves that exact amount against the seller's live pocket balance. A timer starts." },
   { title: "Pay the seller directly", body: `Follow the seller's payment instructions before the timer ends. Sellers choose a window from ${F.payWindowMin} to ${F.payWindowMax} minutes.` },
   { title: "Tap I've paid", body: "Add your receipt in the trade chat. Tapping I've paid does not move coins. It tells the seller to check their account." },
-  { title: "Seller confirms and releases", body: "The seller sees the money, taps Payment received, and approves the send themselves. The coins go from their pocket to yours on-chain." },
+  { title: "Seller confirms and releases", body: "The seller sees the money and approves the send themselves, with one tap in Telegram or on the trade page. The coins go from their pocket to yours on-chain." },
 ];
 
 export const P2P_PROTECTIONS: GuidePoint[] = [

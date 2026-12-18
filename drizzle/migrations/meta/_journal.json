@@ -1912,6 +1912,13 @@
       "when": 1797609620257,
       "tag": "0272_p2p_profile_postal_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1797610857679,
+      "tag": "0273_p2p_one_tap_release_choice",
+      "breakpoints": true
     }
   ]
 }

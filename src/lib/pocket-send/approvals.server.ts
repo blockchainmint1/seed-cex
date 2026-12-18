@@ -99,6 +99,8 @@ export async function requestSendApproval(p: {
   text?: string;
   /** How long the member has to tap; defaults to APPROVAL_TTL_MS. */
   ttlMs?: number;
+  /** Wording of the approve button (one-tap P2P says "Tap to Approve"); the signed data is unchanged. */
+  approveLabel?: string;
   /** Team recovery must not replace another worker's live approval, including after a lease overrun. */
   replaceExisting?: boolean;
   /** P2P checks every new or reused row under its trade lock before any member is notified. */
@@ -192,7 +194,8 @@ export async function requestSendApproval(p: {
   const { telegramActionKey, telegramCall } = await import("@/lib/telegram.server");
   const key = await telegramActionKey();
   const mins = Math.round((p.ttlMs ?? APPROVAL_TTL_MS) / 60_000);
-  const text = p.text ? `${p.text}\nThis request ends in ${mins} minutes.` :
+  const { ttlWords } = await import("@/lib/p2p-one-tap");
+  const text = p.text ? `${p.text}\nThis request ends in ${ttlWords(p.ttlMs ?? APPROVAL_TTL_MS)}.` :
     `🔐 <b>Approve this send?</b>\n` +
     `<b>${fmt(p.amount)} ${esc(symbol)}</b> from your trading pocket\n` +
     `to <code>${esc(p.to)}</code>\n` +
@@ -205,7 +208,7 @@ export async function requestSendApproval(p: {
     const sent = (await telegramCall("sendMessage", {
       chat_id: chatId, text: fullText, parse_mode: "HTML",
       reply_markup: { inline_keyboard: [[
-        { text: "✅ Approve", callback_data: await approvalButtonData(key, "yes", row.id, p.userId) },
+        { text: p.approveLabel ?? "✅ Approve", callback_data: await approvalButtonData(key, "yes", row.id, p.userId) },
         { text: "Decline", callback_data: await approvalButtonData(key, "no", row.id, p.userId) },
       ]] },
     })) as { message_id?: number } | undefined;

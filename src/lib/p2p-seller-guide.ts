@@ -45,7 +45,7 @@ export const SELL_STEPS: GuidePoint[] = [
   { title: "Create your trader profile", body: "Pick the name buyers will see, your country, languages and trading hours. Add an optional public postal code so local cash buyers can find your region." },
   { title: "Put coins in your pocket", body: "A sell offer only shows while your pocket really holds the coins. Buyers see \"funds verified\", never your balance." },
   { title: "Post your offer", body: `Choose the coin, price, your fee, the smallest and largest trade, how you accept payment, and how long a buyer has to pay (${P2P_FACTS.payWindowMin} to ${P2P_FACTS.payWindowMax} minutes).` },
-  { title: "Trade", body: "The buyer pays you directly. You check the money in your own account, tap Payment received and approve the release. The coins go from your pocket to theirs." },
+  { title: "Trade", body: "The buyer pays you directly. Check the money is in your own account, then approve the release. Switch on one-tap approval in your P2P desk and a Tap to Approve button arrives in Telegram when the buyer marks it paid, with no sign-in needed. The coins go from your pocket to theirs. You can reply to that message with a screenshot of the payment to keep it on the trade record." },
 ];
 
 export const SELL_TOOLS: GuidePoint[] = [

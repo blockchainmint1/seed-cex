@@ -40,6 +40,24 @@ export async function telegramCall(method: string, body: Record<string, unknown>
   return json.result;
 }
 
+/** Downloads one file a member sent to the bot (through the gateway). Null when it is missing or over the limit. */
+export async function telegramFile(fileId: string, maxBytes: number): Promise<Uint8Array | null> {
+  const lovableKey = process.env["LOVABLE_API_KEY"];
+  const telegramKey = process.env["TELEGRAM_API_KEY"];
+  if (!lovableKey || !telegramKey) return null;
+  const info = (await telegramCall("getFile", { file_id: fileId })) as { file_path?: string; file_size?: number } | undefined;
+  if (!info?.file_path || !/^[\w./-]+$/.test(info.file_path) || info.file_path.includes("..") || (info.file_size ?? 0) > maxBytes) return null;
+  const res = await fetch(`${GATEWAY_URL}/file/${info.file_path}`, {
+    headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": telegramKey },
+  });
+  if (!res.ok) {
+    console.error(`Telegram gateway file download failed [${res.status}]`);
+    return null;
+  }
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  return bytes.byteLength > 0 && bytes.byteLength <= maxBytes ? bytes : null;
+}
+
 export type InlineKeyboard = { inline_keyboard: Array<Array<{ text: string; callback_data?: string; url?: string }>> };
 
 export async function sendTelegram(chatId: string, text: string, replyMarkup?: InlineKeyboard): Promise<void> {
@@ -201,14 +219,22 @@ async function handleCallback(cq: CallbackQuery): Promise<string> {
   return revoked ? "revoked" : "already_revoked";
 }
 
-type TelegramUpdate = { message?: { text?: string; chat?: { id?: number; type?: string } }; callback_query?: CallbackQuery };
+type TelegramUpdate = {
+  message?: { text?: string; chat?: { id?: number; type?: string } } & import("./p2p-telegram.server").TelegramPhotoMessage;
+  callback_query?: CallbackQuery;
+};
 
-/** Handles "/start <code>" (links that private chat to the member who made the code) and button taps. */
+/** Handles "/start <code>" (links that private chat to the member who made the code), button taps and P2P payment screenshots. */
 export async function handleTelegramUpdate(update: TelegramUpdate) {
   if (update.callback_query) return handleCallback(update.callback_query);
   const { parseStartCode } = await import("./telegram-bot");
   const msg = update.message;
   const chatId = msg?.chat?.id;
+  // A P2P seller's payment screenshot (photo or file) for one of their own trades.
+  if (msg && (msg.photo || msg.document)) {
+    const { handleP2pScreenshot } = await import("./p2p-telegram.server");
+    return (await handleP2pScreenshot(msg)) ?? "ignored";
+  }
   if (!chatId || msg?.chat?.type !== "private" || !msg.text?.startsWith("/start")) return "ignored";
   const code = parseStartCode(msg.text);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

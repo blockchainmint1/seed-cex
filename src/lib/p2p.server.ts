@@ -174,8 +174,10 @@ export async function p2pReleaseAttempts(tradeId: string) {
 /**
  * Release step 1: ask the seller to approve the send in Telegram. Nothing moves
  * here. Returns once the request is out; the send happens when they tap Approve.
+ * oneTap (the buyer just marked the trade paid): the same request, sent as the seller's
+ * "buyer paid" alert with a longer life, so no sign-in is needed. Never used with a ruling.
  */
-export async function releaseTrade(tradeId: string, actorId: string, resolution?: string) {
+export async function releaseTrade(tradeId: string, actorId: string, resolution?: string, oneTap = false) {
   const { data: t } = await supabaseAdmin.from("p2p_trades").select("*").eq("id", tradeId).maybeSingle();
   if (!t) throw new Error("Trade not found");
   if (!["open", "paid", "disputed"].includes(t.status)) throw new Error(`Trade is ${t.status}`);
@@ -218,14 +220,21 @@ export async function releaseTrade(tradeId: string, actorId: string, resolution?
 
   const { requestSendApproval } = await import("@/lib/pocket-send/approvals.server");
   const deliveryNote = t.outside_delivery ? "\nDelivery to an address outside Seeds." : "";
+  const what = mirrored
+    ? `Mirrored P2P sale · $${Number(t.fiat_amount).toFixed(2)}. Convert up to ${Number(t.reserve_amount).toFixed(2)} TSD and send exactly ${amount.toFixed(2)} USDC to this buyer. If conversion stalls, the buyer waits for USDC; no TSD substitute or second payment.`
+    : `${resolution ? "P2P trade · released by Seeds after a dispute review" : `P2P sale · $${Number(t.fiat_amount).toFixed(2)}`}${deliveryNote}`;
+  const tap = oneTap && !resolution && actorId === t.seller_id;
+  const { oneTapText, P2P_ONE_TAP_TTL_MS, P2P_ONE_TAP_APPROVE_LABEL } = await import("./p2p-one-tap");
   const ap = await requestSendApproval({
     userId: t.seller_id, linkId: s.link.id, purpose: "p2p_release", refId: t.id, leg, amount,
     from: s.address, to: t.buyer_address,
-    what: mirrored
-      ? `Mirrored P2P sale · $${Number(t.fiat_amount).toFixed(2)}. Convert up to ${Number(t.reserve_amount).toFixed(2)} TSD and send exactly ${amount.toFixed(2)} USDC to this buyer. If conversion stalls, the buyer waits for USDC; no TSD substitute or second payment.`
-      : `${resolution ? "P2P trade · released by Seeds after a dispute review" : `P2P sale · $${Number(t.fiat_amount).toFixed(2)}`}${deliveryNote}`,
+    what,
+    ...(tap ? {
+      text: oneTapText({ fiat: Number(t.fiat_amount), method: t.payment_method, amount: String(t.crypto_amount), asset: t.asset, to: t.buyer_address, what, tradeUrl: `${SITE}/p2p/trade/${t.id}` }),
+      ttlMs: P2P_ONE_TAP_TTL_MS, approveLabel: P2P_ONE_TAP_APPROVE_LABEL,
+    } : {}),
     asset: t.asset,
-    meta: { resolution: resolution ?? null, actor_id: actorId, ...mirrorMeta },
+    meta: { resolution: resolution ?? null, actor_id: actorId, ...(tap ? { one_tap: "1" } : {}), ...mirrorMeta },
     afterInsert: async (row) => {
       if (isP2pEmergencyApproval(row)) throw new Error("This trade already has an emergency release ruling. Refresh and check its status.");
       const { error } = await supabaseAdmin.rpc("guard_p2p_release_request", { _approval: row.id });
@@ -234,8 +243,9 @@ export async function releaseTrade(tradeId: string, actorId: string, resolution?
   });
   await systemMessage(t.id, mirrored
     ? `Mirrored release requested — the seller's one approval covers up to ${Number(t.reserve_amount).toFixed(2)} TSD and exactly ${amount.toFixed(2)} USDC to the buyer. Nothing converts until approval.`
+    : tap ? (ap.needs_tap ? "The seller was sent a one-tap approval in Telegram. Nothing moves until they approve." : "Release requested. The seller approves it with their Seeds PIN.")
     : "Release requested — waiting for the seller to approve the send in Telegram.");
-  return { pending: true as const, approvalId: ap.id, expiresAt: ap.expires_at };
+  return { pending: true as const, approvalId: ap.id, expiresAt: ap.expires_at, needsTap: ap.needs_tap };
 }
 
 /** Bobby's emergency exception: a recorded Seeds fault, a dispute and a fresh admin code. */

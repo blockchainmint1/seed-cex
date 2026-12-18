@@ -1326,3 +1326,10 @@
 - [x] Add the seller's postal code to the public P2P offers API and its human documentation, without exposing any new private profile fields.
 - [x] Migration 0272 applied; 2,755 tests pass / 0 fail; signed-in profile (no save), marketplace search, API shape and docs checked in Chromium.
 - [ ] Independent auditor review before publication; no real postal code was saved during the check, so a non-null live API value remains untested.
+
+## One-tap P2P approval (Bobby, Dec 18)
+- [x] Buyer marks paid → seller's Telegram alert is the Tap to Approve button (no sign-in)
+- [x] Seller can reply with a payment screenshot; saved to the trade record
+- [x] Seller switches one-tap on themselves in the P2P desk (Bobby, Dec 18); off by default, fresh code to switch on
+- [ ] Bobby to confirm: 24-hour button life
+- [ ] Auditor review before publishing; then one real trade end to end (tap + screenshot)

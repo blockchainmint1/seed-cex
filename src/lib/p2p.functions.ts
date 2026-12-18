@@ -346,6 +346,36 @@ export const saveP2pProfile = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** The seller's own one-tap choice. On needs a fresh authenticator code; every change is announced to them. */
+export const setP2pOneTap = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ on: z.boolean() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const me = context.userId;
+    const [{ data: prof }, { data: acct }] = await Promise.all([
+      db.from("p2p_profiles").select("user_id, one_tap_release").eq("user_id", me).maybeSingle(),
+      db.from("profiles").select("telegram_chat_id, telegram_verified").eq("id", me).maybeSingle(),
+    ]);
+    const { freshTwoFactor } = await import("./two-factor");
+    const { oneTapChangeProblem } = await import("./p2p-one-tap");
+    const { chatTrusted } = await import("./step-up/step-up.server");
+    const telegramReady = acct?.telegram_verified === true && Boolean(acct.telegram_chat_id) && (await chatTrusted(me, acct.telegram_chat_id));
+    const problem = oneTapChangeProblem({ on: data.on, hasProfile: Boolean(prof), codeFresh: freshTwoFactor(context.claims as never, Math.floor(Date.now() / 1000)), telegramReady });
+    if (problem) throw new Error(problem);
+    if (prof?.one_tap_release === data.on) return { ok: true, on: data.on };
+    const { error } = await db.from("p2p_profiles").update({ one_tap_release: data.on, one_tap_changed_at: new Date().toISOString() }).eq("user_id", me);
+    if (error) throw new Error(error.message);
+    const { notifyUser } = await import("./telegram.server");
+    await notifyUser(me, "notify_login", data.on
+      ? "🌱 <b>Seeds P2P</b>\nOne-tap approval is now ON. When a buyer marks a trade paid, you can release the coins from this chat with one tap, without signing in. If this wasn't you, switch it off in Account → P2P trading and contact support@honest.money."
+      : "🌱 <b>Seeds P2P</b>\nOne-tap approval is now off. Releases start from the trade page again.");
+    const { emailAccountChange } = await import("@/lib/email/send.server");
+    await emailAccountChange(me, "P2P one-tap approval", [data.on ? "Switched on: Telegram alone can release a P2P sale to its buyer" : "Switched off"],
+      "switch it off in Account → P2P trading, then sign out of Honest.Money everywhere and contact support@honest.money.").catch(() => {});
+    return { ok: true, on: data.on };
+  });
+
 /** Quick toggle: Online / Away. Away hides every ad you own. */
 export const setP2pAway = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -875,7 +905,26 @@ export const p2pAction = createServerFn({ method: "POST" })
       const { data: moved } = await db.from("p2p_trades").update({ status: "paid", paid_at: now }).eq("id", t.id).eq("status", "open").select("id");
       if (!moved?.length) return { ok: true };
       await systemMessage(t.id, "Buyer marked the payment as sent. Seller: check your account, then release.");
-      await p2pAlert(t.seller_id, t.id, `💵 The buyer says they sent $${Number(t.fiat_amount).toFixed(2)} by ${t.payment_method}. Check your account, then release ${t.crypto_amount} ${t.asset}.`);
+      // One tap, no sign-in (Bobby, Dec 18): the seller's alert is the signed approval request itself.
+      // A request the seller already has, or any reason one can't be made, falls back to the plain alert.
+      const paidLine = `💵 The buyer says they sent $${Number(t.fiat_amount).toFixed(2)} by ${escapeHtml(t.payment_method)}. Check your account, then release ${t.crypto_amount} ${t.asset}.`;
+      const { p2pReleaseAttempts } = await engine();
+      let note = "";
+      let asked = false;
+      try {
+        const live = (await p2pReleaseAttempts(t.id)).some((a) => a.status === "pending" || a.status === "approved");
+        // Each seller's own choice, off until they switch it on with a fresh code.
+        const { data: choice } = await db.from("p2p_profiles").select("one_tap_release").eq("user_id", t.seller_id).maybeSingle();
+        if (!choice?.one_tap_release) note = "\nWant to approve from Telegram next time, with no sign-in? Switch on one-tap approval in Account → P2P trading.";
+        else if (!live) {
+          const r = await releaseTrade(t.id, t.seller_id, undefined, true);
+          asked = r.needsTap;
+          if (!r.needsTap) note = "\nEnter your Seeds PIN on the trade page to release.";
+        }
+      } catch (e) {
+        note = `\nOne-tap approval isn't available for this trade: ${escapeHtml(e instanceof Error ? e.message : "try the trade page")}`;
+      }
+      if (!asked) await p2pAlert(t.seller_id, t.id, paidLine + note);
     } else if (data.action === "cancel") {
       if (t.status !== "open" && !(t.status === "paid" && me === t.seller_id))
         throw new Error("This trade can't be cancelled now — open a dispute instead");
