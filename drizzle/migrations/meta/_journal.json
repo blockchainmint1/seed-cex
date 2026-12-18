@@ -1835,6 +1835,13 @@
       "when": 1797558742499,
       "tag": "0261_cap_admin_plan_grants_13_months",
       "breakpoints": true
+    },
+    {
+      "idx": 262,
+      "version": "7",
+      "when": 1797560863935,
+      "tag": "0262_member_started_miner_month",
+      "breakpoints": true
     }
   ]
 }

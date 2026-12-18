@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, Check, GraduationCap, Handshake } from "lucide-react";
-import { getMyBilling, startPlanCheckout } from "@/lib/billing/plans.functions";
+import { getMyBilling, startPlanCheckout, startMinerMonth } from "@/lib/billing/plans.functions";
 import { getIgniteSeats } from "@/lib/ignite.functions";
 import { storedSignupRef } from "@/lib/referral-capture";
 import {
@@ -36,6 +36,18 @@ export const Route = createFileRoute("/_authenticated/account/billing")({
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—");
 
 function BillingTab() {
+  const qc = useQueryClient();
+  const activate = useServerFn(startMinerMonth);
+  const miner = useMutation({
+    mutationFn: () => activate(),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["my-billing"] }),
+        qc.invalidateQueries({ queryKey: ["p2p-me"] }),
+        qc.invalidateQueries({ queryKey: ["admin-users"] }),
+      ]);
+    },
+  });
   const { paid } = Route.useSearch();
   const load = useServerFn(getMyBilling);
   const q = useQuery({
@@ -78,6 +90,21 @@ function BillingTab() {
           </div>
         )}
       </Card>
+
+      {d?.minerMonth === "available" ? (
+        <Card title="Your complimentary miner month" desc="Mine with Honest.Money? With 100 MH/s or more across all your chains, you qualify for one free month of Seeds Pro.">
+          <p className="mb-4 text-sm text-muted-foreground">Start when you're ready. Joining Seeds or opening this page does not start your month. We'll verify your mining when you press the button. Nothing is charged, and there is no automatic renewal. Any existing plan time is preserved.</p>
+          <Button onClick={() => miner.mutate()} disabled={miner.isPending}>
+            {miner.isPending ? "Checking and starting…" : "Start my free Pro month"}
+          </Button>
+        </Card>
+      ) : d?.minerMonth === "used" ? (
+        <Note>Your complimentary miner month has already been granted. It is available once per member; your plan end date is shown above.</Note>
+      ) : d?.minerMonth === "unavailable" ? (
+        <Note>We couldn't check your miner gift right now. No month was started. Refresh to try again.</Note>
+      ) : null}
+      {miner.data ? <Note tone={miner.data.ok ? "ok" : "warn"}>{miner.data.message}</Note> : null}
+      {miner.error ? <Note tone="warn">We couldn't confirm activation. Refresh to check your plan before trying again.</Note> : null}
 
       <Card
         title="Plans"

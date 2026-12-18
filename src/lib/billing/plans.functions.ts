@@ -13,18 +13,21 @@ export const getMyBilling = createServerFn({ method: "GET" })
     if (data.paid) await reconcilePlanPayments(context.userId, data.paid);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { hasTesterRole } = await import("../admin-guard");
-    const [held, { data: invoices }, tester, { data: seats }] = await Promise.all([
+    const { myMinerMonthStatus } = await import("./miner-gift.server");
+    const [held, { data: invoices }, tester, { data: seats }, minerMonth] = await Promise.all([
       heldPlan(context.userId),
       supabaseAdmin.from("plan_invoices").select("id, plan, term, amount_usd, status, paid_at, period_start, period_end, created_at")
         .eq("user_id", context.userId).in("status", ["paid", "underpaid", "extra"]).order("created_at", { ascending: false }).limit(24),
       hasTesterRole(context).catch(() => false),
       supabaseAdmin.from("ignite_registrations").select("class_id, status").eq("user_id", context.userId).eq("status", "confirmed"),
+      myMinerMonthStatus(context.userId),
     ]);
     const classIds = (seats ?? []).map((s) => s.class_id).filter((x): x is string => !!x);
     const { data: classes } = classIds.length
       ? await supabaseAdmin.from("ignite_classes").select("slug, name").in("id", classIds).neq("status", "draft")
       : { data: [] as { slug: string; name: string }[] };
     return {
+      minerMonth,
       plan: held ? { plan: held.plan, term: held.term, paidUntil: held.paid_until, state: planState(held) } : null,
       canBuy: { starter: planSaleStage("starter") === "everyone" || tester, pro: planSaleStage("pro") === "everyone" || tester },
       invoices: (invoices ?? []).map((i) => ({
@@ -50,4 +53,12 @@ export const startPlanCheckout = createServerFn({ method: "POST" })
     }
     const { openPlanCheckout } = await import("./plans.server");
     return openPlanCheckout(context.userId, data.plan, data.term, data.origin, data.ref);
+  });
+
+/** Member-owned activation; no user id, hash total or duration comes from the browser. */
+export const startMinerMonth = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { startMyMinerMonth } = await import("./miner-gift.server");
+    return startMyMinerMonth(context.userId);
   });

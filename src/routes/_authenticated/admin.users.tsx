@@ -4,8 +4,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { FlaskConical, Gift, Search, ShieldCheck, ShieldOff } from "lucide-react";
-import { endFreePlan, giveMemberPlan, giveMinersFreeMonth } from "@/lib/billing/plan-grants.functions";
-import { addMinerGiftSummaries, minerGiftMessage, type MinerGiftSummary } from "@/lib/billing/miner-gift";
+import { endFreePlan, giveMemberPlan } from "@/lib/billing/plan-grants.functions";
 import { GRANT_LENGTHS, GRANT_NOTE_MAX, GRANT_PLANS, grantProblem, grantResultMessage, grantUntil } from "@/lib/billing/plan-grants";
 import { planById, type PlanId } from "@/lib/billing/plans";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -51,33 +50,7 @@ function AdminUsersPage() {
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [giving, setGiving] = useState<AdminUserRow | null>(null);
   const endFree = useServerFn(endFreePlan);
-  const minerGift = useServerFn(giveMinersFreeMonth);
   const d = q.data;
-
-  async function giveMiners() {
-    if (!window.confirm("Give every Honest.Money miner with 100+ MH/s one free month of Seeds Pro?\n\nSeeds asks Honest.Money for each member's hash power now. Anyone who already had their miner month is skipped. Each member who gets it is emailed. This works through every member and can take a few minutes; keep this page open.")) return;
-    setBusy("miner-gift");
-    setNotice(null);
-    let total: MinerGiftSummary | null = null;
-    try {
-      // Audit MG1: one call checks one group; keep going until the whole member list has been walked.
-      for (let after: string | null = null, groups = 0; groups < 500; groups += 1) {
-        const r = await minerGift({ data: { after } });
-        if (!r.ok) throw new Error(r.message);
-        total = addMinerGiftSummaries(total, r.summary);
-        after = r.summary.next;
-        if (!after) break;
-        setNotice({ tone: "ok", text: `Checked ${total.checked} members so far, ${total.given} given. Still going…` });
-      }
-      setNotice({ tone: "ok", text: total ? minerGiftMessage(total) : "No members to check." });
-    } catch (e) {
-      const done = total ? ` Before that: ${minerGiftMessage({ ...total, next: null })}` : "";
-      setNotice({ tone: "error", text: `${(e as Error).message || "Couldn't finish the miner gift."} Press again to carry on; nobody gets it twice.${done}` });
-    } finally {
-      setBusy(null);
-      await qc.invalidateQueries({ queryKey: ["admin-users"] });
-    }
-  }
 
   async function endPlan(u: AdminUserRow) {
     const name = planById(u.plan)?.name ?? "plan";
@@ -274,13 +247,8 @@ function AdminUsersPage() {
             Beta testers ({d.betaCount} members plus every admin) can use swaps, TSD swaps, Seeds AI real buying and PulseChain withdrawals with real coins and no Seeds limits.
           </p>
 
-          <Card title="Miner gift" desc="Every Honest.Money miner with 100 MH/s or more, counting TXC, ISK and ZCU together, gets one free month of Seeds Pro. Once per member.">
-            <div className="flex flex-wrap items-center gap-3">
-              <Button type="button" variant="outline" disabled={busy !== null} onClick={giveMiners}>
-                {busy === "miner-gift" ? "Checking miners…" : "Check miners and give the free month"}
-              </Button>
-              <p className="text-xs text-muted-foreground">Press again any time to catch new members and miners who have added hash. Nobody gets it twice.</p>
-            </div>
+          <Card title="Miner gift" desc="Qualifying Honest.Money miners choose when to start their one complimentary month of Seeds Pro.">
+            <p className="text-sm text-muted-foreground">Send them to Account → Billing → Start my free Pro month. Account setup does not start it, and there is no batch award. Previously granted months stay unchanged.</p>
           </Card>
 
           <Card title="Free plans" desc="Every plan the team gave a member without a payment, and every one ended early. This list can't be edited.">

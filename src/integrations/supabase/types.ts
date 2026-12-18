@@ -8448,6 +8448,7 @@ export type Database = {
           value: number
         }[]
       }
+      claim_miner_pro_month: { Args: { _user: string }; Returns: string }
       claim_p2p_release: {
         Args: { _approval: string }
         Returns: {

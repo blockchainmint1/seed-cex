@@ -73,3 +73,6 @@ export function addMinerGiftSummaries(a: MinerGiftSummary | null, b: MinerGiftSu
     alreadyCovered: a.alreadyCovered + b.alreadyCovered, unanswered: a.unanswered + b.unanswered, next: b.next, until: a.until,
   };
 }
+
+/** Available means unclaimed HME membership; actual mining eligibility is checked only on activation. */
+export type MinerMonthStatus = "available" | "used" | "no_hme" | "unavailable";

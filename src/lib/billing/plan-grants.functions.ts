@@ -92,33 +92,10 @@ export const endFreePlan = createServerFn({ method: "POST" })
     return { ok: true, message: `${targetName}'s free plan has ended.` };
   });
 
-/**
- * Admins only: give every Honest.Money miner with 100+ MH/s their one free month of Pro (miner-gift.ts). Safe to press
- * again: nobody gets it twice. One call checks one group; the page calls again with `after` until `summary.next` is
- * null, so every member is reached (audit MG1). Each member is emailed; the team group is told when anyone got it.
- */
+/** Retired batch action: old open admin tabs must not start anyone's month. */
 export const giveMinersFreeMonth = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => {
-    const after = (d as { after?: unknown } | null | undefined)?.after;
-    if (after == null) return { after: null };
-    if (typeof after !== "string" || !UUID_RE.test(after)) throw new Error("Bad request");
-    return { after };
-  })
-  .handler(async ({ context, data }) => {
+  .handler(async ({ context }) => {
     await requireAdmin(context as never);
-    const { runMinerGift } = await import("./miner-gift.server");
-    const { minerGiftMessage } = await import("./miner-gift");
-    try {
-      const s = await runMinerGift({ actorId: context.userId, notify: true, after: data.after });
-      if (s.given > 0 || (!data.after && !s.next)) {
-        const { actorName } = await names(context.userId, context.userId);
-        const { tellListingAdmins } = await import("../listing-pay.server");
-        await tellListingAdmins(`🎁 <b>Miner gift</b>\n${esc(minerGiftMessage({ ...s, next: null }))}\nBy ${esc(actorName)}`).catch(() => {});
-      }
-      return { ok: true as const, summary: s };
-    } catch (e) {
-      console.error("[miner-gift] run failed", e instanceof Error ? e.message : e);
-      return { ok: false as const, message: e instanceof Error ? e.message : "Couldn't finish the miner gift. Run it again; nobody gets it twice." };
-    }
+    return { ok: false as const, message: "Miners now start their own complimentary month in Account → Billing. No plans were changed." };
   });

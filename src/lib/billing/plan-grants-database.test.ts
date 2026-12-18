@@ -23,12 +23,12 @@ suite("free plans installed database rules", () => {
   beforeAll(async () => {
     await sql!.unsafe("DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public; CREATE SCHEMA auth; CREATE TABLE auth.users (id uuid PRIMARY KEY); GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role");
     // Only the columns the functions read from the app's own tables.
-    await sql!.unsafe("CREATE TABLE public.profiles (id uuid PRIMARY KEY, closed_at timestamptz); CREATE TABLE public.user_roles (user_id uuid, role text)");
-    for (const f of ["0255_member_plans_billing", "0258_plans_starter_pro_13_months", "0259_admin_plan_grants", "0261_cap_admin_plan_grants_13_months"]) {
+    await sql!.unsafe("CREATE TABLE public.profiles (id uuid PRIMARY KEY, closed_at timestamptz, hm_member_id uuid); CREATE TABLE public.user_roles (user_id uuid, role text)");
+    for (const f of ["0255_member_plans_billing", "0258_plans_starter_pro_13_months", "0259_admin_plan_grants", "0261_cap_admin_plan_grants_13_months", "0262_member_started_miner_month"]) {
       await sql!.unsafe(readFileSync(`drizzle/migrations/${f}.sql`, "utf8"));
     }
     await sql!.unsafe(`INSERT INTO auth.users VALUES ('${U}'), ('${ADMIN}'), ('${CLOSED}')`);
-    await sql!.unsafe(`INSERT INTO public.profiles VALUES ('${U}', NULL), ('${ADMIN}', NULL), ('${CLOSED}', now())`);
+    await sql!.unsafe(`INSERT INTO public.profiles VALUES ('${U}', NULL, '${U}'), ('${ADMIN}', NULL, '${ADMIN}'), ('${CLOSED}', now(), '${CLOSED}')`);
     await sql!.unsafe(`INSERT INTO public.user_roles VALUES ('${ADMIN}', 'admin'), ('${CLOSED}', 'admin')`);
   });
   beforeEach(async () => { await sql!.unsafe("ALTER TABLE public.plan_grant_events DISABLE TRIGGER USER; TRUNCATE public.member_plans, public.plan_invoices, public.plan_grant_events; ALTER TABLE public.plan_grant_events ENABLE TRIGGER USER"); });
@@ -115,6 +115,45 @@ suite("free plans installed database rules", () => {
     expect(new Date(r["paid_until"] as string).toISOString()).toBe("2027-02-17T12:00:00.000Z");
     expect(await end("2026-12-21T00:00:00Z")).toBe("not_free");
     expect((await held())!.plan).toBe("pro");
+  });
+
+  test("a member starts exactly one month now; repeated and concurrent clicks add nothing", async () => {
+    const results = await Promise.all([1, 2, 3].map(() => sql!.unsafe(`SELECT public.claim_miner_pro_month('${U}') AS r`)));
+    expect(results.map((r) => r[0]!["r"]).sort()).toEqual(["already_used", "already_used", "ok"]);
+    const rows = await sql!.unsafe(`SELECT paid_until = created_at + interval '1 month' AS exact FROM public.plan_grant_events WHERE user_id = '${U}'`);
+    expect(rows.length).toBe(1);
+    expect(rows[0]!["exact"]).toBe(true);
+    expect((await held())!.plan).toBe("pro");
+  });
+
+  test("a prior miner grant uses up the one-time gift even after it ends", async () => {
+    await give("pro", "2027-01-17T12:00:00Z", { note: "Miner gift: 100+ MH/s, one free month of Pro" });
+    expect((await sql!.unsafe(`SELECT public.claim_miner_pro_month('${U}') AS r`))[0]!["r"]).toBe("already_used");
+    expect((await events()).length).toBe(1);
+  });
+
+  test("activation preserves existing paid time including a month-end", async () => {
+    await paid("pro", "2030-01-31T12:00:00Z");
+    expect((await sql!.unsafe(`SELECT public.claim_miner_pro_month('${U}') AS r`))[0]!["r"]).toBe("ok");
+    expect(new Date((await held())!.paid_until).toISOString()).toBe("2030-02-28T12:00:00.000Z");
+  });
+
+  test("activation never cuts short Starter and refuses closed or non-HME accounts", async () => {
+    expect((await sql!.unsafe(`SELECT public.claim_miner_pro_month('${CLOSED}') AS r`))[0]!["r"]).toBe("no_member");
+    await sql!.unsafe(`UPDATE public.profiles SET hm_member_id = NULL WHERE id = '${U}'`);
+    expect((await sql!.unsafe(`SELECT public.claim_miner_pro_month('${U}') AS r`))[0]!["r"]).toBe("no_member");
+    await sql!.unsafe(`UPDATE public.profiles SET hm_member_id = '${U}' WHERE id = '${U}'`);
+    await paid("starter", "2030-06-01T00:00:00Z");
+    expect((await sql!.unsafe(`SELECT public.claim_miner_pro_month('${U}') AS r`))[0]!["r"]).toBe("ok");
+    expect(new Date((await held())!.paid_until).toISOString()).toBe("2030-07-01T00:00:00.000Z");
+    expect((await held())!.plan).toBe("pro");
+  });
+
+  test("the browser cannot claim a miner month directly", async () => {
+    const rows = await sql!.unsafe(`SELECT has_function_privilege('authenticated', 'public.claim_miner_pro_month(uuid)', 'EXECUTE') AS member,
+      has_function_privilege('anon', 'public.claim_miner_pro_month(uuid)', 'EXECUTE') AS anon`);
+    expect(rows[0]!["member"]).toBe(false);
+    expect(rows[0]!["anon"]).toBe(false);
   });
 
   test("the record can't be edited or deleted, and browsers can't reach any of it", async () => {

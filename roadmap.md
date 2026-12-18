@@ -1,3 +1,8 @@
+## Member-started miner month (Bobby, Dec 18)
+- [x] Replace batch miner awards with member-requested activation in Billing; preserve the original 232 gifts.
+- [x] Test eligibility, repeat clicks and access preservation.
+- [ ] Independent auditor review before publication.
+
 ## Bug sweep (Bobby, Dec 18)
 - [x] Page errors "reading 'component'" / "e[t??`default`]" (313 log entries, every browser): Seeds' own reload-for-a-new-version step cancelled the missing-file error, so the page loader failed for a moment before the reload. The reload is now marked; the error screen says "Updating Seeds…" and the log stays quiet for it. Takes effect for tabs opened after the next publication.
 - [x] "Failed to connect to MetaMask" (46 entries) is the member's browser extension, not Seeds; no longer logged.
