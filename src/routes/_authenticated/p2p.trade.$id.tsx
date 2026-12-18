@@ -106,7 +106,7 @@ function TradeRoom() {
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 font-display text-sm font-bold tracking-widest uppercase"><ShieldAlert className="h-4 w-4 text-primary" /> Stay safe</h2>
               <span className="font-mono text-[11px] text-muted-foreground">
-                {buyer ? t.seller.handle : t.buyer} is <PresenceBadge online={t.safety.counterpartyOnline} />
+                {buyer ? t.seller.handle : t.buyer}{" "}<PresenceBadge online={t.safety.counterpartyOnline} />
                 {t.safety.counterpartyHme ? " · HME member" : ""}
               </span>
             </div>

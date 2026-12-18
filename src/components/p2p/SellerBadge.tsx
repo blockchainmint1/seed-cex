@@ -1,21 +1,20 @@
 import { Link } from "@tanstack/react-router";
-import { Pickaxe, ShieldCheck, Zap } from "lucide-react";
+import { Check, Pickaxe, ShieldCheck, Zap } from "lucide-react";
 import { scoreTone } from "@/lib/p2p-config";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function PresenceBadge({ online }: { online: boolean }) {
+  if (!online) return null;
   return (
     <TooltipProvider delayDuration={200}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <span tabIndex={0} className={`cursor-help ${online ? "text-primary" : "text-muted-foreground"}`}>
-            ● {online ? "Online" : "Offline"}
+          <span tabIndex={0} className="inline-flex items-center gap-1 cursor-help text-primary">
+            <Check aria-hidden="true" className="h-3 w-3" /> Online
           </span>
         </TooltipTrigger>
         <TooltipContent className="max-w-xs">
-          {online
-            ? "Active in the P2P desk within the last 10 minutes. This doesn't guarantee an immediate reply or release."
-            : "No recent P2P desk activity, or marked Away. They may still be using other parts of Seeds. If their listing is visible, you can still open a trade, but may need to wait for a reply or release."}
+          Active in the P2P desk within the last 10 minutes. This doesn't guarantee an immediate reply or release.
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
