@@ -198,3 +198,27 @@ export const getTradeLessons = createServerFn({ method: "GET" })
     })).sort((a, b) => b.count - a.count);
     return { total: list.length, causes };
   });
+
+/** Signed TXC/ISK/LTC payments that have held their coins for over 30 minutes (audit SI1/SI3). Read only. */
+export const getHeldSignedPayments = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const { heldSignedPayments } = await import("@/lib/utxo/signed-inputs.server");
+    return heldSignedPayments();
+  });
+
+/** Audit SI3: one admin with a fresh code may release coins held by a payment Seeds' node refuses for good. Never broadcasts. */
+export const releaseRefusedPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ chain: z.enum(["txc", "isk"]), txid: z.string().regex(/^[a-f0-9]{64}$/) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { freshTwoFactor } = await import("@/lib/two-factor");
+    const { P2P_EMERGENCY_CODE_MAX_AGE_SEC } = await import("@/lib/p2p-emergency");
+    if (!freshTwoFactor(context.claims as never, Math.floor(Date.now() / 1000), P2P_EMERGENCY_CODE_MAX_AGE_SEC)) {
+      throw new Error("Enter a new 6-digit code from your authenticator app to release held coins.");
+    }
+    const { releaseRefusedSignedPayment } = await import("@/lib/utxo/signed-inputs.server");
+    return releaseRefusedSignedPayment(data.chain, data.txid, context.userId);
+  });

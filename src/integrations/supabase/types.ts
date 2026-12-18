@@ -9167,6 +9167,16 @@ export type Database = {
         Args: { _token: string; _user: string }
         Returns: undefined
       }
+      release_refused_utxo_signed_tx: {
+        Args: {
+          _admin: string
+          _chain: string
+          _owners: string[]
+          _reason: string
+          _txid: string
+        }
+        Returns: string
+      }
       release_trade_issue_action: {
         Args: { _token: string; _trade: string }
         Returns: undefined

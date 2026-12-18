@@ -1933,6 +1933,13 @@
       "when": 1797613743005,
       "tag": "0275_utxo_signed_input_fence",
       "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "7",
+      "when": 1797623780483,
+      "tag": "0276_utxo_signed_supervised_release",
+      "breakpoints": true
     }
   ]
 }

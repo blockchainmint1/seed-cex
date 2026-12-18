@@ -21,7 +21,7 @@ import { confirmationsNeeded, lookupVerdict, secondSendFailure, nextSettleStep, 
  * so a node rebuilt without it can never freeze an honest member. Finished values only.
  */
 const txIndexSeen = new Map<string, { ok: boolean; at: number; failed: boolean }>();
-async function txIndexOn(chain: "txc" | "isk"): Promise<boolean> {
+export async function txIndexOn(chain: "txc" | "isk"): Promise<boolean> {
   const hit = txIndexSeen.get(chain);
   if (hit && Date.now() - hit.at < txIndexCacheMs(hit.failed)) return hit.ok;
   const { rpc } = await import("@/lib/rpc.server");

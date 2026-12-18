@@ -125,19 +125,26 @@ export async function requestSendApproval(p: {
     .maybeSingle();
   if (live) {
     const row = norm(live);
-    const { approvalMetaMatches } = await import("./rules");
+    const { approvalMetaMatches, replacesLostOneTap } = await import("./rules");
     const wantMeta = p.meta ? Object.fromEntries(Object.entries(p.meta).filter(([, v]) => typeof v === "string")) as Record<string, string> : undefined;
     const same = row.user_id === p.userId && row.link_id === p.linkId && Math.abs(row.amount - p.amount) <= 1e-8 && row.from_address === p.from && row.to_address === p.to
       && (!p.asset || row.asset === p.asset)
       // A trade tap is bound to the side and price it showed (audit R1); other purposes keep their own checks.
       && (p.purpose !== "trade_leg" || approvalMetaMatches(row.meta, wantMeta));
-    if (same && Date.parse(row.expires_at) > Date.now()) {
+    const lostOneTap = same && Date.parse(row.expires_at) > Date.now() && replacesLostOneTap(row, p.meta);
+    if (same && Date.parse(row.expires_at) > Date.now() && !lostOneTap) {
       await validate(row);
       return row;
     }
-    if (p.replaceExisting === false) throw new Error("This trade already has an approval being handled. Refresh and check its progress.");
-    await supabaseAdmin.from("send_approvals").update({ status: Date.parse(row.expires_at) > Date.now() ? "cancelled" : "expired", decided_at: new Date().toISOString(), error: "Replaced by a new request" })
-      .eq("id", row.id).in("status", ["pending", "approved"]);
+    if (lostOneTap) {
+      // Audit OT2: only a still-untapped row is cancelled; if it was tapped meanwhile the insert below finds it and reuses it.
+      await supabaseAdmin.from("send_approvals").update({ status: "cancelled", decided_at: new Date().toISOString(), error: "Replaced by the seller's request from the trade page" })
+        .eq("id", row.id).eq("status", "pending");
+    } else {
+      if (p.replaceExisting === false) throw new Error("This trade already has an approval being handled. Refresh and check its progress.");
+      await supabaseAdmin.from("send_approvals").update({ status: Date.parse(row.expires_at) > Date.now() ? "cancelled" : "expired", decided_at: new Date().toISOString(), error: "Replaced by a new request" })
+        .eq("id", row.id).in("status", ["pending", "approved"]);
+    }
   }
 
   // The member's chosen approval (Bobby, Dec 1): Seeds PIN, Telegram tap, or both. Testers only for PIN.

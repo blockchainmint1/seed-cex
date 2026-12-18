@@ -166,6 +166,16 @@ export function approvalMetaMatches(rowMeta: Record<string, unknown> | null | un
   return Object.entries(want).every(([k, v]) => typeof m[k] === "string" && m[k] === v);
 }
 
+/**
+ * Audit OT2: a one-tap P2P request lives 24 hours and is normally reused without a new message.
+ * When the seller asks again from the trade page (a request that is not itself one-tap), a
+ * still-untapped one-tap request is replaced by a fresh page request, so a lost Telegram
+ * message can't block the release. A request already tapped is never replaced this way.
+ */
+export function replacesLostOneTap(row: { status: string; meta: Record<string, unknown> | null | undefined }, want: Record<string, unknown> | undefined): boolean {
+  return row.status === "pending" && row.meta?.["one_tap"] === "1" && want?.["one_tap"] !== "1";
+}
+
 export function approvalMatches(
   row: { status: string; expiresAtMs: number; userId: string; linkId: string; leg: string; amount: number; fromAddress: string; toAddress: string },
   want: { userId: string; linkId: string; leg: string; amount: number; fromAddress: string; toAddress: string; nowMs: number },

@@ -8,6 +8,7 @@ import { CAUSES, type CauseId } from "@/lib/trade-issues/diagnose";
 import { Button } from "@/components/ui/button";
 import { MemberContactComposer } from "@/components/admin/MemberContactComposer";
 import { MemberAddressesDialog } from "@/components/admin/MemberAddressesDialog";
+import { HeldPaymentsPanel } from "@/components/admin/HeldPaymentsPanel";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getChain, getLeg, type LegId } from "@/lib/chains";
 
@@ -36,6 +37,7 @@ function IssuesPage() {
     {q.error ? <p role="alert" className="text-sm text-destructive">{q.error.message}</p> : null}
     {q.isPending ? <p className="text-sm text-muted-foreground">Loading issues…</p> : !rows.length ? <p className="text-sm text-muted-foreground">{search ? "No matching issues." : "No held trades."}</p> : rows.map((r) => <IssueRow key={r.id} issue={r} />)}
     {q.data && q.data.total > q.data.rows.length ? <p className="text-sm text-muted-foreground">Showing the oldest {q.data.rows.length} of {q.data.total} issues.</p> : null}
+    <HeldPaymentsPanel />
   </section>;
 }
 

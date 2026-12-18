@@ -143,3 +143,17 @@ describe("held reservations after a restart (audit ST2)", () => {
     expect(tradeApprovalOutcome([leg(approvalViewStatus("used", false))])).toBe("wait");
   });
 });
+
+import { replacesLostOneTap } from "./rules";
+describe("audit OT2: a lost one-tap message can be replaced from the trade page", () => {
+  test("an untapped one-tap request is replaced when the seller asks from the page", () =>
+    expect(replacesLostOneTap({ status: "pending", meta: { one_tap: "1" } }, { actor_id: "x" })).toBe(true));
+  test("a second one-tap request reuses the first (no repeat messages when the buyer marks paid again)", () =>
+    expect(replacesLostOneTap({ status: "pending", meta: { one_tap: "1" } }, { one_tap: "1" })).toBe(false));
+  test("a request already tapped is never replaced", () =>
+    expect(replacesLostOneTap({ status: "approved", meta: { one_tap: "1" } }, {})).toBe(false));
+  test("ordinary page requests are reused as before", () => {
+    expect(replacesLostOneTap({ status: "pending", meta: {} }, {})).toBe(false);
+    expect(replacesLostOneTap({ status: "pending", meta: null }, undefined)).toBe(false);
+  });
+});

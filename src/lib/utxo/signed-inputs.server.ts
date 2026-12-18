@@ -6,7 +6,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { btcSignedEvidence } from "@/lib/btc/payment.server";
-import { SIGNED_COIN_HELD, SIGNED_TX_MAX_INPUTS_CHECKED, SIGNED_TX_SWEEP_BATCH, signedTxOutcome, withoutHeldCoins, type SignedInputFact } from "./signed-inputs";
+import { SIGNED_COIN_HELD, SIGNED_TX_MAX_INPUTS_CHECKED, SIGNED_TX_SWEEP_BATCH, nodeLookupMiss, permanentRejectReason, SIGNED_RELEASE_MAX_COINS, signedReleaseProblem, signedTxOutcome, withoutHeldCoins, type SignedInputFact } from "./signed-inputs";
 
 export type FencedChain = "txc" | "isk" | "ltc";
 
@@ -23,7 +23,7 @@ export async function reserveSignedInputs(chain: FencedChain, hex: string): Prom
   if (error || data !== true) {
     const said = error?.message ?? "";
     if (/already reserved by another Seeds payment/.test(said)) throw new Error(SIGNED_COIN_HELD);
-    if (/can never confirm/.test(said)) throw new Error("This payment can never confirm: one of its coins was spent by another confirmed transaction. Nothing was sent.");
+    if (/can never confirm/.test(said)) throw new Error("This payment was closed as one that can never confirm, so Seeds never sends it again. Nothing was sent.");
     console.error("[signed-inputs] reserve failed", chain, txid, said);
     throw new Error("Seeds couldn't reserve this payment's coins, so nothing was sent.");
   }
@@ -68,8 +68,10 @@ export async function sweepSignedInputs(): Promise<{ checked: number; confirmed:
         try {
           confirmations = (await rpc<NodeTx>(chain, "getrawtransaction", [t.txid, true])).confirmations ?? 0;
         } catch (e) {
-          // -5 is the node's definite "no such mempool or blockchain transaction"; anything else is a failed read.
-          confirmations = e instanceof RpcError && e.code === -5 ? "unknown" : null;
+          // -5 is a definite "no such transaction" only on a node with a synced transaction index (audit SI2); anything else is a failed read.
+          const code = e instanceof RpcError ? e.code : undefined;
+          const { txIndexOn } = await import("@/lib/settle/confirm.server");
+          confirmations = nodeLookupMiss(code, code === -5 && (await txIndexOn(chain)));
         }
         if (confirmations === "unknown") {
           const { data: held, error: he } = await supabaseAdmin.from("utxo_signed_inputs").select("prev_txid,vout")
@@ -107,4 +109,85 @@ export async function sweepSignedInputs(): Promise<{ checked: number; confirmed:
     }
   }
   return out;
+}
+
+/** Signed payments still holding coins, oldest first, for Admin → Team issues. */
+export async function heldSignedPayments(): Promise<Array<{ chain: FencedChain; txid: string; createdAt: string; checkedAt: string | null; coins: number }>> {
+  const { data, error } = await supabaseAdmin.from("utxo_signed_transactions").select("chain,txid,created_at,checked_at")
+    .is("confirmed_at", null).is("dead_at", null).lt("created_at", new Date(Date.now() - 30 * 60_000).toISOString())
+    .order("created_at").limit(50);
+  if (error || !data) throw new Error("Couldn't read the payments holding coins.");
+  const out = [];
+  for (const t of data) {
+    const { count } = await supabaseAdmin.from("utxo_signed_inputs").select("id", { count: "exact", head: true })
+      .eq("chain", t.chain).eq("txid", t.txid).is("released_at", null);
+    out.push({ chain: t.chain as FencedChain, txid: t.txid, createdAt: t.created_at, checkedAt: t.checked_at, coins: count ?? 0 });
+  }
+  return out;
+}
+
+type PrevTx = { vout?: Array<{ n: number; scriptPubKey?: { address?: string; addresses?: string[] } }> };
+
+/**
+ * Audit SI3: a supervised way out for coins held by a payment no node will accept. Reads every
+ * proof from Seeds' own node, never broadcasts anything, and closes the payment as dead so its
+ * bytes are refused forever. Called only by an admin with a fresh code.
+ */
+export async function releaseRefusedSignedPayment(chainIn: string, txid: string, adminId: string): Promise<{ ok: true; reason: string; coins: number }> {
+  const { data: t, error } = await supabaseAdmin.from("utxo_signed_transactions").select("chain,txid,raw,confirmed_at,dead_at")
+    .eq("chain", chainIn).eq("txid", txid).maybeSingle();
+  if (error) throw new Error("Couldn't read this payment. Nothing was released.");
+  if (!t) throw new Error("Seeds has no signed payment with this id.");
+  const facts: Parameters<typeof signedReleaseProblem>[0] = {
+    chain: t.chain, settled: Boolean(t.confirmed_at || t.dead_at), txIndexSynced: false, unknownToNode: null, coinsUnspent: [], accept: null, owners: null, adminId,
+  };
+  const early = t.chain !== "txc" && t.chain !== "isk" || facts.settled;
+  if (early) throw new Error(signedReleaseProblem(facts) ?? "Nothing was released.");
+  const chain = t.chain as "txc" | "isk";
+  const { RpcError, rpc } = await import("@/lib/rpc.server");
+  const { txIndexOn } = await import("@/lib/settle/confirm.server");
+  facts.txIndexSynced = await txIndexOn(chain);
+  try {
+    await rpc<unknown>(chain, "getrawtransaction", [t.txid, true]);
+    facts.unknownToNode = false;
+  } catch (e) {
+    facts.unknownToNode = e instanceof RpcError && e.code === -5 ? true : null;
+  }
+  const { data: held, error: he } = await supabaseAdmin.from("utxo_signed_inputs").select("prev_txid,vout")
+    .eq("chain", chain).eq("txid", t.txid).is("released_at", null).order("id").limit(SIGNED_RELEASE_MAX_COINS + 1);
+  if (he || !held) throw new Error("Couldn't read this payment's held coins. Nothing was released.");
+  const addresses = new Set<string>();
+  let traced = held.length > 0 && held.length <= SIGNED_RELEASE_MAX_COINS;
+  if (facts.txIndexSynced && facts.unknownToNode === true && traced) {
+    for (const h of held) {
+      let unspent: boolean | null = null;
+      try {
+        unspent = (await rpc<unknown>(chain, "gettxout", [h.prev_txid, h.vout, false])) !== null;
+        const made = await rpc<PrevTx>(chain, "getrawtransaction", [h.prev_txid, true]);
+        const spk = made.vout?.find((o) => o.n === h.vout)?.scriptPubKey;
+        const address = spk?.address ?? (spk?.addresses?.length === 1 ? spk.addresses[0] : undefined);
+        if (address) addresses.add(address); else traced = false;
+      } catch { traced = false; }
+      facts.coinsUnspent.push(unspent);
+    }
+    try {
+      const [answer] = await rpc<Array<{ allowed?: boolean; "reject-reason"?: string }>>(chain, "testmempoolaccept", [[t.raw]]);
+      if (answer && typeof answer.allowed === "boolean") facts.accept = { allowed: answer.allowed, reason: answer["reject-reason"] };
+    } catch { /* an unanswered test proves nothing */ }
+    if (traced) {
+      const { data: owners, error: oe } = await supabaseAdmin.from("pocket_addresses").select("user_id").in("address", [...addresses]);
+      if (!oe && owners) facts.owners = [...new Set(owners.map((o) => o.user_id))];
+    }
+  }
+  const problem = signedReleaseProblem(facts);
+  if (problem) throw new Error(problem);
+  const reason = permanentRejectReason(facts.accept!.reason)!;
+  const { data: done, error: re } = await supabaseAdmin.rpc("release_refused_utxo_signed_tx", { _chain: chain, _txid: t.txid, _admin: adminId, _reason: reason, _owners: facts.owners! });
+  if (re || done !== "released") {
+    console.error("[signed-inputs] supervised release refused", chain, t.txid, re?.message ?? done);
+    throw new Error(done === "dead" ? "This payment was already closed." : "Seeds couldn't record the release. Nothing was released.");
+  }
+  const { alertAdmins } = await import("@/lib/alerts.server");
+  await alertAdmins(`⚠️ <b>Held ${chain.toUpperCase()} coins released by an admin</b>\n${t.txid}\nThe node refuses this payment for good (${reason}). Its ${held.length} coin${held.length === 1 ? " is" : "s are"} free again and its bytes will never be sent. Admin ${adminId.slice(0, 8)}.`).catch(() => undefined);
+  return { ok: true, reason, coins: held.length };
 }
