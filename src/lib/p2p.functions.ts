@@ -71,7 +71,7 @@ export const getSellerProfile = createServerFn({ method: "GET" })
     const { data: p } = await db.from("p2p_profiles").select("*").ilike("handle", data.handle).maybeSingle();
     if (!p) return null;
     const { statsFor, effectivePrice } = await engine();
-    const [stats, { data: offers }, { data: fb }, { data: history }] = await Promise.all([
+    const [stats, { data: offers }, { data: fb }, { data: history }, { data: hme }] = await Promise.all([
       statsFor([p.user_id]),
       db
         .from("p2p_offers")
@@ -87,8 +87,12 @@ export const getSellerProfile = createServerFn({ method: "GET" })
         .in("status", ["released", "cancelled"])
         .order("created_at", { ascending: false })
         .limit(30),
+      db.from("profiles").select("hm_member_id").eq("id", p.user_id).maybeSingle(),
     ]);
-    const names = await namesFor((fb ?? []).map((f) => f.from_id));
+    const [names, miners] = await Promise.all([
+      namesFor((fb ?? []).map((f) => f.from_id)),
+      (await import("./p2p-offers.server")).minerBadgesFor([{ id: p.user_id, hm_member_id: hme?.hm_member_id ?? null }]),
+    ]);
     // Offers show only while the seller has Seeds Pro; the track record stays public either way.
     const { p2pListers } = await import("./billing/plans.server");
     if (!(await p2pListers([p.user_id])).has(p.user_id)) offers?.splice(0);
@@ -113,6 +117,7 @@ export const getSellerProfile = createServerFn({ method: "GET" })
           ? `${String(p.hours_from).padStart(2, "0")}:00–${String(p.hours_to).padStart(2, "0")}:00${p.tz ? ` ${p.tz}` : ""}`
           : p.hours,
       since: p.created_at,
+      miner: miners.has(p.user_id),
       stats: stats[p.user_id],
       offers: await Promise.all(
         (offers ?? []).flatMap((row) => {
@@ -699,7 +704,7 @@ export const getP2pTrade = createServerFn({ method: "GET" })
     }
     const { statsFor } = await engine();
     const other = me === t.seller_id ? t.buyer_id : t.seller_id;
-    const [st, { count: together }, { data: myProf }, { data: otherProf }, blocked, buyerDone, { data: otherHme }] = await Promise.all([
+    const [st, { count: together }, { data: myProf }, { data: otherProf }, blocked, buyerDone, { data: otherHme }, { data: sellerHme }] = await Promise.all([
       statsFor([t.seller_id, t.buyer_id]),
       db
         .from("p2p_trades")
@@ -711,7 +716,9 @@ export const getP2pTrade = createServerFn({ method: "GET" })
       db.from("p2p_blocks").select("blocked_id").eq("blocker_id", me).eq("blocked_id", other).maybeSingle(),
       completedCount(t.buyer_id),
       db.from("profiles").select("hm_member_id, hm_status").eq("id", other).maybeSingle(),
+      db.from("profiles").select("hm_member_id").eq("id", t.seller_id).maybeSingle(),
     ]);
+    const miners = await (await import("./p2p-offers.server")).minerBadgesFor([{ id: t.seller_id, hm_member_id: sellerHme?.hm_member_id ?? null }]);
     await touchSeen(me);
     const releaseAttempts = await (await engine()).p2pReleaseAttempts(t.id);
     const latestRelease = p2pStatusAttempt(releaseAttempts);
@@ -759,7 +766,7 @@ export const getP2pTrade = createServerFn({ method: "GET" })
       forcedRelease: forced ? { admin: names[forced.admin_id] ?? "Seeds admin", at: forced.created_at, codeVerifiedAt: forced.code_verified_at } : null,
       disputeReason: t.dispute_reason,
       resolution: t.resolution,
-      seller: { handle: names[t.seller_id], stats: st[t.seller_id] },
+      seller: { handle: names[t.seller_id], stats: st[t.seller_id], miner: miners.has(t.seller_id) },
       buyer: names[t.buyer_id],
       messages: (msgs ?? []).map((m) => ({
         id: m.id,

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ShieldCheck, Zap } from "lucide-react";
+import { Pickaxe, ShieldCheck, Zap } from "lucide-react";
 import { scoreTone } from "@/lib/p2p-config";
 
 export type Stats = {
@@ -23,14 +23,27 @@ export function mins(m: number | null) {
 
 export function ScorePill({ score }: { score: number }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-sm border border-border px-1.5 py-0.5 font-mono text-[11px] ${scoreTone(score)}`}>
+    <span
+      title={`Seeds trust score: ${score} out of 100`}
+      aria-label={`Seeds trust score: ${score} out of 100`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-sm border border-border px-1.5 py-0.5 font-mono text-[11px] ${scoreTone(score)}`}
+    >
       <ShieldCheck className="h-3 w-3" />
       {score}
     </span>
   );
 }
 
-export function SellerBadge({ handle, stats }: { handle: string; stats: Stats }) {
+export function MinerBadge() {
+  const label = "Honest.Money miner — active mining reported by Honest.Money";
+  return (
+    <span data-testid="miner-badge" role="img" title={label} aria-label={label} className="inline-flex shrink-0 text-primary">
+      <Pickaxe className="h-3.5 w-3.5" />
+    </span>
+  );
+}
+
+export function SellerBadge({ handle, stats, miner = false }: { handle: string; stats: Stats; miner?: boolean }) {
   const fb = stats.positive + stats.negative;
   return (
     <div className="min-w-0">
@@ -38,9 +51,10 @@ export function SellerBadge({ handle, stats }: { handle: string; stats: Stats })
         <Link to="/p2p/seller/$handle" params={{ handle }} className="truncate font-semibold hover:text-primary">
           {handle}
         </Link>
+        {miner ? <MinerBadge /> : null}
         <ScorePill score={stats.score} />
         {stats.avgReleaseMin !== null && stats.avgReleaseMin < 15 ? (
-          <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-primary uppercase">
+          <span title="Fast seller — average release time is under 15 minutes" aria-label="Fast seller — average release time is under 15 minutes" className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[10px] text-primary uppercase">
             <Zap className="h-3 w-3" /> fast
           </span>
         ) : null}

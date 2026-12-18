@@ -7,6 +7,44 @@ import { onlineNow, type P2pAsset } from "@/lib/p2p-config";
 import { offerRange } from "@/lib/p2p-range";
 import { mirrorAvailableUsdc, P2P_MIRROR_CUSHION_BPS, P2P_MIRROR_OPEN } from "./p2p-mirror";
 import { effectivePrice, rankOf, refreshOffer, statsFor } from "./p2p.server";
+import { minerFromStatus } from "./ignite-classes";
+import { shared } from "./cache/shared-cache.server";
+
+const HME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Public yes/no miner badges only. Hash amounts never leave Honest.Money's answer or enter the cache. */
+export async function minerBadgesFor(members: { id: string; hm_member_id: string | null }[]): Promise<Set<string>> {
+  const clean = [...new Map(members.filter((m) => m.hm_member_id && HME_ID.test(m.hm_member_id)).map((m) => [m.id, m])).values()];
+  if (!clean.length) return new Set<string>();
+  try {
+    const ids = await shared<string[]>(
+      `p2p-miner-badges:${clean.map((m) => m.id).sort().join(",")}`,
+      { freshMs: 5 * 60_000, maxStaleMs: 60 * 60_000 },
+      async () => {
+        const miners = new Set<string>();
+        // Sequential groups stay within the worker's outbound-request limit.
+        for (let i = 0; i < clean.length; i += 10) {
+          const chunk = clean.slice(i, i + 10);
+          const { signedHmeHeaders } = await import("./hme-auth.server");
+          const body = JSON.stringify({ members: chunk.map((m) => m.hm_member_id) });
+          const res = await fetch("https://honest.money/api/public/hme/members/mining", {
+            method: "POST", headers: await signedHmeHeaders(body), redirect: "manual", body, signal: AbortSignal.timeout(8000),
+          });
+          if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) throw new Error("Honest.Money miner check unavailable");
+          const answer: unknown = await res.json();
+          const a = answer as { ok?: unknown; results?: unknown } | null;
+          if (!a || a.ok !== true || !Array.isArray(a.results)) throw new Error("Honest.Money miner check gave an invalid answer");
+          for (const m of chunk) if (minerFromStatus(m.hm_member_id!, answer) === "miner") miners.add(m.id);
+        }
+        return [...miners];
+      },
+    );
+    return new Set(ids);
+  } catch (e) {
+    console.warn("[p2p] miner badge lookup failed", e instanceof Error ? e.message : e);
+    return new Set<string>();
+  }
+}
 
 export async function namesFor(ids: string[]) {
   const db = supabaseAdmin;
@@ -55,6 +93,7 @@ export async function marketOffers(data: MarketOffersInput) {
   const { data: hme } = owners.length
     ? await db.from("profiles").select("id, hm_member_id, hm_status, trading_frozen_at").in("id", owners)
     : { data: [] as { id: string; hm_member_id: string | null; hm_status: string; trading_frozen_at: string | null }[] };
+  const miners = await minerBadgesFor(hme ?? []);
   const presence = (id: string) => {
     const p = profs?.find((x) => x.user_id === id);
     return { away: Boolean(p?.away), lastSeen: p?.last_seen_at ?? null, online: onlineNow(p?.last_seen_at) && !p?.away };
@@ -121,6 +160,7 @@ export async function marketOffers(data: MarketOffersInput) {
           stats: s,
           online: pr.online,
           lastSeen: pr.lastSeen,
+          miner: miners.has(o.seller_id),
           hmeMember: Boolean(h?.hm_member_id) && h?.hm_status === "active",
         },
         rank: rankOf(s, availableUsd) + (pr.online ? 8 : 0),

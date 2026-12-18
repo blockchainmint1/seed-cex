@@ -149,7 +149,7 @@ function TradeRoom() {
         ) : null}
 
         <section className="rounded-sm border border-border bg-surface p-4">
-          <SellerBadge handle={t.seller.handle} stats={t.seller.stats} />
+          <SellerBadge handle={t.seller.handle} stats={t.seller.stats} miner={t.seller.miner} />
           <div className="mt-4 grid grid-cols-2 gap-2 font-mono text-sm md:grid-cols-4">
             <div><div className="text-[10px] text-muted-foreground uppercase">Buyer pays</div>${t.fiat.toFixed(2)}</div>
             <div><div className="text-[10px] text-muted-foreground uppercase">Seller fee</div>${t.feeFiat.toFixed(2)} ({t.feePct}%)</div>

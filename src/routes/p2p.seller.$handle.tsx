@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { BadgeCheck, ThumbsDown, ThumbsUp } from "lucide-react";
 import { getSellerProfile } from "@/lib/p2p.functions";
-import { ScorePill, mins } from "@/components/p2p/SellerBadge";
+import { MinerBadge, ScorePill, mins } from "@/components/p2p/SellerBadge";
 import { fmtCoinPrice, STATUS_LABEL } from "@/lib/p2p-config";
 import { fmtAgo } from "@/lib/format";
 
@@ -45,6 +45,7 @@ function SellerPage() {
       <Link to="/p2p" className="font-mono text-xs text-muted-foreground hover:text-primary">← Marketplace</Link>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <h1 className="font-display text-4xl font-extrabold">{p.handle}</h1>
+        {p.miner ? <MinerBadge /> : null}
         <ScorePill score={s.score} />
       </div>
       <p className="mt-1 font-mono text-xs text-muted-foreground">

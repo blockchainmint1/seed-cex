@@ -161,7 +161,7 @@ function Market() {
           offers.data.map((o) => (
             <div key={`${o.id}:${o.asset}`} className="grid gap-3 border-b border-border px-4 py-4 last:border-0 md:grid-cols-[2fr_1fr_1fr_1.4fr_auto] md:items-center md:gap-4">
               <div>
-                <SellerBadge handle={o.seller.handle} stats={o.seller.stats} />
+                <SellerBadge handle={o.seller.handle} stats={o.seller.stats} miner={o.seller.miner} />
                 <div className="mt-1 flex flex-wrap gap-2 font-mono text-[10px] uppercase">
                   <span className={o.seller.online ? "text-primary" : "text-muted-foreground"}>● {o.seller.online ? "Online" : "Offline"}</span>
                   {o.seller.hmeMember ? <span className="text-primary">HME member</span> : null}
