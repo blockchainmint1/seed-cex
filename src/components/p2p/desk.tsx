@@ -11,6 +11,7 @@ import { Card } from "@/components/account/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { COUNTRIES, timeZones } from "@/lib/countries";
 import { fmtAgo } from "@/lib/format";
 import { p2pErrorDetails, type P2pErrorAction, type P2pErrorDetails } from "@/lib/p2p-errors";
@@ -480,10 +481,21 @@ export function AwayToggle({ away }: { away: boolean }) {
     onError: (e) => toastP2pError(e, "availability"),
   });
   return (
-    <Button variant={away ? "outline" : "default"} disabled={m.isPending} onClick={() => m.mutate()}>
-      <span className={`mr-2 inline-block h-2 w-2 rounded-full ${away ? "bg-muted-foreground" : "bg-primary-foreground"}`} />
-      {away ? "Away (ads hidden)" : "Online"}
-    </Button>
+    <TooltipProvider delayDuration={200}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant={away ? "outline" : "default"} disabled={m.isPending} onClick={() => m.mutate()}>
+            <span className={`mr-2 inline-block h-2 w-2 rounded-full ${away ? "bg-muted-foreground" : "bg-primary-foreground"}`} />
+            {away ? "Away (ads hidden)" : "Online"}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-xs">
+          {away
+            ? "Away hides your listings from the marketplace. Click to make them available again."
+            : "Your listings can appear in the marketplace. The public Online label depends on P2P desk activity in the last 10 minutes; it doesn't guarantee an immediate reply. Click to go Away and hide your listings."}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 

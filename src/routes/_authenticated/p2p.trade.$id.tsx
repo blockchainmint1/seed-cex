@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { blockTrader, reportTrader, getP2pTrade, leaveFeedback, p2pAction, resolveDispute, sendP2pMessage, uploadP2pReceipt } from "@/lib/p2p.functions";
 import { GENERAL_TIPS, METHOD_TIPS, STATUS_LABEL } from "@/lib/p2p-config";
 import { ShieldAlert } from "lucide-react";
-import { SellerBadge } from "@/components/p2p/SellerBadge";
+import { PresenceBadge, SellerBadge } from "@/components/p2p/SellerBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -105,7 +105,7 @@ function TradeRoom() {
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 font-display text-sm font-bold tracking-widest uppercase"><ShieldAlert className="h-4 w-4 text-primary" /> Stay safe</h2>
               <span className="font-mono text-[11px] text-muted-foreground">
-                {buyer ? t.seller.handle : t.buyer} is {t.safety.counterpartyOnline ? <b className="text-primary">online</b> : "offline"}
+                {buyer ? t.seller.handle : t.buyer} is <PresenceBadge online={t.safety.counterpartyOnline} />
                 {t.safety.counterpartyHme ? " · HME member" : ""}
               </span>
             </div>

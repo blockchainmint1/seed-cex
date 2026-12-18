@@ -7,7 +7,7 @@ import { parseSpend } from "@/lib/billing/plans";
 import { BadgeCheck, Lock, Users } from "lucide-react";
 import { listOffers, openTrade } from "@/lib/p2p.functions";
 import { fmtCoinPrice, P2P_ASSET_IDS, P2P_ASSETS, PAYMENT_METHODS, type P2pAsset } from "@/lib/p2p-config";
-import { SellerBadge } from "@/components/p2p/SellerBadge";
+import { PresenceBadge, SellerBadge } from "@/components/p2p/SellerBadge";
 import { useSession } from "@/hooks/use-session";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -163,7 +163,7 @@ function Market() {
               <div>
                 <SellerBadge handle={o.seller.handle} stats={o.seller.stats} miner={o.seller.miner} />
                 <div className="mt-1 flex flex-wrap gap-2 font-mono text-[10px] uppercase">
-                  <span className={o.seller.online ? "text-primary" : "text-muted-foreground"}>● {o.seller.online ? "Online" : "Offline"}</span>
+                  <PresenceBadge online={o.seller.online} />
                   {o.seller.hmeMember ? <span className="text-primary">HME member</span> : null}
                   {o.newBuyerMax > 0 ? <span className="text-muted-foreground">New buyers ≤ ${o.newBuyerMax}</span> : null}
                   {o.minTrades > 0 ? <span className="text-muted-foreground">{o.minTrades}+ trades required</span> : null}
