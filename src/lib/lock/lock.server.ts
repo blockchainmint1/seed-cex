@@ -6,7 +6,7 @@
  */
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
-import { rpc, type RpcChain } from "@/lib/rpc.server";
+import { rpc, sendLockScriptTx, type RpcChain } from "@/lib/rpc.server";
 import {
   COOP_SEQUENCE, buildLockScript, deriveSeedsLockKey, finalizeLockTx, lockAddressFor, lockScriptPubKeyFor,
   lockSighash, parseLockScript, parseUnsignedTx, refundSequence, serializeTx, signLock, verifyLock,
@@ -142,7 +142,7 @@ export async function broadcastTogether(chain: LockChain, hexes: string[]): Prom
   if (bad) throw new Error(`The node rejected the settlement: ${bad["reject-reason"] ?? "unknown"}`);
   const out: string[] = [];
   const { recordSeedsBroadcast } = await import("@/lib/utxo/seeds-made.server");
-  for (const h of hexes) { const id = await rpc<string>(c, "sendrawtransaction", [h]); await recordSeedsBroadcast(c, id); out.push(id); }
+  for (const h of hexes) { const id = await sendLockScriptTx(c, h); await recordSeedsBroadcast(c, id); out.push(id); }
   return out;
 }
 

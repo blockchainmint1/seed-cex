@@ -43,12 +43,31 @@ export async function rpc<T = unknown>(
   /** e.g. "/wallet/<name>" for wallet-scoped calls such as omni_decodetransaction */
   path = "",
 ): Promise<T> {
+  return nodeCall<T>(chain, method, params, timeoutMs, path, true);
+}
+
+/**
+ * Lock / escrow script spends only (lock/script.ts): each spends its own single script coin and a
+ * stuck one is re-signed by design, so it alone skips the SI1 claim. Only witness (script) spends
+ * skip it: a plain payment from pocket coins handed to this function is claimed like any other.
+ */
+export async function sendLockScriptTx(chain: RpcChain, rawHex: string): Promise<string> {
+  const witness = String(rawHex).slice(8, 12) === "0001";
+  return nodeCall<string>(chain, "sendrawtransaction", [rawHex], 12_000, "", !witness);
+}
+
+async function nodeCall<T>(chain: RpcChain, method: string, params: unknown[], timeoutMs: number, path: string, fenced: boolean): Promise<T> {
   const c = creds(chain);
   if (!c) throw new RpcError(`${chain.toUpperCase()} RPC is not configured`);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    // Audit SI1: no signed payment reaches the node before its coins are claimed for it alone.
+    if (method === "sendrawtransaction" && fenced) {
+      const { reserveSignedInputs } = await import("@/lib/utxo/signed-inputs.server");
+      await reserveSignedInputs(chain, String(params[0]));
+    }
     const res = await fetch(path ? c.url.replace(/\/+$/, "") + path : c.url, {
       method: "POST",
       signal: controller.signal,
@@ -89,6 +108,8 @@ export async function rpcBatch<T = unknown>(
   path = "",
 ): Promise<Array<T | RpcError>> {
   if (!calls.length) return [];
+  // Audit SI1: payments are sent one at a time through rpc(), where their coins are claimed first.
+  if (calls.some((x) => x.method === "sendrawtransaction")) throw new RpcError("batch: a payment can't be sent in a batch");
   const c = creds(chain);
   if (!c) throw new RpcError(`${chain.toUpperCase()} RPC is not configured`);
   const res = await fetch(path ? c.url.replace(/\/+$/, "") + path : c.url, {

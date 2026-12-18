@@ -68,6 +68,13 @@ export function isValidUtxoAddress(chain: UtxoChainId, address: string): boolean
  * our node's full scan before anyone is told "not enough coins".
  */
 export async function loadUtxosFor(chain: UtxoChainId, address: string, opts: { atLeast?: number } = {}): Promise<Utxo[]> {
+  // Audit SI1: a coin held by a signed, unsettled Seeds payment is never offered to another one.
+  const coins = await loadUnfencedUtxos(chain, address, opts);
+  const { unreservedInputs } = await import("@/lib/utxo/signed-inputs.server");
+  return unreservedInputs(chain, coins);
+}
+
+async function loadUnfencedUtxos(chain: UtxoChainId, address: string, opts: { atLeast?: number } = {}): Promise<Utxo[]> {
   if (chain === "ltc") {
     // Confirmed coins plus the pocket's own change still waiting for a block (book-self-change.ts).
     const { bookSpendableRows } = await import("@/lib/utxo/book-self-change.server");
@@ -253,6 +260,9 @@ export async function fetchArrivingFor(chain: UtxoChainId, address: string): Pro
 
 export async function broadcastFor(chain: UtxoChainId, hex: string): Promise<string> {
   if (chain === "ltc") {
+    // Audit SI1: claim the coins before any node sees the bytes (TXC/ISK do this inside rpc()).
+    const { reserveSignedInputs } = await import("@/lib/utxo/signed-inputs.server");
+    await reserveSignedInputs("ltc", hex);
     const res = await fetch(`${LTC_BOOK}/sendtx/`, {
       method: "POST",
       headers: { ...bookHeaders(), "content-type": "text/plain" },

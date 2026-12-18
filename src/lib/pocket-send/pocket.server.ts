@@ -357,6 +357,9 @@ export async function sendFromPocket(p: {
       return current.reduce((s,u)=>s+u.amount,0);
     });
     await assertTsdLinkSpend(p.link.id,sourceAsset,utxos.reduce((s,u)=>s+u.amount,0),p.amount+built.feeSats/1e8,undefined,capacity);
+    // Audit SI1: claim the coins before the payment is recorded, not only when it is sent.
+    const { reserveSignedInputs } = await import("@/lib/utxo/signed-inputs.server");
+    await reserveSignedInputs(chain, built.hex);
     await p.beforeBroadcast?.({ txid: built.txid, raw: built.hex, chain, from: p.from });
     if (p.record) await p.record(built.txid);
     const txid = await broadcastFor(chain, built.hex);

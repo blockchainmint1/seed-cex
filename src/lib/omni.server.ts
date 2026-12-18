@@ -350,6 +350,10 @@ export async function omniSimpleSend(params: OmniSendParams): Promise<OmniSendRe
     throw new Error(`The node rejected the TSD transfer: ${accept[0]["reject-reason"] ?? "unknown"}`);
   }
 
+  // Audit SI1: the carrier coins are claimed before the payment is recorded anywhere, so a crash
+  // between recording and sending can't leave them open to another payment.
+  const { reserveSignedInputs } = await import("@/lib/utxo/signed-inputs.server");
+  await reserveSignedInputs("txc", signed.hex);
   if (params.beforeSignedBroadcast) await params.beforeSignedBroadcast(signed.txid, signed.hex);
   if (params.beforeBroadcast) await params.beforeBroadcast(signed.txid);
   const txid = await rpc<string>("txc", "sendrawtransaction", [signed.hex]);

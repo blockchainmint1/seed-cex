@@ -7744,6 +7744,79 @@ export type Database = {
         }
         Relationships: []
       }
+      utxo_signed_inputs: {
+        Row: {
+          chain: string
+          created_at: string
+          id: number
+          prev_txid: string
+          released_at: string | null
+          txid: string
+          vout: number
+        }
+        ComputedFields: never
+        Insert: {
+          chain: string
+          created_at?: string
+          id?: never
+          prev_txid: string
+          released_at?: string | null
+          txid: string
+          vout: number
+        }
+        Update: {
+          chain?: string
+          created_at?: string
+          id?: never
+          prev_txid?: string
+          released_at?: string | null
+          txid?: string
+          vout?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "utxo_signed_inputs_chain_txid_fkey"
+            columns: ["chain", "txid"]
+            isOneToOne: false
+            referencedRelation: "utxo_signed_transactions"
+            referencedColumns: ["chain", "txid"]
+          },
+        ]
+      }
+      utxo_signed_transactions: {
+        Row: {
+          chain: string
+          checked_at: string | null
+          confirmed_at: string | null
+          created_at: string
+          dead_at: string | null
+          dead_reason: string | null
+          raw: string
+          txid: string
+        }
+        ComputedFields: never
+        Insert: {
+          chain: string
+          checked_at?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          dead_at?: string | null
+          dead_reason?: string | null
+          raw: string
+          txid: string
+        }
+        Update: {
+          chain?: string
+          checked_at?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          dead_at?: string | null
+          dead_reason?: string | null
+          raw?: string
+          txid?: string
+        }
+        Relationships: []
+      }
       wallet_auth_challenges: {
         Row: {
           address: string
@@ -9063,6 +9136,10 @@ export type Database = {
         Args: { _claim: string; _id: string; _raw: string; _txid: string }
         Returns: boolean
       }
+      record_utxo_signed_inputs: {
+        Args: { _chain: string; _raw: string; _txid: string }
+        Returns: boolean
+      }
       redeem_legacy_claim: { Args: { _token_hash: string }; Returns: string }
       release_asset_capacity: {
         Args: {
@@ -9373,6 +9450,16 @@ export type Database = {
         }
         Returns: string
       }
+      settle_utxo_signed_tx: {
+        Args: {
+          _chain: string
+          _outcome: string
+          _spent_prev?: string
+          _spent_vout?: number
+          _txid: string
+        }
+        Returns: string
+      }
       settled_volume_24h: { Args: Record<PropertyKey, never>; Returns: number }
       shared_cache_claim: {
         Args: { _fresh_ms: number; _key: string; _lease_ms: number }
@@ -9497,6 +9584,15 @@ export type Database = {
         Args: { _code_digest: string; _details: string; _user_id: string }
         Returns: string
       }
+      utxo_compact_size: {
+        Args: { _b: string; _p: number }
+        Returns: {
+          n: number
+          nextpos: number
+        }[]
+      }
+      utxo_raw_txid: { Args: { _raw: string }; Returns: string }
+      utxo_signed_input_refs: { Args: { _raw: string }; Returns: Json }
     }
     Enums: {
       app_role: "user" | "arbitrator" | "admin" | "beta"

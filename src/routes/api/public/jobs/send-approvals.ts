@@ -46,7 +46,13 @@ export const Route = createFileRoute("/api/public/jobs/send-approvals")({
           const { runSpendExpiry } = await import("@/lib/spend-expiry.server");
           spendExpiry = await runSpendExpiry().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
         }
-        return Response.json({ ok: true, ...result, orders, unstarted, settling, reapprove, cover, seatNotices, lapsed, planReminders, spendExpiry });
+        // Audit SI1: coins held by signed TXC/ISK/LTC payments come back only on a final outcome, checked every 5 minutes.
+        let signedCoins: unknown = "skipped";
+        if (new Date().getUTCMinutes() % 5 === 2) {
+          const { sweepSignedInputs } = await import("@/lib/utxo/signed-inputs.server");
+          signedCoins = await sweepSignedInputs().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+        }
+        return Response.json({ ok: true, ...result, orders, unstarted, settling, reapprove, cover, seatNotices, lapsed, planReminders, spendExpiry, signedCoins });
       },
     },
   },
