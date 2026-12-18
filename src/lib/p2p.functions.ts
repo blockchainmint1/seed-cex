@@ -75,7 +75,7 @@ export const getSellerProfile = createServerFn({ method: "GET" })
       statsFor([p.user_id]),
       db
         .from("p2p_offers")
-        .select("id, asset, price, price_mode, margin_pct, fee_pct, min_fiat, max_fiat, payment_methods, verified_balance, verified_at, window_minutes")
+        .select("id, asset, mirror_usdc, price, price_mode, margin_pct, fee_pct, min_fiat, max_fiat, payment_methods, verified_balance, verified_at, window_minutes")
         .eq("seller_id", p.user_id)
         .eq("side", "sell")
         .eq("active", true),
@@ -115,13 +115,23 @@ export const getSellerProfile = createServerFn({ method: "GET" })
       since: p.created_at,
       stats: stats[p.user_id],
       offers: await Promise.all(
-        (offers ?? []).map(async ({ verified_balance, verified_at: _v, min_fiat, max_fiat, ...o }) => {
+        (offers ?? []).flatMap((row) => {
+          const { verified_balance, verified_at: _v, min_fiat, max_fiat, mirror_usdc, ...o } = row;
+          const mirrored = o.asset === "TSD" && mirror_usdc;
+          return [
+            { ...o, mirror_usdc, verified_balance, min_fiat, max_fiat, mirrored: false },
+            ...(mirrored ? [{ ...o, mirror_usdc, verified_balance, min_fiat, max_fiat, mirrored: true }] : []),
+          ];
+        }).map(async ({ verified_balance, min_fiat, max_fiat, mirrored, ...o }) => {
           const price = await effectivePrice(o);
+          const { mirrorAvailableUsdc, P2P_MIRROR_OPEN, P2P_MIRROR_CUSHION_BPS } = await import("./p2p-mirror");
+          if (mirrored && !P2P_MIRROR_OPEN) return null;
           // Only the covered range leaves the server, never the pocket balance itself.
-          const r = offerRange({ side: "sell", minFiat: Number(min_fiat), maxFiat: Number(max_fiat), available: Number(verified_balance), price });
-          return { ...o, price, fundsOk: Number(verified_balance) > 0, minFiat: r.min, maxFiat: r.live ? r.max : null };
+          const available = mirrored ? mirrorAvailableUsdc(Number(verified_balance)) : Number(verified_balance);
+          const r = offerRange({ side: "sell", minFiat: Number(min_fiat), maxFiat: Number(max_fiat), available, price });
+          return { ...o, asset: mirrored ? "USDC" : o.asset, mirrorUsdc: mirrored, reserveCushionBps: mirrored ? P2P_MIRROR_CUSHION_BPS : 0, price, fundsOk: Number(verified_balance) > 0, minFiat: r.min, maxFiat: r.live ? r.max : null };
         }),
-      ),
+      ).then((rows) => rows.filter((o) => o !== null)),
       feedback: (fb ?? []).map((f) => ({ by: names[f.from_id], positive: f.positive, comment: f.comment, at: f.created_at })),
       history: (history ?? []).map((h) => ({
         asset: h.asset,
@@ -151,7 +161,7 @@ export const getMyP2p = createServerFn({ method: "GET" })
       db.from("p2p_offers").select("*, p2p_offer_instructions(instructions)").eq("seller_id", me).is("removed_at", null).order("created_at", { ascending: false }),
       db
         .from("p2p_trades")
-        .select("id, seller_id, buyer_id, asset, crypto_amount, fiat_amount, payment_method, status, flagged_reason, created_at")
+        .select("id, seller_id, buyer_id, asset, crypto_amount, reserve_asset, reserve_amount, conversion_route_id, fiat_amount, payment_method, status, flagged_reason, created_at")
         .or(`seller_id.eq.${me},buyer_id.eq.${me}`)
         .order("created_at", { ascending: false })
         .limit(100),
@@ -196,6 +206,7 @@ export const getMyP2p = createServerFn({ method: "GET" })
         newBuyerMax: Number(o.new_buyer_max_fiat),
         minTrades: o.min_counterparty_trades,
         asset: o.asset as P2pAsset,
+        mirrorUsdc: o.mirror_usdc === true,
         price: Number(o.price),
         priceMode: (o.price_mode === "market" ? "market" : "fixed") as "fixed" | "market",
         marginPct: Number(o.margin_pct),
@@ -220,6 +231,7 @@ export const getMyP2p = createServerFn({ method: "GET" })
         counterparty: names[t.seller_id === me ? t.buyer_id : t.seller_id],
         asset: t.asset,
         crypto: Number(t.crypto_amount),
+        mirror: t.reserve_asset === "TSD" ? { reserveAsset: "TSD" as const, reserveAmount: Number(t.reserve_amount), started: Boolean(t.conversion_route_id) } : null,
         fiat: Number(t.fiat_amount),
         method: t.payment_method,
         status: t.status,
@@ -347,6 +359,7 @@ export const saveOffer = createServerFn({ method: "POST" })
         id: z.string().uuid().optional(),
         side: z.enum(["sell", "buy"]).default("sell"),
         asset: z.enum(P2P_ASSET_IDS),
+        mirrorUsdc: z.boolean().default(false),
         price: z.number().positive().max(10_000_000),
         priceMode: z.enum(["fixed", "market"]).default("fixed"),
         marginPct: z.number().min(-50).max(50).default(0),
@@ -376,9 +389,13 @@ export const saveOffer = createServerFn({ method: "POST" })
       const { P2P_LISTING_PROBLEM } = await import("./billing/plans");
       if (!(await p2pListers([context.userId])).has(context.userId)) throw new Error(P2P_LISTING_PROBLEM);
     }
+    const { mirrorOfferProblem } = await import("./p2p-mirror");
+    const mirrorProblem = mirrorOfferProblem({ side: data.side, asset: data.asset, mirrorUsdc: data.mirrorUsdc });
+    if (mirrorProblem) throw new Error(mirrorProblem);
     const row = {
       seller_id: context.userId,
       side: data.side,
+      mirror_usdc: data.side === "sell" && data.asset === "TSD" && data.mirrorUsdc,
       auto_reply: data.autoReply,
       new_buyer_max_fiat: data.newBuyerMax,
       min_counterparty_trades: data.minTrades,
@@ -449,6 +466,8 @@ export const openTrade = createServerFn({ method: "POST" })
         offerId: z.string().uuid(),
         fiat: z.number().positive(),
         method: z.string().min(1).max(60),
+        /** USDC only when this TSD sell ad has its reviewed mirror enabled. */
+        deliveryAsset: z.enum(P2P_ASSET_IDS).optional(),
         buyerAddress: z.string().trim().max(120).optional(),
         buyerAddressConfirmed: z.boolean().optional(),
         /** Known keys only are retained, always as an unverified claim about the opened link. */
@@ -483,6 +502,13 @@ export const openTrade = createServerFn({ method: "POST" })
     const buyAd = o.side === "buy";
     const sellerId = buyAd ? me : o.seller_id;
     const buyerId = buyAd ? o.seller_id : me;
+    const offerAsset = o.asset as P2pAsset;
+    const asset = (data.deliveryAsset ?? offerAsset) as P2pAsset;
+    const { mirrorDeliveryAllowed } = await import("./p2p-mirror");
+    if (!mirrorDeliveryAllowed({ side: buyAd ? "buy" : "sell", offerAsset, deliveryAsset: asset, mirrorUsdc: o.mirror_usdc })) {
+      throw new Error(asset === "USDC" && offerAsset === "TSD" ? "This seller's USDC mirror isn't open for trades yet. Choose TSD or another seller." : "That coin isn't offered on this listing.");
+    }
+    const mirrored = offerAsset === "TSD" && asset === "USDC";
     // A trader frozen after a vanished exchange payment can't start P2P trades either (audit #3 follow-up).
     {
       const { tradingFrozenReason } = await import("@/lib/settle/confirm.server");
@@ -498,7 +524,6 @@ export const openTrade = createServerFn({ method: "POST" })
     if (!buyAd && newBuyerMax > 0 && myCount < 3 && data.fiat > newBuyerMax)
       throw new Error(`New buyers can spend up to $${newBuyerMax} with this seller until they finish 3 trades`);
 
-    const asset = o.asset as P2pAsset;
     // An address handed in by the buyer (partner wallets): TSD sell ads only, checked now so
     // a bad address is refused before the buyer pays the seller. Rules: p2p-deliver.ts.
     let to: string | undefined;
@@ -544,6 +569,10 @@ export const openTrade = createServerFn({ method: "POST" })
     const price = await effectivePrice(o);
     const feeFiat = +(data.fiat * (feePct / 100)).toFixed(2);
     const crypto = +((data.fiat - feeFiat) / price).toFixed(P2P_ASSETS[asset].decimals);
+    const { mirrorReserveAmount, mirrorAvailableUsdc } = await import("./p2p-mirror");
+    const reserveAsset = mirrored ? "TSD" as const : asset;
+    const reserveAmount = mirrored ? mirrorReserveAmount(crypto) : crypto;
+    if (mirrored && !(reserveAmount > 0)) throw new Error("Couldn't calculate the mirrored TSD reservation. Nothing was opened.");
 
     // Audit C2: the seller's free-coins check and the sale that holds the coins run one at
     // a time per seller, so two buyers at once can't both be promised the same coins.
@@ -551,24 +580,33 @@ export const openTrade = createServerFn({ method: "POST" })
     const t = await withPocketSpendLock(sellerId, async () => {
       // Lock: the seller's pocket must cover this trade on top of everything already set aside
       // (other P2P sales, open exchange orders, exchange trades being paid).
-      const [bal, locked] = await Promise.all([pocketBalance(sellerId, asset), setAsideAmount(sellerId, asset).catch(() => Infinity)]);
+      const [bal, locked] = await Promise.all([pocketBalance(sellerId, reserveAsset), setAsideAmount(sellerId, reserveAsset).catch(() => Infinity)]);
       if (bal === null) throw new Error(buyAd ? "We couldn't read your trading pocket — authorize it on the Wallet page first" : "We couldn't verify the seller's funds right now — try another seller");
-      if (bal - locked + 1e-8 < crypto) {
+      if (bal - locked + 1e-8 < reserveAmount) {
         if (buyAd) throw new Error("Your trading pocket doesn't have enough for that amount");
-        const r = offerRange({ side: "sell", minFiat: Number(o.min_fiat), maxFiat: Number(o.max_fiat), available: bal - locked, price });
+        const available = mirrored ? mirrorAvailableUsdc(bal - locked) : bal - locked;
+        const r = offerRange({ side: "sell", minFiat: Number(o.min_fiat), maxFiat: Number(o.max_fiat), available, price });
         throw new Error(r.live ? `This seller's pocket covers up to $${r.max.toFixed(2)} right now. Try a smaller amount.` : "This seller doesn't have enough funds in their trading pocket right now. Try another seller.");
       }
 
       // A buyer must never pay for a sale the seller can't afford to send. Keep the
       // usual UTXO fee reserve, and run the same live EVM gas check as order fills.
-      const leg = P2P_ASSETS[asset].leg;
+      const leg = P2P_ASSETS[reserveAsset].leg;
       const [{ getLeg }, { feeReserveFor, orderCoverProblem }] = await Promise.all([
         import("@/lib/chains"),
         import("@/lib/order-readiness"),
       ]);
-      const reserveProblem = orderCoverProblem({ symbol: asset, balance: bal, committed: locked, need: crypto, feeReserve: feeReserveFor(leg) });
+      const reserveProblem = orderCoverProblem({ symbol: reserveAsset, balance: bal, committed: locked, need: reserveAmount, feeReserve: feeReserveFor(leg) });
       if (reserveProblem) throw new Error(reserveProblem);
-      if (getLeg(leg).kind === "evm") {
+      if (mirrored) {
+        // No USDC balance is required yet, but the seller must already be able to pay
+        // the final Ethereum transfer fee. Conversion never starts without this room.
+        const { pocketSender, pocketLegBalance, pocketFeeProblem } = await import("@/lib/pocket-send/pocket.server");
+        const sender = await pocketSender(sellerId, "usdc");
+        if (!sender.ok) throw new Error(sender.reason);
+        const feeProblem = await pocketFeeProblem("usdc", sender.address, to!, crypto, await pocketLegBalance(sender.address, "usdc", 0));
+        if (feeProblem) throw new Error(feeProblem);
+      } else if (getLeg(leg).kind === "evm") {
         const { pocketSender, pocketLegBalance, pocketFeeProblem } = await import("@/lib/pocket-send/pocket.server");
         const sender = await pocketSender(sellerId, leg);
         if (!sender.ok) throw new Error(sender.reason);
@@ -587,6 +625,8 @@ export const openTrade = createServerFn({ method: "POST" })
           price,
           fee_pct: feePct,
           crypto_amount: crypto,
+          reserve_asset: mirrored ? "TSD" : null,
+          reserve_amount: mirrored ? reserveAmount : null,
           fiat_amount: data.fiat,
           fee_fiat: feeFiat,
           payment_method: data.method,
@@ -604,7 +644,9 @@ export const openTrade = createServerFn({ method: "POST" })
     });
     await systemMessage(
       t.id,
-      `Trade opened. ${crypto} ${asset} is reserved in the seller's trading pocket. Buyer: pay $${data.fiat.toFixed(2)} by ${data.method} within ${o.window_minutes} minutes, then tap "I've paid".`,
+      mirrored
+        ? `Trade opened. ${reserveAmount.toFixed(2)} TSD is reserved in the seller's trading pocket to deliver exactly ${crypto.toFixed(2)} USDC after the seller confirms payment. Conversion can take longer than a TSD release; if it stalls, the buyer waits for USDC and the reservation stays in place. Buyer: pay $${data.fiat.toFixed(2)} by ${data.method} within ${o.window_minutes} minutes, then tap "I've paid".`
+        : `Trade opened. ${crypto} ${asset} is reserved in the seller's trading pocket. Buyer: pay $${data.fiat.toFixed(2)} by ${data.method} within ${o.window_minutes} minutes, then tap "I've paid".`,
     );
     if (!buyAd && o.auto_reply?.trim()) {
       await db.from("p2p_messages").insert({ trade_id: t.id, sender_id: o.seller_id, body: o.auto_reply.trim() });
@@ -613,7 +655,9 @@ export const openTrade = createServerFn({ method: "POST" })
     if (buyAd) {
       await p2pAlert(buyerId, t.id, `🤝 A seller answered your buy ad: ${crypto} ${asset} for $${data.fiat.toFixed(2)} by ${data.method}. Coins are reserved — open the trade to see how to pay.`);
     } else {
-      await p2pAlert(sellerId, t.id, `🛒 New buyer! They want ${crypto} ${asset} for $${data.fiat.toFixed(2)} by ${data.method}. ${crypto} ${asset} is reserved in your pocket — keep an eye on your account.`);
+      await p2pAlert(sellerId, t.id, mirrored
+        ? `🛒 New mirrored buyer! They want exactly ${crypto.toFixed(2)} USDC for $${data.fiat.toFixed(2)} by ${data.method}. ${reserveAmount.toFixed(2)} TSD is reserved in your pocket; conversion happens only after you approve release.`
+        : `🛒 New buyer! They want ${crypto} ${asset} for $${data.fiat.toFixed(2)} by ${data.method}. ${crypto} ${asset} is reserved in your pocket — keep an eye on your account.`);
     }
     const { emailP2pOpened } = await import("@/lib/email/events.server");
     await emailP2pOpened(t.id);
@@ -672,7 +716,14 @@ export const getP2pTrade = createServerFn({ method: "GET" })
     const releaseAttempts = await (await engine()).p2pReleaseAttempts(t.id);
     const latestRelease = p2pStatusAttempt(releaseAttempts);
     const emergency = p2pEmergencyState(releaseAttempts);
+    const mirror = t.reserve_asset === "TSD" && t.asset === "USDC" ? {
+      reserveAsset: "TSD" as const,
+      reserveAmount: Number(t.reserve_amount),
+      started: Boolean(t.conversion_route_id),
+      progress: t.conversion_route_id ? await (await import("./p2p-mirror.server")).mirrorProgress(t) : null,
+    } : null;
     return {
+      mirror,
       safety: {
         firstTradeTogether: (together ?? 0) === 0,
         buyerCompleted: buyerDone,

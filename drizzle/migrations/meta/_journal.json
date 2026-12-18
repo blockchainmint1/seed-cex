@@ -1842,6 +1842,48 @@
       "when": 1797560863935,
       "tag": "0262_member_started_miner_month",
       "breakpoints": true
+    },
+    {
+      "idx": 263,
+      "version": "7",
+      "when": 1797601853100,
+      "tag": "0263_p2p_usdc_mirror_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "7",
+      "when": 1797602426079,
+      "tag": "0264_p2p_mirror_terms_guard_syntax",
+      "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "7",
+      "when": 1797602469325,
+      "tag": "0265_p2p_mirror_approval_field_precedence",
+      "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1797602533547,
+      "tag": "0266_p2p_mirror_reserve_validation_syntax",
+      "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "7",
+      "when": 1797602785903,
+      "tag": "0267_p2p_mirror_helper_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 268,
+      "version": "7",
+      "when": 1797602858172,
+      "tag": "0268_p2p_mirror_full_approval_binding",
+      "breakpoints": true
     }
   ]
 }

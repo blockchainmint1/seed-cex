@@ -135,7 +135,19 @@ function SellPage() {
       </section>
 
       <section className="mt-20 sm:mt-28">
-        <Head n="05" kicker="Getting paid" lead="The more ways you can safely accept payment, the more buyers you can serve. Some payment apps forbid crypto sales, and some payments can be pulled back after you release.">
+        <Head n="05" kicker="One pot, two offers" lead="A TSD listing can also appear to buyers looking for USDC. You keep one listing and one TSD balance instead of funding two separate offers.">
+          Hold TSD. Offer USDC too.
+        </Head>
+        <div className="mt-10 grid gap-px overflow-hidden rounded-md border border-border bg-border md:grid-cols-3">
+          <div className="bg-background p-6"><h3 className="font-display text-xl font-semibold">One reservation</h3><p className="mt-2 leading-relaxed text-muted-foreground">Whether the buyer picks TSD or USDC, Seeds sets aside TSD from the same pot. A 3% cushion covers the conversion fee; whatever is not used stays with you.</p></div>
+          <div className="bg-background p-6"><h3 className="font-display text-xl font-semibold">One exact approval</h3><p className="mt-2 leading-relaxed text-muted-foreground">After the buyer pays, your approval names the maximum TSD to convert and the exact USDC to send. Ordinary $250-per-swap and $1,000-per-day Seeds limits do not cap Pro mirror sales; the bridge's own minimums and maximums still apply.</p></div>
+          <div className="bg-background p-6"><h3 className="font-display text-xl font-semibold">USDC or wait</h3><p className="mt-2 leading-relaxed text-muted-foreground">The buyer always gets USDC. If conversion stalls after payment, their reservation stays in place and delivery keeps waiting—never a surprise TSD substitute.</p></div>
+        </div>
+        <p className="mt-4 rounded-sm border border-primary/40 bg-primary/5 p-3 text-sm text-muted-foreground"><b className="text-foreground">Preview setup only:</b> you can prepare the USDC option on your listing, but buyers cannot open mirror trades until independent review and a small funded test.</p>
+      </section>
+
+      <section className="mt-20 sm:mt-28">
+        <Head n="06" kicker="Getting paid" lead="The more ways you can safely accept payment, the more buyers you can serve. Some payment apps forbid crypto sales, and some payments can be pulled back after you release.">
           Accept more payment methods, safely.
         </Head>
         <div className="mt-8">
@@ -144,7 +156,7 @@ function SellPage() {
       </section>
 
       <section className="mt-20 sm:mt-28">
-        <Head n="06" kicker="Straight talk">Read this before you pay for Pro.</Head>
+        <Head n="07" kicker="Straight talk">Read this before you pay for Pro.</Head>
         <ul className="mt-8 max-w-3xl space-y-4">
           {SELL_STRAIGHT_TALK.map((t) => (
             <li key={t} className="flex gap-3 leading-relaxed text-muted-foreground"><Check aria-hidden className="mt-1 size-4 shrink-0 text-primary" />{t}</li>

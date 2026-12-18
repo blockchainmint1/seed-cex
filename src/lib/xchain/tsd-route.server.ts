@@ -348,16 +348,16 @@ export async function gasCheck(userId: string, direction: RouteDirection, coin: 
 }
 
 /** TSD free to spend in the member's TXC pocket (balance minus P2P set-asides), or null when unreadable. */
-export async function freeTsdFor(userId: string, txcAddress: string, exceptTsdRouteId?: string): Promise<number | null> {
-  const [bal, locked] = await freeTsd(userId, txcAddress, exceptTsdRouteId);
+export async function freeTsdFor(userId: string, txcAddress: string, exceptTsdRouteId?: string, exceptP2pTradeId?: string): Promise<number | null> {
+  const [bal, locked] = await freeTsd(userId, txcAddress, exceptTsdRouteId, exceptP2pTradeId);
   return bal == null ? null : Math.max(0, bal - locked);
 }
 
 /** TSD in the member's TXC pocket and how much of it is set aside (P2P sales, open orders, trades being paid). */
-async function freeTsd(userId: string, txcAddress: string, exceptTsdRouteId?: string): Promise<[number | null, number]> {
+async function freeTsd(userId: string, txcAddress: string, exceptTsdRouteId?: string, exceptP2pTradeId?: string): Promise<[number | null, number]> {
   const { fetchOmniBalance } = await import("@/lib/omni.server");
   const { setAsideFor } = await import("@/lib/set-asides.server");
-  const [b, held] = await Promise.all([fetchOmniBalance(txcAddress), setAsideFor(userId, "tsd", { exceptTsdRouteId }).catch(() => null)]);
+  const [b, held] = await Promise.all([fetchOmniBalance(txcAddress), setAsideFor(userId, "tsd", { exceptTsdRouteId, exceptP2pTradeId }).catch(() => null)]);
   // Unreadable set-asides: report the balance as unreadable so nothing is sent.
   if (!b.online || !held) return [null, 0];
   const inFlight = await tsdInFlight(userId);
@@ -535,6 +535,16 @@ async function step(r: Row): Promise<boolean> {
   const direct = coin.id === BRIDGE_USDC_ID;
   const stage = r.stage as RouteStage;
   const go = async (patch: Patch) => {
+    // Bobby's mirror rule: a buyer always gets USDC. Never turn a conversion stall
+    // into a terminal refund/kept-USDC outcome or release the P2P reservation.
+    if (patch.stage) {
+      const { mirrorHoldsTerminal } = await import("@/lib/p2p-mirror");
+      if (mirrorHoldsTerminal(r.approval_origin, patch.stage)) {
+      const { stage: _held, ...waiting } = patch;
+      const { mirrorWaitError } = await import("@/lib/p2p-mirror");
+      patch = { ...waiting, error: mirrorWaitError(patch.error) };
+      }
+    }
     await save(r.id, patch, r.working_until);
     const changed = patch.stage !== undefined && patch.stage !== stage;
     if (changed && !r.parent_id && STOP.has(String(patch.stage))) void import("@/lib/swap/stop-alert.server").then((m) => m.alertSwapStopped({ userId: r.user_id, id: r.id, what: `${r.amount_in} TSD ${r.direction === "buy" ? "→" : "←"} ${coin.symbol}`, was: String(stage), now: String(patch.stage), why: patch.error }));
@@ -629,7 +639,7 @@ async function step(r: Row): Promise<boolean> {
           if (minutesSince(r.step_at) > TSD_ROUTE.lostTxMinutes) return go({ error: "The signed TSD payment is not yet confirmed. Its original evidence is retained; the team must check before anything is released." });
           return go({});
         }
-        const [bal, locked] = await freeTsd(r.user_id, r.txc_address, r.id);
+        const [bal, locked] = await freeTsd(r.user_id, r.txc_address, r.id, r.approval_origin === "p2p_mirror" ? (r.parent_id ?? undefined) : undefined);
         if (bal == null) return go({ error: "Couldn't read your TSD balance; retrying." });
         if (bal - locked < Number(r.amount_in)) return go(move("failed", { error: "Your free TSD balance dropped below the swap amount. Nothing was sent." }));
         const { pocketSpendProblem } = await import("@/lib/set-asides.server");
@@ -674,7 +684,7 @@ async function step(r: Row): Promise<boolean> {
         const o = await getBridgeOrder(r.bridge_order_id!);
         const p = bridgeProgress(o, "buy");
         if (p === "refunded") {
-          void notify(r, `TSD Bridge returned your ${r.amount_in} TSD to your pocket. Tx ${o.refundTxid ?? "pending"}`);
+          if (r.approval_origin !== "p2p_mirror") void notify(r, `TSD Bridge returned your ${r.amount_in} TSD to your pocket. Tx ${o.refundTxid ?? "pending"}`);
           return go(move("refunded", { bridge_out_txid: o.refundTxid ?? null }));
         }
         if (p === "failed") {
@@ -703,6 +713,11 @@ async function step(r: Row): Promise<boolean> {
         const bal = bal0 == null ? null : bal0 - usdcOwedToOthers(await openRoutesOf(r.user_id), r.id);
         if (!(paid > 0) || bal == null || bal + 1e-6 < paid) return go({ bridge_out_txid: o.releaseTxHash ?? null }); // release not visible yet
         if (direct) {
+          if (r.approval_origin === "p2p_mirror") {
+            // The P2P trade still owns the TSD reservation. Its exact buyer transfer
+            // happens in "swapping" only after this payout's Transfer logs prove it.
+            return go(move("swapping", { usdc_amount: paid, amount_out: paid, bridge_out_txid: o.releaseTxHash ?? null }));
+          }
           void notify(r, `Done: ${fmt(paid, 2)} USDC is in your EVM pocket. Tx ${o.releaseTxHash}`);
           return go(move("done", { usdc_amount: paid, amount_out: paid, bridge_out_txid: o.releaseTxHash ?? null }));
         }
@@ -723,6 +738,13 @@ async function step(r: Row): Promise<boolean> {
         }));
       }
       case "swapping": {
+        if (r.approval_origin === "p2p_mirror") {
+          const { deliverP2pMirrorRoute } = await import("@/lib/p2p-mirror.server");
+          const delivered = await deliverP2pMirrorRoute(r);
+          return go(delivered.txid
+            ? move("done", { usdc_txid: delivered.txid, amount_out: r.shown_out, error: null })
+            : { error: delivered.error });
+        }
         const wait = await gas(GAS_SWAP_LEG);
         if (wait) {
           if (wait.stage) return go(wait);
@@ -993,6 +1015,9 @@ export async function advanceOpenRoutes(): Promise<{ checked: number }> {
 export async function answerRoute(userId: string, id: string, choice: "continue" | "stop") {
   const { data: r } = await supabaseAdmin.from("tsd_routes").select("*").eq("id", id).eq("user_id", userId).maybeSingle();
   if (!r) throw new Error("Swap not found.");
+  const { mirrorMemberActionProblem } = await import("@/lib/p2p-mirror");
+  const mirrorProblem = mirrorMemberActionProblem(r.approval_origin);
+  if (mirrorProblem) throw new Error(mirrorProblem);
   if (choice === "stop" && r.stage === "swapping") return stopBeforeLeg(id);
   if (r.stage !== "needs_ok") throw new Error("This swap isn't waiting for you.");
   const buy = r.direction === "buy";

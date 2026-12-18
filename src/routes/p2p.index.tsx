@@ -69,9 +69,9 @@ function Market() {
   const opened = useRef(false);
   useEffect(() => {
     if (opened.current || !deliver.offer) return;
-    const hit = offers.data?.find((o) => o.id === deliver.offer);
+    const hit = offers.data?.find((o) => o.id === deliver.offer && (!search.asset || o.asset === search.asset));
     if (hit) { opened.current = true; setBuying(hit); }
-  }, [offers.data, deliver.offer]);
+  }, [offers.data, deliver.offer, search.asset]);
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-10">
@@ -159,7 +159,7 @@ function Market() {
           </p>
         ) : (
           offers.data.map((o) => (
-            <div key={o.id} className="grid gap-3 border-b border-border px-4 py-4 last:border-0 md:grid-cols-[2fr_1fr_1fr_1.4fr_auto] md:items-center md:gap-4">
+            <div key={`${o.id}:${o.asset}`} className="grid gap-3 border-b border-border px-4 py-4 last:border-0 md:grid-cols-[2fr_1fr_1fr_1.4fr_auto] md:items-center md:gap-4">
               <div>
                 <SellerBadge handle={o.seller.handle} stats={o.seller.stats} />
                 <div className="mt-1 flex flex-wrap gap-2 font-mono text-[10px] uppercase">
@@ -167,6 +167,7 @@ function Market() {
                   {o.seller.hmeMember ? <span className="text-primary">HME member</span> : null}
                   {o.newBuyerMax > 0 ? <span className="text-muted-foreground">New buyers ≤ ${o.newBuyerMax}</span> : null}
                   {o.minTrades > 0 ? <span className="text-muted-foreground">{o.minTrades}+ trades required</span> : null}
+                  {o.mirrorUsdc ? <span className="text-primary">TSD-backed USDC</span> : null}
                 </div>
               </div>
               <div>
@@ -216,7 +217,7 @@ function BuyDialog({ offer, deliver, asset, onClose }: { offer: Offer; deliver: 
   const fee = n * (offer.feePct / 100);
   const get = (n - fee) / offer.price;
   const m = useMutation({
-    mutationFn: () => open({ data: { offerId: offer.id, fiat: n, method, instructions: sellAd && instructions.trim() ? instructions.trim() : undefined, ...(sendOutside ? { buyerAddress: outside, buyerAddressConfirmed: accepted, ...(deliver.app ? { deliveryApp: deliver.app } : {}) } : {}) } }),
+    mutationFn: () => open({ data: { offerId: offer.id, fiat: n, method, deliveryAsset: offer.asset, instructions: sellAd && instructions.trim() ? instructions.trim() : undefined, ...(sendOutside ? { buyerAddress: outside, buyerAddressConfirmed: accepted, ...(deliver.app ? { deliveryApp: deliver.app } : {}) } : {}) } }),
     onSuccess: (r) => navigate({ to: "/p2p/trade/$id", params: { id: r.id } }),
   });
   return (
@@ -247,6 +248,12 @@ function BuyDialog({ offer, deliver, asset, onClose }: { offer: Offer; deliver: 
               <div className="flex justify-between text-sm text-primary"><span>{sellAd ? "You send" : "You get"}</span><span>{get > 0 ? get.toFixed(P2P_ASSETS[offer.asset].decimals) : "0"} {offer.asset}</span></div>
               <div className="flex justify-between text-muted-foreground"><span>Time to pay</span><span>{offer.windowMinutes} min</span></div>
             </div>
+            {offer.mirrorUsdc ? (
+              <div className="rounded-sm border border-primary/40 bg-primary/5 p-3 text-xs" data-testid="mirror-buyer-note">
+                <b>This seller holds TSD; you receive exactly {get > 0 ? get.toFixed(2) : "the shown"} USDC on Ethereum.</b>
+                <p className="mt-1 text-muted-foreground">Conversion starts only after the seller confirms your payment. It can take longer than TSD delivery. If it stalls, you wait for USDC—no TSD substitute, and the reservation stays in place.</p>
+              </div>
+            ) : null}
             {offer.terms ? <p className="text-xs text-muted-foreground">Seller terms: {offer.terms}</p> : null}
             {sellAd ? (
               <label className="block">

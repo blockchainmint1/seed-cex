@@ -4837,6 +4837,74 @@ export type Database = {
           },
         ]
       }
+      p2p_mirror_payments: {
+        Row: {
+          amount: number
+          approval_id: string
+          chain: string
+          created_at: string
+          from_address: string
+          id: string
+          nonce: number
+          raw: string
+          route_id: string
+          to_address: string
+          trade_id: string
+          txid: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          approval_id: string
+          chain: string
+          created_at?: string
+          from_address: string
+          id?: string
+          nonce: number
+          raw: string
+          route_id: string
+          to_address: string
+          trade_id: string
+          txid: string
+        }
+        Update: {
+          amount?: number
+          approval_id?: string
+          chain?: string
+          created_at?: string
+          from_address?: string
+          id?: string
+          nonce?: number
+          raw?: string
+          route_id?: string
+          to_address?: string
+          trade_id?: string
+          txid?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "p2p_mirror_payments_approval_id_fkey"
+            columns: ["approval_id"]
+            isOneToOne: true
+            referencedRelation: "send_approvals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "p2p_mirror_payments_route_id_fkey"
+            columns: ["route_id"]
+            isOneToOne: true
+            referencedRelation: "tsd_routes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "p2p_mirror_payments_trade_id_fkey"
+            columns: ["trade_id"]
+            isOneToOne: true
+            referencedRelation: "p2p_trades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       p2p_offer_instructions: {
         Row: {
           instructions: string
@@ -4873,6 +4941,7 @@ export type Database = {
           max_fiat: number
           min_counterparty_trades: number
           min_fiat: number
+          mirror_usdc: boolean
           new_buyer_max_fiat: number
           payment_methods: string[]
           price: number
@@ -4898,6 +4967,7 @@ export type Database = {
           max_fiat?: number
           min_counterparty_trades?: number
           min_fiat?: number
+          mirror_usdc?: boolean
           new_buyer_max_fiat?: number
           payment_methods?: string[]
           price: number
@@ -4922,6 +4992,7 @@ export type Database = {
           max_fiat?: number
           min_counterparty_trades?: number
           min_fiat?: number
+          mirror_usdc?: boolean
           new_buyer_max_fiat?: number
           payment_methods?: string[]
           price?: number
@@ -5033,6 +5104,7 @@ export type Database = {
           buyer_address_confirmed_at: string | null
           buyer_id: string
           cancelled_at: string | null
+          conversion_route_id: string | null
           created_at: string
           crypto_amount: number
           delivery_app_claim: string | null
@@ -5052,6 +5124,8 @@ export type Database = {
           price: number
           release_txid: string | null
           released_at: string | null
+          reserve_amount: number | null
+          reserve_asset: string | null
           resolution: string | null
           resolved_by: string | null
           seller_id: string
@@ -5065,6 +5139,7 @@ export type Database = {
           buyer_address_confirmed_at?: string | null
           buyer_id: string
           cancelled_at?: string | null
+          conversion_route_id?: string | null
           created_at?: string
           crypto_amount: number
           delivery_app_claim?: string | null
@@ -5084,6 +5159,8 @@ export type Database = {
           price: number
           release_txid?: string | null
           released_at?: string | null
+          reserve_amount?: number | null
+          reserve_asset?: string | null
           resolution?: string | null
           resolved_by?: string | null
           seller_id: string
@@ -5096,6 +5173,7 @@ export type Database = {
           buyer_address_confirmed_at?: string | null
           buyer_id?: string
           cancelled_at?: string | null
+          conversion_route_id?: string | null
           created_at?: string
           crypto_amount?: number
           delivery_app_claim?: string | null
@@ -5115,6 +5193,8 @@ export type Database = {
           price?: number
           release_txid?: string | null
           released_at?: string | null
+          reserve_amount?: number | null
+          reserve_asset?: string | null
           resolution?: string | null
           resolved_by?: string | null
           seller_id?: string
@@ -7143,12 +7223,14 @@ export type Database = {
           usdc_txid: string | null
           user_id: string
           working_until: string | null
+          p2p_mirror_consent: boolean | null
           tsd_approval_terms: Json | null
           tsd_initial_consent: boolean | null
           tsd_payment_consent: boolean | null
           tsd_revision_terms: Json | null
         }
         ComputedFields:
+          | "p2p_mirror_consent"
           | "tsd_approval_terms"
           | "tsd_initial_consent"
           | "tsd_payment_consent"
@@ -8725,6 +8807,28 @@ export type Database = {
         Args: { _holder: string; _seconds: number }
         Returns: boolean
       }
+      p2p_mirror_approval_matches: {
+        Args: {
+          a: Omit<
+            Database["public"]["Tables"]["send_approvals"]["Row"],
+            Database["public"]["Tables"]["send_approvals"]["ComputedFields"]
+          >
+          t: Omit<
+            Database["public"]["Tables"]["p2p_trades"]["Row"],
+            Database["public"]["Tables"]["p2p_trades"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      p2p_mirror_consent: {
+        Args: {
+          r: Omit<
+            Database["public"]["Tables"]["tsd_routes"]["Row"],
+            Database["public"]["Tables"]["tsd_routes"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       p2p_seeds_failure: { Args: { _error: string }; Returns: boolean }
       ping_class_chat_typing: {
         Args: { _slug: string; _user: string }
@@ -8817,6 +8921,35 @@ export type Database = {
           _value: string
         }
         Returns: boolean
+      }
+      record_p2p_mirror_payment: {
+        Args: {
+          _chain: string
+          _nonce: number
+          _raw: string
+          _route: string
+          _txid: string
+        }
+        Returns: {
+          amount: number
+          approval_id: string
+          chain: string
+          created_at: string
+          from_address: string
+          id: string
+          nonce: number
+          raw: string
+          route_id: string
+          to_address: string
+          trade_id: string
+          txid: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "p2p_mirror_payments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       record_swap_payment: {
         Args: {
@@ -8957,6 +9090,18 @@ export type Database = {
       reserve_lock_outpoints: {
         Args: { _spend_ids: string[] }
         Returns: boolean
+      }
+      reserve_p2p_mirror_route: {
+        Args: {
+          _amount_in: number
+          _approval: string
+          _bridge_fee_bps: number
+          _capacity: Json
+          _fee_txc: number
+          _shown_out: number
+          _trade: string
+        }
+        Returns: string
       }
       reserve_pocket_withdrawal: {
         Args: {

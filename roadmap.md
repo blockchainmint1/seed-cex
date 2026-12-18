@@ -1291,3 +1291,12 @@
 - [x] Add MetaMask/Ledger pocket visibility sentence to wallet link page and help (approved Dec 18).
 - [x] Test approved follow-ups and deliver auditor review before publication.
 - [ ] Independent auditor review of Dec 18 approved follow-ups before publication.
+
+## P2P USDC mirror sales from one TSD pot (Bobby, Dec 18)
+- [x] One Pro seller listing can show TSD and USDC choices; both draw on the same TSD reservation with a 3% conversion cushion.
+- [x] Mirror sales have no ordinary $250 per-swap or $1,000/day Seeds cap; ordinary swap accounting and limits stay separate. Bridge minimums/maximums and network-fee rules still apply.
+- [x] One exact owner approval covers maximum TSD input and exact USDC delivery; convert only at release and forward only the proved bridge payout. Generic swap stop/reprice actions cannot interrupt it.
+- [x] Wait-only recovery: no TSD substitution, cancellation or replacement payment after conversion starts; preserve signed evidence and retry the original USDC delivery.
+- [x] Mirror opening and execution are closed by P2P_MIRROR_OPEN; migrations 0263–0268 are applied, with no real mirror trade or payment.
+- [ ] Independent auditor clearance, then a small funded test, before the gate can open.
+- [x] Pure and five real-PostgreSQL tests, public desktop/phone browser checks, build/typecheck and full suite (2,711 pass, 0 fail) completed; signed-in desk and funded delivery remain untested.

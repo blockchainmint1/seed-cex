@@ -25,6 +25,8 @@ export type SetAsideOptions = {
   exceptApprovalId?: string;
   /** Verified internal TSD child only: never omit another route's commitment. */
   exceptTsdRouteId?: string;
+  /** The mirrored conversion paying this exact P2P trade's own TSD reservation. */
+  exceptP2pTradeId?: string;
   /** The operation rechecking its own already-acquired capacity. */
   exceptOwner?: CapacityOwner;
 };
@@ -35,7 +37,7 @@ export async function loadSetAsides(userId: string, opts: SetAsideOptions = {}):
     supabaseAdmin.from("orders").select("pair, side, price, amount, filled").eq("user_id", userId).in("status", ["open", "partial"]),
     supabaseAdmin.from("trades").select("id, status, side, amount, price, pair, maker_id, taker_id")
       .or(`maker_id.eq.${userId},taker_id.eq.${userId}`).in("status", [...ACTIVE_TRADE]),
-    supabaseAdmin.from("p2p_trades").select("id, asset, crypto_amount").eq("seller_id", userId).in("status", [...LIVE_P2P]),
+    supabaseAdmin.from("p2p_trades").select("id, asset, crypto_amount, reserve_asset, reserve_amount").eq("seller_id", userId).in("status", [...LIVE_P2P]),
     // "Going out" (audit C3): not yet signed. Once signing starts the coins leave within seconds.
     supabaseAdmin.from("pocket_withdrawals").select("coin, chain, amount").eq("user_id", userId).in("status", ["approving", "held"]),
     supabaseAdmin.from("dex_swaps").select("network, token_in, tsd_side, amount_in").eq("user_id", userId)
@@ -84,9 +86,10 @@ export async function loadSetAsides(userId: string, opts: SetAsideOptions = {}):
 
   const p2pRows: Array<{ leg: LegId; amount: number }> = [];
   for (const r of p2p.data ?? []) {
-    if (sentKeys.has(`p2p:${r.id}`)) continue;
-    const a = P2P_ASSETS[r.asset as keyof typeof P2P_ASSETS];
-    if (a) p2pRows.push({ leg: a.leg, amount: Number(r.crypto_amount) });
+    if (r.id === opts.exceptP2pTradeId || sentKeys.has(`p2p:${r.id}`)) continue;
+    const mirrored = r.asset === "USDC" && r.reserve_asset === "TSD";
+    const a = P2P_ASSETS[(mirrored ? "TSD" : r.asset) as keyof typeof P2P_ASSETS];
+    if (a) p2pRows.push({ leg: a.leg, amount: Number(mirrored ? r.reserve_amount : r.crypto_amount) });
   }
 
   const { legForCoin, legForEvmToken, legForSwapAsset } = await import("@/lib/set-asides");

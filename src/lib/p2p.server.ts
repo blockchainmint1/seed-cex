@@ -64,13 +64,13 @@ export async function pocketStatus(sellerId: string, asset: P2pAsset, opts: { di
 export async function lockedAmount(sellerId: string, asset: string, excludeTradeId?: string) {
   let q = supabaseAdmin
     .from("p2p_trades")
-    .select("id, crypto_amount")
+    .select("id, asset, crypto_amount, reserve_asset, reserve_amount")
     .eq("seller_id", sellerId)
-    .eq("asset", asset)
     .in("status", [...LIVE_STATUSES]);
   if (excludeTradeId) q = q.neq("id", excludeTradeId);
   const { data } = await q;
-  return (data ?? []).reduce((s, t) => s + Number(t.crypto_amount), 0);
+  return (data ?? []).filter((t) => (t.reserve_asset ?? t.asset) === asset)
+    .reduce((s, t) => s + Number(t.reserve_asset ? t.reserve_amount : t.crypto_amount), 0);
 }
 
 /**
@@ -136,10 +136,20 @@ export async function watchTrade(tradeId: string) {
     return { ...t, status: "cancelled" };
   }
   if ((t.status === "open" || t.status === "paid") && !t.flagged_reason) {
-    const bal = await pocketBalance(t.seller_id, t.asset as P2pAsset);
-    const others = await lockedAmount(t.seller_id, t.asset, t.id);
-    if (bal !== null && bal + 1e-8 < others + Number(t.crypto_amount)) {
-      const reason = `Seller's trading pocket dropped to ${bal} ${t.asset} — below the reserved amount.`;
+    const reserveAsset = (t.reserve_asset ?? t.asset) as P2pAsset;
+    const reserveAmount = Number(t.reserve_asset ? t.reserve_amount : t.crypto_amount);
+    const bal = await pocketBalance(t.seller_id, reserveAsset);
+    const others = await lockedAmount(t.seller_id, reserveAsset, t.id);
+    // Once a mirror's TSD payment is recorded, that exact input is with the bridge,
+    // not missing from the pocket. The trade keeps the whole reservation regardless.
+    let converting = 0;
+    if (t.reserve_asset === "TSD" && t.conversion_route_id) {
+      const { data: route, error } = await supabaseAdmin.from("tsd_routes").select("amount_in,tsd_txid,bridge_out_txid").eq("id", t.conversion_route_id).maybeSingle();
+      if (error) return { ...t, flagged_reason: "Couldn't verify the mirrored conversion's TSD coverage." };
+      if (route && (route.tsd_txid || route.bridge_out_txid)) converting = Number(route.amount_in);
+    }
+    if (bal !== null && bal + converting + 1e-8 < others + reserveAmount) {
+      const reason = `Seller's trading pocket dropped to ${bal} ${reserveAsset} — below the reserved amount${converting ? ` after ${converting} ${reserveAsset} went to the approved USDC conversion` : ""}.`;
       await supabaseAdmin.from("p2p_trades").update({ flagged_reason: reason }).eq("id", t.id);
       await systemMessage(t.id, `⚠ ${reason} Do NOT send payment until this clears. If you already paid, open a dispute.`);
       await Promise.all([
@@ -178,30 +188,53 @@ export async function releaseTrade(tradeId: string, actorId: string, resolution?
     const frozen = await tradingFrozenReason(t.seller_id);
     if (frozen) throw new Error(actorId === t.seller_id ? frozen : "The seller's account is on hold for a team review. Open a dispute so the team can sort out this trade.");
   }
+  const { isMirrorTrade, mirrorApprovalMeta, P2P_MIRROR_OPEN, P2P_MIRROR_PAUSED } = await import("./p2p-mirror");
+  const mirrored = isMirrorTrade(t);
+  if (mirrored && !P2P_MIRROR_OPEN) throw new Error(P2P_MIRROR_PAUSED);
   const leg = legFor(t.asset as P2pAsset);
   const { pocketSender, pocketLegBalance, coverProblem, validDestination } = await import("@/lib/pocket-send/pocket.server");
   const s = await pocketSender(t.seller_id, leg);
   if (!s.ok) throw new Error(actorId === t.seller_id ? s.reason : `The seller's pocket can't send yet: ${s.reason}`);
   if (!(await validDestination(leg, t.buyer_address))) throw new Error("The buyer's receiving address isn't valid for this coin");
   const amount = Number(t.crypto_amount);
-  const problem = coverProblem(leg, await pocketLegBalance(s.address, leg, amount), amount, true);
-  if (problem) throw new Error(problem);
+  if (!mirrored) {
+    const problem = coverProblem(leg, await pocketLegBalance(s.address, leg, amount), amount, true);
+    if (problem) throw new Error(problem);
+  }
+  let mirrorMeta: Record<string, unknown> = {};
+  if (mirrored) {
+    const { receiveAddress } = await import("@/lib/pocket-send/pocket.server");
+    const txc = await receiveAddress(t.seller_id, "tsd");
+    if (!txc) throw new Error("The seller's TSD pocket is no longer verified. Nothing was sent.");
+    const { freeTsdFor } = await import("./xchain/tsd-route.server");
+    const free = await freeTsdFor(t.seller_id, txc, undefined, t.id);
+    const reserve = Number(t.reserve_amount);
+    if (free === null || free + 1e-8 < reserve) throw new Error("The seller's free TSD no longer covers this mirrored sale. Nothing was sent.");
+    const { pocketFeeProblem } = await import("@/lib/pocket-send/pocket.server");
+    const feeProblem = await pocketFeeProblem("usdc", s.address, t.buyer_address, amount, await pocketLegBalance(s.address, "usdc", 0));
+    if (feeProblem) throw new Error(feeProblem);
+    mirrorMeta = mirrorApprovalMeta({ reserveAmount: reserve, txcAddress: txc, evmAddress: s.address });
+  }
 
   const { requestSendApproval } = await import("@/lib/pocket-send/approvals.server");
   const deliveryNote = t.outside_delivery ? "\nDelivery to an address outside Seeds." : "";
   const ap = await requestSendApproval({
     userId: t.seller_id, linkId: s.link.id, purpose: "p2p_release", refId: t.id, leg, amount,
     from: s.address, to: t.buyer_address,
-    what: `${resolution ? "P2P trade · released by Seeds after a dispute review" : `P2P sale · $${Number(t.fiat_amount).toFixed(2)}`}${deliveryNote}`,
+    what: mirrored
+      ? `Mirrored P2P sale · $${Number(t.fiat_amount).toFixed(2)}. Convert up to ${Number(t.reserve_amount).toFixed(2)} TSD and send exactly ${amount.toFixed(2)} USDC to this buyer. If conversion stalls, the buyer waits for USDC; no TSD substitute or second payment.`
+      : `${resolution ? "P2P trade · released by Seeds after a dispute review" : `P2P sale · $${Number(t.fiat_amount).toFixed(2)}`}${deliveryNote}`,
     asset: t.asset,
-    meta: { resolution: resolution ?? null, actor_id: actorId },
+    meta: { resolution: resolution ?? null, actor_id: actorId, ...mirrorMeta },
     afterInsert: async (row) => {
       if (isP2pEmergencyApproval(row)) throw new Error("This trade already has an emergency release ruling. Refresh and check its status.");
       const { error } = await supabaseAdmin.rpc("guard_p2p_release_request", { _approval: row.id });
       if (error) throw new Error(error.message);
     },
   });
-  await systemMessage(t.id, "Release requested — waiting for the seller to approve the send in Telegram.");
+  await systemMessage(t.id, mirrored
+    ? `Mirrored release requested — the seller's one approval covers up to ${Number(t.reserve_amount).toFixed(2)} TSD and exactly ${amount.toFixed(2)} USDC to the buyer. Nothing converts until approval.`
+    : "Release requested — waiting for the seller to approve the send in Telegram.");
   return { pending: true as const, approvalId: ap.id, expiresAt: ap.expires_at };
 }
 
@@ -210,6 +243,7 @@ export async function forceP2pRelease(tradeId: string, actorId: string, codeVeri
   const { data: t } = await supabaseAdmin.from("p2p_trades").select("*").eq("id", tradeId).maybeSingle();
   if (!t) throw new Error("Trade not found");
   if (t.status !== "disputed") throw new Error("Only an open P2P dispute can use emergency release.");
+  if (t.reserve_asset) throw new Error("A mirrored sale must finish its original USDC conversion; emergency direct delivery is not allowed.");
   const emergency = p2pEmergencyState(await p2pReleaseAttempts(t.id));
   if (!emergency.available) throw new Error(emergency.reason);
 
@@ -276,6 +310,17 @@ export async function continueP2pRelease(tradeId: string) {
     await systemMessage(t.id, `The release ${word === "declined" ? "was declined" : word} in Telegram. Nothing was sent; the coins stay reserved.`);
     await p2pAlert(t.seller_id, t.id, `The release of ${t.crypto_amount} ${t.asset} ${word === "declined" ? "was declined" : word}. Nothing was sent. Tap Release on the trade page when you're ready.`);
     return null;
+  }
+  if (t.reserve_asset === "TSD" && t.asset === "USDC" && (ap.status === "approved" || ap.status === "used")) {
+    try {
+      const { continueP2pMirrorRelease } = await import("./p2p-mirror.server");
+      return await continueP2pMirrorRelease(t.id, ap.id);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Mirrored conversion failed";
+      await recordApprovalError(ap.id, msg);
+      await systemMessage(t.id, `${msg} The buyer keeps waiting for USDC; no TSD substitute or replacement payment is allowed.`);
+      return null;
+    }
   }
   if (ap.status !== "approved") return null;
   if (!["open", "paid", "disputed"].includes(t.status)) return null;

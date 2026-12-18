@@ -5,6 +5,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { onlineNow, type P2pAsset } from "@/lib/p2p-config";
 import { offerRange } from "@/lib/p2p-range";
+import { mirrorAvailableUsdc, P2P_MIRROR_CUSHION_BPS, P2P_MIRROR_OPEN } from "./p2p-mirror";
 import { effectivePrice, rankOf, refreshOffer, statsFor } from "./p2p.server";
 
 export async function namesFor(ids: string[]) {
@@ -37,11 +38,12 @@ export async function marketOffers(data: MarketOffersInput) {
   const db = supabaseAdmin;
   let q = db
     .from("p2p_offers")
-    .select("id, seller_id, side, asset, price, price_mode, margin_pct, fee_pct, min_fiat, max_fiat, payment_methods, terms, window_minutes, verified_balance, verified_at, new_buyer_max_fiat, min_counterparty_trades")
+    .select("id, seller_id, side, asset, mirror_usdc, price, price_mode, margin_pct, fee_pct, min_fiat, max_fiat, payment_methods, terms, window_minutes, verified_balance, verified_at, new_buyer_max_fiat, min_counterparty_trades")
     .eq("active", true)
     .eq("side", data.side)
     .limit(200);
-  if (data.asset) q = q.eq("asset", data.asset);
+  if (data.asset === "USDC" && P2P_MIRROR_OPEN) q = q.in("asset", ["USDC", "TSD"]);
+  else if (data.asset) q = q.eq("asset", data.asset);
   if (data.method) q = q.contains("payment_methods", [data.method]);
   const { data: offers } = await q;
   let rows = offers ?? [];
@@ -83,46 +85,56 @@ export async function marketOffers(data: MarketOffersInput) {
 
   const stats = await statsFor(owners);
   const names = await namesFor(owners);
-  let list = rows.map((o) => {
+  let list = rows.flatMap((o) => {
     const price = livePrice[o.id];
     const verified = Number(o.verified_balance);
-    const availableUsd = data.side === "sell" ? verified * price : Number(o.max_fiat);
-    // The max buyers see is cut to what the seller's pocket actually covers.
-    const range = offerRange({ side: data.side, minFiat: Number(o.min_fiat), maxFiat: Number(o.max_fiat), available: verified, price });
-    const maxFiat = range.max;
     const s = stats[o.seller_id];
     const pr = presence(o.seller_id);
     const h = hme?.find((x) => x.id === o.seller_id);
-    return {
-      id: o.id,
-      side: o.side as "sell" | "buy",
-      asset: o.asset as P2pAsset,
-      price,
-      priceMode: o.price_mode as "fixed" | "market",
-      marginPct: Number(o.margin_pct),
-      feePct: Number(o.fee_pct),
-      minFiat: Number(o.min_fiat),
-      maxFiat,
-      methods: o.payment_methods,
-      terms: o.terms,
-      windowMinutes: o.window_minutes,
-      fundsOk: verified > 0,
-      newBuyerMax: Number(o.new_buyer_max_fiat),
-      minTrades: o.min_counterparty_trades,
-      seller: {
-        handle: names[o.seller_id],
-        /** True when the name is the seller's own marketplace handle, so /p2p/seller/{handle} opens. */
-        hasProfile: Boolean(profs?.find((x) => x.user_id === o.seller_id)?.handle),
-        stats: s,
-        online: pr.online,
-        lastSeen: pr.lastSeen,
-        hmeMember: Boolean(h?.hm_member_id) && h?.hm_status === "active",
-      },
-      rank: rankOf(s, availableUsd) + (pr.online ? 8 : 0),
+    const make = (asset: P2pAsset, available: number, mirrored: boolean) => {
+      const availableUsd = data.side === "sell" ? available * price : Number(o.max_fiat);
+      // Both labels use one TSD balance. The USDC label merely discounts the cushion.
+      const range = offerRange({ side: data.side, minFiat: Number(o.min_fiat), maxFiat: Number(o.max_fiat), available, price });
+      return {
+        id: o.id,
+        side: o.side as "sell" | "buy",
+        asset,
+        sourceAsset: o.asset as P2pAsset,
+        mirrorUsdc: mirrored,
+        reserveCushionBps: mirrored ? P2P_MIRROR_CUSHION_BPS : 0,
+        price,
+        priceMode: o.price_mode as "fixed" | "market",
+        marginPct: Number(o.margin_pct),
+        feePct: Number(o.fee_pct),
+        minFiat: Number(o.min_fiat),
+        maxFiat: range.max,
+        methods: o.payment_methods,
+        terms: o.terms,
+        windowMinutes: o.window_minutes,
+        fundsOk: verified > 0,
+        newBuyerMax: Number(o.new_buyer_max_fiat),
+        minTrades: o.min_counterparty_trades,
+        seller: {
+          handle: names[o.seller_id],
+          /** True when the name is the seller's own marketplace handle, so /p2p/seller/{handle} opens. */
+          hasProfile: Boolean(profs?.find((x) => x.user_id === o.seller_id)?.handle),
+          stats: s,
+          online: pr.online,
+          lastSeen: pr.lastSeen,
+          hmeMember: Boolean(h?.hm_member_id) && h?.hm_status === "active",
+        },
+        rank: rankOf(s, availableUsd) + (pr.online ? 8 : 0),
+      };
     };
+    const out = [make(o.asset as P2pAsset, verified, false)];
+    if (P2P_MIRROR_OPEN && o.side === "sell" && o.asset === "TSD" && o.mirror_usdc && (!data.asset || data.asset === "USDC")) {
+      out.push(make("USDC", mirrorAvailableUsdc(verified), true));
+    }
+    return out;
   });
   // A seller out of funds can't cover their own minimum: the shown max (clamped by funds) falls below it.
   list = list.filter((o) => o.maxFiat >= o.minFiat && o.maxFiat > 0);
+  if (data.asset) list = list.filter((o) => o.asset === data.asset);
   if (data.onlineOnly) list = list.filter((o) => o.seller.online);
   if (data.amount) list = list.filter((o) => data.amount! >= o.minFiat && data.amount! <= o.maxFiat);
   list.sort((a, b) => b.rank - a.rank);

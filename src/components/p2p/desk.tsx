@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { COUNTRIES, timeZones } from "@/lib/countries";
 import { fmtAgo } from "@/lib/format";
 import { p2pErrorDetails, type P2pErrorAction, type P2pErrorDetails } from "@/lib/p2p-errors";
+import { P2P_MIRROR_OPEN } from "@/lib/p2p-mirror";
 import { P2pErrorAlert } from "@/components/p2p/P2pErrorAlert";
 
 function toastP2pError(error: unknown, action: P2pErrorAction): P2pErrorDetails {
@@ -134,6 +135,7 @@ export function OfferList({ data: d }: { data: Data }) {
                     <div className="text-xs text-destructive">Hidden from buyers: your pocket can't cover your ${o.minFiat.toLocaleString()} minimum. Add {o.asset} or lower the minimum.</div>
                   )
                 ) : null}
+                {o.mirrorUsdc ? <div className="mt-1 text-xs text-primary">Also offers USDC from the same TSD pot{P2P_MIRROR_OPEN ? "" : " · waiting for independent review"}</div> : null}
                 <div className="text-xs text-muted-foreground">{o.methods.join(", ")} · {o.active ? "Live" : "Paused"}</div>
               </div>
               <Button size="sm" variant="outline" onClick={() => setEditing(o)}>Edit</Button>
@@ -290,6 +292,7 @@ function OfferForm({ offer, onDone }: { offer: OfferRow | null; onDone: () => vo
   const market = useQuery({ queryKey: ["p2p-market-prices"], queryFn: () => fetchMarket(), refetchInterval: 60_000 });
   const [f, setF] = useState({
     asset: (offer?.asset ?? "TSD") as P2pAsset,
+    mirrorUsdc: offer?.mirrorUsdc ?? false,
     price: String(offer?.price ?? "1"),
     priceMode: (offer?.priceMode ?? "market") as "fixed" | "market",
     marginPct: String(offer?.marginPct ?? "2"),
@@ -317,6 +320,7 @@ function OfferForm({ offer, onDone }: { offer: OfferRow | null; onDone: () => vo
         data: {
           id: offer?.id,
           asset: f.asset,
+          mirrorUsdc: f.side === "sell" && f.asset === "TSD" && f.mirrorUsdc,
           price: f.priceMode === "market" && market.data?.[f.asset] ? +(market.data[f.asset]! * (1 + Number(f.marginPct) / 100)).toFixed(8) : Number(f.price),
           priceMode: f.priceMode,
           marginPct: Number(f.marginPct) || 0,
@@ -365,16 +369,22 @@ function OfferForm({ offer, onDone }: { offer: OfferRow | null; onDone: () => vo
         <div className="space-y-3">
           <div className="flex rounded-sm border border-border text-xs">
             {(["sell", "buy"] as const).map((x) => (
-              <button key={x} type="button" disabled={Boolean(offer)} onClick={() => setF({ ...f, side: x })} className={`flex-1 px-2 py-1.5 ${f.side === x ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+              <button key={x} type="button" disabled={Boolean(offer)} onClick={() => setF({ ...f, side: x, mirrorUsdc: x === "sell" && f.asset === "TSD" ? f.mirrorUsdc : false })} className={`flex-1 px-2 py-1.5 ${f.side === x ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
                 {x === "sell" ? "I want to sell" : "I want to buy"}
               </button>
             ))}
           </div>
           <label className="block"><span className={lbl}>{f.side === "sell" ? "Coin you're selling" : "Coin you want to buy"}</span>
-            <select value={f.asset} onChange={(e) => setF({ ...f, asset: e.target.value as P2pAsset })} className="mt-1 h-9 w-full rounded-sm border border-border bg-background px-2">
+            <select value={f.asset} onChange={(e) => { const asset = e.target.value as P2pAsset; setF({ ...f, asset, mirrorUsdc: asset === "TSD" ? f.mirrorUsdc : false }); }} className="mt-1 h-9 w-full rounded-sm border border-border bg-background px-2">
               {P2P_ASSET_IDS.map((a) => <option key={a}>{a}</option>)}
             </select>
           </label>
+          {f.side === "sell" && f.asset === "TSD" ? (
+            <label className="flex items-start gap-2 rounded-sm border border-primary/40 bg-primary/5 p-3 text-xs" data-testid="mirror-offer-choice">
+              <input type="checkbox" className="mt-0.5" checked={f.mirrorUsdc} onChange={(e) => setF({ ...f, mirrorUsdc: e.target.checked })} />
+              <span><b>Also offer this listing as USDC</b><span className="mt-1 block text-muted-foreground">One listing, one TSD pot. Buyers get exact USDC after conversion at release; a 3% TSD cushion covers the bridge fee. Ordinary swap limits do not apply. If conversion stalls, the buyer waits for USDC.{P2P_MIRROR_OPEN ? "" : " Preview setup only: buyers cannot open mirror trades until independent review and a funded test."}</span></span>
+            </label>
+          ) : null}
           <div className="grid grid-cols-2 gap-2">
             <div className="col-span-2">
               <span className={lbl}>Price</span>

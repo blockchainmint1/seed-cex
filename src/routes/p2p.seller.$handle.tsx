@@ -68,9 +68,9 @@ function SellerPage() {
       <div className="grid gap-3 md:grid-cols-2">
         {p.offers.length === 0 ? <p className="text-sm text-muted-foreground">No live offers.</p> : null}
         {p.offers.map((o) => (
-          <div key={o.id} className="rounded-sm border border-border bg-surface p-4">
+          <div key={`${o.id}:${o.asset}`} className="rounded-sm border border-border bg-surface p-4">
             <div className="flex justify-between font-mono">
-              <span className="text-lg">{o.asset} @ ${fmtCoinPrice(o.price)}</span>
+              <span className="text-lg">{o.asset} @ ${fmtCoinPrice(o.price)}{o.mirrorUsdc ? " · from TSD" : ""}</span>
               <span className="text-xs text-muted-foreground">fee {Number(o.fee_pct)}%</span>
             </div>
             <div className={o.fundsOk ? "mt-1 flex items-center gap-1 font-mono text-[11px] text-primary" : "mt-1 flex items-center gap-1 font-mono text-[11px] text-destructive"}>

@@ -1,0 +1,2 @@
+REVOKE ALL ON FUNCTION public.p2p_mirror_consent(public.tsd_routes),public.p2p_mirror_approval_matches(public.p2p_trades,public.send_approvals),public.p2p_mirror_terms_guard() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.p2p_mirror_consent(public.tsd_routes),public.p2p_mirror_approval_matches(public.p2p_trades,public.send_approvals),public.p2p_mirror_terms_guard() TO service_role;

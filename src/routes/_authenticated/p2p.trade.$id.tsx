@@ -54,7 +54,7 @@ function TradeRoom() {
   const action = useMutation({
     mutationFn: (v: { action: "paid" | "cancel" | "release" | "dispute"; reason?: string }) => act({ data: { id, ...v } }),
     onSuccess: (r, v) => {
-      if (v.action === "release") toast.success("Check Telegram — tap Approve to send the coins. Nothing moves until you do.");
+      if (v.action === "release") toast.success(t?.mirror ? "Check Telegram — one tap approves the exact USDC payout and maximum TSD conversion." : "Check Telegram — tap Approve to send the coins. Nothing moves until you do.");
       refresh();
     },
     onError: err,
@@ -131,6 +131,23 @@ function TradeRoom() {
           </div>
         ) : null}
 
+        {t.mirror ? (
+          <section className="rounded-sm border border-primary/40 bg-primary/5 p-4 text-sm" data-testid="mirror-trade-progress">
+            <b>TSD-backed USDC sale</b>
+            <p className="mt-1 text-muted-foreground">{t.mirror.reserveAmount.toFixed(2)} TSD is reserved to deliver exactly {t.crypto.toFixed(2)} USDC on Ethereum. Conversion begins only after the seller confirms payment and approves once.</p>
+            <p className="mt-1 text-muted-foreground">If conversion stalls, the buyer waits for USDC. No TSD substitute, cancellation or replacement payment is allowed after conversion starts.</p>
+            {t.mirror.progress ? (
+              <div className="mt-3 grid gap-2 font-mono text-xs sm:grid-cols-2">
+                <span>Stage: <b className="text-foreground">{t.mirror.progress.stage}</b></span>
+                <span>Approved conversion input: <b className="text-foreground">{t.mirror.progress.tsdIn.toFixed(2)} TSD</b></span>
+                {t.mirror.progress.tsdTxid ? <span className="break-all sm:col-span-2">TSD transaction: {t.mirror.progress.tsdTxid}</span> : null}
+                {t.mirror.progress.bridgeTxid ? <span className="break-all sm:col-span-2">Bridge payout: {t.mirror.progress.bridgeTxid}</span> : null}
+                {t.mirror.progress.error ? <p className="sm:col-span-2 text-muted-foreground">{t.mirror.progress.error}</p> : null}
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+
         <section className="rounded-sm border border-border bg-surface p-4">
           <SellerBadge handle={t.seller.handle} stats={t.seller.stats} />
           <div className="mt-4 grid grid-cols-2 gap-2 font-mono text-sm md:grid-cols-4">
@@ -168,13 +185,13 @@ function TradeRoom() {
             </>
           ) : null}
           {seller && t.status === "open" ? <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate({ action: "cancel" })}>Cancel (hurts your score)</Button> : null}
-          {seller && (t.status === "paid" || t.status === "open") ? (
-            <Button disabled={action.isPending} onClick={() => { if (confirm(`Only release once $${t.fiat.toFixed(2)} is in your account. Release ${t.crypto} ${t.asset}?`)) action.mutate({ action: "release" }); }}>
+          {seller && (t.status === "paid" || t.status === "open") && !(t.mirror && t.releaseRequest?.status === "used") ? (
+            <Button disabled={action.isPending} onClick={() => { if (confirm(t.mirror ? `Only continue once $${t.fiat.toFixed(2)} is in your account. Approve converting up to ${t.mirror.reserveAmount.toFixed(2)} TSD and sending exactly ${t.crypto.toFixed(2)} USDC?` : `Only release once $${t.fiat.toFixed(2)} is in your account. Release ${t.crypto} ${t.asset}?`)) action.mutate({ action: "release" }); }}>
               {action.isPending
                 ? "Asking Telegram…"
                 : t.releaseRequest?.status === "pending"
                   ? "Ask again in Telegram"
-                  : `Payment received — release ${t.asset}`}
+                  : t.mirror ? "Payment received — convert & send USDC" : `Payment received — release ${t.asset}`}
             </Button>
           ) : null}
           {(t.role !== "admin") && (t.status === "paid" || (seller && t.status === "open")) ? (
@@ -219,9 +236,9 @@ function TradeRoom() {
               <>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button size="sm" onClick={() => { if (confirm("Ask the seller to approve this release in Telegram?")) rule.mutate("release"); }}>Rule: ask seller to release</Button>
-                  <Button size="sm" variant="outline" onClick={() => rule.mutate("refund")}>Rule: cancel, seller keeps coins</Button>
+                  <Button size="sm" variant="outline" disabled={Boolean(t.mirror?.started)} onClick={() => rule.mutate("refund")}>Rule: cancel, seller keeps coins</Button>
                 </div>
-                {t.emergencyRelease?.available ? <EmergencyReleaseButton tradeId={id} crypto={t.crypto} asset={t.asset} buyerAddress={t.buyerAddress} onDone={refresh} /> : null}
+                {!t.mirror && t.emergencyRelease?.available ? <EmergencyReleaseButton tradeId={id} crypto={t.crypto} asset={t.asset} buyerAddress={t.buyerAddress} onDone={refresh} /> : null}
               </>
             ) : null}
           </section>

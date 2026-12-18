@@ -42,6 +42,19 @@ test("route expectations keep principal and fee phases separate, then hand off o
   );
 });
 
+test("a mirrored P2P route never double-counts the trade's TSD reservation", () => {
+  const route: TsdCapacityRoute = {
+    id: "mirror", direction: "buy", coin: "USDC", coin_asset: TSD_USDC_ASSET, stage: "reserved", amount_in: 101.02,
+    shown_usdc: 100, usdc_amount: null, tsd_txid: null, usdc_txid: null, swap_send_id: null,
+    input_final_at: null, usdc_final_at: null, child_final_at: null, bridge_out_txid: null,
+    fee_eth_hold: 0, fee_txc_hold: 0.01, txc_address: "txc", evm_address: "0xABC", coin_address: "0xABC",
+    approval_origin: "p2p_mirror",
+  };
+  expect(tsdCapacityExpectations(route)).toEqual([
+    { phase: "fee_txc", asset: "TXC", source_address: "txc", amount: 0.01 },
+  ]);
+});
+
 test("a native-ETH sell keeps principal and gas in distinct phases", () => {
   const route: TsdCapacityRoute = {
     id: "eth-sell", direction: "sell", coin: "ETH", coin_asset: "ETH.ETH", stage: "reserved", amount_in: 2,
