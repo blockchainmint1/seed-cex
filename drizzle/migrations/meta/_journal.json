@@ -1919,6 +1919,13 @@
       "when": 1797610857679,
       "tag": "0273_p2p_one_tap_release_choice",
       "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1797613157214,
+      "tag": "0274_p2p_mirror_retry_refund_cap",
+      "breakpoints": true
     }
   ]
 }

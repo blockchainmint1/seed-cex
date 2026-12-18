@@ -1,7 +1,7 @@
 /** Server orchestration for a mirrored P2P sale. Opening/execution stays gated in p2p-mirror.ts. */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
-import { mirrorApprovalProblem, mirrorBridgePayoutUnits, mirrorPayoutProblem, mirrorRetryProblem, mirrorTsdInput, mirrorWaitError, P2P_MIRROR_OPEN, P2P_MIRROR_PAUSED } from "./p2p-mirror";
+import { mirrorApprovalProblem, mirrorBridgePayoutUnits, mirrorPayoutProblem, mirrorRetryCeiling, mirrorRetryProblem, mirrorTsdInput, mirrorWaitError, P2P_MIRROR_OPEN, P2P_MIRROR_PAUSED } from "./p2p-mirror";
 import { mirrorReserveAmount } from "./p2p-mirror";
 import { BRIDGE_USDC_CONTRACT } from "./xchain/tsd-route";
 
@@ -59,7 +59,7 @@ export async function continueP2pMirrorRelease(tradeId: string, approvalId: stri
 }
 
 /** Fresh server quote, exact output and maximum TSD input. No ordinary per-swap/daily cap is consulted. */
-async function createMirrorRoute(trade: Trade, approval: Approval, retry?: { adminId: string; refundTxid: string }): Promise<string> {
+async function createMirrorRoute(trade: Trade, approval: Approval, retry?: { adminId: string; refundTxid: string; refundAmount: number; ceiling: number }): Promise<string> {
   const { bridgeSettings, tsdBridgeConfigured } = await import("./xchain/tsd-bridge.server");
   if (!tsdBridgeConfigured()) throw new Error("TSD Bridge isn't connected. The buyer keeps waiting for USDC.");
   const settings = await bridgeSettings();
@@ -68,6 +68,10 @@ async function createMirrorRoute(trade: Trade, approval: Approval, retry?: { adm
   const amountIn = mirrorTsdInput(buyerUsdc, settings.redeemFeeBps);
   if (!(amountIn > 0) || amountIn > Number(trade.reserve_amount) + 1e-8) {
     throw new Error(`The bridge fee now needs more than the approved ${Number(trade.reserve_amount).toFixed(2)} TSD maximum. Nothing was sent; the trade stays reserved.`);
+  }
+  // Audit MR5: a refund that came back short lowers what a restart may send.
+  if (retry && amountIn > retry.ceiling + 1e-8) {
+    throw new Error(`TSD Bridge returned less than it took, so a fresh conversion would take the seller over the ${Number(trade.reserve_amount).toFixed(2)} TSD they approved (${retry.ceiling.toFixed(2)} TSD is left). Nothing was restarted; the trade stays reserved.`);
   }
   if (amountIn < settings.minAmount) throw new Error(`TSD Bridge needs at least ${settings.minAmount} TSD. This sale stays waiting.`);
   if (settings.maxAmount > 0 && amountIn > settings.maxAmount) throw new Error(`TSD Bridge accepts at most ${settings.maxAmount} TSD in one conversion. This sale stays waiting.`);
@@ -112,14 +116,14 @@ async function createMirrorRoute(trade: Trade, approval: Approval, retry?: { adm
     };
     // Audit MR1: a restart goes through its own database rule, which re-checks the admin and the recorded refund.
     const { data: id, error } = retry
-      ? await supabaseAdmin.rpc("retry_p2p_mirror_route", { ...terms, _admin: retry.adminId, _refund_txid: retry.refundTxid })
+      ? await supabaseAdmin.rpc("retry_p2p_mirror_route", { ...terms, _admin: retry.adminId, _refund_txid: retry.refundTxid, _refund_amount: retry.refundAmount })
       : await supabaseAdmin.rpc("reserve_p2p_mirror_route", terms);
     if (error || !id) {
       await abortObservedCapacity(trade.seller_id, observed);
       throw new Error(clean(error?.message ?? "Couldn't reserve the mirrored conversion"));
     }
     if (retry) {
-      await message(trade.id, `TSD Bridge refunded the first conversion (refund ${retry.refundTxid} confirmed in the seller's pocket). A Seeds admin started a fresh conversion with ${amountIn.toFixed(2)} TSD under the seller's same approval; the buyer still receives exactly ${buyerUsdc.toFixed(2)} USDC.`);
+      await message(trade.id, `TSD Bridge refunded the first conversion (refund ${retry.refundTxid} of ${retry.refundAmount.toFixed(2)} TSD confirmed in the seller's pocket). A Seeds admin started a fresh conversion with ${amountIn.toFixed(2)} TSD under the seller's same approval; the buyer still receives exactly ${buyerUsdc.toFixed(2)} USDC.`);
       return id;
     }
     await message(trade.id, `Seller approved conversion of up to ${Number(trade.reserve_amount).toFixed(2)} TSD into exactly ${buyerUsdc.toFixed(2)} USDC. Conversion started with ${amountIn.toFixed(2)} TSD; the buyer waits for USDC, never a TSD substitute.`);
@@ -139,7 +143,7 @@ export async function retryP2pMirrorConversion(tradeId: string, adminId: string)
   }
   if (adminId === trade.seller_id || adminId === trade.buyer_id) throw new Error("An admin can't restart a conversion in their own trade.");
   const { data: route, error: re } = await supabaseAdmin.from("tsd_routes")
-    .select("id,stage,tsd_txid,usdc_txid,bridge_order_id,approval_id,txc_address,approval_origin,parent_id")
+    .select("id,stage,amount_in,tsd_txid,usdc_txid,bridge_order_id,approval_id,txc_address,approval_origin,parent_id")
     .eq("id", trade.conversion_route_id).maybeSingle();
   if (re || !route || route.approval_origin !== "p2p_mirror" || route.parent_id !== trade.id || !route.approval_id || !route.bridge_order_id) {
     throw new Error("The conversion's records could not be verified. Nothing was restarted.");
@@ -159,7 +163,12 @@ export async function retryP2pMirrorConversion(tradeId: string, adminId: string)
   if (problem) throw new Error(problem);
   // The database rule matches the refund against what the conversion itself recorded.
   await supabaseAdmin.from("tsd_routes").update({ bridge_out_txid: refundTxid }).eq("id", route.id).eq("stage", "bridging").is("usdc_txid", null);
-  const routeId = await createMirrorRoute(trade, approval, { adminId, refundTxid: refundTxid! });
+  // Audit MR5: earlier shortfalls on this sale and this refund's own shortfall both lower the ceiling.
+  const { data: earlier, error: ee } = await supabaseAdmin.from("p2p_mirror_retries").select("shortfall").eq("trade_id", trade.id);
+  if (ee) throw new Error("Earlier restarts of this sale could not be read. Nothing was restarted.");
+  const refundAmount = Number(transfer!.amount);
+  const ceiling = mirrorRetryCeiling(Number(trade.reserve_amount), (earlier ?? []).reduce((sum, r) => sum + Number(r.shortfall), 0), Number(route.amount_in), refundAmount);
+  const routeId = await createMirrorRoute(trade, approval, { adminId, refundTxid: refundTxid!, refundAmount, ceiling });
   const { alertAdmins } = await import("@/lib/alerts.server");
   await alertAdmins(`🔁 <b>Mirror conversion restarted</b>\nP2P trade ${trade.id.slice(0, 8)}: TSD Bridge refunded the first conversion; an admin started a fresh one. The buyer still waits for USDC.`).catch(() => undefined);
   await Promise.all([

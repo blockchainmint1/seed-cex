@@ -130,6 +130,17 @@ export function mirrorRetryProblem(p: {
   return null;
 }
 
+/**
+ * Audit MR5: the most TSD a restart may send. Whatever the bridge kept from this refund and from
+ * every earlier one comes off the seller's approved maximum, so all attempts together never cost
+ * the seller more than they approved.
+ */
+export function mirrorRetryCeiling(reserveAmount: number, priorShortfall: number, oldAmountIn: number, refundAmount: number): number {
+  if (![reserveAmount, priorShortfall, oldAmountIn, refundAmount].every(Number.isFinite) || !(refundAmount > 0) || priorShortfall < 0) return 0;
+  const short = Math.max(0, oldAmountIn - refundAmount);
+  return Math.max(0, Math.round((reserveAmount - priorShortfall - short) * 1e8) / 1e8);
+}
+
 /** A mirror is controlled by its paid P2P trade, never by the generic swap stop/reprice actions. */
 export function mirrorMemberActionProblem(origin: string | null | undefined): string | null {
   return origin === "p2p_mirror" ? mirrorWaitError("Use the P2P trade page to follow this delivery.") : null;

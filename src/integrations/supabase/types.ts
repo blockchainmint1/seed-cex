@@ -4921,7 +4921,9 @@ export type Database = {
           id: string
           new_route_id: string
           old_route_id: string
+          refund_amount: number | null
           refund_txid: string
+          shortfall: number
           trade_id: string
         }
         ComputedFields: never
@@ -4931,7 +4933,9 @@ export type Database = {
           id?: string
           new_route_id: string
           old_route_id: string
+          refund_amount?: number | null
           refund_txid: string
+          shortfall?: number
           trade_id: string
         }
         Update: {
@@ -4940,7 +4944,9 @@ export type Database = {
           id?: string
           new_route_id?: string
           old_route_id?: string
+          refund_amount?: number | null
           refund_txid?: string
+          shortfall?: number
           trade_id?: string
         }
         Relationships: []
@@ -9300,6 +9306,7 @@ export type Database = {
           _bridge_fee_bps: number
           _capacity: Json
           _fee_txc: number
+          _refund_amount: number
           _refund_txid: string
           _shown_out: number
           _trade: string

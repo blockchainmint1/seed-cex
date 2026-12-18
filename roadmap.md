@@ -1316,6 +1316,7 @@
 - [x] MM1: click limit on "Start my free Pro month".
 - [x] MR4: mirror reserve asset and amount never change after insert (migration).
 - [x] MR1: one supervised way out when the bridge refunds or fails a mirror conversion, plus a team alert when a mirror route is held.
+- [x] MR5: a restart after a short bridge refund may send at most the approved maximum minus every refund shortfall; the refund amount is recorded (migration 0274). Mirror still closed.
 - [ ] SI1: keep signed-but-unresolved TXC/TSD inputs out of later coin selection (one registry at the selection/signing boundary, released on final outcome, two-connection race tests); guarded single re-sign for trade 04eb40aa only after the conflicting transaction confirms. Goes to the auditor before publishing.
   - Scoped Dec 18 (nothing built yet): every TXC/ISK/TSD spend reads coins through loadUtxosFor (utxo/io.server.ts) and sends through broadcastFor or omniSimpleSend, so the registry belongs at those three points. loadUtxosFor already drops coins spent in the node's waiting list, so the gap is a payment that was signed and saved but whose send never reached the node.
   - Open design question to settle first: when to release. Paths that re-sign after a refused send (gift, token launch, withdrawals) would lock themselves out unless a definite node refusal releases the coins, while paths that resend the same saved bytes (trade payments, TSD routes) must keep them held. Read src/lib/pocket-send/trade.server.ts and the confirmation worker before choosing.

@@ -101,6 +101,17 @@ describe("supervised restart after a bridge refund (audit MR1)", () => {
     expect(mirrorRetryProblem({ ...good, transfer: { ...good.transfer, amount: 0 } })).toMatch(/not a TSD transfer/);
     expect(mirrorRetryProblem({ ...good, transfer: { ...good.transfer, to: "Tsomeoneelse" } })).toMatch(/seller's own pocket/);
   });
+  test("MR5: a short refund lowers what a restart may send, for good", async () => {
+    const { mirrorRetryCeiling } = await import("./p2p-mirror");
+    expect(mirrorRetryCeiling(2060, 0, 2020.21, 2020.21)).toBe(2060);
+    expect(mirrorRetryCeiling(2060, 0, 2020.21, 1990.21)).toBe(2030);
+    expect(mirrorRetryCeiling(2060, 30, 2020.21, 2005.21)).toBe(2015);
+    // A refund larger than what was sent never raises the ceiling.
+    expect(mirrorRetryCeiling(2060, 0, 2020.21, 2500)).toBe(2060);
+    expect(mirrorRetryCeiling(2060, 0, 2020.21, 0)).toBe(0);
+    expect(mirrorRetryCeiling(2060, 2100, 2020.21, 2020.21)).toBe(0);
+    expect(mirrorRetryCeiling(2060, 0, 2020.21, Number.NaN)).toBe(0);
+  });
   test("the team is alerted when a hold starts or changes, not on every check", async () => {
     const { mirrorHoldAlertDue, mirrorWaitError } = await import("./p2p-mirror");
     const held = mirrorWaitError("TSD Bridge returned the TSD.");

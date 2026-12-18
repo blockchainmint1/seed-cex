@@ -108,6 +108,10 @@ suite("P2P USDC mirror real PostgreSQL rules (isolated installed migration)", ()
     const retryFile = process.env["MIRROR_RETRY_SQL"]
       ?? `drizzle/migrations/${readdirSync("drizzle/migrations").find((f) => f.endsWith("_p2p_mirror_supervised_retry.sql"))}`;
     await control!.unsafe(readFileSync(retryFile, "utf8"));
+    // Audit MR5. MIRROR_CAP_SQL lets the draft be checked here before it is applied anywhere.
+    const capFile = process.env["MIRROR_CAP_SQL"]
+      ?? `drizzle/migrations/${readdirSync("drizzle/migrations").find((f) => f.endsWith("_p2p_mirror_retry_refund_cap.sql"))}`;
+    await control!.unsafe(readFileSync(capFile, "utf8"));
   });
   afterAll(async () => { await Promise.all([control?.end(), a?.end(), b?.end()]); });
 
@@ -190,9 +194,9 @@ suite("P2P USDC mirror real PostgreSQL rules (isolated installed migration)", ()
     await control!.unsafe("UPDATE public.tsd_routes SET stage='bridging', tsd_txid=$2, bridge_out_txid=$3 WHERE id=$1", [route, "ef".repeat(32), refund]);
     return { ...f, route, refund };
   }
-  const retrySql = "SELECT public.retry_p2p_mirror_route($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb) AS id";
-  const retryArgs = async (c: { trade: string; approval: string; refund: string }, who = admin, refund = c.refund) =>
-    [c.trade, c.approval, who, refund, "2020.21", 2000, 100, 0.01, control!.json(await capacity(control!))];
+  const retrySql = "SELECT public.retry_p2p_mirror_route($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) AS id";
+  const retryArgs = async (c: { trade: string; approval: string; refund: string }, who = admin, refund = c.refund, refundAmount = "2020.21", amountIn = "2020.21") =>
+    [c.trade, c.approval, who, refund, refundAmount, amountIn, 2000, 100, 0.01, control!.json(await capacity(control!))];
 
   test("MR4: the reserved asset and amount of an open mirrored sale can never change", async () => {
     const f = await fixture();
@@ -215,6 +219,7 @@ suite("P2P USDC mirror real PostgreSQL rules (isolated installed migration)", ()
     expect((await control!.unsafe("SELECT stage FROM public.tsd_routes WHERE id=$1", [c.route]))[0]!.stage).toBe("refunded");
     expect((await control!.unsafe("SELECT conversion_route_id AS id FROM public.p2p_trades WHERE id=$1", [c.trade]))[0]!.id).toBe(fresh);
     expect((await control!.unsafe("SELECT admin_id, refund_txid FROM public.p2p_mirror_retries WHERE old_route_id=$1 AND new_route_id=$2", [c.route, fresh]))[0]).toMatchObject({ admin_id: admin, refund_txid: c.refund });
+    expect((await control!.unsafe("SELECT refund_amount, shortfall FROM public.p2p_mirror_retries WHERE new_route_id=$1", [fresh]))[0]).toMatchObject({ refund_amount: "2020.21", shortfall: "0.00" });
     // The fresh conversion runs under the same used approval; the refunded one can never pay again.
     expect((await control!.unsafe("SELECT public.authorize_tsd_route($1,$2) AS ok", [fresh, seller]))[0]!.ok).toBe(true);
     await expect(control!.unsafe("UPDATE public.tsd_routes SET usdc_txid=$2 WHERE id=$1", [c.route, `0x${"11".repeat(32)}`])).rejects.toThrow(/no matching consumed owner approval/);
@@ -234,7 +239,28 @@ suite("P2P USDC mirror real PostgreSQL rules (isolated installed migration)", ()
       await control!.unsafe("RESET ROLE");
     }
     await control!.unsafe("SET ROLE authenticated");
-    await expect(control!.unsafe(retrySql, [c.trade, c.approval, admin, c.refund, "2020.21", 2000, 100, 0.01, "[]"])).rejects.toThrow(/permission denied/);
+    await expect(control!.unsafe(retrySql, [c.trade, c.approval, admin, c.refund, "2020.21", "2020.21", 2000, 100, 0.01, "[]"])).rejects.toThrow(/permission denied/);
     await control!.unsafe("RESET ROLE");
+  });
+
+  test("MR5: what the bridge kept from a refund comes off the approved maximum, across every restart", async () => {
+    // Approved maximum 2060; the first conversion sent 2020.21.
+    const c = await refundedConversion();
+    // Bridge kept 50: 2060 - 50 = 2010 is left, so sending 2020.21 again is refused and nothing changes.
+    await expect(control!.unsafe(retrySql, await retryArgs(c, admin, c.refund, "1970.21"))).rejects.toThrow(/over the approved TSD maximum/);
+    await expect(control!.unsafe(retrySql, await retryArgs(c, admin, c.refund, "0"))).rejects.toThrow(/Invalid mirrored conversion terms/);
+    expect((await control!.unsafe("SELECT stage FROM public.tsd_routes WHERE id=$1", [c.route]))[0]!.stage).toBe("bridging");
+    // Bridge kept 30: 2030 is left, so 2020.21 is allowed and the 30 is recorded.
+    const second = (await control!.unsafe(retrySql, await retryArgs(c, admin, c.refund, "1990.21")))[0]!.id as string;
+    expect((await control!.unsafe("SELECT refund_amount, shortfall FROM public.p2p_mirror_retries WHERE new_route_id=$1", [second]))[0]).toMatchObject({ refund_amount: "1990.21", shortfall: "30.00" });
+    // The second conversion is refunded 15 short as well: 2060 - 30 - 15 = 2015 is left, below 2020.21.
+    const refund2 = "9a".repeat(32);
+    await control!.unsafe("SELECT public.authorize_tsd_route($1,$2)", [second, seller]);
+    await control!.unsafe("UPDATE public.tsd_routes SET stage='bridging', tsd_txid=$2, bridge_out_txid=$3 WHERE id=$1", [second, "8b".repeat(32), refund2]);
+    await expect(control!.unsafe(retrySql, await retryArgs(c, admin, refund2, "2005.21"))).rejects.toThrow(/over the approved TSD maximum/);
+    // A smaller fresh amount that fits the lowered ceiling still passes this rule.
+    const third = (await control!.unsafe(retrySql, await retryArgs(c, admin, refund2, "2005.21", "2015")))[0]!.id as string;
+    expect((await control!.unsafe("SELECT sum(shortfall)::text AS s FROM public.p2p_mirror_retries WHERE trade_id=$1", [c.trade]))[0]!.s).toBe("45.00");
+    expect((await control!.unsafe("SELECT amount_in::text AS a FROM public.tsd_routes WHERE id=$1", [third]))[0]!.a).toBe("2015");
   });
 });
