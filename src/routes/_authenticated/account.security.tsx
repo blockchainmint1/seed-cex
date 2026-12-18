@@ -69,7 +69,7 @@ function SecurityTab() {
       ok: Boolean(l),
       label: kind ? "Trading pocket set up" : pk ? `Trading pocket linked to ${keyThing(pk)}` : l ? "HME Wallet trading pocket linked" : "Trading pocket linked",
       hint: l
-        ? `Pocket #${l.account}, ${l.mode === "access" ? "instant trades" : "you approve every trade"}.${relinkHint}`
+        ? l.spendExpiredAt ? `Pocket #${l.account}, view only: spending access ended. Link the wallet again to trade.` : `Pocket #${l.account}, ${l.mode === "access" ? "instant trades" : "you approve every trade"}.${relinkHint}`
         : kind ? `Sign in again with ${keyThing(kind)} to set up your pocket again.` : "Link HME Wallet, a Cold Storage Coin, HME Vault or another wallet below, after turning on two-factor.",
     },
     { ok: Boolean(p?.telegram_verified && p?.notify_login), label: "Sign-in alerts on Telegram", hint: p?.telegram_verified ? (p.notify_login ? "You'll hear about every new sign-in." : "Turn on “New sign-in” in Alerts.") : "Connect Telegram in Alerts." },

@@ -14,6 +14,7 @@ import { useMyIdentity } from "@/components/account/use-identity";
 import { SignInAgainButton } from "@/components/account/KeyWithdrawSteps";
 import { keyThing } from "@/lib/account/sign-in-kind";
 import { LinkOptions } from "./LinkOptions";
+import { SpendAccessBox } from "./SpendAccessBox";
 
 function LinkQr({ manifest, onCancel, updating }: { manifest: string; onCancel: () => void; updating?: boolean }) {
   const [copiedManifest, setCopiedManifest] = useState<string | null>(null);
@@ -118,7 +119,7 @@ export function HmeWalletLinkCard({ showBalances = true, className = "border-y b
         <div className="mt-3 space-y-3 text-sm text-muted-foreground">
           <p>
             Linked —{" "}
-            <span className="text-foreground">{l.mode === "access" ? "instant trades (Seeds can sign)" : "you approve every trade in your wallet"}</span>
+            <span className="text-foreground">{l.spendExpiredAt ? "view only (spending access ended)" : l.mode === "access" ? "instant trades (Seeds can sign)" : "you approve every trade in your wallet"}</span>
             . Pocket #{l.account}.
           </p>
           <div className="rounded-md bg-accent/60 px-3 py-2.5 ring-1 ring-primary/25">
@@ -143,11 +144,15 @@ export function HmeWalletLinkCard({ showBalances = true, className = "border-y b
               Match it against the address shown in your wallet to confirm which wallet or app this is.</>}
               {" "}{l.mode === "access" && l.keyHeld
                 ? "Seeds holds the sealed spending key for this pocket until you revoke."
+                : l.spendExpiredAt
+                  ? "Seeds no longer holds a key for this pocket: spending access ended on the date you chose."
                 : l.mode === "access"
                   ? "Your wallet connected without leaving a sealed key — every payment needs the wallet present."
                   : "Seeds holds no key; your wallet signs each trade."}
             </p>
           </div>
+          {l.mode === "access" ? <SpendAccessBox expiresAt={l.spendExpiresAt} expiredAt={l.spendExpiredAt} keyHeld={l.keyHeld} /> : null}
+          {l.spendExpiredAt && keyKind ? <SignInAgainButton kind={keyKind} viaLink={viaLink} /> : null}
           {l.previous ? (
             <p className="text-xs">
               Earlier pocket #{l.previous.account} (wallet {l.previous.identityAddress.slice(0, 10)}…{l.previous.identityAddress.slice(-6)}) was linked{" "}

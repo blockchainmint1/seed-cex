@@ -1300,3 +1300,12 @@
 - [x] Mirror opening and execution are closed by P2P_MIRROR_OPEN; migrations 0263–0268 are applied, with no real mirror trade or payment.
 - [ ] Independent auditor clearance, then a small funded test, before the gate can open.
 - [x] Pure and five real-PostgreSQL tests, public desktop/phone browser checks, build/typecheck and full suite (2,711 pass, 0 fail) completed; signed-in desk and funded delivery remain untested.
+
+## Spending access expiry with Telegram keep-alive (Bobby, Dec 18)
+- [x] Optional, member-chosen end date in Account → Security (Never / 7 / 30 / 90 days); default stays Never.
+- [x] At the end date Seeds erases its key and keeps the link as view-only; open orders cancelled, P2P listings off, AI buying paused; unfinished trades, swaps, P2P deals and withdrawals finish first.
+- [x] Telegram keep-alive 48 hours and 6 hours before, with one-tap Extend 7 days / Extend 30 days / Let it expire; email when no trusted Telegram chat.
+- [x] Migration 0270 applied; 28 rule tests, 8 real-PostgreSQL guard tests, full suite 2,741 pass / 0 fail.
+- [ ] Independent auditor review before publication.
+- [ ] Signed-in check of the Security card, a real Telegram extend tap and a real expiry (none exercised yet).
+- [ ] Bobby to confirm agent-chosen details: 90-day option, 48h/6h reminder times.

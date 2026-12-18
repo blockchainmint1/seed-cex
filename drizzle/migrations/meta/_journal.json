@@ -1891,6 +1891,13 @@
       "when": 1797604837999,
       "tag": "0269_cmc_feed_orders_settlement_model_read",
       "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1797605878769,
+      "tag": "0270_link_spend_access_expiry",
+      "breakpoints": true
     }
   ]
 }

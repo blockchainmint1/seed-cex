@@ -104,7 +104,7 @@ function AccountLayout() {
               </span>
             ) : null}
             <span className={`rounded-sm px-1.5 py-0.5 font-mono text-[10px] uppercase ${l ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
-              {link.isPending ? "checking pocket…" : l ? `pocket #${l.account} · ${l.mode === "access" ? "instant" : "approve each"}` : "no pocket linked"}
+              {link.isPending ? "checking pocket…" : l ? `pocket #${l.account} · ${l.spendExpiredAt ? "view only" : l.mode === "access" ? "instant" : "approve each"}` : "no pocket linked"}
             </span>
           </div>
         </div>

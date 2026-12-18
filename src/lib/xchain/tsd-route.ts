@@ -11,6 +11,7 @@ import type { PocketCoin } from "@/lib/pockets/coins";
 import { SWAP_COINS, type Protocol, type SwapCoin } from "./assets";
 import { receivePocket, sendSource, SWAP_LIMITS, swapLimitsFor, type LinkLike } from "./send-rules";
 import { USDT_TRON_ASSET, tronUsdtBlocker } from "@/lib/pockets/tron-usdt";
+import { noKeyMessage } from "@/lib/spend-expiry";
 
 export type RouteDirection = "buy" | "sell";
 
@@ -166,7 +167,7 @@ export function routeBlocker(p: {
   if (coinProblem) return coinProblem;
   if (!TSD_DIRECT_OPEN && !p.isAdmin && !p.approvedAi) return TSD_ROUTE_APPROVAL_PAUSE ?? "Direct TSD swaps are temporarily paused.";
   if (!p.link) return "Link your HME Wallet trading pocket first (Profile).";
-  if (p.link.mode !== "access" || !p.link.hasKey) return "Your pocket is linked in approve-every-trade mode. TSD swaps need instant access for now.";
+  if (p.link.mode !== "access" || !p.link.hasKey) return noKeyMessage(p.link, "Your pocket is linked in approve-every-trade mode. TSD swaps need instant access for now.");
   const missing = routePockets(p.direction, p.coin).filter((x) => !p.link!.pockets.includes(x));
   if (missing.length) return `Your linked pocket is missing ${missing.join(", ")}. Use "Add new coins" on Account → Security to add them — no need to revoke.`;
   if (p.tsdAmount != null && p.tsdAmount < TSD_ROUTE.minTsd) return `TSD Bridge's minimum is ${TSD_ROUTE.minTsd} TSD.`;

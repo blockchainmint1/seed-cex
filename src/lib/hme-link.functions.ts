@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
 
 /** Starts a link: mints a single-use challenge + X25519 recipient key. Returns the manifest URL the wallet scans. */
 export const startHmeLink = createServerFn({ method: "POST" })
@@ -30,7 +31,7 @@ export const getMyHmeLink = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin.from("hme_links")
-      .select("id, mode, account, paths, xpubs, created_at, identity_address, key_ciphertext, vault_fingerprint")
+      .select("id, mode, account, paths, xpubs, created_at, identity_address, key_ciphertext, vault_fingerprint, spend_expires_at, spend_expired_at")
       .eq("user_id", context.userId).eq("status", "active").maybeSingle();
     if (error) throw new Error("Could not read your HME Wallet link. Try again.");
     // Most recent retired link, so the user can tell which wallet/pocket used to hold their funds.
@@ -89,6 +90,9 @@ export const getMyHmeLink = createServerFn({ method: "GET" })
           /** HME Vault seed ID this pocket was linked with ("Vault 73c5da0a"), display only. */
           vaultName: data.vault_fingerprint ? `Vault ${data.vault_fingerprint}` : null,
           keyHeld: Boolean(data.key_ciphertext),
+          /** Member-chosen end of Seeds' spending access (null = never), and when it actually ended. */
+          spendExpiresAt: data.spend_expires_at as string | null,
+          spendExpiredAt: data.spend_expired_at as string | null,
           justUpdated,
           withdrawals,
           previous: prior && prior.identity_address !== data.identity_address
@@ -104,6 +108,16 @@ export const revokeMyHmeLink = createServerFn({ method: "POST" })
     const { revokeActiveHmeLinks } = await import("./hme-link-revoke.server");
     await revokeActiveHmeLinks(context.userId, "seeds");
     return { ok: true };
+  });
+
+/** Choose when Seeds' spending access ends: never, or 7 / 30 / 90 days from now. */
+export const setMySpendExpiry = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ days: z.union([z.literal(0), z.literal(7), z.literal(30), z.literal(90)]) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await (await import("./close-account/closed-guard.server")).refuseClosedAccount(context.userId);
+    const { setSpendExpiry } = await import("./spend-expiry.server");
+    return setSpendExpiry(context.userId, data.days);
   });
 
 /** The member's own wallet-link history: every link, update and revoke (no keys, no xpubs). */

@@ -11,6 +11,7 @@ import type { PocketCoin } from "@/lib/pockets/coins";
 import { hmeWalletCanHold } from "@/lib/pockets/hme-support";
 import type { Protocol, SwapCoin } from "./assets";
 import { USDT_TRON_ASSET, tronUsdtBlocker } from "@/lib/pockets/tron-usdt";
+import { noKeyMessage } from "@/lib/spend-expiry";
 
 /** Default protocol (and the one TSD-route coins must be on). */
 export const SEND_PROTOCOL: Protocol = "thorchain";
@@ -115,7 +116,7 @@ export function sendBlocker(p: {
   if (!src) return protocol === "maya" && sendSource(p.from) ? `Seeds sends ${p.from.symbol} through THORChain only for now.` : `Seeds can't send ${p.from.symbol} on ${p.from.network} yet.`;
   if (SEND_PILOT_ADMIN_ONLY && !p.isAdmin) return "Sending is open to beta testers first. It opens to members after that.";
   if (!p.link) return "Link your HME Wallet trading pocket first (Profile).";
-  if (p.link.mode !== "access" || !p.link.hasKey) return "Your pocket is linked in approve-every-trade mode. Swaps need instant access for now.";
+  if (p.link.mode !== "access" || !p.link.hasKey) return noKeyMessage(p.link, "Your pocket is linked in approve-every-trade mode. Swaps need instant access for now.");
   if (!p.link.pockets.includes(src.pocket)) return `Your linked pocket doesn't include ${p.from.network}.`;
   if (p.amountUsd == null) return "No live price for this coin, so the limit can't be checked.";
   if (p.amountUsd > swapLimitsFor(p.isAdmin).perSwapUsd) return `Swaps are limited to $${SWAP_LIMITS.perSwapUsd} each during the test.`;

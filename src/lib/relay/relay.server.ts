@@ -21,6 +21,7 @@ import {
   agreedMinWei, checkRelayQuote, CHAIN_IDS, fromWei, isRelayTerminal, legs, NETWORK_NAME, quoteBody, relayProgress, RELAY_API,
   RELAY_DEPOSIT_GAS, RELAY_MIN_USD, RELAY_STUCK_MINUTES, requoteOk, SYMBOL, toWei, fromUnits, toUnits, tonArrived, tonPayoutSeen, type TonAccountEvent, paysOtherPocket, isTonAddress, type CheckedDeposit, type RelayChain, type RelayDirection, type RelayStatus,
 } from "./rules";
+import { noKeyMessage } from "@/lib/spend-expiry";
 
 type Row = Database["public"]["Tables"]["relay_swaps"]["Row"];
 const hex = (n: bigint) => `0x${n.toString(16)}`;
@@ -104,7 +105,7 @@ async function sameLink(userId: string, evm: string, tonRecipient: string | null
 export function relayBlocker(i: { tester: boolean; link: { mode: string; hasKey: boolean; pockets: string[] } | null; telegramVerified: boolean; needsTon?: boolean }): string | null {
   if (!i.tester) return "Relay swaps are open to beta testers first. They open to members after that.";
   if (!i.link) return "Link your HME Wallet trading pocket first (Account → Security).";
-  if (i.link.mode !== "access" || !i.link.hasKey) return "Your pocket is linked in approve-every-trade mode. Swaps need instant access for now.";
+  if (i.link.mode !== "access" || !i.link.hasKey) return noKeyMessage(i.link, "Your pocket is linked in approve-every-trade mode. Swaps need instant access for now.");
   if (!i.link.pockets.includes("EVM")) return "Your linked pocket doesn't include an Ethereum-type pocket.";
   if (i.needsTon && !i.link.pockets.includes("TON")) return "Your linked pocket has no TON pocket yet. Re-link your wallet (Account → Security) to add it.";
   if (!i.telegramVerified) return "Connect Telegram (Account → Alerts). Every swap from your pocket waits for your Approve tap in Telegram.";

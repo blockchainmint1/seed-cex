@@ -124,6 +124,10 @@ async function handleCallback(cq: CallbackQuery): Promise<string> {
   const { handleAiTap } = await import("./ai/execute.server");
   const ai = await handleAiTap(cq);
   if (ai) return `ai_${ai}`;
+  // "Extend 7 days / 30 days" on a spending-access reminder.
+  const { handleSpendExpiryTap } = await import("./spend-expiry.server");
+  const spend = await handleSpendExpiryTap(cq);
+  if (spend) return spend;
 
   const chatId = cq.message?.chat?.id;
   const messageId = cq.message?.message_id;

@@ -9,6 +9,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { edSendBlocker } from "@/lib/pockets/ed-send-rules";
 import { stonMinimum, tonSwapUsd } from "./rules";
 import { swapMinimum, tonUnits, TON_JETTON_KEEP, STON_FORWARD_GAS } from "@/lib/pockets/ton-jetton";
+import { noKeyMessage } from "@/lib/spend-expiry";
 
 const TON = 1_000_000_000n;
 export const MIN_SWAP_TON = 1n * TON / 10n; // 0.1 TON
@@ -18,7 +19,7 @@ export function stonBlocker(tester: boolean, link: { mode: string; hasKey: boole
   const stage = edSendBlocker("TON", tester);
   if (stage) return stage.replace("deposits and withdrawals", "swaps");
   if (!link) return "Link your trading pocket first (Account → Security).";
-  if (link.mode !== "access" || !link.hasKey) return "Your pocket is linked in approve-every-trade mode. Swaps need instant access for now.";
+  if (link.mode !== "access" || !link.hasKey) return noKeyMessage(link, "Your pocket is linked in approve-every-trade mode. Swaps need instant access for now.");
   if (!link.pockets.includes("TON")) return "Your linked pocket has no TON pocket yet. Re-link your wallet (Account → Security) to add it.";
   return null;
 }

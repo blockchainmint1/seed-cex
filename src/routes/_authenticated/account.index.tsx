@@ -119,7 +119,7 @@ function Overview() {
       </Card>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <Stat label="Trading pocket" value={l ? (l.mode === "access" ? "Instant trades" : "Approve each trade") : "Not linked"} to="/account/security" cta="Manage" />
+        <Stat label="Trading pocket" value={l ? (l.spendExpiredAt ? "View only" : l.mode === "access" ? "Instant trades" : "Approve each trade") : "Not linked"} to="/account/security" cta="Manage" />
         <Stat label="Alerts" value={p?.telegram_verified ? "Telegram on" : "Telegram off"} to="/account/alerts" cta="Set up alerts" />
         <Stat label="AI strategies" value={plans.isPending ? "…" : `${livePlans} live`} to="/account/ai" cta="View plans" />
         <Stat label="API keys" value={keys.isPending ? "…" : `${liveKeys} enabled`} to="/account/api-keys" cta="Manage keys" />

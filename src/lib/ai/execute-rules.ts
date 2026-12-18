@@ -12,6 +12,7 @@
 
 import { realBuyingAvailable } from "./access";
 import { TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
+import { noKeyMessage } from "@/lib/spend-expiry";
 
 export type MoveSide = "buy" | "sell";
 /** amount: TSD to spend for a buy, coin units to sell for a sell. */
@@ -162,7 +163,7 @@ export function realBuyingBlocker(i: {
   if (i.planStatus !== "locked") return "Resume the plan first.";
   if (i.unroutableCoins.length) return `Seeds can't swap ${i.unroutableCoins.join(", ")} from TSD yet, so this plan stays on paper.`;
   if (!i.link) return "Link your HME Wallet trading pocket first (Account → Security).";
-  if (i.link.mode !== "access" || !i.link.hasKey) return "Your pocket is linked in approve-every-trade mode. Real buying needs instant access.";
+  if (i.link.mode !== "access" || !i.link.hasKey) return noKeyMessage(i.link, "Your pocket is linked in approve-every-trade mode. Real buying needs instant access.");
   const missing = i.neededPockets.filter((p) => !i.link!.pockets.includes(p));
   if (missing.length) return `Your linked pocket doesn't include ${missing.join(", ")}.`;
   return null;

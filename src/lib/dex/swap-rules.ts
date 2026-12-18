@@ -11,6 +11,7 @@ import {
   encApprove, encV2Swap, encV3ExactInput, encV3ExactInputSingle, encV3Multicall, encV3UnwrapWeth, v3Path, V3_ADDRESS_THIS,
 } from "./abi";
 import { DEX_NETWORKS, isNative, sameAddr, type DexNetwork, type Venue } from "./venues";
+import { noKeyMessage } from "@/lib/spend-expiry";
 
 /** Pilot switch: until each network has had a small real-money test, only beta testers can swap. */
 export const DEX_SWAP_TESTERS_ONLY = true;
@@ -298,7 +299,7 @@ export function dexSwapBlocker(i: {
 }): string | null {
   if (DEX_SWAP_TESTERS_ONLY && !i.tester) return "Token swaps are open to beta testers first. They open to members after that.";
   if (!i.link) return "Link your HME Wallet trading pocket first (Account → Security).";
-  if (i.link.mode !== "access" || !i.link.hasKey) return "Your pocket is linked in approve-every-trade mode. Swaps need instant access for now.";
+  if (i.link.mode !== "access" || !i.link.hasKey) return noKeyMessage(i.link, "Your pocket is linked in approve-every-trade mode. Swaps need instant access for now.");
   if (!i.link.pockets.includes("EVM")) return "Your linked pocket doesn't include an Ethereum-type pocket. Use \"Add new coins\" on Account → Security.";
   if (i.tsdSide && !i.link.pockets.includes("TXC")) return "Your linked pocket doesn't include TEXITcoin, where TSD lives.";
   if (!i.telegramVerified) return "Connect Telegram (Account → Alerts). Every swap from your pocket waits for your Approve tap in Telegram.";

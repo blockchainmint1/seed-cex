@@ -40,7 +40,13 @@ export const Route = createFileRoute("/api/public/jobs/send-approvals")({
           const { sendPlanReminders } = await import("@/lib/billing/plans.server");
           planReminders = await sendPlanReminders().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
         }
-        return Response.json({ ok: true, ...result, orders, unstarted, settling, reapprove, cover, seatNotices, lapsed, planReminders });
+        // Member-chosen spending-access end dates: reminders and endings, checked every 5 minutes.
+        let spendExpiry: unknown = "skipped";
+        if (new Date().getUTCMinutes() % 5 === 0) {
+          const { runSpendExpiry } = await import("@/lib/spend-expiry.server");
+          spendExpiry = await runSpendExpiry().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+        }
+        return Response.json({ ok: true, ...result, orders, unstarted, settling, reapprove, cover, seatNotices, lapsed, planReminders, spendExpiry });
       },
     },
   },

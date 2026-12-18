@@ -2490,6 +2490,9 @@ export type Database = {
           revoked_at: string | null
           revoked_by: string | null
           source: string
+          spend_expired_at: string | null
+          spend_expires_at: string | null
+          spend_expiry_alerted_at: string | null
           status: string
           user_id: string
           vault_fingerprint: string | null
@@ -2508,6 +2511,9 @@ export type Database = {
           revoked_at?: string | null
           revoked_by?: string | null
           source?: string
+          spend_expired_at?: string | null
+          spend_expires_at?: string | null
+          spend_expiry_alerted_at?: string | null
           status?: string
           user_id: string
           vault_fingerprint?: string | null
@@ -2525,6 +2531,9 @@ export type Database = {
           revoked_at?: string | null
           revoked_by?: string | null
           source?: string
+          spend_expired_at?: string | null
+          spend_expires_at?: string | null
+          spend_expiry_alerted_at?: string | null
           status?: string
           user_id?: string
           vault_fingerprint?: string | null

@@ -14,6 +14,7 @@ import { isKeyKind, keyThing, relinkStep, type KeyKind, type SignInKind } from "
 import { edSendBlocker, edSigningRecovery } from "@/lib/pockets/ed-send-rules";
 import { tronUsdtBlocker } from "@/lib/pockets/tron-usdt";
 import { moneroBlocker } from "@/lib/monero/rules";
+import { noKeyMessage } from "@/lib/spend-expiry";
 
 /** An emailed code lasts 10 minutes, allows 5 wrong tries, and at most 5 are sent per hour. */
 export const EMAIL_CODE_TTL_MS = 10 * 60_000;
@@ -100,7 +101,7 @@ export function sendBlocker(p: { link: LinkLike; tester: boolean; frozen: boolea
       ? `You have no active trading pocket. Sign in again with ${keyThing(p.kind)} (Account → Security) to set up a new one.`
       : "Link a trading pocket first: HME Wallet, a Cold Storage Coin, HME Vault or another wallet (Account → Security).";
   }
-  if (p.link.mode !== "access" || !p.link.hasKey) return "Your pocket is linked in approve-every-trade mode. Seeds needs instant access to send for you — re-link with instant access.";
+  if (p.link.mode !== "access" || !p.link.hasKey) return noKeyMessage(p.link, "Your pocket is linked in approve-every-trade mode. Seeds needs instant access to send for you — re-link with instant access.");
   if (!p.link.address) return `Your linked pocket doesn't include ${p.symbol} on ${p.networkLabel}.`;
   return null;
 }
