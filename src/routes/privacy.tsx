@@ -176,7 +176,7 @@ function Privacy() {
       <Section id="p2p" n={7} title="P2P marketplace">
         <Sub title="Your seller profile (public)">
           <p>
-            Your handle, bio, country, languages, trading hours and time zone, &ldquo;away&rdquo;
+            Your handle, bio, country, optional postal code, languages, trading hours and time zone, &ldquo;away&rdquo;
             status, when you were last active, trade count, score and feedback are shown to other
             members.
           </p>

@@ -10,6 +10,7 @@ import { effectivePrice, rankOf, refreshOffer, statsFor } from "./p2p.server";
 import { minerFromStatus } from "./ignite-classes";
 import { shared } from "./cache/shared-cache.server";
 import { MINER_BADGE_DOWN_MS, MINER_BADGE_FETCH_MS, MINER_BADGE_WAIT_MS, minerLookupPaused } from "./p2p-miner-badge";
+import { locationMatches, publicLocation } from "./p2p-location";
 
 const HME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -89,6 +90,7 @@ export type MarketOffersInput = {
   asset?: P2pAsset | undefined;
   method?: string | undefined;
   amount?: number | undefined;
+  region?: string | undefined;
   onlineOnly?: boolean | undefined;
 };
 
@@ -108,8 +110,8 @@ export async function marketOffers(data: MarketOffersInput) {
 
   const owners = [...new Set(rows.map((o) => o.seller_id))];
   const { data: profs } = owners.length
-    ? await db.from("p2p_profiles").select("user_id, away, last_seen_at, handle").in("user_id", owners)
-    : { data: [] as { user_id: string; away: boolean; last_seen_at: string | null; handle: string }[] };
+    ? await db.from("p2p_profiles").select("user_id, away, last_seen_at, handle, country, location, postal_code").in("user_id", owners)
+    : { data: [] as { user_id: string; away: boolean; last_seen_at: string | null; handle: string; country: string | null; location: string; postal_code: string | null }[] };
   const { data: hme } = owners.length
     ? await db.from("profiles").select("id, hm_member_id, hm_status, trading_frozen_at").in("id", owners)
     : { data: [] as { id: string; hm_member_id: string | null; hm_status: string; trading_frozen_at: string | null }[] };
@@ -120,6 +122,8 @@ export async function marketOffers(data: MarketOffersInput) {
   };
   // Seller tool: ads auto-pause while the owner is set to Away.
   rows = rows.filter((o) => !presence(o.seller_id).away);
+  // Local cash buyers can search country, legacy region text or any postal-code prefix.
+  if (data.region) rows = rows.filter((o) => locationMatches(profs?.find((p) => p.user_id === o.seller_id), data.region!));
   // Ads of a trader on hold after a vanished trade payment don't show (audit #3 follow-up).
   const frozen = new Set((hme ?? []).filter((h) => h.trading_frozen_at).map((h) => h.id));
   rows = rows.filter((o) => !frozen.has(o.seller_id));
@@ -177,6 +181,8 @@ export async function marketOffers(data: MarketOffersInput) {
           handle: names[o.seller_id],
           /** True when the name is the seller's own marketplace handle, so /p2p/seller/{handle} opens. */
           hasProfile: Boolean(profs?.find((x) => x.user_id === o.seller_id)?.handle),
+          location: publicLocation(profs?.find((x) => x.user_id === o.seller_id) ?? {}),
+          postalCode: profs?.find((x) => x.user_id === o.seller_id)?.postal_code ?? null,
           stats: s,
           online: pr.online,
           lastSeen: pr.lastSeen,

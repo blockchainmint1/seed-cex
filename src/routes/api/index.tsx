@@ -132,6 +132,7 @@ const P2P_FIELDS: Array<[string, string]> = [
   ["url", "Opens this ad on Seeds."],
   ["seller.handle / seller.url", "The seller’s marketplace name and their public page on Seeds."],
   ["seller.online", "Seen on Seeds in the last ten minutes and not set to away."],
+  ["seller.postalCode", "The seller’s optional public postal code for local cash discovery, or `null`. It is a meeting-region hint, not a verified address."],
   ["seller.trades / seller.score", "Finished trades, and a 0–100 score from their record."],
   ["currency", "Always `USD`. Every Seeds ad is priced and paid in US dollars."],
   ["payWindowMinutes", "Minutes the buyer has to pay once the trade opens."],
@@ -740,7 +741,7 @@ ${BASE}/p2p?asset=TSD&offer={id}&to={buyer TSD address}&app={your-key}`}</Code>
         <ul className="list-disc space-y-2 pl-5">
           <li>Averages describe the past. They are not a promise for the next trade, and the payment method (cash in person, a bank transfer) often decides the real time.</li>
           <li>Seeds does not know who your customer is. Whether a buyer counts as new, and their own trade count, is checked when they open the trade on Seeds; pass <C>buyerTrades</C> only if you know it.</li>
-          <li>There is no identity check (KYC) status, seller country or language, opening hours, or seller balance in the list. The seller’s public page (<C>seller.url</C>) shows their own description.</li>
+          <li>There is no identity check (KYC) status, seller country or language, opening hours, or seller balance in the list. An optional postal code is seller-supplied and not verified. The seller’s public page (<C>seller.url</C>) shows their own description.</li>
           <li>Ads are in US dollars only, and the seller’s written terms are shown on Seeds, not in the list.</li>
           <li>The list is up to 60 seconds old. An ad can fill or pause before your buyer arrives.</li>
         </ul>

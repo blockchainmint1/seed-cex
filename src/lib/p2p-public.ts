@@ -7,6 +7,7 @@
 import { IP_LIMITS } from "./ip-rate";
 import { P2P_ASSETS, P2P_ASSET_IDS, PAYMENT_METHODS, type P2pAsset } from "./p2p-config";
 import { OUTSIDE_DELIVERY_ASSET, p2pReturnPath } from "./p2p-deliver";
+import { normalizePostalCode, postalCodeProblem } from "./p2p-location";
 
 export const PUBLIC_HANDLE = /^[A-Za-z0-9_.-]{1,40}$/;
 /** Links handed to outside apps always point at the live site, whatever host answered the request. */
@@ -40,6 +41,8 @@ export type PublicOffer = {
   seller: {
     handle: string;
     online: boolean;
+    /** Optional public meeting region supplied by the seller; not a verified address. */
+    postalCode: string | null;
     trades: number;
     score: number;
     url: string;
@@ -74,6 +77,7 @@ type OfferIn = {
     handle?: string | undefined;
     hasProfile: boolean;
     online: boolean;
+    postalCode?: string | null | undefined;
     stats?: {
       trades: number;
       score: number;
@@ -107,6 +111,9 @@ export function publicOffer(o: OfferIn): PublicOffer | null {
   const positive = count(st?.positive), negative = count(st?.negative);
   const minTrades = count(o.minTrades);
   const newBuyerMax = o.side === "sell" && Number.isFinite(o.newBuyerMax) && o.newBuyerMax! > 0 ? o.newBuyerMax! : null;
+  const postalCode = typeof o.seller.postalCode === "string" && o.seller.postalCode.trim() && !postalCodeProblem(o.seller.postalCode)
+    ? normalizePostalCode(o.seller.postalCode)
+    : null;
   return {
     id,
     asset: o.asset,
@@ -124,6 +131,7 @@ export function publicOffer(o: OfferIn): PublicOffer | null {
       handle,
       url: `${SEEDS_ORIGIN}/p2p/seller/${encodeURIComponent(handle)}`,
       online: Boolean(o.seller.online),
+      postalCode,
       trades: Math.max(0, Math.trunc(o.seller.stats?.trades ?? 0)),
       score: Math.min(100, Math.max(0, o.seller.stats?.score ?? 0)),
       completionPct: Math.round(Math.min(1, Math.max(0, st?.completionRate ?? 1)) * 100),

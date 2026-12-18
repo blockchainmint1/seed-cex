@@ -5062,6 +5062,7 @@ export type Database = {
           last_seen_at: string | null
           location: string
           payment_details: NonNullable<Json>
+          postal_code: string | null
           quick_replies: string[]
           tz: string | null
           updated_at: string
@@ -5081,6 +5082,7 @@ export type Database = {
           last_seen_at?: string | null
           location?: string
           payment_details?: NonNullable<Json>
+          postal_code?: string | null
           quick_replies?: string[]
           tz?: string | null
           updated_at?: string
@@ -5099,6 +5101,7 @@ export type Database = {
           last_seen_at?: string | null
           location?: string
           payment_details?: NonNullable<Json>
+          postal_code?: string | null
           quick_replies?: string[]
           tz?: string | null
           updated_at?: string

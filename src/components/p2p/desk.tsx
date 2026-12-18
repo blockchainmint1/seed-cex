@@ -211,12 +211,13 @@ export function ProfileForm({ data }: { data: Data }) {
   const qc = useQueryClient();
   const save = useServerFn(saveP2pProfile);
   const p = data.profile;
-  const [f, setF] = useState({ handle: "", bio: "", country: "", languages: "", hoursFrom: "", hoursTo: "", tz: "", quick: "" });
+  const [f, setF] = useState({ handle: "", bio: "", country: "", postalCode: "", languages: "", hoursFrom: "", hoursTo: "", tz: "", quick: "" });
   useEffect(() => {
     if (p) setF({
       handle: p.handle,
       bio: p.bio,
       country: p.country ?? "",
+      postalCode: p.postal_code ?? "",
       languages: p.languages.join(", "),
       hoursFrom: p.hours_from != null ? String(p.hours_from) : "",
       hoursTo: p.hours_to != null ? String(p.hours_to) : "",
@@ -234,7 +235,7 @@ export function ProfileForm({ data }: { data: Data }) {
   }, [p, data.displayName]);
   const m = useMutation({
     mutationFn: () =>
-      save({ data: { handle: f.handle, bio: f.bio, country: f.country, hoursFrom: f.hoursFrom === "" ? null : Number(f.hoursFrom), hoursTo: f.hoursTo === "" ? null : Number(f.hoursTo), tz: f.tz, languages: f.languages.split(",").map((s) => s.trim()).filter(Boolean), quickReplies: f.quick.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 10) } }),
+      save({ data: { handle: f.handle, bio: f.bio, country: f.country, postalCode: f.postalCode, hoursFrom: f.hoursFrom === "" ? null : Number(f.hoursFrom), hoursTo: f.hoursTo === "" ? null : Number(f.hoursTo), tz: f.tz, languages: f.languages.split(",").map((s) => s.trim()).filter(Boolean), quickReplies: f.quick.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 10) } }),
     onSuccess: () => { toast.success("Profile saved"); qc.invalidateQueries({ queryKey: P2P_ME_QUERY }); },
     onError: (e) => toastP2pError(e, "profile"),
   });
@@ -258,6 +259,11 @@ export function ProfileForm({ data }: { data: Data }) {
             <option value="">Choose a country…</option>
             {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </Select>
+        </label>
+        <label className="block space-y-1">
+          <span className="font-mono text-[11px] text-muted-foreground uppercase">Postal code (optional, public)</span>
+          <Input autoComplete="postal-code" placeholder="Postal code for local cash searches" value={f.postalCode} onChange={(e) => setF({ ...f, postalCode: e.target.value })} />
+          <span className="block text-xs text-muted-foreground">Helps cash buyers find your region. Use an area where you’ll meet, not your home address.</span>
         </label>
         <Input placeholder="Languages (comma separated)" value={f.languages} onChange={(e) => setF({ ...f, languages: e.target.value })} />
         <div className="space-y-1">

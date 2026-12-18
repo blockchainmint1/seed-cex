@@ -42,7 +42,7 @@ export const SELL_EARN: GuidePoint[] = [
 export const SELL_STEPS: GuidePoint[] = [
   { title: "Sign in and link your wallet", body: "Your coins stay in your own trading pocket. Seeds checks the pocket on the blockchain; it never takes custody." },
   { title: `Join ${SELLER_FACTS.planName}`, body: `Open Account → Billing and pay $${SELLER_FACTS.monthlyUsd} for a month, or $${SELLER_FACTS.yearlyUsd.toLocaleString("en-US")} for ${SELLER_FACTS.yearlyMonths} months. Seeds never charges you automatically; you get reminders before it runs out.` },
-  { title: "Create your trader profile", body: "Pick the name buyers will see, your country, languages and trading hours." },
+  { title: "Create your trader profile", body: "Pick the name buyers will see, your country, languages and trading hours. Add an optional public postal code so local cash buyers can find your region." },
   { title: "Put coins in your pocket", body: "A sell offer only shows while your pocket really holds the coins. Buyers see \"funds verified\", never your balance." },
   { title: "Post your offer", body: `Choose the coin, price, your fee, the smallest and largest trade, how you accept payment, and how long a buyer has to pay (${P2P_FACTS.payWindowMin} to ${P2P_FACTS.payWindowMax} minutes).` },
   { title: "Trade", body: "The buyer pays you directly. You check the money in your own account, tap Payment received and approve the release. The coins go from your pocket to theirs." },

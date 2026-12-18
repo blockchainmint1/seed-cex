@@ -24,12 +24,13 @@ export const Route = createFileRoute("/p2p/")({
   staticData: { sitemap: true },
   // ?asset=TSD opens the list already filtered (used by partner apps linking in).
   // offer / to / app: a partner wallet's hand-off (rules in src/lib/p2p-deliver.ts).
-  validateSearch: (search: Record<string, unknown>): { asset?: P2pAsset; spend?: number } & DeliverSearch => {
+  validateSearch: (search: Record<string, unknown>): { asset?: P2pAsset; spend?: number; region?: string } & DeliverSearch => {
     const raw = typeof search["asset"] === "string" ? search["asset"].toUpperCase() : "";
     const asset = P2P_ASSET_IDS.find((a) => a === raw);
     // ?spend= fills "I want to spend $" (top-up packs on Billing and the setup guide).
     const spend = parseSpend(search["spend"]);
-    return { ...(asset ? { asset } : {}), ...(spend ? { spend } : {}), ...parseDeliverSearch(search) };
+    const region = typeof search["region"] === "string" ? search["region"].trim().slice(0, 80) : "";
+    return { ...(asset ? { asset } : {}), ...(spend ? { spend } : {}), ...(region ? { region } : {}), ...parseDeliverSearch(search) };
   },
   head: () => ({
     meta: [
@@ -50,19 +51,21 @@ function Market() {
   const [side, setSide] = useState<"sell" | "buy">("sell");
   const [onlineOnly, setOnlineOnly] = useState(false);
   const search = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
   // Re-checked here: unvalidated address parts can still reach useSearch through the root route.
   const deliver = parseDeliverSearch(search as Record<string, unknown>);
   const [asset, setAsset] = useState<P2pAsset | undefined>(search.asset);
   const [method, setMethod] = useState<string>("");
+  const region = search.region ?? "";
   // Re-checked here for the same reason as the address parts above.
   const spend = parseSpend((search as Record<string, unknown>)["spend"]);
   const [amount, setAmount] = useState(spend ? String(spend) : "");
   const [buying, setBuying] = useState<Offer | null>(null);
   const fetchOffers = useServerFn(listOffers);
   const offers = useQuery({
-    queryKey: ["p2p-offers", side, onlineOnly, asset, method, amount],
+    queryKey: ["p2p-offers", side, onlineOnly, asset, method, region, amount],
     queryFn: () =>
-      fetchOffers({ data: { side, onlineOnly, asset, method: method || undefined, amount: Number(amount) || undefined } }),
+      fetchOffers({ data: { side, onlineOnly, asset, method: method || undefined, region: region.trim() || undefined, amount: Number(amount) || undefined } }),
     refetchInterval: 60_000,
   });
   // A partner link may name the ad the member tapped: open it once, when the list has it.
@@ -143,6 +146,7 @@ function Market() {
           <option value="">Any payment method</option>
           {PAYMENT_METHODS.map((m) => <option key={m}>{m}</option>)}
         </select>
+        <Input className="h-9 w-56" aria-label="Country, region or postal code" placeholder="Country, region or postal code" value={region} onChange={(e) => navigate({ replace: true, search: (prev) => ({ ...prev, ...(e.target.value ? { region: e.target.value } : { region: undefined }) }) })} />
         <Input className="h-9 w-40" placeholder="I want to spend $" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
         <label className="flex items-center gap-1.5 text-sm text-muted-foreground"><input type="checkbox" checked={onlineOnly} onChange={(e) => setOnlineOnly(e.target.checked)} /> Online now</label>
       </div>
@@ -162,6 +166,7 @@ function Market() {
             <div key={`${o.id}:${o.asset}`} className="grid gap-3 border-b border-border px-4 py-4 last:border-0 md:grid-cols-[2fr_1fr_1fr_1.4fr_auto] md:items-center md:gap-4">
               <div>
                 <SellerBadge handle={o.seller.handle} stats={o.seller.stats} miner={o.seller.miner} />
+                {o.seller.location ? <div className="mt-1 font-mono text-[11px] text-muted-foreground">{o.seller.location}</div> : null}
                 <div className="mt-1 flex flex-wrap gap-2 font-mono text-[10px] uppercase">
                   <PresenceBadge online={o.seller.online} />
                   {o.seller.hmeMember ? <span className="text-primary">HME member</span> : null}

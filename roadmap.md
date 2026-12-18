@@ -1319,3 +1319,10 @@
 - [ ] SI1: keep signed-but-unresolved TXC/TSD inputs out of later coin selection (one registry at the selection/signing boundary, released on final outcome, two-connection race tests); guarded single re-sign for trade 04eb40aa only after the conflicting transaction confirms. Goes to the auditor before publishing.
   - Scoped Dec 18 (nothing built yet): every TXC/ISK/TSD spend reads coins through loadUtxosFor (utxo/io.server.ts) and sends through broadcastFor or omniSimpleSend, so the registry belongs at those three points. loadUtxosFor already drops coins spent in the node's waiting list, so the gap is a payment that was signed and saved but whose send never reached the node.
   - Open design question to settle first: when to release. Paths that re-sign after a refused send (gift, token launch, withdrawals) would lock themselves out unless a definite node refusal releases the coins, while paths that resend the same saved bytes (trade payments, TSD routes) must keep them held. Read src/lib/pocket-send/trade.server.ts and the confirmation worker before choosing.
+
+## Local P2P cash search and postal codes (Bobby, Dec 18)
+- [x] Add an optional public postal code immediately after Country in the trader profile and show it on seller locations.
+- [x] Add marketplace country / region / postal-code matching, including international formats and postal prefixes, for use with Cash in person; the region filter is shareable in the URL.
+- [x] Add the seller's postal code to the public P2P offers API and its human documentation, without exposing any new private profile fields.
+- [x] Migration 0272 applied; 2,755 tests pass / 0 fail; signed-in profile (no save), marketplace search, API shape and docs checked in Chromium.
+- [ ] Independent auditor review before publication; no real postal code was saved during the check, so a non-null live API value remains untested.

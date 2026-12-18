@@ -5,6 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { onlineNow, P2P_ASSET_IDS, P2P_ASSETS, type P2pAsset } from "@/lib/p2p-config";
 import { offerRange } from "@/lib/p2p-range";
 import { isP2pEmergencyApproval, p2pEmergencyCodeProblem, p2pEmergencyState, p2pStatusAttempt } from "@/lib/p2p-emergency";
+import { normalizePostalCode, postalCodeProblem, publicLocation } from "@/lib/p2p-location";
 
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 const engine = () => import("./p2p.server");
@@ -26,6 +27,7 @@ export const listOffers = createServerFn({ method: "GET" })
         asset: z.enum(P2P_ASSET_IDS).optional(),
         method: z.string().max(60).optional(),
         amount: z.number().positive().optional(),
+        region: z.string().trim().max(80).optional(),
         onlineOnly: z.boolean().optional(),
       })
       .parse(i ?? {}),
@@ -110,7 +112,7 @@ export const getSellerProfile = createServerFn({ method: "GET" })
     return {
       handle: p.handle,
       bio: p.bio,
-      location: p.country ?? p.location,
+      location: publicLocation(p),
       languages: p.languages,
       hours:
         p.hours_from != null && p.hours_to != null
@@ -304,6 +306,7 @@ export const saveP2pProfile = createServerFn({ method: "POST" })
         bio: z.string().max(600),
         location: z.string().max(80).optional(),
         country: z.string().trim().max(60).optional(),
+        postalCode: z.string().trim().max(20).refine((value) => !postalCodeProblem(value), "Use 2–20 letters, numbers, spaces or hyphens.").optional(),
         languages: z.array(z.string().max(30)).max(8),
         hours: z.string().max(80).optional(),
         hoursFrom: z.number().int().min(0).max(23).nullable().optional(),
@@ -319,7 +322,7 @@ export const saveP2pProfile = createServerFn({ method: "POST" })
     const db = await admin();
     const { data: taken } = await db.from("p2p_profiles").select("user_id").ilike("handle", data.handle).maybeSingle();
     if (taken && taken.user_id !== context.userId) throw new Error("That handle is taken");
-    const { away, quickReplies, paymentDetails, hoursFrom, hoursTo, tz, country, ...base } = data;
+    const { away, quickReplies, paymentDetails, hoursFrom, hoursTo, tz, country, postalCode, ...base } = data;
     const { error } = await db
       .from("p2p_profiles")
       .upsert(
@@ -327,6 +330,7 @@ export const saveP2pProfile = createServerFn({ method: "POST" })
           user_id: context.userId,
           ...base,
           ...(country !== undefined ? { country } : {}),
+          ...(postalCode !== undefined ? { postal_code: postalCode ? normalizePostalCode(postalCode) : null } : {}),
           ...(hoursFrom !== undefined ? { hours_from: hoursFrom } : {}),
           ...(hoursTo !== undefined ? { hours_to: hoursTo } : {}),
           ...(tz !== undefined ? { tz } : {}),

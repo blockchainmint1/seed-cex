@@ -22,6 +22,7 @@ const internal = {
     handle: "green_thumb",
     hasProfile: true,
     online: true,
+    postalCode: "78701",
     lastSeen: "2026-12-15T00:00:00Z",
     hmeMember: true,
     stats: { trades: 12, score: 91, volumeUsd: 4000, flags: 0 },
@@ -44,10 +45,16 @@ describe("public marketplace feed", () => {
       currency: "USD",
       payWindowMinutes: 30,
       buyerRules: { minTrades: 0, newBuyersAllowed: true, newBuyerMaxFiat: null },
-      seller: { handle: "green_thumb", online: true, trades: 12, score: 91, url: "https://seeds.honest.money/p2p/seller/green_thumb", completionPct: 100, feedback: { positive: 0, negative: 0, positivePct: null }, avgReleaseMinutes: null, avgResponseMinutes: null, fundFlags: 0 },
+      seller: { handle: "green_thumb", online: true, postalCode: "78701", trades: 12, score: 91, url: "https://seeds.honest.money/p2p/seller/green_thumb", completionPct: 100, feedback: { positive: 0, negative: 0, positivePct: null }, avgReleaseMinutes: null, avgResponseMinutes: null, fundFlags: 0 },
     });
     const text = JSON.stringify(publicOffer(internal));
     for (const secret of ["member-uuid", "555-0100", "950", "959.5", "2026-12-15", "volumeUsd"]) expect(text).not.toContain(secret);
+  });
+
+  test("normalizes an optional postal code and never passes through an invalid one", () => {
+    expect(publicOffer({ ...internal, seller: { ...internal.seller, postalCode: " sw1a  1aa " } })?.seller.postalCode).toBe("SW1A 1AA");
+    expect(publicOffer({ ...internal, seller: { ...internal.seller, postalCode: "not<script>" } })?.seller.postalCode).toBeNull();
+    expect(publicOffer({ ...internal, seller: { ...internal.seller, postalCode: null } })?.seller.postalCode).toBeNull();
   });
 
   test("leaves out sellers with no public seller page", () => {
