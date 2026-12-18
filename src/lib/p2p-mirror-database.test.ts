@@ -104,6 +104,10 @@ suite("P2P USDC mirror real PostgreSQL rules (isolated installed migration)", ()
     await control!.unsafe(readFileSync("drizzle/migrations/0266_p2p_mirror_reserve_validation_syntax.sql", "utf8"));
     await control!.unsafe(readFileSync("drizzle/migrations/0267_p2p_mirror_helper_permissions.sql", "utf8"));
     await control!.unsafe(readFileSync("drizzle/migrations/0268_p2p_mirror_full_approval_binding.sql", "utf8"));
+    // Audit MR1 + MR4. MIRROR_RETRY_SQL lets the draft be checked here before it is applied anywhere.
+    const retryFile = process.env["MIRROR_RETRY_SQL"]
+      ?? `drizzle/migrations/${readdirSync("drizzle/migrations").find((f) => f.endsWith("_p2p_mirror_supervised_retry.sql"))}`;
+    await control!.unsafe(readFileSync(retryFile, "utf8"));
   });
   afterAll(async () => { await Promise.all([control?.end(), a?.end(), b?.end()]); });
 
@@ -172,6 +176,65 @@ suite("P2P USDC mirror real PostgreSQL rules (isolated installed migration)", ()
     await expect(control!.unsafe(reserveSql, [f.trade, f.approval, "2020.21", 2000, 100, 0.01, "[]"])).rejects.toThrow(/permission denied/);
     await expect(control!.unsafe("SELECT public.record_p2p_mirror_payment($1,$2,'0xdead','ethereum',0)", [crypto.randomUUID(), `0x${"ab".repeat(32)}`])).rejects.toThrow(/permission denied/);
     await expect(control!.unsafe("SELECT public.p2p_mirror_terms_guard()")).rejects.toThrow(/permission denied/);
+    await control!.unsafe("RESET ROLE");
+  });
+
+  /** A conversion whose TSD left the pocket and which TSD Bridge then refunded. */
+  async function refundedConversion() {
+    const f = await fixture();
+    await control!.unsafe("SELECT public.claim_p2p_release($1)", [f.approval]);
+    const args = reserveArgs(f, await capacity(control!));
+    const route = (await control!.unsafe(reserveSql, [args.trade, args.approval, args.amount, args.out, args.fee, args.carrier, args.cap]))[0]!.id as string;
+    await control!.unsafe("SELECT public.authorize_tsd_route($1,$2)", [route, seller]);
+    const refund = "cd".repeat(32);
+    await control!.unsafe("UPDATE public.tsd_routes SET stage='bridging', tsd_txid=$2, bridge_out_txid=$3 WHERE id=$1", [route, "ef".repeat(32), refund]);
+    return { ...f, route, refund };
+  }
+  const retrySql = "SELECT public.retry_p2p_mirror_route($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb) AS id";
+  const retryArgs = async (c: { trade: string; approval: string; refund: string }, who = admin, refund = c.refund) =>
+    [c.trade, c.approval, who, refund, "2020.21", 2000, 100, 0.01, control!.json(await capacity(control!))];
+
+  test("MR4: the reserved asset and amount of an open mirrored sale can never change", async () => {
+    const f = await fixture();
+    await expect(control!.unsafe("UPDATE public.p2p_trades SET reserve_amount=1 WHERE id=$1", [f.trade])).rejects.toThrow(/reservation terms are immutable/);
+    await expect(control!.unsafe("UPDATE public.p2p_trades SET reserve_asset=NULL, reserve_amount=NULL WHERE id=$1", [f.trade])).rejects.toThrow(/reservation terms are immutable/);
+    const plain = crypto.randomUUID();
+    await control!.unsafe(`INSERT INTO public.p2p_trades(id,seller_id,buyer_id,asset,crypto_amount,buyer_address,status,expires_at)
+      VALUES($1,$2,$3,'USDC',50,$4,'open',now()+interval '1 hour')`, [plain, seller, buyer, buyerEvm]);
+    await expect(control!.unsafe("UPDATE public.p2p_trades SET reserve_asset='TSD', reserve_amount=51.5 WHERE id=$1", [plain])).rejects.toThrow(/reservation terms are immutable/);
+    await control!.unsafe("UPDATE public.p2p_trades SET status='paid' WHERE id=$1", [f.trade]);
+  });
+
+  test("MR1: only an admin, and only against the recorded bridge refund, can start one fresh conversion", async () => {
+    const c = await refundedConversion();
+    await expect(control!.unsafe(retrySql, await retryArgs(c, seller))).rejects.toThrow(/Only a Seeds admin/);
+    await expect(control!.unsafe(retrySql, await retryArgs(c, admin, "ab".repeat(32)))).rejects.toThrow(/not a recorded bridge refund/);
+    await expect(control!.unsafe("UPDATE public.p2p_trades SET conversion_route_id=$2 WHERE id=$1", [c.trade, crypto.randomUUID()])).rejects.toThrow(/terms are immutable/);
+    const fresh = (await control!.unsafe(retrySql, await retryArgs(c)))[0]!.id as string;
+    expect(fresh).not.toBe(c.route);
+    expect((await control!.unsafe("SELECT stage FROM public.tsd_routes WHERE id=$1", [c.route]))[0]!.stage).toBe("refunded");
+    expect((await control!.unsafe("SELECT conversion_route_id AS id FROM public.p2p_trades WHERE id=$1", [c.trade]))[0]!.id).toBe(fresh);
+    expect((await control!.unsafe("SELECT admin_id, refund_txid FROM public.p2p_mirror_retries WHERE old_route_id=$1 AND new_route_id=$2", [c.route, fresh]))[0]).toMatchObject({ admin_id: admin, refund_txid: c.refund });
+    // The fresh conversion runs under the same used approval; the refunded one can never pay again.
+    expect((await control!.unsafe("SELECT public.authorize_tsd_route($1,$2) AS ok", [fresh, seller]))[0]!.ok).toBe(true);
+    await expect(control!.unsafe("UPDATE public.tsd_routes SET usdc_txid=$2 WHERE id=$1", [c.route, `0x${"11".repeat(32)}`])).rejects.toThrow(/no matching consumed owner approval/);
+    // The fresh one has not been refunded, so it cannot be replaced; the old link cannot come back.
+    await expect(control!.unsafe(retrySql, await retryArgs(c))).rejects.toThrow(/not a recorded bridge refund/);
+    await expect(control!.unsafe("UPDATE public.p2p_trades SET conversion_route_id=$2 WHERE id=$1", [c.trade, c.route])).rejects.toThrow(/terms are immutable/);
+    expect((await control!.unsafe("SELECT count(*)::int AS n FROM public.tsd_routes WHERE parent_id=$1 AND stage<>'refunded'", [c.trade]))[0]!.n).toBe(1);
+  });
+
+  test("MR1: no restart once a buyer payment is recorded, and the retry record is closed to every role", async () => {
+    const c = await refundedConversion();
+    await control!.unsafe("SELECT public.record_p2p_mirror_payment($1,$2,'0xdeadbeef','ethereum',3)", [c.route, `0x${"77".repeat(32)}`]);
+    await expect(control!.unsafe(retrySql, await retryArgs(c))).rejects.toThrow(/buyer payment is already recorded/);
+    for (const role of ["authenticated", "service_role"]) {
+      await control!.unsafe(`SET ROLE ${role}`);
+      await expect(control!.unsafe("INSERT INTO public.p2p_mirror_retries(trade_id,old_route_id,new_route_id,admin_id,refund_txid) VALUES($1,$2,$3,$4,$5)", [c.trade, c.route, crypto.randomUUID(), admin, c.refund])).rejects.toThrow(/permission denied/);
+      await control!.unsafe("RESET ROLE");
+    }
+    await control!.unsafe("SET ROLE authenticated");
+    await expect(control!.unsafe(retrySql, [c.trade, c.approval, admin, c.refund, "2020.21", 2000, 100, 0.01, "[]"])).rejects.toThrow(/permission denied/);
     await control!.unsafe("RESET ROLE");
   });
 });

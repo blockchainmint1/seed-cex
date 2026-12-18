@@ -59,6 +59,8 @@ export const startPlanCheckout = createServerFn({ method: "POST" })
 export const startMinerMonth = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    // Audit MM1: each press asks Honest.Money once, so presses are limited per connection.
+    await (await import("../ip-rate.server")).requireIpAllowance("miner-month", 5);
     const { startMyMinerMonth } = await import("./miner-gift.server");
     return startMyMinerMonth(context.userId);
   });

@@ -1898,6 +1898,13 @@
       "when": 1797605878769,
       "tag": "0270_link_spend_access_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1797609179231,
+      "tag": "0271_p2p_mirror_supervised_retry",
+      "breakpoints": true
     }
   ]
 }

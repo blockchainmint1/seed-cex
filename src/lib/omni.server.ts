@@ -393,3 +393,29 @@ export async function fetchOmniTx(txid: string): Promise<{
     return { confirmations: null, valid: null, invalidReason: null, found: null };
   }
 }
+
+/** Who received an Omni transfer and how much, from Seeds' own node (audit MR1: proving a bridge refund). */
+export async function fetchOmniTransfer(txid: string): Promise<{
+  found: boolean | null; confirmations: number | null; valid: boolean | null;
+  to: string | null; propertyId: number | null; amount: number | null;
+}> {
+  const none = { confirmations: null, valid: null, to: null, propertyId: null, amount: null };
+  if (!/^[0-9a-f]{64}$/.test(txid)) return { ...none, found: false };
+  try {
+    const tx = await rpc<{ confirmations?: number; valid?: boolean; referenceaddress?: string; propertyid?: number; amount?: string; type_int?: number }>(
+      "txc", "omni_gettransaction", [txid], 12_000, await omniPath(),
+    );
+    const simpleSend = tx.type_int === 0;
+    return {
+      found: true, confirmations: tx.confirmations ?? 0, valid: tx.valid ?? null,
+      to: simpleSend ? (tx.referenceaddress ?? null) : null,
+      propertyId: simpleSend ? (tx.propertyid ?? null) : null,
+      amount: simpleSend && tx.amount != null && Number.isFinite(Number(tx.amount)) ? Number(tx.amount) : null,
+    };
+  } catch (e) {
+    const code = (e as { code?: number }).code;
+    if (code === -5) return { ...none, found: false };
+    console.error("[omni] gettransaction (transfer)", (e as Error).message);
+    return { ...none, found: null };
+  }
+}

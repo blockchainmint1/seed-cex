@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { p2pErrorDetails } from "@/lib/p2p-errors";
 import { P2pErrorAlert } from "@/components/p2p/P2pErrorAlert";
 import { EmergencyReleaseButton } from "@/components/p2p/EmergencyReleaseButton";
+import { MirrorRetryButton } from "@/components/p2p/MirrorRetryButton";
 
 export const Route = createFileRoute("/_authenticated/p2p/trade/$id")({
   staticData: { sitemap: false },
@@ -135,7 +136,7 @@ function TradeRoom() {
           <section className="rounded-sm border border-primary/40 bg-primary/5 p-4 text-sm" data-testid="mirror-trade-progress">
             <b>TSD-backed USDC sale</b>
             <p className="mt-1 text-muted-foreground">{t.mirror.reserveAmount.toFixed(2)} TSD is reserved to deliver exactly {t.crypto.toFixed(2)} USDC on Ethereum. Conversion begins only after the seller confirms payment and approves once.</p>
-            <p className="mt-1 text-muted-foreground">If conversion stalls, the buyer waits for USDC. No TSD substitute, cancellation or replacement payment is allowed after conversion starts.</p>
+            <p className="mt-1 text-muted-foreground">If conversion stalls, the buyer waits for USDC. No TSD substitute, cancellation or replacement payment is allowed after conversion starts. If the bridge returns the seller&apos;s TSD, Seeds restarts the conversion under the same approval.</p>
             {t.mirror.progress ? (
               <div className="mt-3 grid gap-2 font-mono text-xs sm:grid-cols-2">
                 <span>Stage: <b className="text-foreground">{t.mirror.progress.stage}</b></span>
@@ -145,6 +146,7 @@ function TradeRoom() {
                 {t.mirror.progress.error ? <p className="sm:col-span-2 text-muted-foreground">{t.mirror.progress.error}</p> : null}
               </div>
             ) : null}
+            {t.isAdmin && t.mirror.progress?.stage === "bridging" && t.mirror.progress.tsdTxid && ["paid", "disputed", "open"].includes(t.status) ? <MirrorRetryButton tradeId={id} onDone={refresh} /> : null}
           </section>
         ) : null}
 

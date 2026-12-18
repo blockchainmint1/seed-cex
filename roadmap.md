@@ -1309,3 +1309,11 @@
 - [ ] Independent auditor review before publication.
 - [ ] Signed-in check of the Security card, a real Telegram extend tap and a real expiry (none exercised yet).
 - [ ] Bobby to confirm agent-chosen details: 90-day option, 48h/6h reminder times.
+
+## Auditor follow-ups approved by Bobby (Dec 18, second review)
+- [x] MB1: marketplace list must not wait on the Honest.Money miner lookup.
+- [x] SE2: one sentence in the spending-access text about switching listings back on after extending.
+- [x] MM1: click limit on "Start my free Pro month".
+- [x] MR4: mirror reserve asset and amount never change after insert (migration).
+- [x] MR1: one supervised way out when the bridge refunds or fails a mirror conversion, plus a team alert when a mirror route is held.
+- [ ] SI1: keep signed-but-unresolved TXC/TSD inputs out of later coin selection (one registry at the selection/signing boundary, released on final outcome, two-connection race tests); guarded single re-sign for trade 04eb40aa only after the conflicting transaction confirms. Goes to the auditor before publishing.

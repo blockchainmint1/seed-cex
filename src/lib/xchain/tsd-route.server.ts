@@ -541,8 +541,13 @@ async function step(r: Row): Promise<boolean> {
       const { mirrorHoldsTerminal } = await import("@/lib/p2p-mirror");
       if (mirrorHoldsTerminal(r.approval_origin, patch.stage)) {
       const { stage: _held, ...waiting } = patch;
-      const { mirrorWaitError } = await import("@/lib/p2p-mirror");
+      const { mirrorWaitError, mirrorHoldAlertDue } = await import("@/lib/p2p-mirror");
+      const heldAs = String(patch.stage);
       patch = { ...waiting, error: mirrorWaitError(patch.error) };
+      // Audit MR1: the team hears about a held mirror conversion once, not on every check.
+      if (mirrorHoldAlertDue(r.error, String(patch.error))) {
+        void import("@/lib/alerts.server").then((m) => m.alertAdmins(`⚠️ <b>Mirror conversion held</b>\nP2P trade ${String(r.parent_id).slice(0, 8)}: the TSD → USDC conversion ended as "${heldAs}" at TSD Bridge. The buyer has paid and is waiting for USDC. If the bridge refunded the TSD, restart the conversion from the trade page.`)).catch(() => undefined);
+      }
       }
     }
     await save(r.id, patch, r.working_until);

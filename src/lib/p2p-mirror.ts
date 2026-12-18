@@ -88,6 +88,48 @@ export function mirrorWaitError(reason: string | null | undefined): string {
   return `USDC delivery is still pending. The buyer's TSD-backed reservation stays in place; no TSD substitute or second payment is allowed.${reason ? ` ${reason}` : ""}`.slice(0, 500);
 }
 
+/** Audit MR1: the team is told once, when a mirror route first enters (or changes) a held state. */
+export function mirrorHoldAlertDue(previousError: string | null | undefined, nextError: string): boolean {
+  return (previousError ?? "") !== nextError;
+}
+
+export type MirrorRefundTransfer = {
+  found: boolean | null; confirmations: number | null; valid: boolean | null;
+  to: string | null; propertyId: number | null; amount: number | null;
+};
+
+/**
+ * Audit MR1: the one supervised way out. A fresh conversion may start only when TSD Bridge reports
+ * the old order refunded and Seeds' own node shows that refund confirmed back in the seller's pocket,
+ * with no buyer payment ever recorded. Everything else keeps waiting.
+ */
+export function mirrorRetryProblem(p: {
+  open: boolean;
+  tradeStatus: string;
+  routeStage: string;
+  tsdTxid: string | null;
+  deliveryTxid: string | null;
+  approvalTxid: string | null;
+  bridgeRefunded: boolean;
+  refundTxid: string | null;
+  transfer: MirrorRefundTransfer | null;
+  sellerTxc: string;
+  tsdPropertyId: number;
+}): string | null {
+  if (!p.open) return P2P_MIRROR_PAUSED;
+  if (!["open", "paid", "disputed"].includes(p.tradeStatus)) return "This trade is already finished. Nothing was restarted.";
+  if (p.deliveryTxid || p.approvalTxid) return "A USDC payment to the buyer is already recorded for this sale. It is never replaced; nothing was restarted.";
+  if (p.routeStage !== "bridging" || !p.tsdTxid) return "This conversion is not waiting on TSD Bridge with its TSD already sent. Nothing was restarted.";
+  if (!p.bridgeRefunded || !p.refundTxid || !/^[0-9a-f]{64}$/.test(p.refundTxid)) return "TSD Bridge has not reported a refund for this conversion. Nothing was restarted.";
+  if (p.refundTxid === p.tsdTxid) return "The refund transaction can't be the seller's own TSD payment. Nothing was restarted.";
+  const t = p.transfer;
+  if (!t || t.found !== true) return "Seeds' own node could not find the refund transaction yet. Nothing was restarted.";
+  if (!((t.confirmations ?? 0) >= 1) || t.valid !== true) return "The refund is not confirmed as a valid TSD transfer yet. Nothing was restarted.";
+  if (t.propertyId !== p.tsdPropertyId || !(Number(t.amount) > 0)) return "The refund transaction is not a TSD transfer. Nothing was restarted.";
+  if (!p.sellerTxc || t.to !== p.sellerTxc) return "The refund did not go back to the seller's own pocket. Nothing was restarted.";
+  return null;
+}
+
 /** A mirror is controlled by its paid P2P trade, never by the generic swap stop/reprice actions. */
 export function mirrorMemberActionProblem(origin: string | null | undefined): string | null {
   return origin === "p2p_mirror" ? mirrorWaitError("Use the P2P trade page to follow this delivery.") : null;

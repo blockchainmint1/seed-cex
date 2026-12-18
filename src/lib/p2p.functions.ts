@@ -91,7 +91,7 @@ export const getSellerProfile = createServerFn({ method: "GET" })
     ]);
     const [names, miners] = await Promise.all([
       namesFor((fb ?? []).map((f) => f.from_id)),
-      (await import("./p2p-offers.server")).minerBadgesFor([{ id: p.user_id, hm_member_id: hme?.hm_member_id ?? null }]),
+      (await import("./p2p-offers.server")).minerBadgesQuick([{ id: p.user_id, hm_member_id: hme?.hm_member_id ?? null }]),
     ]);
     // Offers show only while the seller has Seeds Pro; the track record stays public either way.
     const { p2pListers } = await import("./billing/plans.server");
@@ -718,7 +718,7 @@ export const getP2pTrade = createServerFn({ method: "GET" })
       db.from("profiles").select("hm_member_id, hm_status").eq("id", other).maybeSingle(),
       db.from("profiles").select("hm_member_id").eq("id", t.seller_id).maybeSingle(),
     ]);
-    const miners = await (await import("./p2p-offers.server")).minerBadgesFor([{ id: t.seller_id, hm_member_id: sellerHme?.hm_member_id ?? null }]);
+    const miners = await (await import("./p2p-offers.server")).minerBadgesQuick([{ id: t.seller_id, hm_member_id: sellerHme?.hm_member_id ?? null }]);
     await touchSeen(me);
     const releaseAttempts = await (await engine()).p2pReleaseAttempts(t.id);
     const latestRelease = p2pStatusAttempt(releaseAttempts);
@@ -1027,6 +1027,18 @@ export const forceReleaseDispute = createServerFn({ method: "POST" })
     const proofAt = newestTotpTimestampSec(context.claims as never);
     if (proofAt == null) throw new Error("Enter a new authenticator code for this emergency release.");
     return (await engine()).forceP2pRelease(data.id, context.userId, new Date(proofAt * 1000).toISOString());
+  });
+
+/** Audit MR1: one admin with a fresh code may restart a mirrored conversion the bridge refunded. */
+export const retryMirrorConversion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context as never);
+    const problem = p2pEmergencyCodeProblem(context.claims as never, Math.floor(Date.now() / 1000));
+    if (problem) throw new Error(problem);
+    const { retryP2pMirrorConversion } = await import("./p2p-mirror.server");
+    return retryP2pMirrorConversion(data.id, context.userId);
   });
 
 export const resolveDispute = createServerFn({ method: "POST" })

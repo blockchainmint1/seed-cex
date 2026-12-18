@@ -9,13 +9,32 @@ import { mirrorAvailableUsdc, P2P_MIRROR_CUSHION_BPS, P2P_MIRROR_OPEN } from "./
 import { effectivePrice, rankOf, refreshOffer, statsFor } from "./p2p.server";
 import { minerFromStatus } from "./ignite-classes";
 import { shared } from "./cache/shared-cache.server";
+import { MINER_BADGE_DOWN_MS, MINER_BADGE_FETCH_MS, MINER_BADGE_WAIT_MS, minerLookupPaused } from "./p2p-miner-badge";
 
 const HME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** After a failed Honest.Money lookup, badges are skipped for this long instead of asking again (audit MB1). */
+let minerLookupDownUntil = 0;
+
+/**
+ * Badges for a list page: never holds the page for more than MINER_BADGE_WAIT_MS.
+ * A slow answer still fills the cache for the next load; a failed one is not retried for two minutes.
+ */
+export async function minerBadgesQuick(members: { id: string; hm_member_id: string | null }[]): Promise<Set<string>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<Set<string>>((resolve) => { timer = setTimeout(() => resolve(new Set<string>()), MINER_BADGE_WAIT_MS); });
+  try {
+    return await Promise.race([minerBadgesFor(members), late]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 /** Public yes/no miner badges only. Hash amounts never leave Honest.Money's answer or enter the cache. */
 export async function minerBadgesFor(members: { id: string; hm_member_id: string | null }[]): Promise<Set<string>> {
   const clean = [...new Map(members.filter((m) => m.hm_member_id && HME_ID.test(m.hm_member_id)).map((m) => [m.id, m])).values()];
   if (!clean.length) return new Set<string>();
+  if (minerLookupPaused(Date.now(), minerLookupDownUntil)) return new Set<string>();
   try {
     const ids = await shared<string[]>(
       `p2p-miner-badges:${clean.map((m) => m.id).sort().join(",")}`,
@@ -28,7 +47,7 @@ export async function minerBadgesFor(members: { id: string; hm_member_id: string
           const { signedHmeHeaders } = await import("./hme-auth.server");
           const body = JSON.stringify({ members: chunk.map((m) => m.hm_member_id) });
           const res = await fetch("https://honest.money/api/public/hme/members/mining", {
-            method: "POST", headers: await signedHmeHeaders(body), redirect: "manual", body, signal: AbortSignal.timeout(8000),
+            method: "POST", headers: await signedHmeHeaders(body), redirect: "manual", body, signal: AbortSignal.timeout(MINER_BADGE_FETCH_MS),
           });
           if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) throw new Error("Honest.Money miner check unavailable");
           const answer: unknown = await res.json();
@@ -41,6 +60,7 @@ export async function minerBadgesFor(members: { id: string; hm_member_id: string
     );
     return new Set(ids);
   } catch (e) {
+    minerLookupDownUntil = Date.now() + MINER_BADGE_DOWN_MS;
     console.warn("[p2p] miner badge lookup failed", e instanceof Error ? e.message : e);
     return new Set<string>();
   }
@@ -93,7 +113,7 @@ export async function marketOffers(data: MarketOffersInput) {
   const { data: hme } = owners.length
     ? await db.from("profiles").select("id, hm_member_id, hm_status, trading_frozen_at").in("id", owners)
     : { data: [] as { id: string; hm_member_id: string | null; hm_status: string; trading_frozen_at: string | null }[] };
-  const miners = await minerBadgesFor(hme ?? []);
+  const miners = await minerBadgesQuick(hme ?? []);
   const presence = (id: string) => {
     const p = profs?.find((x) => x.user_id === id);
     return { away: Boolean(p?.away), lastSeen: p?.last_seen_at ?? null, online: onlineNow(p?.last_seen_at) && !p?.away };

@@ -4914,6 +4914,37 @@ export type Database = {
           },
         ]
       }
+      p2p_mirror_retries: {
+        Row: {
+          admin_id: string
+          created_at: string
+          id: string
+          new_route_id: string
+          old_route_id: string
+          refund_txid: string
+          trade_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id: string
+          created_at?: string
+          id?: string
+          new_route_id: string
+          old_route_id: string
+          refund_txid: string
+          trade_id: string
+        }
+        Update: {
+          admin_id?: string
+          created_at?: string
+          id?: string
+          new_route_id?: string
+          old_route_id?: string
+          refund_txid?: string
+          trade_id?: string
+        }
+        Relationships: []
+      }
       p2p_offer_instructions: {
         Row: {
           instructions: string
@@ -9251,6 +9282,20 @@ export type Database = {
       retry_ai_unstarted_day: {
         Args: { _check: string; _user: string }
         Returns: undefined
+      }
+      retry_p2p_mirror_route: {
+        Args: {
+          _admin: string
+          _amount_in: number
+          _approval: string
+          _bridge_fee_bps: number
+          _capacity: Json
+          _fee_txc: number
+          _refund_txid: string
+          _shown_out: number
+          _trade: string
+        }
+        Returns: string
       }
       review_p2p_bundle_seller: {
         Args: {

@@ -66,6 +66,7 @@ export function SpendAccessBox({ expiresAt, expiredAt, keyHeld }: { expiresAt: s
       <p className="mt-2 text-xs">
         Two days before it ends, Seeds messages your Telegram with one-tap <b>Extend 7 days</b> / <b>Extend 30 days</b> buttons, and again in the last 6 hours.
         When it ends, open orders are cancelled and P2P listings come off the marketplace. A trade already under way is finished first.
+        If you extend after your listings have come off, switch them back on in your P2P desk.
       </p>
     </div>
   );

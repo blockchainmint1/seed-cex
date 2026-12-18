@@ -69,3 +69,43 @@ describe("bridge payout proof", () => {
     expect(mirrorPayoutProblem({ receiptStatus: "0x1", paidUnits: 99_999_999n, buyerUsdc: 100 })).toMatch(/does not cover/);
   });
 });
+
+describe("supervised restart after a bridge refund (audit MR1)", () => {
+  const refund = "cd".repeat(32);
+  const good = {
+    open: true, tradeStatus: "paid", routeStage: "bridging", tsdTxid: "ef".repeat(32), deliveryTxid: null, approvalTxid: null,
+    bridgeRefunded: true, refundTxid: refund,
+    transfer: { found: true, confirmations: 1, valid: true, to: "Tseller", propertyId: 39, amount: 2020.21 },
+    sellerTxc: "Tseller", tsdPropertyId: 39,
+  };
+  test("a confirmed valid TSD refund back to the seller's own pocket allows one restart", async () => {
+    const { mirrorRetryProblem } = await import("./p2p-mirror");
+    expect(mirrorRetryProblem(good)).toBeNull();
+  });
+  test("everything else keeps waiting", async () => {
+    const { mirrorRetryProblem, P2P_MIRROR_PAUSED } = await import("./p2p-mirror");
+    expect(mirrorRetryProblem({ ...good, open: false })).toBe(P2P_MIRROR_PAUSED);
+    expect(mirrorRetryProblem({ ...good, tradeStatus: "released" })).toMatch(/already finished/);
+    expect(mirrorRetryProblem({ ...good, approvalTxid: `0x${"11".repeat(32)}` })).toMatch(/never replaced/);
+    expect(mirrorRetryProblem({ ...good, deliveryTxid: `0x${"11".repeat(32)}` })).toMatch(/never replaced/);
+    expect(mirrorRetryProblem({ ...good, routeStage: "swapping" })).toMatch(/not waiting on TSD Bridge/);
+    expect(mirrorRetryProblem({ ...good, tsdTxid: null })).toMatch(/not waiting on TSD Bridge/);
+    expect(mirrorRetryProblem({ ...good, bridgeRefunded: false })).toMatch(/has not reported a refund/);
+    expect(mirrorRetryProblem({ ...good, refundTxid: `0x${"cd".repeat(32)}` })).toMatch(/has not reported a refund/);
+    expect(mirrorRetryProblem({ ...good, refundTxid: good.tsdTxid })).toMatch(/own TSD payment/);
+    expect(mirrorRetryProblem({ ...good, transfer: null })).toMatch(/could not find/);
+    expect(mirrorRetryProblem({ ...good, transfer: { ...good.transfer, found: null } })).toMatch(/could not find/);
+    expect(mirrorRetryProblem({ ...good, transfer: { ...good.transfer, confirmations: 0 } })).toMatch(/not confirmed/);
+    expect(mirrorRetryProblem({ ...good, transfer: { ...good.transfer, valid: false } })).toMatch(/not confirmed/);
+    expect(mirrorRetryProblem({ ...good, transfer: { ...good.transfer, propertyId: 31 } })).toMatch(/not a TSD transfer/);
+    expect(mirrorRetryProblem({ ...good, transfer: { ...good.transfer, amount: 0 } })).toMatch(/not a TSD transfer/);
+    expect(mirrorRetryProblem({ ...good, transfer: { ...good.transfer, to: "Tsomeoneelse" } })).toMatch(/seller's own pocket/);
+  });
+  test("the team is alerted when a hold starts or changes, not on every check", async () => {
+    const { mirrorHoldAlertDue, mirrorWaitError } = await import("./p2p-mirror");
+    const held = mirrorWaitError("TSD Bridge returned the TSD.");
+    expect(mirrorHoldAlertDue(null, held)).toBe(true);
+    expect(mirrorHoldAlertDue(held, held)).toBe(false);
+    expect(mirrorHoldAlertDue(held, mirrorWaitError("Something else."))).toBe(true);
+  });
+});
