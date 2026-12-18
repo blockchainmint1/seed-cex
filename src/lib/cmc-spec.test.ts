@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { PAIRS } from "./chains";
-import { cmcBook, cmcFigures, cmcTradeId, cmcTradeWindow, parseBookQuery, parseTradesLimit, ucidOf } from "./cmc-spec";
+import { PAIRS as ALL_PAIRS, retiredMarketProblem } from "./chains";
+import { cmcBook, cmcFigures, cmcFrozen, cmcTradeId, cmcTradeWindow, contractOf, parseBookQuery, parseTradesLimit, ucidOf } from "./cmc-spec";
 
 describe("coin numbers", () => {
   test("listed coins carry CoinMarketCap's number; unlisted or wrapped coins carry none", () => {
@@ -89,5 +90,20 @@ describe("market figures", () => {
     const quiet = cmcFigures({ ...row, first_price_24h: null, high_24h: null, low_24h: null, base_volume: 0, quote_volume: 0 });
     expect(quiet).toMatchObject({ last: 0.068, baseVolume: 0, changePct: 0, high: 0, low: 0 });
     expect(Object.values(cmcFigures(undefined)).every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe("paused markets and token contracts", () => {
+  const frozen = (label: string) => cmcFrozen(retiredMarketProblem(ALL_PAIRS.find((p) => p.label === label)!));
+  test("a paused or retired order book reports isFrozen 1; an open one reports 0", () => {
+    expect(frozen("ETH / TSD")).toBe(1);
+    expect(frozen("BTC / TSD")).toBe(1);
+    expect(frozen("TXC / TSD")).toBe(0);
+    expect(frozen("TSD / USDC")).toBe(0);
+  });
+  test("the two HEX coins carry their own network's contract link; coins on their own chain carry none", () => {
+    expect(contractOf("HEX")?.url).toStartWith("https://etherscan.io/token/0x");
+    expect(contractOf("pHEX")?.url).toStartWith("https://scan.pulsechain.com/token/0x");
+    for (const s of ["TXC", "LTC", "USDC", "constructor"]) expect(contractOf(s)).toBeUndefined();
   });
 });

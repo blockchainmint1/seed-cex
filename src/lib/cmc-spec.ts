@@ -29,6 +29,25 @@ export function ucidOf(symbol: string): number | undefined {
 }
 
 /**
+ * Token contracts for coins that live on exactly one network (the address Seeds itself trades).
+ * Coins on their own chain have none, and a token on several networks is left out until every
+ * address is verified. The field is omitted when there is nothing to state (never null).
+ */
+export const CMC_CONTRACTS: Readonly<Record<string, { address: string; url: string }>> = {
+  HEX: { address: "0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39", url: "https://etherscan.io/token/0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39" },
+  pHEX: { address: "0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39", url: "https://scan.pulsechain.com/token/0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39" },
+};
+
+export function contractOf(symbol: string): { address: string; url: string } | undefined {
+  return Object.hasOwn(CMC_CONTRACTS, symbol) ? CMC_CONTRACTS[symbol] : undefined;
+}
+
+/** CoinMarketCap's isFrozen: 1 when the market takes no new orders (paused or retired), else 0. */
+export function cmcFrozen(pauseProblem: string | null): 0 | 1 {
+  return pauseProblem ? 1 : 0;
+}
+
+/**
  * A stable whole number for a trade, taken from 52 random bits of its id (the fixed
  * version digit is skipped). The same trade always gets the same number; it is not a time.
  */

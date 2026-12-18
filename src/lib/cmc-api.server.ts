@@ -9,8 +9,8 @@ import { statsFromTape } from "./market-stats";
  * live in cmc-spec.ts (tested). Addresses: /api/public/cmc/v1/* (and the same unversioned).
  */
 
-import { PAIRS, type PairDef } from "./chains";
-import { CMC_TRADES_MAX, cmcBook, cmcFigures, cmcTradeId, cmcTradeWindow, parseBookQuery, parseTradesLimit, ucidOf, type MarketRow } from "./cmc-spec";
+import { PAIRS, retiredMarketProblem, type PairDef } from "./chains";
+import { CMC_TRADES_MAX, cmcBook, cmcFigures, cmcFrozen, cmcTradeId, cmcTradeWindow, parseBookQuery, contractOf, parseTradesLimit, ucidOf, type MarketRow } from "./cmc-spec";
 import { fetchMarketSnapshot, fetchOpenOrders, fetchOrderBook, fetchTape, type TapeEntry } from "./market.server";
 
 /** CMC market_pair ticker, e.g. "TXC_USDC". */
@@ -50,6 +50,7 @@ export function buildAssets() {
   for (const sym of new Set(PAIRS.flatMap((p) => [p.base, p.quote]))) {
     const meta = ASSET_META[sym];
     const ucid = ucidOf(sym);
+    const contract = contractOf(sym);
     // No null values (CMC rule): a coin CMC doesn't list carries no id, and Seeds sets no
     // withdrawal minimum or maximum (it never holds members' coins), so those are left out.
     out[sym] = {
@@ -60,6 +61,7 @@ export function buildAssets() {
       maker_fee: 0,
       taker_fee: 0,
       type: meta?.type ?? "coin",
+      ...(contract ? { contractAddressUrl: contract.url, contractAddress: contract.address } : {}),
     };
   }
   return out;
@@ -134,7 +136,8 @@ export function toTicker(rows: Map<string, MarketRow>) {
       last_price: f.last,
       base_volume: f.baseVolume,
       quote_volume: f.quoteVolume,
-      isFrozen: 0,
+      // A paused or retired order book reports as disabled, never as a live market.
+      isFrozen: cmcFrozen(retiredMarketProblem(pair)),
     };
   }
   return out;

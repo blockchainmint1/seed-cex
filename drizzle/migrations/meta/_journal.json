@@ -1884,6 +1884,13 @@
       "when": 1797602858172,
       "tag": "0268_p2p_mirror_full_approval_binding",
       "breakpoints": true
+    },
+    {
+      "idx": 269,
+      "version": "7",
+      "when": 1797604837999,
+      "tag": "0269_cmc_feed_orders_settlement_model_read",
+      "breakpoints": true
     }
   ]
 }
