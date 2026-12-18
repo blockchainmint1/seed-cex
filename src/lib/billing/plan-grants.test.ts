@@ -32,11 +32,20 @@ describe("free plans given by the team", () => {
     expect(grantProblem({ plan: "pro", paid_until: iso("2026-12-01T00:00:00Z") }, "starter", grantUntil(1, NOW), NOW)).toBeNull();
   });
 
-  test("the end date must be in the future and within ten years; only Starter or Pro", () => {
+  test("the end date must be in the future and within 13 months; only Starter or Pro", () => {
+    expect(grantProblem(null, "pro", grantUntil(13, NOW), NOW)).toBeNull();
+    expect(grantProblem(null, "pro", new Date(Date.parse(grantUntil(13, NOW)) + 1).toISOString(), NOW)).toBe("bad_date");
+    expect(grantProblem(null, "pro", grantUntil(14, NOW), NOW)).toBe("bad_date");
     expect(grantProblem(null, "pro", iso("2026-12-17T11:00:00Z"), NOW)).toBe("bad_date");
     expect(grantProblem(null, "pro", iso("2037-01-01T00:00:00Z"), NOW)).toBe("bad_date");
     expect(grantProblem(null, "pro", "nonsense", NOW)).toBe("bad_date");
     expect(grantProblem(null, "gold", grantUntil(1, NOW), NOW)).toBe("bad_plan");
+  });
+
+  test("the maximum clamps to the final day of the month", () => {
+    const jan31 = Date.parse("2027-01-31T12:00:00Z");
+    expect(grantProblem(null, "pro", "2028-02-29T12:00:00Z", jan31)).toBeNull();
+    expect(grantProblem(null, "pro", "2028-02-29T12:00:00.001Z", jan31)).toBe("bad_date");
   });
 
   test("a plan counts as free only while it is exactly the gift", () => {

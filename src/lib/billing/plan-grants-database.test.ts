@@ -24,7 +24,7 @@ suite("free plans installed database rules", () => {
     await sql!.unsafe("DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public; CREATE SCHEMA auth; CREATE TABLE auth.users (id uuid PRIMARY KEY); GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role");
     // Only the columns the functions read from the app's own tables.
     await sql!.unsafe("CREATE TABLE public.profiles (id uuid PRIMARY KEY, closed_at timestamptz); CREATE TABLE public.user_roles (user_id uuid, role text)");
-    for (const f of ["0255_member_plans_billing", "0258_plans_starter_pro_13_months", "0259_admin_plan_grants"]) {
+    for (const f of ["0255_member_plans_billing", "0258_plans_starter_pro_13_months", "0259_admin_plan_grants", "0261_cap_admin_plan_grants_13_months"]) {
       await sql!.unsafe(readFileSync(`drizzle/migrations/${f}.sql`, "utf8"));
     }
     await sql!.unsafe(`INSERT INTO auth.users VALUES ('${U}'), ('${ADMIN}'), ('${CLOSED}')`);
@@ -58,6 +58,21 @@ suite("free plans installed database rules", () => {
     expect(await give("pro", "2037-01-01T00:00:00Z")).toBe("bad_date");
     expect(await give("pro", "2027-01-17T12:00:00Z", { user: CLOSED })).toBe("no_member");
     expect(await events()).toEqual([]);
+  });
+
+  test("13 months is allowed, one instant beyond it is refused without changing access", async () => {
+    expect(await give("pro", "2028-01-17T12:00:00.001Z")).toBe("bad_date");
+    expect(await held()).toBeUndefined();
+    expect(await events()).toEqual([]);
+    expect(await give("pro", "2028-01-17T12:00:00Z")).toBe("ok");
+    expect(new Date((await held())!.paid_until).toISOString()).toBe("2028-01-17T12:00:00.000Z");
+  });
+
+  test("the 13-month cap handles month-end and preserves existing longer paid time", async () => {
+    expect(await give("pro", "2028-02-29T12:00:00.001Z", { at: "2027-01-31T12:00:00Z" })).toBe("bad_date");
+    expect(await give("pro", "2028-02-29T12:00:00Z", { at: "2027-01-31T12:00:00Z" })).toBe("ok");
+    expect(await give("pro", "2028-01-17T12:00:00Z")).toBe("already_longer");
+    expect(new Date((await held())!.paid_until).toISOString()).toBe("2028-02-29T12:00:00.000Z");
   });
 
   test("a gift never takes away what a member already has", async () => {

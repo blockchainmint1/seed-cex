@@ -8,7 +8,7 @@ export const GRANT_LENGTHS = [
   { months: 3, label: "3 months" },
   { months: 13, label: "13 months (same as a paid year)" },
 ] as const;
-export const GRANT_MAX_YEARS = 10;
+export const GRANT_MAX_MONTHS = 13;
 export const GRANT_NOTE_MAX = 300;
 
 /** The end date for a gift of this many calendar months from now (Jan 31 + 1 month = the last day of February). */
@@ -28,7 +28,7 @@ export const GRANT_MESSAGES: Record<GrantResult, string> = {
   ok: "Done.",
   not_admin: "Only admins can give a plan.",
   bad_plan: "Choose Starter or Pro.",
-  bad_date: `Choose an end date in the future, no more than ${GRANT_MAX_YEARS} years away.`,
+  bad_date: `Choose an end date in the future, no more than ${GRANT_MAX_MONTHS} months away.`,
   no_member: "That account doesn't exist or is closed.",
   higher_plan: "This member is already on a higher plan. Nothing was changed.",
   already_longer: "This member already has that plan for at least that long. Nothing was changed.",
@@ -44,9 +44,8 @@ export function grantProblem(held: Held, plan: string, untilIso: string, nowMs =
   const want = planById(plan);
   if (!want || plan === "plus") return "bad_plan";
   const until = new Date(untilIso).getTime();
-  const max = new Date(nowMs);
-  max.setUTCFullYear(max.getUTCFullYear() + GRANT_MAX_YEARS);
-  if (!Number.isFinite(until) || until <= nowMs || until > max.getTime()) return "bad_date";
+  const max = Date.parse(grantUntil(GRANT_MAX_MONTHS, nowMs));
+  if (!Number.isFinite(until) || until <= nowMs || until > max) return "bad_date";
   const cur = held && planState(held, nowMs) === "active" ? planById(held.plan) : null;
   if (!cur || !held) return null;
   if (cur.rank > want.rank) return "higher_plan";

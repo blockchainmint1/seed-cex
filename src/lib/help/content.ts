@@ -8,7 +8,7 @@ import { GENERAL_TIPS, METHOD_TIPS } from "../p2p-config";
 import { P2P_EMERGENCY, P2P_FACTS, P2P_SCORE, P2P_SELLER_PRIVACY, P2P_STRAIGHT_TALK } from "../p2p-guide";
 import { SELLER_FACTS } from "../p2p-seller-guide";
 
-export const HELP_REVIEWED = "December 17, 2026";
+export const HELP_REVIEWED = "December 18, 2026";
 
 export const HELP_CATEGORIES: HelpCategory[] = [
   { id: "start", title: "Getting started", blurb: "What Seeds is, signing in and the setup guide." },
@@ -345,6 +345,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["hme wallet", "link", "connect wallet", "pocket", "qr", "trading pocket", "metamask", "ledger", "trezor", "phantom", "cold storage coin", "vault"],
     blocks: [
       { p: "Your trading pocket is a separate set of addresses made from your own wallet, kept apart from your savings. Seeds can only ever see and use that pocket. You can link it from HME Wallet, a Cold Storage Coin, HME Vault, or a wallet such as MetaMask, Ledger, Trezor or Phantom." },
+      { p: "With MetaMask, Ledger or another outside wallet, your trading pocket is a separate set of addresses: its balance appears on Seeds, not in your wallet app." },
       { note: "Turn on two-factor **first**. Withdrawals only work with a link made after two-factor is on.", tone: "warn" },
       { h: "With HME Wallet (recommended)" },
       { steps: [

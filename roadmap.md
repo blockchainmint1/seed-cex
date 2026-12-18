@@ -1269,4 +1269,9 @@
 - [x] MG1: a Miner gift press now walks the whole member list in groups of 300, so nobody past a fixed count is skipped.
 - [ ] R1: one real Pro monthly payment from a tester account before announcing; waits on Bobby.
 - [ ] Miner gift email to the 232: draft written, waits on Bobby's choice of when/how to send.
-- [ ] SW1 follow-up fix and corrected cause on trade d9b98833: wait on Bobby's yes/no.
+- [x] SW1: subtract paused-swap reservations from older-order cover checks (approved Dec 18).
+- [x] Correct trade d9b98833 stored cause to coins_promised (approved Dec 18; no coins move).
+- [x] GR2: cap free grants at 13 calendar months in app and SQL (approved Dec 18).
+- [x] Add MetaMask/Ledger pocket visibility sentence to wallet link page and help (approved Dec 18).
+- [x] Test approved follow-ups and deliver auditor review before publication.
+- [ ] Independent auditor review of Dec 18 approved follow-ups before publication.

@@ -227,6 +227,7 @@ function KeySignin() {
         <p className="font-mono text-[11px] tracking-[0.24em] text-primary uppercase">Seeds never sees your recovery phrase</p>
         <h1 className="mt-3 font-display text-3xl font-bold tracking-tight">{title}</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{intro}</p>
+        {wallet ? <p className="mt-3 text-sm leading-relaxed text-muted-foreground">With MetaMask, Ledger or another outside wallet, your trading pocket is a separate set of addresses: its balance appears on Seeds, not in your wallet app.</p> : null}
 
         <div className="mt-6 flex flex-wrap gap-2 text-sm">
           <Link to="/key-signin" search={linkMode ? { kind: "coin", link: true } : { kind: "coin" }} className={tab(coin)}><KeyRound className="mr-1 inline h-4 w-4" />Coin</Link>

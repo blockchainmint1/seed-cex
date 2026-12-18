@@ -1,7 +1,23 @@
 import { describe, expect, test } from "bun:test";
-import { COVER_FLAG_TTL_MS, COVER_RECHECK_MS, coverStrike, setAsidesByLeg, spendProblem, watchTotal } from "./set-asides";
+import { COVER_FLAG_TTL_MS, COVER_RECHECK_MS, coverStrike, orderWatchBalance, ordersToCancel, setAsidesByLeg, spendProblem, watchTotal } from "./set-asides";
 
 const now = Date.parse("2026-11-22T23:00:00Z");
+
+describe("SW1: older orders respect paused swap reservations", () => {
+  test("30 USDC promised to a swap leaves an older 101.72 USDC order uncovered", () => {
+    const balance = orderWatchBalance([{ network: "ethereum", balance: 120 }], { ethereum: 30 }, ["ethereum"]);
+    expect(balance).toBe(90);
+    expect(ordersToCancel({ leg: "usdc", balance: balance!, fixed: 0, orders: [{ id: "older", pair: "TSD_USDC", side: "buy", amount: 101.72, price: 1, filled: 0, created_at: "2026-12-16T00:00:00Z" }] })).toEqual(["older"]);
+  });
+  test("another fully covered network can keep the order open; networks are not added", () => {
+    expect(orderWatchBalance([{ network: "ethereum", balance: 120 }, { network: "base", balance: 110 }], { ethereum: 30 }, ["ethereum", "base"])).toBe(110);
+    expect(orderWatchBalance([{ network: "ethereum", balance: 60 }, { network: "base", balance: 60 }], {}, ["ethereum", "base"])).toBe(60);
+  });
+  test("an unreadable network never authorizes cancellation", () => {
+    expect(orderWatchBalance([{ network: "base", balance: 0 }], { ethereum: 30 }, ["ethereum", "base"])).toBeNull();
+    expect(orderWatchBalance(null, {}, ["ethereum"])).toBeNull();
+  });
+});
 
 describe("audit C1: the order watch cancels only on a second sighting", () => {
   test("first shortfall only flags; nothing is cancelled", () => {

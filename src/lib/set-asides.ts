@@ -178,6 +178,13 @@ export function coverStrike(firstSeenMs: number | null, nowMs: number): "flag" |
 /** What the order watch holds the pocket to: everything except sends still waiting to leave. */
 export const watchTotal = (s: SetAside) => round8(s.total - s.goingOut);
 
+/** SW1: cover must exist on one network after its own swap holds; a missing read never cancels orders. */
+export function orderWatchBalance(rows: Array<{ network: string | null; balance: number }> | null, held: Partial<Record<string, number>>, networks: readonly string[]): number | null {
+  if (!rows?.length || networks.some((n) => !rows.some((r) => r.network === n))) return null;
+  if (rows.some((r) => !Number.isFinite(r.balance) || !Number.isFinite(held[r.network ?? ""] ?? 0))) return null;
+  return Math.max(0, ...rows.map((r) => r.balance - (held[r.network ?? ""] ?? 0)));
+}
+
 /**
  * The pocket no longer covers everything set aside for this coin: which orders come off
  * the book. Trades being paid and P2P sales can't be cancelled, so they keep first call on

@@ -15,7 +15,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getLeg, type LegId } from "@/lib/chains";
-import { COVER_FLAG_TTL_MS, coverStrike, ordersToCancel, watchTotal, type CoverOrder } from "@/lib/set-asides";
+import { COVER_FLAG_TTL_MS, coverStrike, ordersToCancel, orderWatchBalance, watchTotal, type CoverOrder } from "@/lib/set-asides";
 
 const EPS = 1e-8;
 /** Members checked per run; the list rotates each minute so everyone is reached. */
@@ -68,8 +68,8 @@ async function clearFlag(userId: string, leg: string, seen: Map<string, number>)
 }
 
 async function checkMember(userId: string, orders: OpenRow[], seen: Map<string, number>): Promise<number> {
-  const { loadSetAsides } = await import("@/lib/set-asides.server");
-  const { pocketSender, pocketLegBalance } = await import("@/lib/pocket-send/pocket.server");
+  const { loadSetAsides, evmSwapHeldByNetwork } = await import("@/lib/set-asides.server");
+  const { pocketSender, pocketLegBalance, pocketLegBalancesByNetwork } = await import("@/lib/pocket-send/pocket.server");
   const held = await loadSetAsides(userId);
   let total = 0;
   for (const leg of seen.keys()) if (!held[leg as LegId] || held[leg as LegId]!.orders <= EPS) await clearFlag(userId, leg, seen);
@@ -81,10 +81,15 @@ async function checkMember(userId: string, orders: OpenRow[], seen: Map<string, 
     // A pocket that can't send at all is handled when a match happens (order-readiness.ts).
     const sender = await pocketSender(userId, leg, "trade");
     if (!sender.ok) continue;
-    const quick = await pocketLegBalance(sender.address, leg, need, { balanceOnly: true, display: true });
+    const def = getLeg(leg);
+    const swapHeld = await evmSwapHeldByNetwork(userId, leg);
+    const readBalance = async (display: boolean) => def.kind === "evm"
+      ? { balance: orderWatchBalance(await pocketLegBalancesByNetwork(sender.address, leg), swapHeld, def.evmChains ?? []) }
+      : pocketLegBalance(sender.address, leg, need, { balanceOnly: true, display });
+    const quick = await readBalance(true);
     if (quick.balance == null) continue;
     if (quick.balance + EPS >= need) { await clearFlag(userId, leg, seen); continue; }
-    const node = await pocketLegBalance(sender.address, leg, need, { balanceOnly: true });
+    const node = await readBalance(false);
     if (node.balance == null) continue;
     if (node.balance + EPS >= need) { await clearFlag(userId, leg, seen); continue; }
     // Audit C1: first sighting → remember it and look again next run. Nothing is cancelled.
@@ -120,7 +125,7 @@ async function tell(userId: string, leg: LegId, n: number, balance: number, need
   const sym = getLeg(leg).symbol;
   const f = (x: number) => Number(x.toFixed(8)).toLocaleString("en-US", { maximumFractionDigits: 8 });
   const what = `${n} ${sym} order${n === 1 ? "" : "s"}`;
-  const line = `Your trading pocket now holds ${f(balance)} ${sym}, but your open orders and trades needed ${f(needed)} ${sym}. Coins left the pocket outside Seeds, so Seeds cancelled the newest ${what} it could no longer cover. Nothing was sent.`;
+  const line = `Your trading pocket now has ${f(balance)} ${sym} available after unfinished swap reservations, but your open orders and trades needed ${f(needed)} ${sym}. Coins moved or were promised to another payment, so Seeds cancelled the newest ${what} it could no longer cover. Nothing was sent.`;
   try {
     const { notifyUser } = await import("@/lib/telegram.server");
     const { emailAccountChange } = await import("@/lib/email/send.server");
