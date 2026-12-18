@@ -122,7 +122,7 @@ export function StudioHome({ ads }: { ads: LiveAds | null }) {
         <div className="wrap">
           <div className="hero-grid">
             <div>
-              <p className="mono hero-in"><span>The non-custodial exchange</span></p>
+              <p className="mono hero-in"><span>THE SELF-CUSTODIAL EXCHANGE</span></p>
               <h1 aria-label="Trade crypto. Keep your keys.">
                 <span className="w" aria-hidden="true"><span>Trade</span></span>{" "}
                 <span className="w" aria-hidden="true"><span>crypto.</span></span>
