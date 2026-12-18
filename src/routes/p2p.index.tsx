@@ -290,11 +290,6 @@ function BuyDialog({ offer, deliver, asset, onClose }: { offer: Offer; deliver: 
             ) : (
               <p className="text-xs text-muted-foreground">Coins go to your HME trading pocket. Payment instructions appear once the trade opens.</p>
             )}
-            {!offer.seller.online ? (
-              <p className="border-l-2 border-warn pl-3 text-xs text-foreground">
-                {offer.seller.handle} is offline right now. You can still open the trade, but they may not reply or send your coins until they're back.
-              </p>
-            ) : null}
             {m.error ? (
               <div className="space-y-2">
                 <P2pErrorAlert error={p2pErrorDetails(m.error, "trade")} />
