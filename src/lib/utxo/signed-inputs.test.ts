@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { backfillDecision, nodeLookupMiss, permanentRejectReason, SIGNED_RELEASE_MAX_COINS, signedReleaseProblem, SIGNED_TX_BURIED_CONFIRMATIONS, SIGNED_TX_DEAD_MIN_AGE_MS, signedTxOutcome, withoutHeldCoins, type SignedInputFact } from "./signed-inputs";
+import { backfillDecision, heldCoinAddressesKnown, nodeLookupMiss, permanentRejectReason, SIGNED_RELEASE_MAX_COINS, signedReleaseProblem, SIGNED_TX_BURIED_CONFIRMATIONS, SIGNED_TX_DEAD_MIN_AGE_MS, signedTxOutcome, withoutHeldCoins, type SignedInputFact } from "./signed-inputs";
 
 const OLD = SIGNED_TX_DEAD_MIN_AGE_MS + 1;
 const spentInBlock: SignedInputFact = { txid: "a".repeat(64), vout: 1, unspentInChain: false, createdConfirmations: 12, outputExists: true };
@@ -85,6 +85,13 @@ describe("audit SI3: supervised release of coins held by a refused payment", () 
     expect(signedReleaseProblem({ ...ok, owners: [member, admin] })).toMatch(/Another admin/);
     expect(signedReleaseProblem({ ...ok, owners: null })).toMatch(/could not trace/);
     expect(signedReleaseProblem({ ...ok, owners: [] })).toBeNull();
+  });
+  test("audit SI6: a held coin from an address that is neither a member pocket nor Seeds' own fails the trace", () => {
+    expect(heldCoinAddressesKnown(["Tmember", "Tgift"], ["Tmember"], ["Tgift"])).toBe(true);
+    expect(heldCoinAddressesKnown(["Tgift"], [], ["Tgift"])).toBe(true);
+    expect(heldCoinAddressesKnown(["Tmember", "Tstranger"], ["Tmember"], ["Tgift"])).toBe(false);
+    expect(heldCoinAddressesKnown(["Tstranger"], [], [])).toBe(false);
+    expect(heldCoinAddressesKnown([], ["Tmember"], [])).toBe(false);
   });
   test("Litecoin and settled payments are out", () => {
     expect(signedReleaseProblem({ ...ok, chain: "ltc" })).toMatch(/needs a Seeds node/);

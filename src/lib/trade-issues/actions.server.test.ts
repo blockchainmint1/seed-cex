@@ -27,7 +27,7 @@ test("real staff entry points reject a second recovery and Call off while the fi
         let rows=table==="trades"?[trade]:table==="escrows"?[
           {leg:"tsd",release_txid:"test-payment",confirmed_at:"2026-12-04T00:01:00Z"},
           {leg:"txc",release_txid:null,confirmed_at:null}
-        ]:table==="profiles"?[{id:"seller",display_name:"Test seller"},{id:"buyer",display_name:"Test buyer"}]:table==="trade_events"?events:table==="send_approvals"?[]:null;
+        ]:table==="profiles"?[{id:"seller",display_name:"Test seller"},{id:"buyer",display_name:"Test buyer"}]:table==="trade_events"?events:table==="send_approvals"||table==="trade_payment_replacements"?[]:null;
         if(!rows)throw Error("Unexpected table "+table);
         const q={select(){return q},eq(){return q},in(){return q},order(){return q},limit(){return q},
           maybeSingle:async()=>({data:rows[0]??null,error:null}),

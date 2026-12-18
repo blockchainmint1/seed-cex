@@ -6,7 +6,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { btcSignedEvidence } from "@/lib/btc/payment.server";
-import { SIGNED_COIN_HELD, SIGNED_TX_MAX_INPUTS_CHECKED, SIGNED_TX_SWEEP_BATCH, nodeLookupMiss, permanentRejectReason, SIGNED_RELEASE_MAX_COINS, signedReleaseProblem, signedTxOutcome, withoutHeldCoins, type SignedInputFact } from "./signed-inputs";
+import { heldCoinAddressesKnown, SIGNED_COIN_HELD, SIGNED_TX_MAX_INPUTS_CHECKED, SIGNED_TX_SWEEP_BATCH, nodeLookupMiss, permanentRejectReason, SIGNED_RELEASE_MAX_COINS, signedReleaseProblem, signedTxOutcome, withoutHeldCoins, type SignedInputFact } from "./signed-inputs";
 
 export type FencedChain = "txc" | "isk" | "ltc";
 
@@ -175,8 +175,13 @@ export async function releaseRefusedSignedPayment(chainIn: string, txid: string,
       if (answer && typeof answer.allowed === "boolean") facts.accept = { allowed: answer.allowed, reason: answer["reject-reason"] };
     } catch { /* an unanswered test proves nothing */ }
     if (traced) {
-      const { data: owners, error: oe } = await supabaseAdmin.from("pocket_addresses").select("user_id").in("address", [...addresses]);
-      if (!oe && owners) facts.owners = [...new Set(owners.map((o) => o.user_id))];
+      const list = [...addresses];
+      const { data: owners, error: oe } = await supabaseAdmin.from("pocket_addresses").select("user_id,address").in("address", list);
+      // Audit SI6: an address with no pocket row must be one Seeds itself operates (the gift wallet's recorded funding address).
+      const { data: seeds, error: se } = await supabaseAdmin.from("txc_welcome_gifts").select("funding_address").in("funding_address", list).limit(list.length);
+      if (!oe && owners && !se && seeds && heldCoinAddressesKnown(list, owners.map((o) => o.address), seeds.flatMap((g) => g.funding_address ? [g.funding_address] : []))) {
+        facts.owners = [...new Set(owners.map((o) => o.user_id))];
+      }
     }
   }
   const problem = signedReleaseProblem(facts);

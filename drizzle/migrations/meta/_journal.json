@@ -1940,6 +1940,13 @@
       "when": 1797623780483,
       "tag": "0276_utxo_signed_supervised_release",
       "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "7",
+      "when": 1797637065757,
+      "tag": "0277_replace_dead_trade_payment",
+      "breakpoints": true
     }
   ]
 }

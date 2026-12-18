@@ -111,7 +111,11 @@ function eventCause(events: CaseEvent[]): CauseId | null {
 }
 
 /** The case file for one held trade. `events` newest first. */
-export function diagnoseTrade(legs: CaseLeg[], events: CaseEvent[]): CaseFile {
+export function diagnoseTrade(legs: CaseLeg[], allEvents: CaseEvent[]): CaseFile {
+  // Audit SI1 follow-up: once the team archived a payment proved dead (dead_payment_replaced),
+  // the evidence before it is settled history. Anything recorded after it still counts.
+  const archived = allEvents.findIndex((e) => e.event === "dead_payment_replaced");
+  const events = archived >= 0 ? allEvents.slice(0, archived) : allEvents;
   const sent = legs.filter((l) => l.sent);
   const owed = legs.filter((l) => !l.sent);
   const fromEvents = eventCause(events);

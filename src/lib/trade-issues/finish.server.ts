@@ -55,7 +55,7 @@ export async function askToFinish(adminId: string, tradeId: string): Promise<{ o
   return withIssueAction(tradeId, (token) => askToFinishClaimed(adminId, tradeId, token));
 }
 
-async function withIssueAction(tradeId: string, run: (token: string) => Promise<{ ok: boolean; message: string }>) {
+export async function withIssueAction(tradeId: string, run: (token: string) => Promise<{ ok: boolean; message: string }>) {
   const token = crypto.randomUUID();
   const guarded = await guardIssueAction({
     claim: async () => {
@@ -91,14 +91,22 @@ async function askToFinishClaimed(adminId: string, tradeId: string, token: strin
   if (!s.ok) return { ok: false, message: `Not sent: ${s.reason}` };
   // Bobby, Dec 4: when the member's own order tap is still live and covers this side, it already
   // authorizes the payment — finish with it, no second tap. Same derivation and checks as autosettle.
-  const viaOrder = await finishFromOrderApproval(adminId, tradeId, token, c.trade as never, leg, payer, p.amount, p.toAddress);
+  // Audit SI1 follow-up: a side whose dead payment was archived already used its order approval
+  // once; the replacement always needs the member's own fresh tap. Unreadable → refuse.
+  const { data: owedSide, error: sideError } = await supabaseAdmin.from("escrows").select("id").eq("trade_id", tradeId).eq("leg", leg as never).maybeSingle();
+  if (sideError || !owedSide) return { ok: false, message: "Couldn't read this side of the trade. Nothing was sent." };
+  const { replacedSides } = await import("./replace-dead.server");
+  const replaced = (await replacedSides([tradeId])).has(owedSide.id);
+  const viaOrder = replaced ? null : await finishFromOrderApproval(adminId, tradeId, token, c.trade as never, leg, payer, p.amount, p.toAddress);
   if (viaOrder) return viaOrder;
   const { requestSendApproval } = await import("@/lib/pocket-send/approvals.server");
   try {
     await requestSendApproval({
       userId: payer, linkId: s.link.id, purpose: "trade_leg", refId: tradeId, leg, amount: p.amount,
       from: p.fromAddress, to: p.toAddress, ttlMs: FINISH_TTL_MS,
-      what: `Finish your exchange trade · ${(c.trade.pair ?? "").replace("_", "/")}. The other side already paid you; this sends the ${getLeg(leg).symbol} you still owe.`,
+      what: replaced
+        ? `Finish your exchange trade · ${(c.trade.pair ?? "").replace("_", "/")}. The other side already paid you. Your first ${getLeg(leg).symbol} payment never reached the network and can never arrive, so this sends the ${getLeg(leg).symbol} you still owe, once.`
+        : `Finish your exchange trade · ${(c.trade.pair ?? "").replace("_", "/")}. The other side already paid you; this sends the ${getLeg(leg).symbol} you still owe.`,
       meta: { ...tapTermsOf(c.trade, payer), finish_request: "1" },
       replaceExisting: false,
     });

@@ -7139,6 +7139,58 @@ export type Database = {
         }
         Relationships: []
       }
+      trade_payment_replacements: {
+        Row: {
+          admin_id: string
+          chain: string
+          conflict_txid: string
+          created_at: string
+          dead_reason: string
+          escrow_id: string
+          id: string
+          leg: string
+          old_claimed_at: string | null
+          old_raw: string
+          old_sent_at: string | null
+          old_sent_from: string | null
+          old_txid: string
+          trade_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id: string
+          chain: string
+          conflict_txid: string
+          created_at?: string
+          dead_reason: string
+          escrow_id: string
+          id?: string
+          leg: string
+          old_claimed_at?: string | null
+          old_raw: string
+          old_sent_at?: string | null
+          old_sent_from?: string | null
+          old_txid: string
+          trade_id: string
+        }
+        Update: {
+          admin_id?: string
+          chain?: string
+          conflict_txid?: string
+          created_at?: string
+          dead_reason?: string
+          escrow_id?: string
+          id?: string
+          leg?: string
+          old_claimed_at?: string | null
+          old_raw?: string
+          old_sent_at?: string | null
+          old_sent_from?: string | null
+          old_txid?: string
+          trade_id?: string
+        }
+        Relationships: []
+      }
       trades: {
         Row: {
           amount: number
@@ -9180,6 +9232,16 @@ export type Database = {
       release_trade_issue_action: {
         Args: { _token: string; _trade: string }
         Returns: undefined
+      }
+      replace_dead_trade_payment: {
+        Args: {
+          _admin: string
+          _conflict_txid: string
+          _escrow: string
+          _token: string
+          _trade: string
+        }
+        Returns: string
       }
       request_p2p_bundle_seller: { Args: { _user: string }; Returns: string }
       reserve_ai_tsd_route: {

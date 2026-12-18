@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { MemberContactComposer } from "@/components/admin/MemberContactComposer";
 import { MemberAddressesDialog } from "@/components/admin/MemberAddressesDialog";
 import { HeldPaymentsPanel } from "@/components/admin/HeldPaymentsPanel";
+import { ReplaceDeadPayment } from "@/components/admin/ReplaceDeadPayment";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getChain, getLeg, type LegId } from "@/lib/chains";
 
@@ -63,6 +64,7 @@ function IssueRow({ issue: r }: { issue: Issue }) {
       return <tr key={l.leg} className="border-t border-border align-top"><td className="py-3 pr-4">{l.payer.id ? <Button variant="link" className="h-auto max-w-full justify-start whitespace-normal p-0 text-left" title={`Show ${l.payer.name}'s trading pocket addresses`} onClick={() => { if (l.payer.id) setAddressMember({ userId: l.payer.id, name: l.payer.name }); }}>{l.payer.name}</Button> : <p>{l.payer.name}</p>}<code className="block text-[10px] text-muted-foreground">{l.payer.id?.slice(0, 8)}</code></td><td className="whitespace-nowrap py-3 pr-4 tabular-nums">{l.amount.toLocaleString(undefined, { maximumFractionDigits: 8 })} {l.symbol}</td><td className="py-3">
         <p className={l.txid ? "text-primary" : "text-destructive"}>{c ? c.rejected ? "Rejected by network" : c.found === true ? `${c.confirmations ?? 0} confirmations` : c.recorded ? c.found === false ? "Not found — review required" : "Network could not confirm" : "No recorded payment" : l.confirmedAt ? "Confirmed" : l.txid ? l.evidenceOnly ? "Approval has transaction — result missing" : "Payment recorded; awaiting verification" : "Not paid"}</p>
         {l.txid ? <a href={`${base}${l.txid}`} target="_blank" rel="noreferrer" className="mt-1 block break-all font-mono text-xs text-primary underline">{l.txid.slice(0, 12)}…{l.txid.slice(-8)}</a> : <p className="mt-1 max-w-sm text-xs text-muted-foreground">{l.approvalError || "No usable payment reference. Owner authorization must be checked before sending."}</p>}
+        {l.archivedTxid ? <p className="mt-1 max-w-sm text-xs text-muted-foreground">An earlier payment ({l.archivedTxid.slice(0, 12)}…) was proved dead and archived by the team. This side needs one fresh payment.</p> : null}
       </td></tr>;
     })}</tbody></table></div>
     <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={busy} onClick={async () => { setBusy(true); setError(null); try { setChecks(await check({ data: { tradeId: r.id } })); } catch (e) { setError(e instanceof Error ? e.message : "Payment check failed."); } finally { setBusy(false); } }}><RefreshCw className="h-3 w-3" />Check payments</Button>
@@ -99,6 +101,7 @@ function CaseFileBox({ issue: r }: { issue: Issue }) {
       {f.action.kind === "ask_to_finish" ? <Button size="sm" disabled={busy} onClick={() => void run(() => ask({ data: { tradeId: r.id } }))}><Send className="h-3 w-3" />Ask to finish</Button> : null}
       {f.action.kind === "call_off" ? <Button size="sm" disabled={busy} onClick={() => { if (window.confirm("Restart this trade under both members' original approved terms? Seeds will first verify that nothing was signed and both pockets can still pay.")) void run(() => ask({ data: { tradeId: r.id } })); }}><Send className="h-3 w-3" />Restart with original approvals</Button> : null}
       {f.action.kind === "call_off" ? <Button size="sm" variant="outline" disabled={busy} onClick={() => { if (window.confirm("Call this trade off? Nothing was sent by either side.")) void run(() => off({ data: { tradeId: r.id } })); }}>Call off</Button> : null}
+      {r.canReplaceDead ? <ReplaceDeadPayment tradeId={r.id} onResult={setResult} /> : null}
       <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">What went wrong
         <select aria-label="What went wrong" value={current} disabled={busy} className="rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground"
           onChange={(e) => void run(async () => { await setCause({ data: { tradeId: r.id, cause: e.target.value as CauseId } }); return { ok: true, message: "Cause saved for the lessons report." }; })}>

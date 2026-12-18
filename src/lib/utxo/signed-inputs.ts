@@ -86,6 +86,15 @@ export function permanentRejectReason(reason: unknown): string | null {
 export const SIGNED_RELEASE_MAX_COINS = 100;
 
 /**
+ * Audit SI6: every address a held coin came from must be a member's pocket or an address Seeds
+ * itself operates. One address that is neither means the trace failed.
+ */
+export function heldCoinAddressesKnown(addresses: string[], pocketAddresses: string[], seedsAddresses: string[]): boolean {
+  const known = new Set([...pocketAddresses, ...seedsAddresses]);
+  return addresses.length > 0 && addresses.every((a) => known.has(a));
+}
+
+/**
  * Audit SI3: may an admin release the coins a signed payment holds? Every fact comes from
  * Seeds' own node; a fact that could not be read is null and always refuses.
  */
