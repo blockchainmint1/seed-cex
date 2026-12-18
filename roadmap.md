@@ -1344,3 +1344,10 @@
 - [x] Seller switches one-tap on themselves in the P2P desk (Bobby, Dec 18); off by default, fresh code to switch on
 - [ ] Bobby to confirm: 24-hour button life
 - [ ] Auditor review before publishing; then one real trade end to end (tap + screenshot)
+
+## Connected-app P2P buying (Bobby, Dec 18)
+- [x] Confirm current flow: public offers need no login; opening a trade and its private room require a verified Seeds session. Bobby chose approved-app identity proof, not guest buying.
+- [x] Check current Honest.Money API: approved requester/audience pairs can transfer one-use, purpose-bound member identity through remote handoff verification; this is explicitly not a sign-in session or spending authority.
+- [ ] Identify and inspect the first app's identity and handoff contract. Waits on Bobby's app name and website; do not assume an arbitrary app can assert an HME member ID.
+- [ ] Implement the verified handoff and narrowly scoped buyer access without a separate Seeds login, preserving address confirmation, seller approval, private messages, buyer rules and dispute access. Waits on the app contract above.
+- [ ] Exercise tampering, replay, wrong destination, identity conflicts and end-to-end private trade access; provide auditor handoff before publication. No real trade for testing without Bobby's approval.
