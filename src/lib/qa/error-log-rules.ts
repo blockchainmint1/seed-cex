@@ -22,11 +22,11 @@ export function errorReportAllowed(pathname: string): boolean {
   return !NO_REPORT_PREFIXES.some((b) => p === b || p.startsWith(`${b}/`));
 }
 
-/** Browser noise that isn't a Seeds bug. */
+/** Browser noise that isn't a Seeds bug (Seeds never connects to MetaMask itself; that message is the extension's own). */
 export function ignoredError(message: string): boolean {
   const m = message.trim();
   if (!m || m === "Script error." || m === "Script error") return true;
-  return /ResizeObserver loop|chrome-extension:|moz-extension:|safari-extension:|webkit-masked-url|^AbortError|The user aborted a request|cancelled$/i.test(m);
+  return /ResizeObserver loop|chrome-extension:|moz-extension:|safari-extension:|webkit-masked-url|^AbortError|The user aborted a request|cancelled$|Failed to connect to MetaMask/i.test(m);
 }
 
 /** A message safe to store: no links, emails, keys, codes or amounts; one line; capped. */

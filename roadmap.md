@@ -1,3 +1,14 @@
+## Bug sweep (Bobby, Dec 18)
+- [x] Page errors "reading 'component'" / "e[t??`default`]" (313 log entries, every browser): Seeds' own reload-for-a-new-version step cancelled the missing-file error, so the page loader failed for a moment before the reload. The reload is now marked; the error screen says "Updating Seeds…" and the log stays quiet for it. Takes effect for tabs opened after the next publication.
+- [x] "Failed to connect to MetaMask" (46 entries) is the member's browser extension, not Seeds; no longer logged.
+- [x] QA-0135: no Seeds transfer existed; the member sent ETH with Ethereum chosen on the sending side (same address on both networks). Deposit page and setup guide wording made plain; tester note added, ready for retest.
+- [x] QA-0134: tester note added. The pocket holds 101.720087 USDC (one public server, 02:25 UTC); 101.71935233 is owed for trade d9b98833 and 30 is set aside for the waiting 30 TSD → BTC swap, so each blocks the other.
+- [ ] Trade d9b98833: stop the waiting 30 TSD → BTC swap (member's Stop button, or the private close with Bobby's approval), then Ask to finish from Admin → Team issues with an unlocked admin.
+- [ ] Trade 04eb40aa / QA-0132: buyer's 20.1 USDC confirmed, seller's 20 TSD can never confirm (its input was spent by a later payment). Needs the signed-but-unresolved input reservation across TXC/TSD senders built and reviewed, then a guarded re-send. Not started.
+- [ ] QA-0129: waits on Bobby's choice (a seat per class, or team adds repeat students by hand).
+- [ ] React "#418" page mismatch (62 entries on /, /swap, /custody, /mobile, /to-the-moon): cause not traced yet.
+- [ ] Independent auditor review of this sweep before publication.
+
 ## Seeds Pro P2P seller program (Bobby, Dec 17)
 - [x] Three plans: Seeds Free, Starter $9, Pro $99; a year up front = pay 12 months, get 13 (migration 0258, applied).
 - [x] Posting or showing a P2P sell/buy offer needs Seeds Pro; offers already up hide until their owner joins Pro; open trades finish; taking an offer stays free.

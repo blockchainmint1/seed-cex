@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { BUILD_ID } from "@/lib/qa/build-id";
 import { ERRORS_PER_PAGE, errorReportAllowed, ignoredError, scrubErrorMessage } from "@/lib/qa/error-log-rules";
 import { scrubPagePath, viewportLabel } from "@/lib/qa/qa-rules";
+import { chunkReloading } from "@/lib/chunk-reload";
 
 /**
  * Sends browser errors nobody reported to Seeds' own error log (Admin → Bugs → Errors).
@@ -16,6 +17,8 @@ const sent = new Set<string>();
 export async function sendClientError(kind: "error" | "rejection", raw: unknown, file?: string, line?: number, col?: number): Promise<void> {
   try {
     if (typeof window === "undefined") return;
+    // The tab is reloading for a new version; what fails meanwhile is not a Seeds bug.
+    if (chunkReloading()) return;
     if (!errorReportAllowed(window.location.pathname) || sent.size >= ERRORS_PER_PAGE) return;
     const text = raw instanceof Error ? `${raw.name}: ${raw.message}` : typeof raw === "string" ? raw : (() => { try { return JSON.stringify(raw); } catch { return String(raw); } })();
     const message = scrubErrorMessage(text);

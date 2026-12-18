@@ -39,10 +39,11 @@ export type DepositNetwork = {
 export type MarketPath = "/trade/tsd-txc" | "/trade/btc-tsd" | "/trade/eth-tsd" | "/trade/tsd-usdc" | "/trade/ltc-tsd" | "/trade/isk-tsd" | "/trade/zcu-tsd" | "/trade/pls-tsd" | "/trade/hex-tsd" | "/trade/phex-tsd" | "/trade/hype-tsd" | "/trade/avax-tsd";
 export type DepositAsset = { symbol: string; name: string; networks: DepositNetwork[]; market?: MarketPath };
 
-const EVM_NOTE = "Same 0x address on every EVM network. Pick the network you are sending on — the coins only show on that network.";
+/** QA-0135: a member sent ETH on Ethereum while looking at the Base page; the address is the same, the sending side picks the network. */
+const evmNote = (label: string) => `This address is the same on Ethereum, Base and the other networks like them. Where your coins land is decided by the network you choose in the wallet or exchange you send from: choose ${label} there. If you choose another network, the coins arrive on that network instead and won't show here.`;
 const evm = (chain: EvmChain, label: string, gas: string, extra: string[] = []): DepositNetwork => ({
   id: chain, label, pocket: "EVM", evmChain: chain,
-  notes: [...extra, EVM_NOTE, `Keep a little ${gas} at this address to pay network fees when the coins move.`],
+  notes: [...extra, evmNote(label), `Keep a little ${gas} at this address to pay network fees when the coins move.`],
 });
 
 const PULSE_NOTES = (coin: string) => [

@@ -429,7 +429,7 @@ function StepFees({ onSkip }: { onSkip: () => void }) {
             !d || d.base.action === "none" ? null : (
               <>
                 <p className="text-sm text-muted-foreground">
-                  Seeds can't turn TSD into ETH on Base yet. Send about {money(FEE_PREP.base.suggestUsd)} of ETH <b className="text-foreground">on the Base network</b> from any exchange that supports Base withdrawals (most do, for a few cents).
+                  Seeds can't turn TSD into ETH on Base yet. Send about {money(FEE_PREP.base.suggestUsd)} of ETH <b className="text-foreground">on the Base network</b> from any exchange that supports Base withdrawals (most do, for a few cents). Your Base address is the same as your Ethereum address, so the network you pick where you send from is what counts: if you pick Ethereum there, the ETH lands on Ethereum and this step stays open.
                 </p>
                 <Button asChild variant="outline" className="mt-3"><Link to="/account/balances/deposit" search={{ coin: "ETH", network: "base" }}>Show my Base address <ArrowRight /></Link></Button>
               </>

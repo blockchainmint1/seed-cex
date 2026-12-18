@@ -27,6 +27,7 @@ describe("where errors are reported from", () => {
     expect(ignoredError("Script error.")).toBe(true);
     expect(ignoredError("ResizeObserver loop completed with undelivered notifications.")).toBe(true);
     expect(ignoredError("Cannot read properties of undefined (reading 'price')")).toBe(false);
+    expect(ignoredError("i: Failed to connect to MetaMask")).toBe(true);
   });
 });
 

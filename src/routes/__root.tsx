@@ -24,6 +24,7 @@ import { FeedbackButton } from "@/components/qa/FeedbackButton";
 import { InstalledAppHome } from "@/components/site/InstalledAppHome";
 import { ErrorReporter, sendClientError } from "@/components/qa/ErrorReporter";
 import { supabase } from "@/integrations/supabase/client";
+import { CHUNK_RELOAD_KEY, chunkReloadDue, chunkReloading, markChunkReloading } from "@/lib/chunk-reload";
 
 function NotFoundComponent() {
   return (
@@ -50,10 +51,21 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  // A reload for a new version is already on its way: say so instead of "didn't load".
+  const updating = chunkReloading();
   useEffect(() => {
+    if (updating) return;
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
     void sendClientError("error", error);
-  }, [error]);
+  }, [error, updating]);
+
+  if (updating) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <p role="status" className="text-sm text-muted-foreground">Updating Seeds to the newest version…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -173,10 +185,12 @@ function RootComponent() {
   useEffect(() => {
     const onPreloadError = (e: Event) => {
       try {
-        const key = "seeds-chunk-reload";
-        const last = Number(sessionStorage.getItem(key) ?? 0);
-        if (Date.now() - last < 60_000) return;
-        sessionStorage.setItem(key, String(Date.now()));
+        const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) ?? 0);
+        if (!chunkReloadDue(last, Date.now())) return;
+        sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+        // Cancelling makes the missing file come back empty, so the page's loader
+        // fails for a moment; mark the reload so that isn't shown or logged as a bug.
+        markChunkReloading();
         e.preventDefault();
         window.location.reload();
       } catch { /* storage blocked: leave the page as is */ }
