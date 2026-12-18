@@ -8,14 +8,19 @@ import { useTheme } from "@/hooks/use-theme";
 import { SiteLogo } from "@/components/site/SiteLogo";
 
 
-const about = [
-  { label: "Influencers & affiliates", to: "/influencers" as const },
-  { label: "How it works", to: "/how-it-works" as const },
-  { label: "To the Moon classes", to: "/to-the-moon" as const },
-  { label: "Texas Stable Dollar", to: "/tsd" as const },
-  { label: "News", to: "/news" as const },
-  { label: "Manifesto", to: "/manifesto" as const },
-  { label: "No KYC", to: "/about/kyc" as const },
+type NavItem =
+  | { label: string; to: string; href?: undefined }
+  | { label: string; href: string; to?: undefined };
+
+const about: NavItem[] = [
+  { label: "Influencers & affiliates", to: "/influencers" },
+  { label: "How it works", to: "/how-it-works" },
+  { label: "To the Moon classes", to: "/to-the-moon" },
+  { label: "Texas Stable Dollar", to: "/tsd" },
+  { label: "News", to: "/news" },
+  { label: "Manifesto", to: "/manifesto" },
+  { label: "No KYC", to: "/about/kyc" },
+  { label: "CoinMarketCap listing", href: "https://coinmarketcap.com/exchanges/seeds/" },
 ];
 
 const proof = [
@@ -24,7 +29,7 @@ const proof = [
   { label: "Stats", to: "/stats" as const },
 ];
 
-function NavMenu({ label, items }: { label: string; items: { label: string; to: string }[] }) {
+function NavMenu({ label, items }: { label: string; items: NavItem[] }) {
   return (
     <div className="group relative">
       <button className="flex items-center gap-1 text-muted-foreground transition-colors group-hover:text-foreground">
@@ -33,7 +38,17 @@ function NavMenu({ label, items }: { label: string; items: { label: string; to: 
       </button>
       <div className="invisible absolute left-0 top-full z-50 pt-3 opacity-0 transition-opacity group-hover:visible group-hover:opacity-100">
         <div className="min-w-48 rounded-lg border border-border bg-popover p-1 shadow-lg normal-case tracking-normal">
-          {items.map((i) => (
+          {items.map((i) => i.href ? (
+            <a
+              key={i.href}
+              href={i.href}
+              target="_blank"
+              rel="noreferrer"
+              className="block rounded-sm px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              {i.label}<span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          ) : (
             <Link
               key={i.to}
               to={i.to as "/custody"}
@@ -63,7 +78,7 @@ export function SiteHeader() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => setMenuOpen(false), [pathname]);
-  const phoneLinks = [
+  const phoneLinks: NavItem[] = [
     { label: "Markets", to: "/markets" },
     { label: "P2P", to: "/p2p" },
     { label: "Swap", to: "/swap" },
@@ -180,14 +195,25 @@ export function SiteHeader() {
         <nav className="border-t border-border bg-background lg:hidden" aria-label="Site">
           <ul className="mx-auto grid max-w-7xl grid-cols-2 gap-1 px-5 py-4 text-sm font-semibold">
             {phoneLinks.map((l) => (
-              <li key={l.to}>
-                <Link
-                  to={l.to}
-                  className="block rounded-sm px-3 py-2.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-                  activeProps={{ className: "text-primary" }}
-                >
-                  {l.label}
-                </Link>
+              <li key={l.href ?? l.to}>
+                {l.href ? (
+                  <a
+                    href={l.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block rounded-sm px-3 py-2.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                  >
+                    {l.label}<span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                ) : (
+                  <Link
+                    to={l.to as "/custody"}
+                    className="block rounded-sm px-3 py-2.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                    activeProps={{ className: "text-primary" }}
+                  >
+                    {l.label}
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
