@@ -8,7 +8,7 @@
 - [x] "Failed to connect to MetaMask" (46 entries) is the member's browser extension, not Seeds; no longer logged.
 - [x] QA-0135: no Seeds transfer existed; the member sent ETH with Ethereum chosen on the sending side (same address on both networks). Deposit page and setup guide wording made plain; tester note added, ready for retest.
 - [x] QA-0134: tester note added. The pocket holds 101.720087 USDC (one public server, 02:25 UTC); 101.71935233 is owed for trade d9b98833 and 30 is set aside for the waiting 30 TSD → BTC swap, so each blocks the other.
-- [ ] Trade d9b98833: stop the waiting 30 TSD → BTC swap (member's Stop button, or the private close with Bobby's approval), then Ask to finish from Admin → Team issues with an unlocked admin.
+- [x] Trade d9b98833: stop the waiting 30 TSD → BTC swap (member's Stop button, or the private close with Bobby's approval), then Ask to finish from Admin → Team issues with an unlocked admin. Live records on Dec 18 15:50 UTC show the trade settled and no swap left waiting.
 - [ ] Trade 04eb40aa / QA-0132: buyer's 20.1 USDC confirmed, seller's 20 TSD can never confirm (its input was spent by a later payment). Needs the signed-but-unresolved input reservation across TXC/TSD senders built and reviewed, then a guarded re-send. Not started.
 - [ ] QA-0129: waits on Bobby's choice (a seat per class, or team adds repeat students by hand).
 - [ ] React "#418" page mismatch (62 entries on /, /swap, /custody, /mobile, /to-the-moon): cause not traced yet.
@@ -28,7 +28,7 @@
 ## Orders backed by an unfinished swap's coins (Bobby, Dec 17)
 - [x] Root cause of trade d9b98833 (alert "coins are already committed to another payment"): Stephanie's 149.253 TSD buy was accepted against all 150 USDC in her pocket while 30 USDC belonged to her paused 30 TSD → BTC swap. Orders and the fill preflight now subtract an unfinished swap's coins; new cause label "Coins belonged to another payment".
 - [ ] Independent auditor clearance before publishing this change.
-- [ ] Trade d9b98833 itself: jpiii65 paid 101.2132859 TSD (confirmed) and is still owed 101.71935233 USDC. It can finish once Stephanie stops her paused swap in My swaps (frees the 30 USDC) or the swap completes, then Ask to finish from Admin → Team issues. Nothing was changed on the live trade.
+- [x] Trade d9b98833 itself: jpiii65 paid 101.2132859 TSD (confirmed) and is still owed 101.71935233 USDC. It can finish once Stephanie stops her paused swap in My swaps (frees the 30 USDC) or the swap completes, then Ask to finish from Admin → Team issues. Nothing was changed on the live trade. Dec 18 15:50 UTC: live records show this trade settled and no swap left waiting.
 - [ ] Not covered yet: the every-few-minutes order watch (order-cover) still ignores swap reservations on EVM coins; a member with USDC on two networks may be refused although the other network could pay.
 
 ## Homepage phone compatibility (Bobby, Dec 17)
