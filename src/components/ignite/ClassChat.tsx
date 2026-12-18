@@ -1,16 +1,26 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { MessageCircle, Pin, ShieldCheck } from "lucide-react";
 import { useSession } from "@/hooks/use-session";
 import { getClassChat, moderateClassChat, postClassChat, setClassChatPrefs, pingClassChatTyping, type ChatMessage } from "@/lib/class-chat.functions";
-import { CHAT_MAX_LEN, type ChatTelegramPrefs } from "@/lib/class-chat-rules";
+import { CHAT_MAX_LEN, chatDay, chatDayStarts, type ChatTelegramPrefs } from "@/lib/class-chat-rules";
 import { Link } from "@tanstack/react-router";
 import type { PublicClass } from "@/lib/ignite.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
 const time = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+function ChatDate({ day }: { day: string }) {
+  return (
+    <li role="separator" aria-label={`Messages from ${day}`} className="flex items-center gap-3 px-3 py-2">
+      <span aria-hidden className="h-px flex-1 bg-border" />
+      <time dateTime={day} className="shrink-0 font-mono text-[11px] font-semibold tracking-wide text-muted-foreground">{day}</time>
+      <span aria-hidden className="h-px flex-1 bg-border" />
+    </li>
+  );
+}
 
 /** Private class chat: the server shows it only to confirmed students of this class and admins. */
 export function ClassChat({ cls }: { cls: PublicClass }) {
@@ -107,8 +117,14 @@ export function ClassChat({ cls }: { cls: PublicClass }) {
             <ul className="border-b border-primary/30 bg-primary/5 py-1">{pinned.map((m) => <Row key={`p-${m.id}`} m={m} />)}</ul>
           ) : null}
           <div ref={listRef} className="h-[32rem] overflow-y-auto bg-background py-2">
-            {d.messages.length ? <ul>{d.messages.map((m) => <Row key={m.id} m={m} />)}</ul>
-              : <p className="py-6 text-center text-sm text-muted-foreground">No messages yet. Say hi to your class!</p>}
+            {d.messages.length ? (
+              <ul>{d.messages.map((m, i) => (
+                <Fragment key={m.id}>
+                  {chatDayStarts(m.createdAt, d.messages[i - 1]?.createdAt) ? <ChatDate day={chatDay(m.createdAt)} /> : null}
+                  <Row m={m} />
+                </Fragment>
+              ))}</ul>
+            ) : <p className="py-6 text-center text-sm text-muted-foreground">No messages yet. Say hi to your class!</p>}
           </div>
           <p aria-live="polite" className="h-6 border-t border-border bg-background px-3 text-xs leading-6 italic text-muted-foreground">
             {d.typing.length ? `${d.typing.slice(0, 3).join(", ")}${d.typing.length > 3 ? " and others" : ""} ${d.typing.length === 1 ? "is" : "are"} typing…` : ""}

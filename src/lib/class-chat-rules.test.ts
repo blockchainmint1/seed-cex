@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canPostChat, chatAccess, cleanChatBody } from "./class-chat-rules";
+import { canPostChat, chatAccess, chatDay, chatDayStarts, cleanChatBody } from "./class-chat-rules";
 
 describe("class chat", () => {
   test("only confirmed students and admins can read", () => {
@@ -54,5 +54,19 @@ describe("fake staff names", () => {
     expect(looksLikeStaffName("Matt Sistrunk")).toBe(false);
     expect(looksLikeStaffName("TeamLakeman")).toBe(false);
     expect(looksLikeStaffName("Jeff Seed")).toBe(false);
+  });
+});
+
+describe("class chat date lines", () => {
+  test("formats the local calendar day as YYYY-MM-DD", () => {
+    expect(chatDay("2026-12-18T15:43:00.000Z", "UTC")).toBe("2026-12-18");
+    expect(chatDay("2026-12-18T02:30:00.000Z", "America/Sao_Paulo")).toBe("2026-12-17");
+  });
+
+  test("starts one line at the first message and only when the local day changes", () => {
+    const zone = "America/Sao_Paulo";
+    expect(chatDayStarts("2026-12-18T12:00:00.000Z", undefined, zone)).toBe(true);
+    expect(chatDayStarts("2026-12-18T13:00:00.000Z", "2026-12-18T12:00:00.000Z", zone)).toBe(false);
+    expect(chatDayStarts("2026-12-19T03:30:00.000Z", "2026-12-19T02:00:00.000Z", zone)).toBe(true);
   });
 });

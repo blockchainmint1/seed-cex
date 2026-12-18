@@ -2,6 +2,17 @@
 export const CHAT_MAX_LEN = 1000;
 export const CHAT_PAGE = 100;
 
+/** Local calendar day shown above the first message of each day, matching the clock times. */
+export function chatDay(iso: string, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone): string {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(iso));
+  const part = (type: "year" | "month" | "day") => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+export function chatDayStarts(currentIso: string, previousIso: string | undefined, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone): boolean {
+  return !previousIso || chatDay(currentIso, timeZone) !== chatDay(previousIso, timeZone);
+}
+
 /** Trim, drop control characters, cap blank lines; null when empty or too long. */
 export function cleanChatBody(raw: string): string | null {
   const s = raw
