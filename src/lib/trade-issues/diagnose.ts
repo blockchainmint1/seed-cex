@@ -141,7 +141,7 @@ export function diagnoseTrade(legs: CaseLeg[], allEvents: CaseEvent[]): CaseFile
     const cause = causeFromError(owed.find((l) => l.error)?.error) ?? fromEvents ?? "worker_cut_off";
     return { cause, action: { kind: "call_off" },
       summary: `Nothing was sent by either side, so nobody is owed anything. What went wrong: ${CAUSES[cause].label.toLowerCase()}.`,
-      nextStep: "Call the trade off. Both members keep their coins and can place the order again." };
+      nextStep: "Call the trade off. Both members keep their coins; their limit orders go back on the order book, market orders are cancelled." };
   }
 
   // A slow first payment may have been held for hours and confirmed since. In that one case,

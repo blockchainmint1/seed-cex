@@ -279,7 +279,7 @@ async function callOffClaimed(adminId: string, tradeId: string, token: string): 
   await cancelApprovals({ purpose: "trade_leg", refId: tradeId }, "The trade was called off by the team: nothing was sent.");
   await voidReservedApprovals(tradeId, "The trade was called off by the team before this side was sent.");
   await supabaseAdmin.from("trade_events").insert({ trade_id: tradeId, actor_id: adminId, event: "admin_called_off", detail: { body: "Called off by the team: nothing was sent by either side." } });
-  return { ok: true, message: "Called off. Both members keep their coins and can place the order again." };
+  return { ok: true, message: "Called off. Both members keep their coins. Limit orders are back on the order book for the unfilled amount; market orders are cancelled." };
 }
 
 export { causeFromError };

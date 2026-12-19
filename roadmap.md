@@ -1373,3 +1373,9 @@
 - [ ] Exercise tampering, replay, wrong destination, identity conflicts and end-to-end private trade access; provide auditor handoff before publication. No real trade for testing without Bobby's approval.
 - [x] Seeds: remove the remaining seller-page "offline right now" warning; available listings show ✓ Online only for recent desk activity and no status otherwise. Verified on Cory's available seller page.
 - [ ] Cannabis Coins: its /get-tsd page still prints "Offline" whenever seller.online is false (read-only snapshot ad113db5). Change it in that project's chat to show ✓ Online only when true and no status otherwise; do not mark every seller online.
+
+## Bug sweep (Bobby, Dec 19)
+- [x] Pass 1 (Dec 19): QA-0139 fixed (every resting order always listed; my-orders.ts, tested) → ready for retest. QA-0124 message corrected (Call off puts limit orders back on the book) → investigating.
+- [ ] QA-0124/0125 crossed book: orders put back by Call off (restoreFills) or left resting are never re-matched (live example Dec 19: ISK_TSD bid c356fa1d 0.05 x 1 vs ask 1101fae9 0.05 x 5000). Trading-engine change: needs Bobby's decision + auditor.
+- [ ] Not yet looked into (need data research, not code): QA-0141 (TXC not shown 3h after settle), QA-0137 (ZCU deposit 0x0724c3dc…), QA-0129 (Spark registration shows old class), QA-0083, QA-0089. Remaining open reports are support questions, feature requests or held trades already tracked above.
+- [x] Answered Bobby (Dec 19): Project monitoring (finds, never auto-fixes) or a daily Automation; recommended display/wording fixes only, preview only, money paths wait for him. Not set up — waits on Bobby.

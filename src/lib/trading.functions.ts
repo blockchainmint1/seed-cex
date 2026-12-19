@@ -135,14 +135,19 @@ export const markWalletBackedUp = createServerFn({ method: "POST" })
 export const getMyOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
-      .from("orders")
-      .select("id, pair, side, price, amount, filled, status, order_type, created_at")
-      .eq("user_id", context.userId)
-      .order("created_at", { ascending: false })
-      .limit(100);
+    const { mergeMyOrders, OPEN_ORDER_LIMIT, RECENT_ORDER_LIMIT } = await import("./my-orders");
+    const cols = "id, pair, side, price, amount, filled, status, order_type, created_at";
+    // QA-0139: every order still on the book is read on its own, so a busy account's older
+    // resting orders stay visible and cancellable; history stays the newest few.
+    const [resting, recent] = await Promise.all([
+      context.supabase.from("orders").select(cols).eq("user_id", context.userId).in("status", ["open", "partial"])
+        .order("created_at", { ascending: false }).order("id").limit(OPEN_ORDER_LIMIT),
+      context.supabase.from("orders").select(cols).eq("user_id", context.userId)
+        .order("created_at", { ascending: false }).order("id").limit(RECENT_ORDER_LIMIT),
+    ]);
+    const error = resting.error ?? recent.error;
     if (error) throw new Error(error.message);
-    return data ?? [];
+    return mergeMyOrders(resting.data ?? [], recent.data ?? []);
   });
 
 /**
