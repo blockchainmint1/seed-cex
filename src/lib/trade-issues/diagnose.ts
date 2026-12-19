@@ -6,7 +6,7 @@
 
 export type CauseId =
   | "pocket_busy" | "approval_ended" | "fee_short" | "not_enough_coins" | "payment_unconfirmed"
-  | "payment_vanished" | "coins_promised" | "worker_cut_off" | "network_error" | "setup_missing" | "other";
+  | "payment_vanished" | "coins_promised" | "worker_cut_off" | "network_error" | "setup_missing" | "below_network_minimum" | "other";
 
 export const CAUSES: Record<CauseId, { label: string; explain: string; appFix: string }> = {
   pocket_busy: {
@@ -58,6 +58,11 @@ export const CAUSES: Record<CauseId, { label: string; explain: string; appFix: s
     label: "Member setup missing",
     explain: "The member's pocket, Telegram or receiving address wasn't ready.",
     appFix: "Place order should refuse members whose setup isn't complete.",
+  },
+  below_network_minimum: {
+    label: "Amount below the network's minimum",
+    explain: "The amount owed is smaller than the smallest payment the coin's network accepts, so it can never be sent.",
+    appFix: "Order minimums sit above every network's floor since Dec 12 (tested in utxo/dust.test.ts); a repeat means a path that matches below the minimum.",
   },
   other: {
     label: "Other",

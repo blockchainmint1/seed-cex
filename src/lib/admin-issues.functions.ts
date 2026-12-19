@@ -21,7 +21,7 @@ export const getAdminIssues = createServerFn({ method: "GET" })
     if (!ids.length) return { total: 0, rows: [] };
     const members = [...new Set((trades ?? []).flatMap((t) => [t.maker_id, t.taker_id]).filter((id): id is string => !!id))];
     const [esc, approvals, events, profiles] = await Promise.all([
-      supabaseAdmin.from("escrows").select("id,trade_id,leg,status,release_txid,confirmed_at,sent_network,sent_at,confirmations,sent_raw").in("trade_id", ids),
+      supabaseAdmin.from("escrows").select("id,trade_id,leg,status,release_txid,confirmed_at,sent_network,sent_at,confirmations,sent_raw,expected_amount").in("trade_id", ids),
       supabaseAdmin.from("send_approvals").select("ref_id,leg,user_id,status,txid,error,amount,from_address,to_address").eq("purpose", "trade_leg").in("ref_id", ids).order("created_at", { ascending: false }),
       supabaseAdmin.from("trade_events").select("trade_id,event,detail,created_at,actor_id").in("trade_id", ids).order("created_at", { ascending: false }).limit(2000),
       supabaseAdmin.from("profiles").select("id,display_name,telegram_chat_id,telegram_verified_at").in("id", members),
@@ -45,8 +45,14 @@ export const getAdminIssues = createServerFn({ method: "GET" })
     const { data: causes } = await supabaseAdmin.from("trade_issue_causes").select("trade_id, cause, lesson").in("trade_id", ids);
     const { replacedSides } = await import("@/lib/trade-issues/replace-dead.server");
     const { replaceableLeg } = await import("@/lib/trade-issues/replace-dead");
+    const { unpayableSide } = await import("@/lib/trade-issues/close-unpayable");
     const replaced = await replacedSides(ids);
     return { total: count ?? ids.length, rows: (trades ?? []).map((t) => {
+      // The one side with a sent, unconfirmed TXC/ISK payment while the other side is confirmed; the server re-proves everything.
+      const mine = (esc.data ?? []).filter((e) => e.trade_id === t.id && !replaced.has(e.id));
+      const deadLeg = t.status === "disputed" ? replaceableLeg(mine.map((e) => ({ id: e.id, leg: e.leg, releaseTxid: e.release_txid, hasRaw: !!e.sent_raw, network: e.sent_network, confirmed: !!e.confirmed_at }))) : null;
+      // An owed amount below the network's floor can never be paid again, so that trade is closed instead of replaced.
+      const unpayable = unpayableSide(deadLeg, mine.find((e) => e.id === deadLeg?.id)?.expected_amount);
       const shape = { ...t, amount: Number(t.amount), price: Number(t.price) } as TradeShape;
       const history = (events.data ?? []).filter((e) => e.trade_id === t.id);
       const problem = history.find((e) => /stuck|failed|unsure|vanished/.test(e.event));
@@ -56,9 +62,8 @@ export const getAdminIssues = createServerFn({ method: "GET" })
         : "Settlement is taking too long and needs a payment check.";
       return {
         id: t.id, pair: t.pair ?? "", status: t.status, createdAt: t.created_at, reason,
-        // Offered only on a held trade with one unconfirmed TXC/ISK payment and the other side confirmed; the server re-proves everything.
-        canReplaceDead: t.status === "disputed" && !!replaceableLeg((esc.data ?? []).filter((e) => e.trade_id === t.id && !replaced.has(e.id))
-          .map((e) => ({ id: e.id, leg: e.leg, releaseTxid: e.release_txid, hasRaw: !!e.sent_raw, network: e.sent_network, confirmed: !!e.confirmed_at }))),
+        canReplaceDead: !!deadLeg && !unpayable,
+        canCloseUnpayable: !!deadLeg && unpayable,
         caseFile: files.get(t.id) ?? null,
         confirmedCause: causes?.find((c) => c.trade_id === t.id)?.cause ?? null,
         maker: person(t.maker_id), taker: person(t.taker_id),
@@ -152,7 +157,7 @@ export const callOffIssue = createServerFn({ method: "POST" })
     return callOff(context.userId, data.tradeId);
   });
 
-const CAUSE_IDS = ["pocket_busy", "approval_ended", "fee_short", "not_enough_coins", "payment_unconfirmed", "payment_vanished", "coins_promised", "worker_cut_off", "network_error", "setup_missing", "other"] as const;
+const CAUSE_IDS = ["pocket_busy", "approval_ended", "fee_short", "not_enough_coins", "payment_unconfirmed", "payment_vanished", "coins_promised", "worker_cut_off", "network_error", "setup_missing", "below_network_minimum", "other"] as const;
 
 export const setIssueCause = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -244,4 +249,23 @@ export const replaceDeadIssuePayment = createServerFn({ method: "POST" })
     }
     const { replaceDeadPayment } = await import("@/lib/trade-issues/replace-dead.server");
     return replaceDeadPayment(context.userId, data.tradeId, data.conflictTxid);
+  });
+
+/** Audit DN1 follow-up (report 16): close a held trade whose owed TXC/ISK amount is below the network's floor. Never sends. */
+export const closeUnpayableIssueTrade = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({
+    tradeId: z.string().uuid(),
+    conflictTxid: z.string().trim().toLowerCase().regex(/^[a-f0-9]{64}$/, "Enter the 64-character transaction id."),
+    ownerApproval: z.string().trim().min(10, "Record who approved closing this trade, and when.").max(500),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { freshTwoFactor } = await import("@/lib/two-factor");
+    const { P2P_EMERGENCY_CODE_MAX_AGE_SEC } = await import("@/lib/p2p-emergency");
+    if (!freshTwoFactor(context.claims as never, Math.floor(Date.now() / 1000), P2P_EMERGENCY_CODE_MAX_AGE_SEC)) {
+      throw new Error("Enter a new 6-digit code from your authenticator app to close an unpayable trade.");
+    }
+    const { closeUnpayableTrade } = await import("@/lib/trade-issues/close-unpayable.server");
+    return closeUnpayableTrade(context.userId, data.tradeId, data.conflictTxid, data.ownerApproval);
   });

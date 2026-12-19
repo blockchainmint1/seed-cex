@@ -7191,6 +7191,79 @@ export type Database = {
         }
         Relationships: []
       }
+      trade_unpayable_closures: {
+        Row: {
+          admin_id: string
+          chain: string
+          conflict_txid: string
+          created_at: string
+          dead_reason: string
+          escrow_id: string
+          floor_units: number
+          id: string
+          leg: string
+          old_claimed_at: string | null
+          old_raw: string
+          old_sent_at: string | null
+          old_sent_from: string | null
+          old_txid: string
+          owed_amount: number
+          owed_units: number
+          owner_approval: string
+          paid_escrow_id: string
+          paid_leg: string
+          paid_txid: string
+          trade_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id: string
+          chain: string
+          conflict_txid: string
+          created_at?: string
+          dead_reason: string
+          escrow_id: string
+          floor_units: number
+          id?: string
+          leg: string
+          old_claimed_at?: string | null
+          old_raw: string
+          old_sent_at?: string | null
+          old_sent_from?: string | null
+          old_txid: string
+          owed_amount: number
+          owed_units: number
+          owner_approval: string
+          paid_escrow_id: string
+          paid_leg: string
+          paid_txid: string
+          trade_id: string
+        }
+        Update: {
+          admin_id?: string
+          chain?: string
+          conflict_txid?: string
+          created_at?: string
+          dead_reason?: string
+          escrow_id?: string
+          floor_units?: number
+          id?: string
+          leg?: string
+          old_claimed_at?: string | null
+          old_raw?: string
+          old_sent_at?: string | null
+          old_sent_from?: string | null
+          old_txid?: string
+          owed_amount?: number
+          owed_units?: number
+          owner_approval?: string
+          paid_escrow_id?: string
+          paid_leg?: string
+          paid_txid?: string
+          trade_id?: string
+        }
+        Relationships: []
+      }
       trades: {
         Row: {
           amount: number
@@ -8799,6 +8872,17 @@ export type Database = {
         Args: { _user_id: string }
         Returns: number
       }
+      close_unpayable_trade: {
+        Args: {
+          _admin: string
+          _conflict_txid: string
+          _escrow: string
+          _owner_approval: string
+          _token: string
+          _trade: string
+        }
+        Returns: string
+      }
       cmc_market_snapshot: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -9578,6 +9662,7 @@ export type Database = {
         Args: { p_seconds: number }
         Returns: boolean
       }
+      trade_dust_floor_units: { Args: { _leg: string }; Returns: number }
       transition_trade_issue_action: {
         Args: { _status: string; _token: string; _trade: string }
         Returns: boolean

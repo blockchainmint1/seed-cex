@@ -199,6 +199,7 @@ export async function settleTsdLeg(
   const t = await loadTrade(userId, tradeId);
   if (t.status === "settled") throw new Error("This trade is already settled");
   if (t.status === "disputed") throw new Error("This trade is in dispute");
+  if (t.status === "arbitrated") throw new Error("This trade was closed by the Seeds team");
 
   const sender = senderOf(t, leg);
   const receiver = receiverOf(t, leg);

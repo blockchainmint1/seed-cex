@@ -142,6 +142,7 @@ export async function settleUtxoLeg(
   }
   if (t.status === "settled" || t.status === "released") throw new Error("This trade is already settled");
   if (t.status === "disputed") throw new Error("This trade is in dispute");
+  if (t.status === "arbitrated") throw new Error("This trade was closed by the Seeds team");
 
   const seller = sellerOf(t, chain);
   const buyer = buyerOf(t, chain);

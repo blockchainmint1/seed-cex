@@ -8,6 +8,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getLeg, type LegId } from "@/lib/chains";
 import { deadReplacementProblem, replaceableLeg, type ReplaceLeg } from "./replace-dead";
+import { unpayableSide } from "./close-unpayable";
 
 type NodeTx = { confirmations?: number; vin?: Array<{ txid?: string; vout?: number }> };
 
@@ -16,10 +17,15 @@ export async function replaceDeadPayment(adminId: string, tradeId: string, confl
   return withIssueAction(tradeId, (token) => replaceClaimed(adminId, tradeId, conflictIn.trim().toLowerCase(), token));
 }
 
-async function replaceClaimed(adminId: string, tradeId: string, conflictTxid: string, token: string): Promise<{ ok: boolean; message: string }> {
+/**
+ * Every fact "is this trade's unconfirmed TXC / ISK payment dead?" rests on, read from the records
+ * and Seeds' own node. Shared with closing an unpayable trade (close-unpayable.server.ts) so both
+ * team actions use exactly the same proofs.
+ */
+export async function deadPaymentFacts(adminId: string, tradeId: string, conflictTxid: string) {
   const [{ data: t, error: te }, { data: esc, error: ee }] = await Promise.all([
-    supabaseAdmin.from("trades").select("id,status,maker_id,taker_id").eq("id", tradeId).maybeSingle(),
-    supabaseAdmin.from("escrows").select("id,leg,release_txid,sent_raw,sent_network,confirmed_at").eq("trade_id", tradeId),
+    supabaseAdmin.from("trades").select("id,status,maker_id,taker_id,pair,side,amount,price").eq("id", tradeId).maybeSingle(),
+    supabaseAdmin.from("escrows").select("id,leg,release_txid,sent_raw,sent_network,confirmed_at,expected_amount").eq("trade_id", tradeId),
   ]);
   if (te || ee || !t || !esc) throw new Error("Couldn't read this trade. Nothing was changed.");
   const legs: ReplaceLeg[] = esc.map((e) => ({ id: e.id, leg: e.leg, releaseTxid: e.release_txid, hasRaw: !!e.sent_raw, network: e.sent_network, confirmed: !!e.confirmed_at }));
@@ -58,6 +64,15 @@ async function replaceClaimed(adminId: string, tradeId: string, conflictTxid: st
         spends: (tx.vin ?? []).flatMap((i) => typeof i.txid === "string" && typeof i.vout === "number" ? [{ txid: i.txid.toLowerCase(), vout: i.vout }] : []),
       };
     } catch { /* an unreadable transaction proves nothing */ }
+  }
+  return { trade: t, escrows: esc, leg, facts };
+}
+
+async function replaceClaimed(adminId: string, tradeId: string, conflictTxid: string, token: string): Promise<{ ok: boolean; message: string }> {
+  const { escrows, leg, facts } = await deadPaymentFacts(adminId, tradeId, conflictTxid);
+  // An amount below the network's floor could never be paid again: that trade is closed, not replaced.
+  if (unpayableSide(leg, escrows.find((e) => e.id === leg?.id)?.expected_amount)) {
+    return { ok: false, message: "The amount owed on this side is smaller than the network accepts, so a fresh payment could never be sent. Use Close unpayable trade instead." };
   }
   const problem = deadReplacementProblem(facts);
   if (problem) return { ok: false, message: problem };

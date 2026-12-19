@@ -106,6 +106,7 @@ async function preparePocketLeg(userId: string, tradeId: string, leg: LegId) {
   if (t.status === "settled" || t.status === "released") throw new Error("This trade is already settled");
   if (t.status === "disputed") throw new Error("This trade is in dispute");
   if (t.status === "timed_out" || t.status === "refunded") throw new Error("This trade was cancelled");
+  if (t.status === "arbitrated") throw new Error("This trade was closed by the Seeds team");
   // Pocket legs are sent only by the single settlement worker, after every approval is in.
   if (!t.settle_started_at) throw new Error("This leg sends automatically once both sides approve in Telegram.");
 

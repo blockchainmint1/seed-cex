@@ -55,6 +55,7 @@ export const isOpenOrder = (o: { status: string }) => o.status === "open" || o.s
 
 export const TRADE_LABEL: Record<string, string> = {
   matched: "Settling", both_funded: "Confirming", settled: "Settled", disputed: "On hold · Seeds team checking (nothing for you to do)", timed_out: "Cancelled", cancelled: "Cancelled",
+  arbitrated: "Closed by the Seeds team",
 };
 export function tradeTone(status: string): Tone {
   if (status === "settled") return "done";

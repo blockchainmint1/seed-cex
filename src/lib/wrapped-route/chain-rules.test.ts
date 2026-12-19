@@ -19,6 +19,9 @@ describe("wrapped chain rules", () => {
     expect(unwrapUnits(10_000_000_000n, 12_000_000_000n)).toBe(10_000_000_000n);
     expect(unwrapUnits(10_000_000_000n, 9_000_000_000n)).toBeNull();
     expect(unwrapUnits(100n, 1_000n)).toBeNull();
+    // Audit DN3: the TXC network refuses a payout under 5,460 units.
+    expect(unwrapUnits(5_459n, 10_000n)).toBeNull();
+    expect(unwrapUnits(5_460n, 10_000n)).toBe(5_460n);
     expect(unwrapUnits(null, 1_000n)).toBeNull();
   });
   test("amount strings round-trip exactly", () => {
@@ -43,7 +46,8 @@ describe("wrapped chain rules", () => {
   });
 });
 
-import { WRAPPED_NATIVES, bridgeUnitsFor, tokenUnitsFor, unwrapBridgeUnits, wrappedCoinClosed } from "./chain-rules";
+import { MIN_UNWRAP_UNITS, WRAPPED_NATIVES, bridgeUnitsFor, tokenUnitsFor, unwrapBridgeUnits, wrappedCoinClosed, wrappedMinimumProblem } from "./chain-rules";
+import { NODE_DUST_FLOOR_UNITS } from "@/lib/utxo/dust";
 describe("one-tap ISK and ZCU", () => {
   test("TXC, ISK and ZCU are open", () => {
     expect(wrappedCoinClosed("TXC")).toBeNull();
@@ -62,6 +66,24 @@ describe("one-tap ISK and ZCU", () => {
     expect(bridgeUnitsFor("ISK", 1_000_000_000n)).toBe(1_000_000_000n);
     expect(WRAPPED_NATIVES.ISK.pocket).toBe("ISK");
     expect(WRAPPED_NATIVES.ZCU.pocket).toBe("EVM");
+  });
+  test("DN3: the TXC unwrap minimum is the network's dust floor, never Bitcoin's 546", () => {
+    expect(WRAPPED_NATIVES.TXC.minBridge).toBe(BigInt(NODE_DUST_FLOOR_UNITS.txc));
+    expect(MIN_UNWRAP_UNITS).toBe(5_460n);
+    for (const u of [546n, 877n, 5_459n]) {
+      expect(bridgeUnitsFor("TXC", u)).toBeNull();
+      expect(unwrapBridgeUnits("TXC", u, 1_000_000n)).toBeNull();
+    }
+    expect(unwrapBridgeUnits("TXC", 5_460n, 1_000_000n)).toBe(5_460n);
+    // ISK pays out on its own chain too: its bridge minimum must never sit under that chain's floor.
+    expect(WRAPPED_NATIVES.ISK.minBridge >= BigInt(NODE_DUST_FLOOR_UNITS.isk)).toBe(true);
+  });
+  test("DN3: an amount the bridge can't pay out is refused at quote and start", () => {
+    expect(wrappedMinimumProblem("TXC", 0.00005459)).toContain("less than 0.0000546 TXC");
+    expect(wrappedMinimumProblem("TXC", 0.0000546)).toBeNull();
+    expect(wrappedMinimumProblem("ISK", 9.99999999)).toContain("less than 10 ISK");
+    expect(wrappedMinimumProblem("ISK", 10)).toBeNull();
+    expect(wrappedMinimumProblem("TXC", Number.NaN)).not.toBeNull();
   });
   test("step 2 refuses when the pocket no longer holds what step 1 delivered", () => {
     expect(unwrapBridgeUnits("ISK", 2_000_000_000n, 1_999_999_999n)).toBeNull();

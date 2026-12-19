@@ -20,7 +20,7 @@ import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
 import { BRIDGE_USDC_ETH, TSD_DEX, afterBridgeFeeUnits, feeNeedWei, feeProblem } from "@/lib/dex/swap-rules";
 import { agreedMinimum } from "@/lib/swap/plan";
 import { bridgeRef } from "./bridge-sign";
-import { WRAPPED_CHAIN_TESTERS_ONLY, WRAPPED_NATIVES, amountToUnits, bridgeOrderProblem, isWrappedNative, isWrappedTerminal, tokenUnitsFor, unitsToAmount, unwrapBridgeUnits, wrappedBuyGasUnits, wrappedChainLabel, wrappedCoinClosed, type WrappedChainStatus, type WrappedNative } from "./chain-rules";
+import { WRAPPED_CHAIN_TESTERS_ONLY, WRAPPED_NATIVES, amountToUnits, bridgeOrderProblem, isWrappedNative, isWrappedTerminal, tokenUnitsFor, unitsToAmount, unwrapBridgeUnits, wrappedBuyGasUnits, wrappedMinimumProblem, wrappedChainLabel, wrappedCoinClosed, type WrappedChainStatus, type WrappedNative } from "./chain-rules";
 import { BRIDGES } from "./bridge-sign";
 import { SWAP_COINS } from "@/lib/xchain/assets";
 import { floorAmount } from "@/lib/swap/plan";
@@ -49,6 +49,13 @@ const keptIn = (coin: WrappedNative) => `Your ${WRAPPED_NATIVES[coin].wrapped} i
 /* ---------------------------------- quote ---------------------------------- */
 
 export async function quoteWrappedBuy(amount: string, coin: WrappedNative = "TXC", tokenIn: string = TSD_IN, preCoin?: string) {
+  const q = await quoteWrappedBuyAny(amount, coin, tokenIn, preCoin);
+  // Audit DN3: an amount the bridge could never pay out is refused at the quote, before anything starts.
+  const tooSmall = wrappedMinimumProblem(coin, q.out);
+  if (tooSmall) throw new Error(`${tooSmall} Enter a larger amount.`);
+  return q;
+}
+async function quoteWrappedBuyAny(amount: string, coin: WrappedNative, tokenIn: string, preCoin?: string) {
   const T = tokenOf(coin);
   const n = Number(amount);
   if (!/^\d+(\.\d{1,8})?$/.test(amount) || !(n > 0)) throw new Error("Enter an amount above zero (at most 8 decimal places).");
@@ -214,6 +221,9 @@ async function requestUnlocked(userId: string, tester: boolean, input: WrappedBu
   await assertSwapLaneFree(userId, { kind: "wrapped_chain", lanes, passes: isTsdIn(tokenIn) ? TSD_PASSES : [] });
 
   const min = agreedMinimum(input.shownOut, input.slippageBps);
+  // Audit DN3: even the least the member agreed to receive must be an amount the bridge can pay out.
+  const minWhy = wrappedMinimumProblem(coin, min);
+  if (minWhy) throw new Error(`${minWhy} Nothing was started; enter a larger amount.`);
   const { data: id, error } = await supabaseAdmin.rpc("reserve_wrapped_chain", {
     _row: { user_id: userId, link_id: link.id, direction: "buy", coin, pocket: link.addresses.EVM, txc_address: payout,
       amount_in: q.amountIn, amount_usd: Math.round((q.amountUsd ?? 0) * 100) / 100, shown_out: input.shownOut, min_out: min, slippage_bps: input.slippageBps, token_in: tokenIn,
@@ -449,6 +459,9 @@ async function step(r: Row): Promise<boolean> {
       const units = r.bridge_amount ? amountToUnits(r.bridge_amount) : unwrapBridgeUnits(coin, received, bal);
       if (units == null) {
         if (bal == null && minutesSince(r.step_at) < 60) return go({ error: "Ethereum didn't answer; retrying." });
+        if (received != null && bal != null && bal >= received) {
+          return go(move("kept_mid", { error: `Step 1 delivered less ${W} than the smallest amount the bridge can pay out, so Seeds didn't unwrap it; the team will check. ${WIN}` }));
+        }
         return go(move("kept_mid", { error: `The ${W} from step 1 isn't all in your pocket any more, so Seeds didn't unwrap it. ${WIN}` }));
       }
       // One bridge order per swap: the same seedsRef always returns the same order and payout address.

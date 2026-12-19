@@ -10,6 +10,7 @@ import { MemberContactComposer } from "@/components/admin/MemberContactComposer"
 import { MemberAddressesDialog } from "@/components/admin/MemberAddressesDialog";
 import { HeldPaymentsPanel } from "@/components/admin/HeldPaymentsPanel";
 import { ReplaceDeadPayment } from "@/components/admin/ReplaceDeadPayment";
+import { CloseUnpayableTrade } from "@/components/admin/CloseUnpayableTrade";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getChain, getLeg, type LegId } from "@/lib/chains";
 
@@ -102,6 +103,7 @@ function CaseFileBox({ issue: r }: { issue: Issue }) {
       {f.action.kind === "call_off" ? <Button size="sm" disabled={busy} onClick={() => { if (window.confirm("Restart this trade under both members' original approved terms? Seeds will first verify that nothing was signed and both pockets can still pay.")) void run(() => ask({ data: { tradeId: r.id } })); }}><Send className="h-3 w-3" />Restart with original approvals</Button> : null}
       {f.action.kind === "call_off" ? <Button size="sm" variant="outline" disabled={busy} onClick={() => { if (window.confirm("Call this trade off? Nothing was sent by either side.")) void run(() => off({ data: { tradeId: r.id } })); }}>Call off</Button> : null}
       {r.canReplaceDead ? <ReplaceDeadPayment tradeId={r.id} onResult={setResult} /> : null}
+      {r.canCloseUnpayable ? <CloseUnpayableTrade tradeId={r.id} onResult={setResult} /> : null}
       <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">What went wrong
         <select aria-label="What went wrong" value={current} disabled={busy} className="rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground"
           onChange={(e) => void run(async () => { await setCause({ data: { tradeId: r.id, cause: e.target.value as CauseId } }); return { ok: true, message: "Cause saved for the lessons report." }; })}>

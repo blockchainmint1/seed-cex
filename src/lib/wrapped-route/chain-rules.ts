@@ -5,6 +5,7 @@
  * paying real TXC to the member's own TXC pocket.
  */
 import { GAS, swapGasUnits } from "@/lib/dex/swap-rules";
+import { NODE_DUST_FLOOR_UNITS } from "@/lib/utxo/dust";
 
 export const WRAPPED_CHAIN_TESTERS_ONLY = true;
 
@@ -14,7 +15,7 @@ export type WrappedNative = "TXC" | "ISK" | "ZCU";
  * ISK and ZCU stay off until their bridges' own fixes are audited (wISK handoff e71c1e9; wZCU unlimited mode).
  */
 export const WRAPPED_NATIVES: Record<WrappedNative, { wrapped: "wTXC" | "wISK" | "wZCU"; name: string; tokenDecimals: number; minBridge: bigint; live: boolean; pocket: "TXC" | "ISK" | "EVM" }> = {
-  TXC: { wrapped: "wTXC", name: "TEXITcoin", tokenDecimals: 8, minBridge: 546n, live: true, pocket: "TXC" },
+  TXC: { wrapped: "wTXC", name: "TEXITcoin", tokenDecimals: 8, minBridge: BigInt(NODE_DUST_FLOOR_UNITS.txc), live: true, pocket: "TXC" },
   ISK: { wrapped: "wISK", name: "Iskander Coin", tokenDecimals: 8, minBridge: 10n * 10n ** 8n, live: true, pocket: "ISK" },
   ZCU: { wrapped: "wZCU", name: "ZeroChill", tokenDecimals: 18, minBridge: 1n, live: true, pocket: "EVM" },
 };
@@ -48,8 +49,19 @@ export function wrappedBuyGasUnits(kind: "v2" | "v3", hops: number): bigint {
   return swapGasUnits(kind, hops, true) + GAS.reset + WRAPPED_UNWRAP_GAS_UNITS;
 }
 
-/** The bridge refuses an unwrap that pays less than this much TXC (dust). */
-export const MIN_UNWRAP_UNITS = 546n;
+/** Audit DN3: the TXC network refuses a payout under its dust floor (utxo/dust.ts), so no smaller unwrap is handed to the bridge. */
+export const MIN_UNWRAP_UNITS = BigInt(NODE_DUST_FLOOR_UNITS.txc);
+
+/** Smallest payout of this coin, in whole coins. */
+export function wrappedMinimumOut(coin: WrappedNative): number {
+  return Number(WRAPPED_NATIVES[coin].minBridge) / 10 ** WRAPPED_DECIMALS;
+}
+/** Why an amount of the native coin can't be paid out by its bridge, or null. Checked at quote, at start and before the unwrap. */
+export function wrappedMinimumProblem(coin: WrappedNative, outCoins: number): string | null {
+  const min = wrappedMinimumOut(coin);
+  if (Number.isFinite(outCoins) && outCoins >= min) return null;
+  return `This would deliver less than ${min.toFixed(8).replace(/\.?0+$/, "")} ${coin}, the smallest amount the ${WRAPPED_NATIVES[coin].wrapped} bridge can pay out.`;
+}
 
 export type WrappedChainStatus = "awaiting_approval" | "approved" | "pre" | "leg1" | "wrapped" | "unwrapping" | "done" | "failed" | "kept_mid" | "declined" | "expired" | "cancelled";
 export const WRAPPED_TERMINAL: readonly WrappedChainStatus[] = ["done", "failed", "kept_mid", "declined", "expired", "cancelled"];
