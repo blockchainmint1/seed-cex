@@ -15,7 +15,7 @@ type NavItem =
 const about: NavItem[] = [
   { label: "Influencers & affiliates", to: "/influencers" },
   { label: "How it works", to: "/how-it-works" },
-  { label: "The onramp manifesto", to: "/onramp" },
+  { label: "Onramp with seeds P2P", to: "/onramp" },
   { label: "To the Moon classes", to: "/to-the-moon" },
   { label: "Texas Stable Dollar", to: "/tsd" },
   { label: "News", to: "/news" },
