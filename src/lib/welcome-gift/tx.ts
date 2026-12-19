@@ -2,6 +2,7 @@ import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { concat, hash160 } from "@/lib/pockets/encode";
+import { NODE_DUST_FLOOR_UNITS } from "@/lib/utxo/dust";
 import { addressToScript, estimateVBytes, parseRawTx, p2pkhScript, type Utxo } from "@/lib/txc/tx.server";
 import { legacySighash, serializeTx, type Tx } from "@/lib/lock/script";
 import { feeCapProblem } from "@/lib/utxo/fee-cap";
@@ -36,7 +37,7 @@ export function planGift(p: { publicKey: Uint8Array; from: string; to: string; u
   }
   if (!inputs.length || total < WELCOME_GIFT_SATS + feeSats) throw new Error("The dedicated gift wallet needs more confirmed TXC.");
   let change = total - WELCOME_GIFT_SATS - feeSats;
-  if (change < 546) { feeSats += change; change = 0; }
+  if (change < NODE_DUST_FLOOR_UNITS.txc) { feeSats += change; change = 0; } // audit DN2: the node refuses smaller change
   const problem = feeCapProblem("txc", feeSats);
   if (problem) throw new Error(problem);
   const tx: Tx = {

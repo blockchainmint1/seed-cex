@@ -328,13 +328,14 @@ export async function sendWithdrawal(c: WithdrawCoin, link: Link, from: string, 
     }
     case "utxo": {
       const chain = c.utxoChain!;
-      const { loadUtxosFor, feeRateFor, broadcastFor, p2pkhVersionOf } = await import("@/lib/utxo/io.server");
+      const { loadUtxosFor, feeRateFor, broadcastFor, p2pkhVersionOf, assertNodeAccepts } = await import("@/lib/utxo/io.server");
       const { buildAndSignTransfer } = await import("@/lib/txc/tx.server");
       const [utxos, feeRate] = await Promise.all([loadUtxosFor(chain, from, { atLeast: coins }), feeRateFor(chain)]);
       const tx = await withPocketKey(link, c.pocket, from, async (priv) => buildAndSignTransfer({
         privateKeyHex: bytesToHex(priv), fromAddress: from, toAddress: to, toScript: chain === "ltc" ? ltcScript(to) : undefined,
         amount: coins, utxos, feeRate, p2pkhVersion: p2pkhVersionOf(chain), symbol: c.symbol,
       }));
+      await assertNodeAccepts(chain, tx.hex); // audit DN2: before anything is recorded
       if (assetId) {
         await reserveFee("fee_utxo",assetId,tx.feeSats/1e8,async()=>{
           const current = await readBalance(c,from);

@@ -337,7 +337,7 @@ export async function sendFromPocket(p: {
 
   if (def.kind === "utxo") {
     const chain = def.chain as UtxoChainId;
-    const { loadUtxosFor, feeRateFor, broadcastFor, p2pkhVersionOf } = await import("@/lib/utxo/io.server");
+    const { loadUtxosFor, feeRateFor, broadcastFor, p2pkhVersionOf, assertNodeAccepts } = await import("@/lib/utxo/io.server");
     const { buildAndSignTransfer } = await import("@/lib/txc/tx.server");
     const [utxos, feeRate] = await Promise.all([loadUtxosFor(chain, p.from, { atLeast: p.amount }), feeRateFor(chain)]);
     const sourceAsset = p.leg === "txc" ? "TXC" : p.leg === "ltc" ? "LTC.LTC" : "ISK";
@@ -352,6 +352,7 @@ export async function sendFromPocket(p: {
         utxos, feeRate, p2pkhVersion: p2pkhVersionOf(chain), symbol: def.symbol,
       }),
     );
+    await assertNodeAccepts(chain, built.hex); // audit DN2: before anything is recorded
     await reserve("fee_utxo",sourceAsset,built.feeSats/1e8,async()=>{
       const current=await loadUtxosFor(chain,p.from,{atLeast:p.amount});
       return current.reduce((s,u)=>s+u.amount,0);

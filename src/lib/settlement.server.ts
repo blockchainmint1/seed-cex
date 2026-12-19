@@ -14,6 +14,7 @@ import { assertDeliverer, claimLeg, spendWithin } from "./settle-guard.server";
 import { getChain, type UtxoChainId } from "@/lib/chains";
 import { decryptDelegatedKey } from "./delegation.server";
 import {
+  assertNodeAccepts,
   broadcastFor,
   confirmationsFor,
   feeRateFor,
@@ -209,6 +210,7 @@ export async function settleUtxoLeg(
         p2pkhVersion: p2pkhVersionOf(chain),
         symbol,
       });
+      await assertNodeAccepts(chain, built.hex); // audit DN2: before anything is recorded
       const { acquireEscrowAssetCapacity } = await import("@/lib/capacity.server");
       await acquireEscrowAssetCapacity(seller,leg.id,unclaim.claimedAt,[
         {phase:"input",asset:chain === "ltc" ? "LTC.LTC" : symbol,address:auth.address,amount,readBalance:async()=>{const u=await loadUtxosFor(chain,auth.address,{atLeast:amount});return u.reduce((s,x)=>s+x.amount,0);}},

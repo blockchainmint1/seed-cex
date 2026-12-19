@@ -11,6 +11,7 @@ import { ripemd160 } from "@noble/hashes/legacy.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { base58check } from "@scure/base";
 import { feeCapChainForVersion, feeCapProblem } from "@/lib/utxo/fee-cap";
+import { NODE_DUST_FLOOR_UNITS, splitChange } from "@/lib/utxo/dust";
 
 const b58check = base58check(sha256);
 
@@ -25,7 +26,6 @@ export const TXC_P2SH_VERSION = 5;
 const P2SH_VERSIONS: Record<number, number[]> = { 66: [65, 5], 45: [44, 5], 48: [50, 5] };
 
 export const SATS = 100_000_000;
-export const DUST_SATS = 546;
 const SIGHASH_ALL = 1;
 
 export type Utxo = {
@@ -188,8 +188,8 @@ export type BuildParams = {
  * Select coins, build, and sign a P2PKH spend.
  *
  * Coin selection is largest-first: fewest inputs, smallest fee, no privacy
- * pretensions. Change below the dust limit is donated to the fee rather than
- * creating an unspendable output.
+ * pretensions. Change below the network's dust floor (src/lib/utxo/dust.ts, audit DN2)
+ * goes to the fee rather than creating an output every node refuses.
  */
 export function buildAndSignTransfer(params: BuildParams): BuiltTx {
   const version = params.p2pkhVersion ?? TXC_P2PKH_VERSION;
@@ -213,7 +213,10 @@ export function buildAndSignTransfer(params: BuildParams): BuiltTx {
   }
   const memoVb = memoOut ? 9 + memoOut.script.length : 0;
   const target = BigInt(Math.round(params.amount * SATS));
-  if (target < BigInt(DUST_SATS)) throw new Error("Amount is below the dust limit");
+  const dustFloor = NODE_DUST_FLOOR_UNITS[feeCapChainForVersion(version)];
+  if (target < BigInt(dustFloor)) {
+    throw new Error(`This amount is below ${(dustFloor / SATS).toFixed(8)} ${ticker}, the smallest amount the ${ticker} network accepts. Nothing was sent.`);
+  }
 
   const spendable = [...params.utxos]
     .filter((u) => u.amount > 0)
@@ -237,13 +240,13 @@ export function buildAndSignTransfer(params: BuildParams): BuiltTx {
     );
   }
 
-  let change = total - target - fee;
+  const split = splitChange(total - target - fee, dustFloor);
+  const change = split.change;
   const outputs: TxOutput[] = [{ script: toScript, value: target }];
-  if (change >= BigInt(DUST_SATS)) {
+  if (change > 0n) {
     outputs.push({ script: ownScript, value: change });
   } else {
-    fee += change;
-    change = 0n;
+    fee += split.toFee;
     // one output only — recompute the fee floor so we never underpay
     const minFee = BigInt((estimateVBytes(chosen.length, 1) + memoVb) * feeRate);
     if (fee < minFee) throw new Error("Insufficient balance to cover the network fee");

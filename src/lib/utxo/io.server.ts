@@ -258,6 +258,19 @@ export async function fetchArrivingFor(chain: UtxoChainId, address: string): Pro
   return esploraArriving(chain, address, omni);
 }
 
+/**
+ * Audit DN2: ask Seeds' own node whether it would take these signed bytes, before anything is
+ * recorded, claimed or sent. Read-only. A refusal or an unreachable node stops the send with
+ * nothing recorded. Litecoin has no Seeds node, so it relies on the builder's floor alone.
+ */
+export async function assertNodeAccepts(chain: UtxoChainId, hex: string): Promise<void> {
+  if (chain === "ltc") return;
+  const { nodeRefusal } = await import("@/lib/utxo/dust");
+  const answers = await rpc<Array<{ allowed?: boolean; "reject-reason"?: string }>>(chain, "testmempoolaccept", [[hex]]);
+  const refusal = nodeRefusal(answers?.[0]);
+  if (refusal) throw new Error(`The ${chain.toUpperCase()} network would not accept this payment (${refusal}). Nothing was sent.`);
+}
+
 export async function broadcastFor(chain: UtxoChainId, hex: string): Promise<string> {
   if (chain === "ltc") {
     // Audit SI1: claim the coins before any node sees the bytes (TXC/ISK do this inside rpc()).
