@@ -62,7 +62,7 @@ function OnrampPage() {
           <span className="text-destructive">FINTECH</span> HAS<br /><span className="text-destructive">FAILED</span> YOU<span className="text-primary">.</span>
         </h1>
         <div className="mt-10 grid gap-8 md:grid-cols-[1.2fr_1fr] md:items-end">
-          <p className="max-w-2xl text-xl leading-relaxed sm:text-2xl">Your buyer wants to pay.<br />You want to get paid.<br /><span className="text-muted-foreground">Why is someone else deciding if you can trade?</span></p>
+          <p className="max-w-2xl text-xl leading-relaxed sm:text-2xl">Your buyer wants to pay.<br />You want to get paid.<br /><span className="text-destructive">Why is someone else deciding if you can trade?</span></p>
           <div className="space-y-5">
             <p className="max-w-md text-muted-foreground leading-relaxed">The next generation of payments should connect two people—not introduce another institution between them. Build your onramp around value that can actually move.</p>
             <Link to="/api" hash="p2p" className="seed-btn w-auto">Build with Seeds <ArrowUpRight className="size-4" aria-hidden="true" /></Link>
@@ -72,35 +72,35 @@ function OnrampPage() {
       </section>
 
       <section id="broken-connection" className="scroll-mt-24 py-16 sm:py-24">
-        <p className="label-caps">01 / The broken connection</p>
-        <h2 className="mt-4 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">Two willing people.<br />Too many permission slips.</h2>
+        <p className="label-caps text-destructive">01 / The broken connection</p>
+        <h2 className="mt-4 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">Two willing people.<br /><span className="text-destructive">Too many permission slips.</span></h2>
         <p className="mt-6 max-w-2xl text-lg text-muted-foreground leading-relaxed">We have spent years making payments look easier. Saved cards. One-click checkout. A crypto button next to the bank button. But underneath the interface, the same question remains: will the institutions in the middle allow it?</p>
         <div className="mt-10 grid gap-3 sm:grid-cols-3" aria-label="The payment bottleneck">
           <div className="border border-border rounded-xl p-6"><p className="label-caps">The buyer</p><p className="mt-2 text-xl font-bold">“I want to pay.”</p></div>
-          <div className="border border-destructive/40 bg-destructive/5 rounded-xl p-6"><p className="flex items-center gap-2 text-sm text-destructive"><CircleSlash className="size-4" aria-hidden="true" /> The gatekeeper</p><p className="mt-2 text-xl font-bold">“Not this time.”</p></div>
-          <div className="border border-border rounded-xl p-6"><p className="label-caps">The business</p><p className="mt-2 text-xl font-bold">“There goes the sale.”</p></div>
+          <div className="border border-destructive/40 bg-destructive/5 rounded-xl p-6"><p className="flex items-center gap-2 text-sm text-destructive"><CircleSlash className="size-4" aria-hidden="true" /> The gatekeeper</p><p className="mt-2 text-xl font-bold text-destructive">“Not this time.”</p></div>
+          <div className="border border-border rounded-xl p-6"><p className="label-caps">The business</p><p className="mt-2 text-xl font-bold text-destructive">“There goes the sale.”</p></div>
         </div>
         <div className="mt-12 divide-y divide-border border-y border-border">
-          {barriers.map(([number, heading, body]) => <div key={number} className="grid gap-4 py-8 md:grid-cols-[3rem_1fr_1.3fr]"><span className="font-mono text-sm text-muted-foreground">{number}</span><h3 className="text-2xl font-bold">{heading}</h3><p className="text-muted-foreground leading-relaxed">{body}</p></div>)}
+          {barriers.map(([number, heading, body]) => <div key={number} className="grid gap-4 py-8 md:grid-cols-[3rem_1fr_1.3fr]"><span className="font-mono text-sm text-destructive">{number}</span><h3 className="text-2xl font-bold text-destructive">{heading}</h3><p className="text-muted-foreground leading-relaxed">{body}</p></div>)}
         </div>
         <p className="mt-5 text-sm text-muted-foreground">These are documented failure modes, not a diagnosis of any particular purchase. <a href="https://docs.stripe.com/crypto/onramp/embedded-components-error-codes" target="_blank" rel="noreferrer" className="underline underline-offset-4">Stripe's onramp error codes</a> include bank-institution blocks; its <a href="https://docs.stripe.com/crypto/onramp/embedded-components-error-handling-guide" target="_blank" rel="noreferrer" className="underline underline-offset-4">error-handling guide</a> also describes compliance and risk blocks.</p>
       </section>
 
-      <section className="rounded-2xl bg-studio text-studio-foreground p-7 sm:p-12">
+      <section className="dark rounded-2xl bg-studio text-studio-foreground p-7 sm:p-12">
         <p className="font-mono text-xs uppercase tracking-widest text-studio-muted">02 / The moment it got personal</p>
         <div className="mt-7 grid gap-8 lg:grid-cols-[1.1fr_1fr]">
-          <h2 className="text-4xl font-bold leading-tight sm:text-5xl">We added a crypto onramp.<br />The first purchase failed.</h2>
+          <h2 className="text-4xl font-bold leading-tight sm:text-5xl">We added a crypto onramp.<br /><span className="text-destructive">The first purchase failed.</span></h2>
           <div className="space-y-5 text-lg leading-relaxed text-studio-muted">
             <p>We integrated Stripe's crypto onramp into Nectar Give Wallet. Our founder reports that the very first transaction failed. A new interface. A familiar dead end.</p>
-            <p className="text-studio-foreground font-semibold">Blocked by the bank? A provider risk decision? Why should a willing buyer have to untangle the machinery just to exchange value?</p>
+            <p className="text-studio-foreground font-semibold"><span className="text-destructive">Blocked by the bank? A provider risk decision?</span> Why should a willing buyer have to untangle the machinery just to exchange value?</p>
             <p className="text-base">The exact cause of that purchase has not been independently established here. One failure does not prove that every Stripe purchase fails. It does reveal the design question we refuse to ignore: why does a crypto purchase still depend on so many permissions?</p>
           </div>
         </div>
       </section>
 
       <section className="py-16 sm:py-24">
-        <p className="label-caps">03 / “High risk” is somebody else's label</p>
-        <h2 className="mt-4 max-w-4xl text-4xl font-bold leading-tight sm:text-5xl">Your customers exist.<br />Your payment options disappear.</h2>
+        <p className="label-caps text-destructive">03 / “High risk” is somebody else's label</p>
+        <h2 className="mt-4 max-w-4xl text-4xl font-bold leading-tight sm:text-5xl">Your customers exist.<br /><span className="text-destructive">Your payment options disappear.</span></h2>
         <p className="mt-6 max-w-3xl text-lg leading-relaxed text-muted-foreground">The problem is bigger than crypto. Whole categories of businesses encounter payment restrictions before the buyer and seller ever meet. These are policy examples—not claims that Seeds has already integrated merchants in each industry.</p>
         <div className="mt-10 grid gap-x-12 sm:grid-cols-2">{industries.map((industry) => <div key={industry.title} className="border-t border-border py-8"><h3 className="text-2xl font-bold">{industry.title}</h3><p className="mt-4 leading-relaxed text-muted-foreground">{industry.body}</p></div>)}</div>
         <p className="text-sm leading-relaxed text-muted-foreground">Source: <a href="https://stripe.com/legal/restricted-businesses" className="underline underline-offset-4" target="_blank" rel="noreferrer">Stripe's prohibited and restricted businesses policy</a>. Categories and regional exceptions differ. Lawful operation does not guarantee processor support—and a new payment route does not remove your legal obligations.</p>
@@ -108,12 +108,12 @@ function OnrampPage() {
 
       <section className="border-y border-border py-14 sm:py-20">
         <p className="label-caps">04 / We already have another model</p>
-        <h2 className="mt-6 max-w-4xl text-4xl font-bold leading-tight sm:text-6xl">Crypto was not invented<br />to ask the bank twice.</h2>
+        <h2 className="mt-6 max-w-4xl text-4xl font-bold leading-tight sm:text-6xl">Crypto was not invented<br /><span className="text-destructive">to ask the bank twice.</span></h2>
         <div className="mt-8 grid gap-8 md:grid-cols-2 text-lg leading-relaxed text-muted-foreground">
           <p>Nearly two decades after Bitcoin's arrival, the idea is still powerful: digital value, exchanged peer to peer, with a shared record that people can verify. Not a payment promise trapped inside somebody else's dashboard. An actual transfer between wallets.</p>
           <p>That does not make every asset safe or every transaction infallible. It changes what you can check. The destination. The amount. The transaction. The confirmations. <strong className="text-foreground">Proof of transfer, not “trust our status screen.”</strong></p>
         </div>
-        <p className="mt-10 text-2xl font-semibold sm:text-3xl">We do not need another permission layer.<br /><span className="text-primary">We need to use the systems we already have.</span></p>
+        <p className="mt-10 text-2xl font-semibold sm:text-3xl"><span className="text-destructive">We do not need another permission layer.</span><br /><span className="text-primary">We need to use the systems we already have.</span></p>
       </section>
 
       <section id="solution" className="scroll-mt-24 py-16 sm:py-24">
@@ -151,7 +151,7 @@ function OnrampPage() {
 
       <section className="border-t-2 border-foreground pt-12 sm:pt-16">
         <p className="label-caps">The next move is yours</p>
-        <h2 className="mt-6 max-w-5xl text-[clamp(2.8rem,7vw,6rem)] font-extrabold leading-[1.02] tracking-[-0.05em]">Stop messing around.<br />Get serious about value.<br /><span className="text-primary">NOW.</span></h2>
+        <h2 className="mt-6 max-w-5xl text-[clamp(2.8rem,7vw,6rem)] font-extrabold leading-[1.02] tracking-[-0.05em]"><span className="text-destructive">Stop messing around.</span><br />Get serious about value.<br /><span className="text-primary">NOW.</span></h2>
         <p className="mt-7 max-w-2xl text-xl text-muted-foreground leading-relaxed">Do not confuse a prettier payment button with a better system. Give your customers a route to value. Then let that value move.</p>
         <Link to="/api" hash="p2p" className="seed-btn mt-8 w-auto">Build your onramp with Seeds <ArrowUpRight className="size-4" aria-hidden="true" /></Link>
         <p className="mt-6 text-sm text-muted-foreground">Part of the <a href="https://honest.money" target="_blank" rel="noreferrer" className="underline underline-offset-4">Honest Money Ecosystem</a>. Digital. Decentralized. Peer to peer.</p>
