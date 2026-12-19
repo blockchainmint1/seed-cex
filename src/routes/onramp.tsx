@@ -131,7 +131,7 @@ function OnrampPage() {
 
       <section className="rounded-2xl bg-secondary p-7 sm:p-12">
         <p className="label-caps">06 / For the people building the next checkout</p>
-        <h2 className="mt-4 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">Your app. Your customers.<br />A better route to value.</h2>
+        <h2 className="mt-4 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">Your business. Your customers.<br />A better route to value.</h2>
         <p className="mt-6 max-w-3xl text-lg text-muted-foreground leading-relaxed">Building a wallet, a shop, a giving platform or a lawful business that conventional rails struggle to serve? Put TSD discovery where your customers already are. Show real offers. Make the handoff clear. Accept a wallet payment you can verify.</p>
         <ol className="mt-8 space-y-5">{[
           "Start with public TSD offers: show the seller's record, payment methods and actual trade range.",
