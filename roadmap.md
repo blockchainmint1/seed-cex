@@ -1349,6 +1349,11 @@
 - [ ] Bobby to confirm: 24-hour button life
 - [ ] Auditor review before publishing; then one real trade end to end (tap + screenshot)
 
+## Onramp manifesto (Bobby, Dec 19)
+- [x] Create /onramp: "FINTECH HAS FAILED YOU", founder-reported Nectar Give first-purchase failure, documented rail restrictions, lawful-industry examples and P2P TSD integration pitch.
+- [x] Keep current capability claims honest: seven supported payment categories, no guaranteed timing/finality of fiat, no-login connected-app access still pending; no money-flow changes.
+- [x] Verify desktop/mobile presentation in dark/light, About navigation, expandable FAQ and /api#p2p integration link; auditor handoff supplied. Publication still requires independent review.
+
 ## Connected-app P2P buying (Bobby, Dec 18)
 - [x] Confirm current flow: public offers need no login; opening a trade and its private room require a verified Seeds session. Bobby chose approved-app identity proof, not guest buying.
 - [x] Check current Honest.Money API: approved requester/audience pairs can transfer one-use, purpose-bound member identity through remote handoff verification; this is explicitly not a sign-in session or spending authority.
