@@ -59,7 +59,7 @@ function OnrampPage() {
           <span>For builders. For businesses. For people.</span>
         </div>
         <h1 className="mt-12 max-w-5xl text-[clamp(3.5rem,9.7vw,8.5rem)] leading-[0.94] font-extrabold tracking-[-0.065em]">
-          <span className="text-destructive">FINTECH</span> HAS<br />FAILED YOU<span className="text-primary">.</span>
+          <span className="text-destructive">FINTECH</span> HAS<br /><span className="text-destructive">FAILED</span> YOU<span className="text-primary">.</span>
         </h1>
         <div className="mt-10 grid gap-8 md:grid-cols-[1.2fr_1fr] md:items-end">
           <p className="max-w-2xl text-xl leading-relaxed sm:text-2xl">Your buyer wants to pay.<br />You want to get paid.<br /><span className="text-muted-foreground">Why is someone else still deciding whether you can?</span></p>
