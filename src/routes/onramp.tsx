@@ -62,7 +62,7 @@ function OnrampPage() {
           <span className="text-destructive">FINTECH</span> HAS<br /><span className="text-destructive">FAILED</span> YOU<span className="text-primary">.</span>
         </h1>
         <div className="mt-10 grid gap-8 md:grid-cols-[1.2fr_1fr] md:items-end">
-          <p className="max-w-2xl text-xl leading-relaxed sm:text-2xl">Your buyer wants to pay.<br />You want to get paid.<br /><span className="text-muted-foreground">Why is someone else still deciding whether you can?</span></p>
+          <p className="max-w-2xl text-xl leading-relaxed sm:text-2xl">Your buyer wants to pay.<br />You want to get paid.<br /><span className="text-muted-foreground">Why is someone else deciding if you can trade?</span></p>
           <div className="space-y-5">
             <p className="max-w-md text-muted-foreground leading-relaxed">The next generation of payments should connect two people—not introduce another institution between them. Build your onramp around value that can actually move.</p>
             <Link to="/api" hash="p2p" className="seed-btn w-auto">Build with Seeds <ArrowUpRight className="size-4" aria-hidden="true" /></Link>
