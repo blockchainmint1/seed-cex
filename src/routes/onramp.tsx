@@ -154,7 +154,7 @@ function OnrampPage() {
         <h2 className="mt-6 max-w-5xl text-[clamp(2.8rem,7vw,6rem)] font-extrabold leading-[1.02] tracking-[-0.05em]">Stop messing around.<br />Get serious about value.<br /><span className="text-primary">NOW.</span></h2>
         <p className="mt-7 max-w-2xl text-xl text-muted-foreground leading-relaxed">Do not confuse a prettier payment button with a better system. Give your customers a route to value. Then let that value move.</p>
         <Link to="/api" hash="p2p" className="seed-btn mt-8 w-auto">Build your onramp with Seeds <ArrowUpRight className="size-4" aria-hidden="true" /></Link>
-        <p className="mt-6 text-sm text-muted-foreground">Part of the <a href="https://honest.money" target="_blank" rel="noreferrer" className="underline underline-offset-4">Honest Money Ecosystem</a>. Peer to peer. Verifiable. Open & honest.</p>
+        <p className="mt-6 text-sm text-muted-foreground">Part of the <a href="https://honest.money" target="_blank" rel="noreferrer" className="underline underline-offset-4">Honest Money Ecosystem</a>. Digital. Decentralized. Peer to peer.</p>
       </section>
     </div>
   );
