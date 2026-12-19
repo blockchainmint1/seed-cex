@@ -71,6 +71,7 @@ suite("close an unpayable trade on real PostgreSQL (installed migration)", () =>
     await db!.unsafe(readFileSync(migration("_replace_dead_trade_payment.sql"), "utf8"));
     // CLOSE_UNPAYABLE_SQL lets the draft be checked here before it is applied anywhere.
     await db!.unsafe(readFileSync(process.env["CLOSE_UNPAYABLE_SQL"] ?? migration("_close_unpayable_trade.sql"), "utf8"));
+    await db!.unsafe(readFileSync(migration("_replacement_native_floor_uc1.sql"), "utf8"));
   });
   afterAll(async () => { await Promise.all([db?.end(), other?.end()]); });
 
@@ -169,10 +170,11 @@ suite("close an unpayable trade on real PostgreSQL (installed migration)", () =>
   });
 
   test("a side whose dead payment was already replaced cannot be closed, and a closed trade cannot be replaced", async () => {
-    const t = await heldTrade();
+    const t = await heldTrade({ owed: "19.313" });
     await db!.unsafe("SELECT public.replace_dead_trade_payment($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5)", [t.trade, TOKEN, t.owed, ADMIN, CONFLICT]);
     await expect(close(db!, t)).rejects.toThrow(/no unconfirmed TXC or ISK payment/);
     const c = await heldTrade();
+    await expect(db!.unsafe("SELECT public.replace_dead_trade_payment($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5)", [c.trade, TOKEN, c.owed, ADMIN, CONFLICT])).rejects.toThrow(/Use Close unpayable trade/);
     await close(db!, c);
     await expect(db!.unsafe("SELECT public.replace_dead_trade_payment($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5)", [c.trade, TOKEN, c.owed, ADMIN, CONFLICT])).rejects.toThrow(/Only a held trade/);
   });

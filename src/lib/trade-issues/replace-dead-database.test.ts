@@ -18,17 +18,17 @@ const uuid = () => `00000000-0000-4000-8000-${(++n).toString(16).padStart(12, "0
 const rawTx = (prev: string, tag: number) => "01000000" + "01" + prev + "00000000" + "00" + "ffffffff" + "01" + tag.toString(16).padStart(8, "0") + "00000000" + "00" + "00000000";
 
 /** A held trade whose first side is confirmed and whose second side holds a signed TXC payment. */
-async function heldTrade(opts: { dead?: boolean; maker?: string } = {}) {
+async function heldTrade(opts: { dead?: boolean; maker?: string; leg?: string; amount?: string } = {}) {
   const trade = uuid(), paid = uuid(), owed = uuid();
   const coin = (++n).toString(16).padStart(64, "0"), raw = rawTx(coin, n), txid = btcSignedEvidence(raw).txid;
-  await db!.unsafe(`INSERT INTO public.trades(id,status,maker_id,taker_id,settle_started_at,issue_action_token,issue_action_until) VALUES($1,'disputed',$2,$3,now(),$4,now()+interval '5 minutes')`, [trade, opts.maker ?? MAKER, TAKER, TOKEN]);
+  await db!.unsafe(`INSERT INTO public.trades(id,status,maker_id,taker_id,amount,price,settle_started_at,issue_action_token,issue_action_until) VALUES($1,'disputed',$2,$3,$5,1,now(),$4,now()+interval '5 minutes')`, [trade, opts.maker ?? MAKER, TAKER, TOKEN, opts.amount ?? '20']);
   await db!.unsafe(`INSERT INTO public.escrows(id,trade_id,leg,status,release_txid,confirmed_at,funded_amount) VALUES($1,$2,'usdc','released','0xabc',now(),20)`, [paid, trade]);
-  await db!.unsafe(`INSERT INTO public.escrows(id,trade_id,leg,status,release_txid,sent_raw,sent_network,sent_at,sent_from,claimed_at,funded_amount) VALUES($1,$2,'tsd','released',$3,$4,'txc',now(),'Tfrom',now(),20)`, [owed, trade, txid, raw]);
-  await db!.unsafe(`INSERT INTO public.send_approvals(id,purpose,ref_id,leg,status,txid) VALUES($1,'trade_leg',$2,'tsd','used',$3)`, [uuid(), trade, txid]);
-  await db!.unsafe("SELECT public.record_utxo_signed_inputs('txc',$1,$2)", [txid, raw]);
+  await db!.unsafe(`INSERT INTO public.escrows(id,trade_id,leg,status,release_txid,sent_raw,sent_network,sent_at,sent_from,claimed_at,funded_amount,expected_amount) VALUES($1,$2,$5::public.escrow_leg,'released',$3,$4,$6,now(),'Tfrom',now(),0,$7)`, [owed, trade, txid, raw, opts.leg ?? 'tsd', opts.leg === 'isk' ? 'isk' : 'txc', opts.amount ?? '20']);
+  await db!.unsafe(`INSERT INTO public.send_approvals(id,purpose,ref_id,leg,status,txid) VALUES($1,'trade_leg',$2,$4,'used',$3)`, [uuid(), trade, txid, opts.leg ?? 'tsd']);
+  await db!.unsafe("SELECT public.record_utxo_signed_inputs($1,$2,$3)", [opts.leg === "isk" ? "isk" : "txc", txid, raw]);
   if (opts.dead !== false) {
     const reversed = Buffer.from(coin, "hex").reverse().toString("hex");
-    await db!.unsafe("SELECT public.settle_utxo_signed_tx('txc',$1,'dead',$2,0)", [txid, reversed]);
+    await db!.unsafe("SELECT public.settle_utxo_signed_tx($1,$2,'dead',$3,0)", [opts.leg === "isk" ? "isk" : "txc", txid, reversed]);
   }
   return { trade, owed, paid, txid, raw };
 }
@@ -47,11 +47,11 @@ suite("replace a dead trade payment on real PostgreSQL (installed migration)", (
     // Only the columns the rule reads or writes, with the live column types where they matter.
     await db!.unsafe(`CREATE TYPE public.trade_status AS ENUM('matched','both_funded','disputed','settled');
       CREATE TYPE public.escrow_status AS ENUM('awaiting_funding','released');
-      CREATE TYPE public.escrow_leg AS ENUM('tsd','txc','usdc');
+      CREATE TYPE public.escrow_leg AS ENUM('tsd','txc','isk','usdc');
       CREATE TABLE public.profiles(id uuid PRIMARY KEY, closed_at timestamptz);
       CREATE TABLE public.user_roles(user_id uuid NOT NULL, role text NOT NULL);
-      CREATE TABLE public.trades(id uuid PRIMARY KEY, status public.trade_status NOT NULL, maker_id uuid, taker_id uuid, settle_started_at timestamptz, issue_action_token uuid, issue_action_until timestamptz);
-      CREATE TABLE public.escrows(id uuid PRIMARY KEY, trade_id uuid NOT NULL, leg public.escrow_leg NOT NULL, status public.escrow_status NOT NULL DEFAULT 'awaiting_funding', funded_amount numeric NOT NULL DEFAULT 0, confirmations integer NOT NULL DEFAULT 0,
+      CREATE TABLE public.trades(id uuid PRIMARY KEY, status public.trade_status NOT NULL, maker_id uuid, taker_id uuid, amount numeric NOT NULL, price numeric NOT NULL, settle_started_at timestamptz, issue_action_token uuid, issue_action_until timestamptz);
+      CREATE TABLE public.escrows(id uuid PRIMARY KEY, trade_id uuid NOT NULL, leg public.escrow_leg NOT NULL, status public.escrow_status NOT NULL DEFAULT 'awaiting_funding', expected_amount numeric, funded_amount numeric NOT NULL DEFAULT 0, confirmations integer NOT NULL DEFAULT 0,
         release_txid text, sent_raw text, sent_at timestamptz, sent_network text, sent_from text, sent_nonce bigint, rebroadcast_at timestamptz, claimed_at timestamptz, confirmed_at timestamptz);
       CREATE TABLE public.send_approvals(id uuid PRIMARY KEY, purpose text NOT NULL, ref_id uuid NOT NULL, leg text NOT NULL, status text NOT NULL, txid text, error text);
       CREATE TABLE public.trade_events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), trade_id uuid NOT NULL, actor_id uuid, event text NOT NULL, detail jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now());
@@ -59,6 +59,10 @@ suite("replace a dead trade payment on real PostgreSQL (installed migration)", (
       INSERT INTO public.user_roles(user_id,role) VALUES('${ADMIN}','admin'),('${MAKER}','admin');`);
     // REPLACE_DEAD_SQL lets the draft be checked here before it is applied anywhere.
     await db!.unsafe(readFileSync(process.env["REPLACE_DEAD_SQL"] ?? migration("_replace_dead_trade_payment.sql"), "utf8"));
+    // Use the installed shared floor definition, not a duplicate test-only number.
+    const closeSql = readFileSync(migration("_close_unpayable_trade.sql"), "utf8");
+    await db!.unsafe(closeSql.slice(closeSql.indexOf("CREATE FUNCTION public.trade_dust_floor_units"), closeSql.indexOf("CREATE TABLE public.trade_unpayable_closures")));
+    await db!.unsafe(readFileSync(migration("_replacement_native_floor_uc1.sql"), "utf8"));
   });
   afterAll(async () => { await Promise.all([db?.end(), other?.end()]); });
 
@@ -78,6 +82,37 @@ suite("replace a dead trade payment on real PostgreSQL (installed migration)", (
     // One replacement per side, ever — even after a new payment is saved on it.
     await db!.unsafe("UPDATE public.escrows SET release_txid=$2,sent_raw=$3,sent_network='txc' WHERE id=$1", [t.owed, t.txid, t.raw]);
     await expect(replace(db!, t)).rejects.toThrow(/already replaced once/);
+  });
+
+  test("UC1: native TXC and ISK debts below the floor cannot lose their saved evidence", async () => {
+    for (const leg of ["txc", "isk"]) {
+      for (const amount of ["0.00005452", "0.00005459"]) {
+        const t = await heldTrade({ leg, amount });
+        await expect(replace(db!, t)).rejects.toThrow(/Use Close unpayable trade/);
+        expect((await db!.unsafe("SELECT release_txid,sent_raw,sent_network FROM public.escrows WHERE id=$1", [t.owed]))[0]).toEqual({ release_txid: t.txid, sent_raw: t.raw, sent_network: leg });
+        expect((await db!.unsafe("SELECT count(*)::int AS n FROM public.trade_payment_replacements WHERE escrow_id=$1", [t.owed]))[0]!.n).toBe(0);
+        expect((await db!.unsafe("SELECT count(*)::int AS n FROM public.trade_events WHERE trade_id=$1", [t.trade]))[0]!.n).toBe(0);
+      }
+      for (const amount of ["0.0000546", "0.00005461", "19.313"]) {
+        expect((await replace(db!, await heldTrade({ leg, amount })))[0]!.o).toBe("replaced");
+      }
+    }
+  });
+
+  test("UC1: a tiny TSD debt on TXC is not a native dust amount", async () => {
+    expect((await replace(db!, await heldTrade({ leg: "tsd", amount: "0.00000327" })))[0]!.o).toBe("replaced");
+  });
+
+  test("UC1: native debt must be recorded and agree with immutable trade terms", async () => {
+    const t = await heldTrade({ leg: "txc", amount: "19.313" });
+    await db!.unsafe("UPDATE public.escrows SET expected_amount=NULL WHERE id=$1", [t.owed]);
+    await expect(replace(db!, t)).rejects.toThrow(/not recorded/);
+    await db!.unsafe("UPDATE public.escrows SET expected_amount=1 WHERE id=$1", [t.owed]);
+    await expect(replace(db!, t)).rejects.toThrow(/does not match the trade/);
+    // The quote side is amount × price rather than amount itself.
+    await db!.unsafe("UPDATE public.trades SET amount=10,price=1.9313 WHERE id=$1", [t.trade]);
+    await db!.unsafe("UPDATE public.escrows SET expected_amount=19.313 WHERE id=$1", [t.owed]);
+    expect((await replace(db!, t))[0]!.o).toBe("replaced");
   });
 
   test("a payment that is not proved dead by a conflict is refused", async () => {
