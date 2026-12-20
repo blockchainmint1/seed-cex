@@ -162,7 +162,7 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
     // got there first, the row no longer matches and we skip this maker.
     const makerFilled = Number(maker.filled) + fillAmount;
     const makerOutcome = makerFillOutcome(filters, fillPrice, Number(maker.amount), makerFilled);
-    const { data: claimed } = await supabaseAdmin
+    const { data: claimed, error: claimError } = await supabaseAdmin
       .from("orders")
       .update({
         filled: makerFilled,
@@ -173,6 +173,9 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
       .eq("filled", maker.filled)
       .in("status", ["open", "partial"])
       .select("id");
+    // A refused write is not "another taker got there first": say so in the server log
+    // (Dec 20: a missing close reason in the database silently skipped crossing fills).
+    if (claimError) console.error(`[match] maker ${maker.id} fill refused by the database: ${claimError.message}`);
     if (!claimed || claimed.length === 0) continue;
     // Keep the parent approval available for this committed fill and any guarded recovery.
 

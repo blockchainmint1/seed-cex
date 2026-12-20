@@ -1376,6 +1376,7 @@
 
 ## Bug sweep (Bobby, Dec 19)
 - [x] Pass 1 (Dec 19): QA-0139 fixed (every resting order always listed; my-orders.ts, tested) → ready for retest. QA-0124 message corrected (Call off puts limit orders back on the book) → investigating.
+- [ ] Crossed book root cause found (Dec 20, Bobby's ZCU/TSD screenshot: bid 9568db8e 0.059 vs ask 4d1583a0 0.058): the matcher writes close reason `below_minimum` (QA-0113) but the database rule orders_cancel_reason_known never allowed it, so any fill that would leave or meet a below-minimum crumb is refused and silently skipped. Fix = one migration adding `below_minimum` to that rule (changes live matching at once) — waits on Bobby's yes, then auditor. The refused write is now logged. Orders already crossed still need a new order or a re-match sweep.
 - [ ] QA-0124/0125 crossed book: orders put back by Call off (restoreFills) or left resting are never re-matched (live example Dec 19: ISK_TSD bid c356fa1d 0.05 x 1 vs ask 1101fae9 0.05 x 5000). Trading-engine change: needs Bobby's decision + auditor.
 - [ ] Not yet looked into (need data research, not code): QA-0141 (TXC not shown 3h after settle), QA-0137 (ZCU deposit 0x0724c3dc…), QA-0129 (Spark registration shows old class), QA-0083, QA-0089. Remaining open reports are support questions, feature requests or held trades already tracked above.
 - [x] Answered Bobby (Dec 19): Project monitoring (finds, never auto-fixes) or a daily Automation; recommended display/wording fixes only, preview only, money paths wait for him. Not set up — waits on Bobby.
