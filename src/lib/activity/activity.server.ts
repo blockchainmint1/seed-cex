@@ -14,7 +14,7 @@ import { withdrawCoin } from "@/lib/withdraw/catalog";
 import { chainEndSymbol, chainStatusLabel, chainSteps, relayIsSecond, type HypeChainDirection, type HypeChainStatus, type HypeChainVia } from "@/lib/hype-chain/rules";
 import { RELAY_STATUS_LABEL, type RelayStatus } from "@/lib/relay/rules";
 import {
-  APPROVAL_WHAT, AI_LABEL, DEX_LABEL, P2P_LABEL, ROUTE_LABEL, SEND_LABEL, TRADE_LABEL, TWO_LABEL, WITHDRAW_LABEL, ORDER_LABEL,
+  APPROVAL_WHAT, AI_LABEL, DEX_LABEL, P2P_LABEL, ROUTE_LABEL, SEND_LABEL, TRADE_LABEL, TWO_LABEL, WITHDRAW_LABEL, orderStatusLabel,
   aiTone, approvalWaiting, dexTone, hiddenLegs, mySide, newestFirst, orderTone, p2pTone, routeTone, sendTone, swapHref, tradeTone, twoTone, withdrawTone,
   type ActivityRow,
 } from "./activity-rules";
@@ -57,7 +57,7 @@ export async function loadActivity(userId: string) {
       id: `o-${o.id}`, kind: "order", at: o.created_at,
       title: `${o.order_type === "market" ? "Market" : "Limit"} ${o.side} ${p?.label ?? o.pair}`,
       detail: `${num(o.filled)} of ${num(o.amount)} ${p?.base ?? ""} filled at ${num(o.price)}`,
-      sent: null, got: null, status: o.cancel_reason === "coins_left_pocket" ? "Cancelled · coins left your pocket" : o.cancel_reason === "reapprove_needed" ? "Cancelled · re-place with one tap" : o.cancel_reason === "approval_ended" ? "Cancelled · Telegram approval ended" : o.cancel_reason === "spend_access_ended" ? "Cancelled · spending access ended" : (ORDER_LABEL[o.status] ?? o.status), tone: orderTone(o.status),
+      sent: null, got: null, status: orderStatusLabel(o.status, o.cancel_reason), tone: orderTone(o.status),
       href: p ? `/trade/${p.slug}` : null, txUrl: null,
     });
   }

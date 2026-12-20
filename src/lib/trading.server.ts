@@ -226,7 +226,7 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
 
   const takerFilled = input.amount - remaining;
   const canRest = !isMarket && remaining > 1e-8 && !belowPublishedMinimum(filters, price, remaining);
-  await supabaseAdmin
+  const { error: takerUpdateError } = await supabaseAdmin
     .from("orders")
     .update({
       filled: takerFilled,
@@ -243,6 +243,8 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
       ...(!isMarket && remaining > 1e-8 && !canRest ? { cancel_reason: "below_minimum" } : {}),
     })
     .eq("id", taker.id);
+  // Auditor CB2: a refused final write must never be silent — the fills above already stand.
+  if (takerUpdateError) console.error(`[match] taker ${taker.id} final update refused by the database: ${takerUpdateError.message}`);
 
   // Old dust closed before any new fill needs no further fill approval and can end now.
   if (dustOrderIds.length) {

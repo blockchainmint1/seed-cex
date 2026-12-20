@@ -49,6 +49,18 @@ export function orderTone(status: string): Tone {
   return "stopped";
 }
 export const ORDER_LABEL: Record<string, string> = { open: "Open", partial: "Partly filled", filled: "Filled", cancelled: "Cancelled" };
+/** Why Seeds (not the member) closed an order. Keys must stay inside the database's
+ *  orders_cancel_reason_known list (checked by order-close-reason-drift.test.ts). */
+export const ORDER_CANCEL_LABEL: Record<string, string> = {
+  coins_left_pocket: "Cancelled · coins left your pocket",
+  reapprove_needed: "Cancelled · re-place with one tap",
+  approval_ended: "Cancelled · Telegram approval ended",
+  spend_access_ended: "Cancelled · spending access ended",
+  below_minimum: "Cancelled · remainder below the pair's minimum",
+};
+export function orderStatusLabel(status: string, cancelReason: string | null): string {
+  return (cancelReason ? ORDER_CANCEL_LABEL[cancelReason] : undefined) ?? ORDER_LABEL[status] ?? status;
+}
 export const isOpenOrder = (o: { status: string }) => o.status === "open" || o.status === "partial";
 
 /* ---------------------------------- trades ---------------------------------- */
