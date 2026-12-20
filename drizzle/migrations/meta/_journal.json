@@ -1961,6 +1961,13 @@
       "when": 1797644194549,
       "tag": "0279_replacement_native_floor_uc1",
       "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "7",
+      "when": 1797773312863,
+      "tag": "0280_allow_below_minimum_order_close",
+      "breakpoints": true
     }
   ]
 }
