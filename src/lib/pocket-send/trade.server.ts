@@ -11,6 +11,7 @@ import type { PreflightFault } from "@/lib/order-readiness";
 import { memberSideOf, priceKey } from "./trade-terms";
 import { persistBeforeBroadcast } from "@/lib/settle/send-evidence";
 import { saveSignedEscrow } from "@/lib/settle/send-evidence.server";
+import { keepApprovalForCapacityRetry } from "./capacity-retry";
 
 export type PocketLegPreview = {
   ready: boolean;
@@ -177,7 +178,12 @@ export async function settlePocketLeg(userId: string, tradeId: string, leg: LegI
     // The watcher checks/rebroadcasts this exact transaction; never unlock a second signature.
     if (evidenceSaved) throw new Error("This leg is already being sent; its saved payment is waiting for the network check.");
     await unclaim();
-    if (approvalId) await recordApprovalError(approvalId, e instanceof Error ? e.message : String(e));
+    // A sent withdrawal remains reserved until finality. The fresh balance can already
+    // exclude it: wait for reconciliation, without destroying the original trade tap.
+    // Do not release its coins, revive an errored tap, or retry ambiguous broadcasts.
+    if (approvalId && !keepApprovalForCapacityRetry(e, evidenceSaved)) {
+      await recordApprovalError(approvalId, e instanceof Error ? e.message : String(e));
+    }
     throw e;
   }
 
