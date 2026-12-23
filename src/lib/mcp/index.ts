@@ -7,8 +7,10 @@ import listMyTrades from "./tools/list-my-trades";
 import listMySwaps from "./tools/list-my-swaps";
 import listMyP2pListings from "./tools/list-my-p2p-listings";
 
-// Vite inlines the stable ref; the published SUPABASE_URL may be a proxy.
-const projectRef = import.meta.env["VITE_SUPABASE_PROJECT_ID"] ?? "project-ref-unset";
+import { signInIssuer } from "./issuer";
+
+// Vite inlines both; on managed hosting the stable ref is used because the published SUPABASE_URL may be a proxy.
+const issuer = signInIssuer(import.meta.env["VITE_SUPABASE_PROJECT_ID"], import.meta.env["VITE_SUPABASE_URL"]);
 
 export default defineMcp({
   name: "seeds",
@@ -19,7 +21,7 @@ export default defineMcp({
     "list_markets and get_market_candles give live THORChain prices; the list_my_* and get_my_account tools show the " +
     "signed-in member's own account, orders, trades, swaps and P2P listings. Nothing here can place orders or move coins.",
   auth: auth.oauth.issuer({
-    issuer: `https://${projectRef}.supabase.co/auth/v1`,
+    issuer,
     acceptedAudiences: "authenticated",
   }),
   tools: [listMarkets, getMarketCandles, getMyAccount, listMyOrders, listMyTrades, listMySwaps, listMyP2pListings],

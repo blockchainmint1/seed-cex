@@ -3,7 +3,7 @@
  * (never stored) and counted in api_rate_buckets, which keeps only the last ten minutes.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { minuteWindow, withinLimit } from "./ip-rate";
+import { clientIpFrom, minuteWindow, withinLimit } from "./ip-rate";
 
 export const TOO_MANY = "Too many requests from your connection. Wait a minute and try again.";
 
@@ -13,7 +13,7 @@ async function visitorKey(bucket: string, ip: string): Promise<string> {
 }
 
 export function requestIp(headers: Headers): string {
-  return headers.get("cf-connecting-ip") ?? headers.get("x-real-ip") ?? headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  return clientIpFrom(headers, process.env["SEEDS_CLIENT_IP_HEADER"], ["cf-connecting-ip", "x-real-ip", "x-forwarded-for"]) ?? "unknown";
 }
 
 /** True when this visitor is still within `perMinute` for `bucket`. Fails open if the counter can't be reached. */

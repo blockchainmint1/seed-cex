@@ -37,3 +37,25 @@ export function minuteWindow(nowMs: number): string {
 export function withinLimit(count: number, limit: number): boolean {
   return Number.isFinite(count) && count <= limit;
 }
+
+/**
+ * The visitor's address from the request headers.
+ * `trustedHeader` (setting SEEDS_CLIENT_IP_HEADER) names the one header this deployment's own proxy
+ * writes, e.g. "x-forwarded-for" behind Caddy. Only that header is read then, and of a comma list
+ * only the last entry (the one the proxy itself added), so a visitor can't pick their own address by
+ * sending "cf-connecting-ip" or a made-up list. Unset = the hosted default, where the platform's
+ * proxies overwrite the `fallback` headers.
+ */
+export function clientIpFrom(headers: Headers, trustedHeader: string | undefined, fallback: readonly string[]): string | null {
+  const pick = (name: string, last: boolean) => {
+    const parts = (headers.get(name) ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+    return (last ? parts[parts.length - 1] : parts[0]) ?? null;
+  };
+  const trusted = trustedHeader?.trim().toLowerCase();
+  if (trusted) return pick(trusted, true);
+  for (const name of fallback) {
+    const ip = pick(name, false);
+    if (ip) return ip;
+  }
+  return null;
+}

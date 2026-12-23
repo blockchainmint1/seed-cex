@@ -14,6 +14,7 @@
  */
 
 import { apiError, ERR } from "./v1.server";
+import { clientIpFrom } from "../ip-rate";
 
 export type Scope = "read" | "trade";
 
@@ -29,11 +30,7 @@ const MAX_RECV_WINDOW = 60_000;
 const WEIGHT_LIMIT_PER_MINUTE = 1200;
 
 function clientIp(request: Request): string | null {
-  return (
-    request.headers.get("cf-connecting-ip") ??
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    null
-  );
+  return clientIpFrom(request.headers, process.env["SEEDS_CLIENT_IP_HEADER"], ["cf-connecting-ip", "x-forwarded-for"]);
 }
 
 function timingSafeEqualHex(a: string, b: string): boolean {

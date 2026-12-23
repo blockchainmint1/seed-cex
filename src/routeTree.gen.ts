@@ -169,6 +169,8 @@ import { Route as ApiPublicHmeLinkSubmitRouteImport } from './routes/api/public/
 import { Route as ApiPublicHmeLinkTradesRouteImport } from './routes/api/public/hme-link/trades'
 import { Route as ApiPublicIgnitePhotoIdRouteImport } from './routes/api/public/ignite-photo.$id'
 import { Route as ApiPublicJobsAiDailyRouteImport } from './routes/api/public/jobs/ai-daily'
+import { Route as ApiPublicJobsAiDailyCheckRouteImport } from './routes/api/public/jobs/ai-daily-check'
+import { Route as ApiPublicJobsAiDailyIngestRouteImport } from './routes/api/public/jobs/ai-daily-ingest'
 import { Route as ApiPublicJobsBalanceSnapshotRouteImport } from './routes/api/public/jobs/balance-snapshot'
 import { Route as ApiPublicJobsDepositsRouteImport } from './routes/api/public/jobs/deposits'
 import { Route as ApiPublicJobsLoansRouteImport } from './routes/api/public/jobs/loans'
@@ -1066,6 +1068,18 @@ const ApiPublicJobsAiDailyRoute = ApiPublicJobsAiDailyRouteImport.update({
   path: '/api/public/jobs/ai-daily',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsAiDailyCheckRoute =
+  ApiPublicJobsAiDailyCheckRouteImport.update({
+    id: '/api/public/jobs/ai-daily-check',
+    path: '/api/public/jobs/ai-daily-check',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicJobsAiDailyIngestRoute =
+  ApiPublicJobsAiDailyIngestRouteImport.update({
+    id: '/api/public/jobs/ai-daily-ingest',
+    path: '/api/public/jobs/ai-daily-ingest',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsBalanceSnapshotRoute =
   ApiPublicJobsBalanceSnapshotRouteImport.update({
     id: '/api/public/jobs/balance-snapshot',
@@ -1473,6 +1487,8 @@ export interface FileRoutesByFullPath {
   '/api/public/hme-link/trades': typeof ApiPublicHmeLinkTradesRouteWithChildren
   '/api/public/ignite-photo/$id': typeof ApiPublicIgnitePhotoIdRoute
   '/api/public/jobs/ai-daily': typeof ApiPublicJobsAiDailyRoute
+  '/api/public/jobs/ai-daily-check': typeof ApiPublicJobsAiDailyCheckRoute
+  '/api/public/jobs/ai-daily-ingest': typeof ApiPublicJobsAiDailyIngestRoute
   '/api/public/jobs/balance-snapshot': typeof ApiPublicJobsBalanceSnapshotRoute
   '/api/public/jobs/deposits': typeof ApiPublicJobsDepositsRoute
   '/api/public/jobs/loans': typeof ApiPublicJobsLoansRoute
@@ -1676,6 +1692,8 @@ export interface FileRoutesByTo {
   '/api/public/hme-link/trades': typeof ApiPublicHmeLinkTradesRouteWithChildren
   '/api/public/ignite-photo/$id': typeof ApiPublicIgnitePhotoIdRoute
   '/api/public/jobs/ai-daily': typeof ApiPublicJobsAiDailyRoute
+  '/api/public/jobs/ai-daily-check': typeof ApiPublicJobsAiDailyCheckRoute
+  '/api/public/jobs/ai-daily-ingest': typeof ApiPublicJobsAiDailyIngestRoute
   '/api/public/jobs/balance-snapshot': typeof ApiPublicJobsBalanceSnapshotRoute
   '/api/public/jobs/deposits': typeof ApiPublicJobsDepositsRoute
   '/api/public/jobs/loans': typeof ApiPublicJobsLoansRoute
@@ -1886,6 +1904,8 @@ export interface FileRoutesById {
   '/api/public/hme-link/trades': typeof ApiPublicHmeLinkTradesRouteWithChildren
   '/api/public/ignite-photo/$id': typeof ApiPublicIgnitePhotoIdRoute
   '/api/public/jobs/ai-daily': typeof ApiPublicJobsAiDailyRoute
+  '/api/public/jobs/ai-daily-check': typeof ApiPublicJobsAiDailyCheckRoute
+  '/api/public/jobs/ai-daily-ingest': typeof ApiPublicJobsAiDailyIngestRoute
   '/api/public/jobs/balance-snapshot': typeof ApiPublicJobsBalanceSnapshotRoute
   '/api/public/jobs/deposits': typeof ApiPublicJobsDepositsRoute
   '/api/public/jobs/loans': typeof ApiPublicJobsLoansRoute
@@ -2096,6 +2116,8 @@ export interface FileRouteTypes {
     | '/api/public/hme-link/trades'
     | '/api/public/ignite-photo/$id'
     | '/api/public/jobs/ai-daily'
+    | '/api/public/jobs/ai-daily-check'
+    | '/api/public/jobs/ai-daily-ingest'
     | '/api/public/jobs/balance-snapshot'
     | '/api/public/jobs/deposits'
     | '/api/public/jobs/loans'
@@ -2299,6 +2321,8 @@ export interface FileRouteTypes {
     | '/api/public/hme-link/trades'
     | '/api/public/ignite-photo/$id'
     | '/api/public/jobs/ai-daily'
+    | '/api/public/jobs/ai-daily-check'
+    | '/api/public/jobs/ai-daily-ingest'
     | '/api/public/jobs/balance-snapshot'
     | '/api/public/jobs/deposits'
     | '/api/public/jobs/loans'
@@ -2508,6 +2532,8 @@ export interface FileRouteTypes {
     | '/api/public/hme-link/trades'
     | '/api/public/ignite-photo/$id'
     | '/api/public/jobs/ai-daily'
+    | '/api/public/jobs/ai-daily-check'
+    | '/api/public/jobs/ai-daily-ingest'
     | '/api/public/jobs/balance-snapshot'
     | '/api/public/jobs/deposits'
     | '/api/public/jobs/loans'
@@ -2660,6 +2686,8 @@ export interface RootRouteChildren {
   ApiPublicHmeLinkTradesRoute: typeof ApiPublicHmeLinkTradesRouteWithChildren
   ApiPublicIgnitePhotoIdRoute: typeof ApiPublicIgnitePhotoIdRoute
   ApiPublicJobsAiDailyRoute: typeof ApiPublicJobsAiDailyRoute
+  ApiPublicJobsAiDailyCheckRoute: typeof ApiPublicJobsAiDailyCheckRoute
+  ApiPublicJobsAiDailyIngestRoute: typeof ApiPublicJobsAiDailyIngestRoute
   ApiPublicJobsBalanceSnapshotRoute: typeof ApiPublicJobsBalanceSnapshotRoute
   ApiPublicJobsDepositsRoute: typeof ApiPublicJobsDepositsRoute
   ApiPublicJobsLoansRoute: typeof ApiPublicJobsLoansRoute
@@ -3831,6 +3859,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsAiDailyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/ai-daily-check': {
+      id: '/api/public/jobs/ai-daily-check'
+      path: '/api/public/jobs/ai-daily-check'
+      fullPath: '/api/public/jobs/ai-daily-check'
+      preLoaderRoute: typeof ApiPublicJobsAiDailyCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/jobs/ai-daily-ingest': {
+      id: '/api/public/jobs/ai-daily-ingest'
+      path: '/api/public/jobs/ai-daily-ingest'
+      fullPath: '/api/public/jobs/ai-daily-ingest'
+      preLoaderRoute: typeof ApiPublicJobsAiDailyIngestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/balance-snapshot': {
       id: '/api/public/jobs/balance-snapshot'
       path: '/api/public/jobs/balance-snapshot'
@@ -4474,6 +4516,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHmeLinkTradesRoute: ApiPublicHmeLinkTradesRouteWithChildren,
   ApiPublicIgnitePhotoIdRoute: ApiPublicIgnitePhotoIdRoute,
   ApiPublicJobsAiDailyRoute: ApiPublicJobsAiDailyRoute,
+  ApiPublicJobsAiDailyCheckRoute: ApiPublicJobsAiDailyCheckRoute,
+  ApiPublicJobsAiDailyIngestRoute: ApiPublicJobsAiDailyIngestRoute,
   ApiPublicJobsBalanceSnapshotRoute: ApiPublicJobsBalanceSnapshotRoute,
   ApiPublicJobsDepositsRoute: ApiPublicJobsDepositsRoute,
   ApiPublicJobsLoansRoute: ApiPublicJobsLoansRoute,

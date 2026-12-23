@@ -371,8 +371,8 @@ export const draftRecruitMessage = createServerFn({ method: "POST" })
       await db.from("recruit_events").insert({ lead_id: lead.id, kind: "draft", detail: { message: row.id, channel: data.channel, ai: true }, actor: context.userId });
       return { ok: true as const, id: row.id };
     } catch (e) {
-      const { GatewayError } = await import("@lovable.dev/ai-gateway");
-      if (e instanceof GatewayError) {
+      const { AiError } = await import("@/lib/ai-provider.server");
+      if (e instanceof AiError) {
         console.error("[recruit] draft failed", e.code, e.httpStatus);
         return { ok: false as const, error: "The AI writer isn't available right now. Try again in a minute, or type the message yourself." };
       }
