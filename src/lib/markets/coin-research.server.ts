@@ -8,6 +8,8 @@ import { shared } from "@/lib/cache/shared-cache.server";
 import { CACHE_TIMES } from "@/lib/cache/shared-cache-rules";
 import { swapCoin } from "@/lib/xchain/assets";
 import { THOR_MARKETS, thorMarket } from "./thor-markets";
+import { requireIpAllowance } from "@/lib/ip-rate.server";
+import { IP_LIMITS } from "@/lib/ip-rate";
 import {
   CMC_IDS, COST_SIZES, costRow, parseNews, parsePairs, parsePoolTrades, parseProfile, TRADE_LIMIT, TRADE_WINDOWS_SEC, tradeStep,
   type CoinProfile, type CostRow, type ExchangeRow, type NewsItem, type PoolTrade,
@@ -18,6 +20,7 @@ const CMC = "https://pro-api.coinmarketcap.com";
 async function cmc<T>(path: string): Promise<T> {
   const key = process.env.CMC_API;
   if (!key) throw new Error("CoinMarketCap isn't set up.");
+  await requireIpAllowance("quote", IP_LIMITS.quote, true);
   const r = await fetch(CMC + path, { headers: { "X-CMC_PRO_API_KEY": key, Accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
   if (!r.ok) {
     console.error("[coin-research] CoinMarketCap", path.split("?")[0], r.status);
