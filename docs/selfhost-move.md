@@ -19,7 +19,7 @@ each self-hosted behaviour switches on only when its setting is present.
 
 `SEEDS_CLIENT_IP_HEADER` must be set on the server. Without it a visitor could send their
 own `cf-connecting-ip` header and so dodge per-connection limits and API-key IP lists.
-It is not a secret, but it is set the same way (`bin/secret seed-cex SEEDS_CLIENT_IP_HEADER`).
+It is not a secret, but it is set the same way (`bin/secret seeds SEEDS_CLIENT_IP_HEADER`).
 
 Not verified against the live services (no keys here): the direct OpenAI and Google
 calls. They use the same request and reply shapes the gateway passes through. Brain's
@@ -39,7 +39,7 @@ after the move, re-index the conversations.
 List what the code reads and what is already set:
 
 ```bash
-cd ~/selfhost && bin/secret seed-cex --scan ~/src/seeds
+cd ~/selfhost && bin/secret seeds --scan ~/src/seeds
 ```
 
 These must be the exact values Lovable has today. A different value locks members out of
@@ -65,12 +65,12 @@ Not needed any more: `LOVABLE_API_KEY`, `TELEGRAM_API_KEY`.
 
 Six storage buckets, all private (the app hands out short-lived links):
 `brain-conversations` `ignite-media` `p2p-receipts` `qa-attachments` `seeds-creatives` `token-icons`.
-They are not in the database export; copy them with `bin/files seed-cex put <bucket> <folder>`.
+They are not in the database export; copy them with `bin/files seeds put <bucket> <folder>`.
 
 Images uploaded in the Lovable editor (served at `/__l5e/...`):
 
 ```bash
-cd ~/selfhost && bin/fetch-assets seed-cex ~/src/seeds https://seeds.honest.money
+cd ~/selfhost && bin/fetch-assets seeds ~/src/seeds https://seeds.honest.money
 ```
 
 ## Timed jobs
@@ -98,7 +98,7 @@ After loading the database, list jobs stored inside it and remove any that call 
 address, since they carry the old address and credential:
 
 ```bash
-cd ~/selfhost && docker compose --env-file apps/seed-cex/.env -f stack/compose.yml exec db psql -U supabase_admin -d postgres -c "select jobname, schedule, command from cron.job"
+cd ~/selfhost && docker compose --env-file apps/seeds/.env -f stack/compose.yml exec db psql -U supabase_admin -d postgres -c "select jobname, schedule, command from cron.job"
 ```
 
 `site-page-views-prune` runs inside the database and stays.
@@ -110,7 +110,7 @@ after Lovable's schedules are off.
 
 Purpose: prove the build, the database structure, the proxy and sign-in, on an empty database.
 Sign-in works once `seeds-aws.honest.money` is on Honest.Money's allowed return list and
-`HME_ECOSYSTEM` is set on the server (`bin/secret seed-cex HME_ECOSYSTEM`). No key-holding
+`HME_ECOSYSTEM` is set on the server (`bin/secret seeds HME_ECOSYSTEM`). No key-holding
 secret is entered, no timed job is added, and no wallet is linked here: wallet links are
 bound to `seeds.honest.money`.
 
@@ -121,21 +121,21 @@ git clone -b claude/selfhost-migration https://github.com/blockchainmint1/seeds 
 ```
 
 ```bash
-cd ~/selfhost && bin/new-app seed-cex seeds-aws.honest.money --storage --web ~/src/seeds
+cd ~/selfhost && bin/new-app seeds seeds-aws.honest.money --storage --web ~/src/seeds
 ```
 
 ```bash
-bin/migrate seed-cex ~/src/seeds
+bin/migrate seeds ~/src/seeds
 ```
 
 ```bash
-bin/secret seed-cex SEEDS_CLIENT_IP_HEADER
+bin/secret seeds SEEDS_CLIENT_IP_HEADER
 ```
 
 (type `x-forwarded-for`)
 
 ```bash
-bin/up seed-cex && bin/status
+bin/up seeds && bin/status
 ```
 
 Check: the homepage, `/markets`, `/how-it-works`, `/api` and `/sitemap.xml` open.
@@ -147,40 +147,40 @@ the same time. Order matters.
 
 1. A day ahead: lower the DNS TTL for `seeds.honest.money` to 60 seconds. If the record is
    proxied through Cloudflare, set it to DNS only.
-2. Enter every secret (`bin/secret seed-cex --fill ~/src/seeds`), including `TELEGRAM_BOT_TOKEN`.
+2. Enter every secret (`bin/secret seeds --fill ~/src/seeds`), including `TELEGRAM_BOT_TOKEN`.
 3. Announce a maintenance window. **Switch off every schedule on Lovable** and confirm no
    swap, withdrawal or settlement is mid-flight.
 4. Export the database from Lovable and copy the six buckets.
 5. On the server: remove the rehearsal database, then load the export.
    If the repo's migration files do not replay cleanly, take the structure from the export instead
    (`pg_restore --schema-only --no-owner --schema=public` into `supabase/schema.sql`, then
-   `bin/migrate seed-cex ~/src/seeds --baseline`) before loading the rows.
+   `bin/migrate seeds ~/src/seeds --baseline`) before loading the rows.
 
    ```bash
-   bin/restore seed-cex ~/exports/seeds.backup --data
+   bin/restore seeds ~/exports/seeds.backup --data
    ```
 
    ```bash
-   bin/migrate seed-cex ~/src/seeds --mark-applied
+   bin/migrate seeds ~/src/seeds --mark-applied
    ```
 
 6. Switch to the real address and rebuild:
 
    ```bash
-   sed -i 's/^DOMAIN=.*/DOMAIN=seeds.honest.money/' apps/seed-cex/.env && bin/up seed-cex
+   sed -i 's/^DOMAIN=.*/DOMAIN=seeds.honest.money/' apps/seeds/.env && bin/up seeds
    ```
 
 7. Point the DNS A record at 34.193.171.184, wait about two minutes, then run `bin/routes` so the certificate request does not fail. Remove the address from Lovable only after DNS has moved.
 8. Re-point Telegram at the new server, from inside the app so the token is never typed:
 
    ```bash
-   docker exec -i seed-cex-web-1 node -e 'const c=require("crypto");const t=process.env.TELEGRAM_BOT_TOKEN;const s=c.createHash("sha256").update("telegram-webhook:"+t).digest("base64url");fetch("https://api.telegram.org/bot"+t+"/setWebhook",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:"https://seeds.honest.money/api/public/telegram/webhook",secret_token:s})}).then(r=>r.json()).then(j=>console.log(j.ok,j.description))'
+   docker exec -i seeds-web-1 node -e 'const c=require("crypto");const t=process.env.TELEGRAM_BOT_TOKEN;const s=c.createHash("sha256").update("telegram-webhook:"+t).digest("base64url");fetch("https://api.telegram.org/bot"+t+"/setWebhook",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:"https://seeds.honest.money/api/public/telegram/webhook",secret_token:s})}).then(r=>r.json()).then(j=>console.log(j.ok,j.description))'
    ```
 
    Buttons in Telegram messages sent before the move stop working; members get fresh ones.
 9. Sign in as a member: balances, a linked pocket, 2FA, a Telegram test alert, an admin page.
-10. Add the timed jobs with `bin/job seed-cex add`, one at a time, watching `bin/job seed-cex list`.
-11. Schedule backups (`bin/backup`) and store a copy of `apps/seed-cex/.env` somewhere safe.
+10. Add the timed jobs with `bin/job seeds add`, one at a time, watching `bin/job seeds list`.
+11. Schedule backups (`bin/backup`) and store a copy of `apps/seeds/.env` somewhere safe.
 
 Rolling back before step 10 is pointing DNS back at Lovable and switching its schedules on
 again. After step 10 the new database is the record; going back would need its data
