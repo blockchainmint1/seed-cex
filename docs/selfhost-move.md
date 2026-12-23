@@ -42,6 +42,11 @@ List what the code reads and what is already set:
 cd ~/selfhost && bin/secret seeds --scan ~/src/seeds
 ```
 
+The scan cannot see names the code builds at run time. Check these by hand:
+`SEEDS_LOCK_KMS_KEY_TXC` `SEEDS_LOCK_KMS_KEY_ISK` `SEEDS_GAS_KMS_KEY_ETH` `SEEDS_GIFT_KMS_KEY_TXC`
+`SEEDS_VAULT_KMS_KEY` `MONERO_WALLET_RPC_URL` `MONERO_WALLET_RPC_TOKEN` `MONERO_SIGNER_RPC_URL`
+`MONERO_SIGNER_RPC_TOKEN`, and the wrapped-coin bridge secrets named in `src/lib/wrapped-route/`.
+
 These must be the exact values Lovable has today. A different value locks members out of
 something that already exists:
 
