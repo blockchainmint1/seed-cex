@@ -112,12 +112,14 @@ Purpose: prove the build, the database structure and the proxy. Sign-in will not
 a test address (Honest.Money sign-in is bound to `seeds.honest.money`), and no
 key-holding secret is entered.
 
+First point a DNS A record for `seeds-test.honest.money` at 34.193.171.184 (DNS only, not proxied).
+
 ```bash
 git clone -b claude/selfhost-migration https://github.com/blockchainmint1/seeds ~/src/seeds
 ```
 
 ```bash
-cd ~/selfhost && bin/new-app seed-cex TEST-ADDRESS --storage --web ~/src/seeds
+cd ~/selfhost && bin/new-app seed-cex seeds-test.honest.money --storage --web ~/src/seeds
 ```
 
 ```bash
@@ -148,6 +150,9 @@ the same time. Order matters.
    swap, withdrawal or settlement is mid-flight.
 4. Export the database from Lovable and copy the six buckets.
 5. On the server: remove the rehearsal database, then load the export.
+   If the repo's migration files do not replay cleanly, take the structure from the export instead
+   (`pg_restore --schema-only --no-owner --schema=public` into `supabase/schema.sql`, then
+   `bin/migrate seed-cex ~/src/seeds --baseline`) before loading the rows.
 
    ```bash
    bin/restore seed-cex ~/exports/seeds.backup --data
@@ -163,7 +168,7 @@ the same time. Order matters.
    sed -i 's/^DOMAIN=.*/DOMAIN=seeds.honest.money/' apps/seed-cex/.env && bin/up seed-cex
    ```
 
-7. Point the DNS A record at 34.193.171.184, then `docker compose -f edge/compose.yml restart caddy`.
+7. Point the DNS A record at 34.193.171.184, wait about two minutes, then run `bin/routes` so the certificate request does not fail. Remove the address from Lovable only after DNS has moved.
 8. Re-point Telegram at the new server, from inside the app so the token is never typed:
 
    ```bash
