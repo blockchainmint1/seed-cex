@@ -640,7 +640,8 @@
 - [ ] HME Wallet extra pocket keys: built and audited on HME's side, not published; members must re-link from Seeds to share them (blocked: HME publish)
 - [ ] HME Wallet revoke: sweeps TXC before TSD/tokens, leaving TSD with no TXC for fees — ask HME to move tokens first (blocked: HME team)
 - [x] DASH/ATOM/RUNE/ADA/XMR accepted in HME links (Nov 18, at HME's request): keys checked, addresses + balances (not XMR), deposits stay closed; ADA = Icarus, XMR = Trezor method, both pinned to outside vectors + HME's own code
-- [ ] DASH/ATOM/RUNE/ADA signers, then open deposits/swaps (ATOM on THORChain; DASH/ADA/RUNE need a 2nd independent Maya server) (blocked: not built)
+- [ ] ATOM/RUNE signers, then open deposits/swaps (ATOM on THORChain) (blocked: not built); DASH and ADA signers, deposits, withdrawals and Maya swaps are built
+- [ ] DASH status (checked Dec 23): addresses, balances, deposits, arriving note, Seeds withdrawals and Maya swaps built and test-covered; no real DASH swap or withdrawal has run yet. Maya itself has DASH trading and DASH payouts halted (pool suspended, last DASH swap there Dec 18), so no DASH swap can start until Maya reopens. Not built: DASH/TSD order-book market, DASH on P2P, DASH in Seeds AI plans, DASH in the signed-payment record (SI5) (blocked: Bobby decides whether to build the DASH/TSD market)
 - [ ] Monero: no THORChain or Maya pool exists, and reading a balance needs a view-key scan server — keys are stored only (blocked: no swap route anywhere Seeds uses)
 - [x] HME Wallet: re-link on the same pocket replaces the old record; revoking a stale record leaves the live pocket alone (HME confirmed + tested, Nov 18)
 - [ ] Joint HME Wallet test: 5→16 coins on same pocket, one active link, old 5-coin build refused, wallet revoke hits the active link (blocked: HME publishes their update)
@@ -701,7 +702,7 @@
 - [x] /account rebuilt as exchange-style profile: tabs for overview, balances (spot/deposit/withdraw for every supported coin + network), profile, security, alerts, API keys, AI strategies (view/edit/pause/end), referrals; /api quick start, signing examples, recipes, troubleshooting
 - [ ] Seeds-signed withdrawals to outside addresses for other coins — PulseChain only so far (Bobby chose it Nov 18); others still swap to TSD first (blocked: Bobby's decision + auditor review)
 - [x] /ai: shares start even, editable in a popup (blank coins split what's left); THOR added (10 coins)
-- [ ] /ai more coins: BNB, AVAX (needs BNB Chain/Avalanche sending), ATOM (Cosmos signer), ZEC (v5 signer), Maya coins ADA/DASH/RUNE (needs a 2nd independent Maya server) (blocked: Bobby picks which to build)
+- [ ] /ai more coins: BNB, AVAX (needs BNB Chain/Avalanche sending), ATOM (Cosmos signer), ZEC (v5 signer), Maya coins ADA/DASH/RUNE (2nd Maya server = Liquify's public node; DASH halted on Maya Dec 23) (blocked: Bobby picks which to build)
 - [ ] AI basket builder: AI writes a member-approved rulebook, fixed engine executes it (concept in docs/ai-basket-strategy-concept.md; blocked: Bobby's detailed spec + linked-pocket settlement)
 - [x] /register Peer Pay: 7-day copy/email link, payer signs in with Honest.Money, registrant can cancel, no discount
 - [ ] Peer Pay: full friend-pays test with a second Honest.Money account (blocked: Bobby picks a test account)
