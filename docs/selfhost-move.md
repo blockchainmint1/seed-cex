@@ -108,18 +108,20 @@ after Lovable's schedules are off.
 
 ## Rehearsal (test address, no members, no coins)
 
-Purpose: prove the build, the database structure and the proxy. Sign-in will not work on
-a test address (Honest.Money sign-in is bound to `seeds.honest.money`), and no
-key-holding secret is entered.
+Purpose: prove the build, the database structure, the proxy and sign-in, on an empty database.
+Sign-in works once `seeds-aws.honest.money` is on Honest.Money's allowed return list and
+`HME_ECOSYSTEM` is set on the server (`bin/secret seed-cex HME_ECOSYSTEM`). No key-holding
+secret is entered, no timed job is added, and no wallet is linked here: wallet links are
+bound to `seeds.honest.money`.
 
-First point a DNS A record for `seeds-test.honest.money` at 34.193.171.184 (DNS only, not proxied).
+First point a DNS A record for `seeds-aws.honest.money` at 34.193.171.184 (DNS only, not proxied).
 
 ```bash
 git clone -b claude/selfhost-migration https://github.com/blockchainmint1/seeds ~/src/seeds
 ```
 
 ```bash
-cd ~/selfhost && bin/new-app seed-cex seeds-test.honest.money --storage --web ~/src/seeds
+cd ~/selfhost && bin/new-app seed-cex seeds-aws.honest.money --storage --web ~/src/seeds
 ```
 
 ```bash
