@@ -1,3 +1,9 @@
+## Paid lookup protections (Bobby, Dec 23)
+- [x] Require a verified member and an owned pocket address for the single-network EVM balance lookup; preserve existing portfolio/token protections.
+- [ ] Keep coin research public, protect paid requests, and test denial before provider access. Custom research request counter waits on Bobby's trade-off choice.
+- [x] Wallet lookup checks: anonymous/foreign-address refusals, linked/saved/legacy own-address acceptance, unavailable evidence refusal and unchanged portfolio/token boundaries. Public Bitcoin research and actual anonymous wallet RPC denial verified in preview.
+- [ ] Independent auditor review before publishing this candidate. Research request-control work waits on Bobby's custom-counter choice.
+
 ## Member-started miner month (Bobby, Dec 18)
 - [x] Replace batch miner awards with member-requested activation in Billing; preserve the original 232 gifts.
 - [x] Test eligibility, repeat clicks and access preservation.

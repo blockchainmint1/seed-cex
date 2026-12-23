@@ -26,10 +26,12 @@ async function guardOwnEvm(userId: string, address: string): Promise<void> {
 const evmAddress = z.string().trim().regex(/^0x[0-9a-fA-F]{40}$/, "Not an EVM address");
 
 export const getEvmBalances = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
     z.object({ chain: z.enum(CHAIN_IDS), address: evmAddress }).parse(input),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await guardOwnEvm(context.userId, data.address);
     const { fetchEvmBalances } = await import("./evm.server");
     return fetchEvmBalances(data.chain, data.address);
   });
