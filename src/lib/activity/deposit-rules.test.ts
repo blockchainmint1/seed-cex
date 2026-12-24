@@ -105,10 +105,10 @@ describe("deposit Telegram alerts (QA 4650402c)", () => {
     expect(depositsToAlert(receipts, { base: true }, now)).toEqual([]);
     expect(receipts).toHaveLength(6);
   });
-  test("sub-cent stablecoins stay quiet, one cent and larger still alert", () => {
+  test("stablecoins under ten cents stay quiet, ten cents and larger still alert", () => {
     for (const coin of ["USDC", "USDT", "TSD"]) {
-      expect(depositsToAlert([row({ coin, amount: 0.009999 })], { txc: true }, now)).toHaveLength(0);
-      expect(depositsToAlert([row({ coin, amount: 0.01 })], { txc: true }, now)).toHaveLength(1);
+      expect(depositsToAlert([row({ coin, amount: 0.09999 })], { txc: true }, now)).toHaveLength(0);
+      expect(depositsToAlert([row({ coin, amount: 0.1 })], { txc: true }, now)).toHaveLength(1);
       expect(depositsToAlert([row({ coin, amount: 10 })], { txc: true }, now)).toHaveLength(1);
     }
   });

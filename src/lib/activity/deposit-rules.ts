@@ -209,8 +209,9 @@ export function shortAddr(a: string): string {
 export const DEPOSIT_ALERT_MAX_AGE_MS = 24 * 3600_000;
 /** Alert-only dust filter. Never use this to hide history or decide spendable balances.
  * Stablecoins have a known unit scale; native coins must not share this cutoff.
+ * Bobby (Dec 24, 2026): silence stablecoin deposits below ten cents.
  */
-export const STABLE_DEPOSIT_ALERT_MIN = 0.01;
+export const STABLE_DEPOSIT_ALERT_MIN = 0.1;
 export function quietDepositDust(coin: string, amount: number | string): boolean {
   if (!["USDC", "USDT", "TSD"].includes(coin.toUpperCase())) return false;
   const n = Number(amount);

@@ -1,7 +1,8 @@
 ## Quiet likely spam deposit alerts (Bobby, Dec 24)
-- [x] Filter sub-cent USDC/USDT/TSD receipts from both deposit-alert paths; preserve history, balances and native-coin/mining alerts.
-- [x] Targeted regression checks: 21 passed, including the six 0.000012 USDC receipts, the one-cent boundary, mixed batches and unchanged mining alerts. Build clean; auditor handoff prepared.
-- [ ] Independent auditor review and publication approval; cutoff question pending (using one cent for now).
+- [x] Filter USDC/USDT/TSD receipts below ten cents from both deposit-alert paths; preserve history, balances and native-coin/mining alerts.
+- [x] Targeted regression checks: 21 passed, including the six 0.000012 USDC receipts, the ten-cent boundary, mixed batches and unchanged mining alerts. Build clean; auditor handoff prepared.
+- [x] Cutoff confirmed by Bobby: below $0.10.
+- [ ] Independent auditor review and publication approval.
 
 ## Report 28 follow-ups (Bobby, Dec 24)
 - [x] RL1: the ordinary "release for / against the seller" buttons now say the seller still has to approve in Telegram and nothing is sent yet, instead of "Release the coins to the buyer".
