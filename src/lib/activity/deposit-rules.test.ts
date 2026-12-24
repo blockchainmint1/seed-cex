@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { depositsToAlert, alchemyDeposits, esploraDeposit, isOmniCarrier, omniDeposit, omniDepositBatch, seedsLabel, watchedDeposit, type EsploraTx } from "./deposit-rules";
+import { supersededWatchRow, zcuDeposits, depositsToAlert, alchemyDeposits, esploraDeposit, isOmniCarrier, omniDeposit, omniDepositBatch, seedsLabel, watchedDeposit, type EsploraTx } from "./deposit-rules";
 
 const ME = "TMeAddress1";
 
@@ -99,5 +99,30 @@ describe("deposit Telegram alerts (QA 4650402c)", () => {
     expect(depositsToAlert([row({})], {}, now)).toHaveLength(0);
     expect(depositsToAlert([row({ from_seeds: "Swap payout" })], { txc: true }, now)).toHaveLength(0);
     expect(depositsToAlert([row({ block_time: "2026-12-04T11:00:00Z" })], { txc: true }, now)).toHaveLength(0);
+  });
+});
+
+describe("ZCU deposit history (QA-0147)", () => {
+  const me = "0x328644dfAc38768A1018F2BB8A38E7c062456f01";
+  const h = (c: string) => `0x${c.repeat(64)}`;
+  const incoming = { hash: h("a"), from: "0xd6fa7e0000000000000000000000000000000001", to: me.toLowerCase(), value: "135126619418130330000", status: 1, timestamp: 1797822960 };
+  test("a deposit spent again right after is still listed, with its real transaction", () => {
+    const sold = { hash: h("b"), from: me.toLowerCase(), to: "0x5b140ec374f5d4b598be43a20dfa29efca1bdcd0", value: "100000000000000000000", status: 1, timestamp: 1797824880 };
+    const out = zcuDeposits([sold, incoming], me);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toEqual({ txid: h("a"), coin: "ZCU", amount: 135.12661941813033, blockTime: new Date(1797822960 * 1000).toISOString(), from: incoming.from });
+  });
+  test("failed, empty, self-sent and malformed transactions are never deposits", () => {
+    expect(zcuDeposits([{ ...incoming, status: 0 }], me)).toHaveLength(0);
+    expect(zcuDeposits([{ ...incoming, value: "0" }], me)).toHaveLength(0);
+    expect(zcuDeposits([{ ...incoming, from: me }], me)).toHaveLength(0);
+    expect(zcuDeposits([{ ...incoming, to: "0x0000000000000000000000000000000000000001" }], me)).toHaveLength(0);
+    expect(zcuDeposits([{ ...incoming, value: "1e18" }], me)).toHaveLength(0);
+    expect(zcuDeposits([{ ...incoming, hash: "nope" }], me)).toHaveLength(0);
+  });
+  test("old balance-watch rows give way only on networks read from chain history", () => {
+    expect(supersededWatchRow({ network: "zcu", txid: "watch:ZCU:zcu:2026-12-20T03:00:44.184Z" })).toBe(true);
+    expect(supersededWatchRow({ network: "zcu", txid: h("a") })).toBe(false);
+    expect(supersededWatchRow({ network: "btc", txid: "watch:BTC:btc:2026-12-22T00:03:52.716Z" })).toBe(false);
   });
 });
