@@ -1,3 +1,9 @@
+## Report 28 follow-ups (Bobby, Dec 24)
+- [x] RL1: the ordinary "release for / against the seller" buttons now say the seller still has to approve in Telegram and nothing is sent yet, instead of "Release the coins to the buyer".
+- [x] TS1: the real-database emergency-release suite now installs every migration that redefines `force_p2p_release` (found by scanning `drizzle/migrations`, so it cannot fall behind again), builds the fixture trade with the mirrored-sale columns, and asserts the admin's ruling lands on the trade and the evidence row, that a missing ruling is refused, and that a retry cannot flip it.
+- [x] `scripts/p2p-release-local-db.sh` starts the disposable local PostgreSQL and runs that suite: 12 pass, 0 fail. Full suite 2,882 pass / 0 fail.
+- [ ] Independent auditor review of this batch before publication.
+
 ## Admin-page front door (Bobby, Dec 24)
 - [x] Auditor AT1: Cloudflare rate limit, challenge or Access rule on `/admin/*`. Bobby decided Dec 24 to leave it alone. No data leaked — an anonymous visitor gets only the public page shell, and the issue data needs a signed-in admin session plus a fresh authenticator code. Also not reachable from here: honest.money's DNS is on AWS Route 53 pointing straight at our hosting, so there is no Cloudflare account of ours in front of the site. Closed; do not re-propose unless Bobby asks or the domain's DNS moves.
 

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import postgres from "postgres";
 
 // Explicit opt-in to a disposable LOCAL database. Never use the Cloud connection.
@@ -50,10 +50,16 @@ async function fixture(systemError: string | null = "Invalid capacity reservatio
 
 async function force(
   f: { trade: string; source: string; codeAt: string },
-  overrides: { leg?: string; from?: string; codeAt?: string; admin?: string } = {},
+  overrides: {
+    leg?: string;
+    from?: string;
+    codeAt?: string;
+    admin?: string;
+    forSeller?: boolean | null;
+  } = {},
 ) {
   const rows = await control!.unsafe(
-    "SELECT public.force_p2p_release($1,$2,$3,$4,$5,$6,$7)::text AS id",
+    "SELECT public.force_p2p_release($1,$2,$3,$4,$5,$6,$7,$8)::text AS id",
     [
       f.trade,
       overrides.admin ?? admin,
@@ -62,6 +68,7 @@ async function force(
       link,
       overrides.leg ?? "txc",
       overrides.from ?? from,
+      overrides.forSeller === undefined ? true : overrides.forSeller,
     ],
   );
   return rows[0]!.id as string;
@@ -94,7 +101,7 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
     CREATE TABLE public.user_roles(user_id uuid,role text);
     CREATE TABLE public.hme_links(id uuid PRIMARY KEY,user_id uuid,status text);
     CREATE TABLE public.pocket_addresses(link_id uuid,user_id uuid,coin text,address text);
-    CREATE TABLE public.p2p_trades(id uuid PRIMARY KEY,seller_id uuid,buyer_id uuid,asset text,crypto_amount numeric,buyer_address text,status text,resolution text,resolved_by uuid,expires_at timestamptz,cancelled_at timestamptz);
+    CREATE TABLE public.p2p_trades(id uuid PRIMARY KEY,seller_id uuid,buyer_id uuid,asset text,crypto_amount numeric,buyer_address text,status text,resolution text,resolved_by uuid,expires_at timestamptz,cancelled_at timestamptz,reserve_asset text,reserve_amount numeric,conversion_route_id uuid);
     CREATE TABLE public.send_approvals(
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid,link_id uuid,purpose text,ref_id uuid,leg text,asset text,amount numeric,
       from_address text,to_address text,status text,meta jsonb DEFAULT '{}',expires_at timestamptz,
@@ -107,8 +114,10 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
     INSERT INTO public.user_roles(user_id,role) VALUES('${admin}','admin'),('${admin2}','admin');
     INSERT INTO public.hme_links(id,user_id,status) VALUES('${link}','${seller}','active');
     INSERT INTO public.pocket_addresses(link_id,user_id,coin,address) VALUES('${link}','${seller}','TXC','${from}'),('${link}','${seller}','BTC','seller-btc-address');`);
-    // Audit RS1: the emergency-release table, guards and functions come from the deployed files, never a hand copy.
-    for (const file of [
+    // Audit RS1 / TS1: the emergency-release table, guards and functions come from the deployed files, never a hand copy.
+    // Every migration that redefines force_p2p_release is installed in filename order, so the suite can never drift
+    // back onto an older version of the function the way it did after the mirrored-sales change.
+    const base = [
       "0235_p2p_emergency_release.sql",
       "0236_p2p_forced_release_source_index.sql",
       "0237_p2p_emergency_release_leg_match.sql",
@@ -117,7 +126,17 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
       "0240_p2p_claim_exact_pocket_terms.sql",
       "0241_p2p_emergency_retry_admin_id_cast.sql",
       "0247_p2p_btc_real_bitcoin.sql",
-    ]) {
+    ];
+    const redefinitions = readdirSync("drizzle/migrations")
+      .filter((f) => f.endsWith(".sql") && !base.includes(f))
+      .filter((f) =>
+        readFileSync(`drizzle/migrations/${f}`, "utf8").includes(
+          "CREATE OR REPLACE FUNCTION public.force_p2p_release",
+        ),
+      )
+      .sort();
+    expect(redefinitions.length).toBeGreaterThan(0);
+    for (const file of [...base, ...redefinitions]) {
       await control!.unsafe(readFileSync(`drizzle/migrations/${file}`, "utf8"));
     }
   });
@@ -143,6 +162,7 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
     expect(rows[0]!.amount).toBe("25.00000000");
     expect(rows[0]!.from_address).toBe(from);
     expect(rows[0]!.to_address).toBe(to);
+    expect(rows[0]!.for_seller).toBe(true);
     expect(await force(f)).toBe(approval); // live retry returns the same authorization
     expect(await force(f, { admin: admin2, codeAt: new Date().toISOString() })).toBe(approval);
     expect(
@@ -156,7 +176,7 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
     expect(
       (
         await control!.unsafe(
-          "SELECT status,resolution,resolved_by FROM public.p2p_trades WHERE id=$1",
+          "SELECT status,resolution,resolved_by,release_for_seller FROM public.p2p_trades WHERE id=$1",
           [f.trade],
         )
       )[0],
@@ -164,7 +184,38 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
       status: "disputed",
       resolution: "release_by_arbitration",
       resolved_by: admin,
+      release_for_seller: true,
     });
+  });
+
+  test("the admin's ruling is required, recorded on the trade and the evidence, and cannot be reversed on retry", async () => {
+    const f = await fixture();
+    await expect(force(f, { forSeller: null })).rejects.toThrow(
+      /for the seller or against them/,
+    );
+    const approval = await force(f, { forSeller: false });
+    expect(
+      (
+        await control!.unsafe(
+          "SELECT for_seller FROM public.p2p_forced_releases WHERE approval_id=$1",
+          [approval],
+        )
+      )[0]!.for_seller,
+    ).toBe(false);
+    expect(
+      (
+        await control!.unsafe(
+          "SELECT release_for_seller FROM public.p2p_trades WHERE id=$1",
+          [f.trade],
+        )
+      )[0]!.release_for_seller,
+    ).toBe(false);
+    // A retry that flips the recorded judgement is refused; the ruling the admin made stands.
+    await expect(
+      force(f, { forSeller: true, codeAt: new Date().toISOString() }),
+    ).rejects.toThrow(/evidence is incomplete/);
+    // The same ruling still returns the same authorization, never a second one.
+    expect(await force(f, { forSeller: false, codeAt: new Date().toISOString() })).toBe(approval);
   });
 
   test("member errors, wrong coin legs and unverified source addresses cannot authorize an emergency", async () => {
@@ -266,7 +317,7 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
     await a!.unsafe("SELECT id FROM public.p2p_trades WHERE id=$1 FOR UPDATE", [f.trade]);
     expect((await claim(ordinary, a!))[0]!.status).toBe("used");
     const forcing = control!
-      .unsafe("SELECT public.force_p2p_release($1,$2,$3,$4,$5,'txc',$6)", [
+      .unsafe("SELECT public.force_p2p_release($1,$2,$3,$4,$5,'txc',$6,true)", [
         f.trade,
         admin,
         f.codeAt,
@@ -312,7 +363,7 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
   test("the protected functions and audit truncation stay server-only", async () => {
     const rows = await control!.unsafe(`SELECT
       has_function_privilege('anon','public.claim_p2p_release(uuid)','EXECUTE') AS anon_claim,
-      has_function_privilege('authenticated','public.force_p2p_release(uuid,uuid,timestamptz,uuid,uuid,text,text)','EXECUTE') AS member_force,
+      has_function_privilege('authenticated','public.force_p2p_release(uuid,uuid,timestamptz,uuid,uuid,text,text,boolean)','EXECUTE') AS member_force,
       has_function_privilege('service_role','public.claim_p2p_release(uuid)','EXECUTE') AS service_claim,
       has_table_privilege('service_role','public.p2p_forced_releases','TRUNCATE') AS service_truncate`);
     expect(rows[0]).toMatchObject({

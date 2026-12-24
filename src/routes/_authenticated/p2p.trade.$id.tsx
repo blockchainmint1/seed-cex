@@ -241,8 +241,8 @@ function TradeRoom() {
             {t.isAdmin ? (
               <>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => { if (confirm("Release the coins to the buyer, and record that this release was FOR the seller?")) rule.mutate({ outcome: "release", forSeller: true }); }}>Rule: release for the seller</Button>
-                  <Button size="sm" variant="outline" onClick={() => { if (confirm("Release the coins to the buyer, and record that this release was AGAINST the seller?")) rule.mutate({ outcome: "release", forSeller: false }); }}>Rule: release against the seller</Button>
+                  <Button size="sm" onClick={() => { if (confirm("Record this release as FOR the seller. Nothing is sent yet — the seller still has to approve the send in Telegram.")) rule.mutate({ outcome: "release", forSeller: true }); }}>Rule: release for the seller</Button>
+                  <Button size="sm" variant="outline" onClick={() => { if (confirm("Record this release as AGAINST the seller. Nothing is sent yet — the seller still has to approve the send in Telegram.")) rule.mutate({ outcome: "release", forSeller: false }); }}>Rule: release against the seller</Button>
                   <Button size="sm" variant="outline" disabled={Boolean(t.mirror?.started)} onClick={() => rule.mutate({ outcome: "refund" })}>Rule: cancel, seller keeps coins</Button>
                 </div>
                 {!t.mirror && t.emergencyRelease?.available ? <EmergencyReleaseButton tradeId={id} crypto={t.crypto} asset={t.asset} buyerAddress={t.buyerAddress} onDone={refresh} /> : null}

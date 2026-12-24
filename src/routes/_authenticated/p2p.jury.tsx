@@ -87,8 +87,8 @@ function Jury() {
               <div className="mt-3 border-t border-border pt-3">
                 {x.notes.map((n, i) => <p key={i} className="font-mono text-xs text-muted-foreground">{n.vote}: {n.note || "—"}</p>)}
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => { if (confirm("Release the coins to the buyer, and record that this release was FOR the seller?")) r.mutate({ id: x.id, outcome: "release", forSeller: true }); }}>Admin: release for the seller</Button>
-                  <Button size="sm" variant="outline" onClick={() => { if (confirm("Release the coins to the buyer, and record that this release was AGAINST the seller?")) r.mutate({ id: x.id, outcome: "release", forSeller: false }); }}>Admin: release against the seller</Button>
+                  <Button size="sm" onClick={() => { if (confirm("Record this release as FOR the seller. Nothing is sent yet — the seller still has to approve the send in Telegram.")) r.mutate({ id: x.id, outcome: "release", forSeller: true }); }}>Admin: release for the seller</Button>
+                  <Button size="sm" variant="outline" onClick={() => { if (confirm("Record this release as AGAINST the seller. Nothing is sent yet — the seller still has to approve the send in Telegram.")) r.mutate({ id: x.id, outcome: "release", forSeller: false }); }}>Admin: release against the seller</Button>
                   <Button size="sm" variant="outline" onClick={() => r.mutate({ id: x.id, outcome: "refund" })}>Admin: cancel</Button>
                   <Link to="/p2p/trade/$id" params={{ id: x.id }} className="self-center font-mono text-xs text-primary">Open trade →</Link>
                 </div>
