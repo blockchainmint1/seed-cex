@@ -1,3 +1,8 @@
+## Unlisted HIVE order book (Bobby, Dec 24)
+- [x] Prepare `/trade/hive-tsd` as an unlisted, noindex preview matching the Seeds order-book layout. No sample prices, property number, active orders, wallet access or payment calls; do not add to PAIRS, navigation or market feeds.
+- [ ] Independent auditor review before publication.
+- [ ] Activate only after HIVE is created and its property number, precision and market settlement are verified. Waits on token creation and separate approval.
+
 ## Paid lookup protections (Bobby, Dec 23)
 - [x] Require a verified member and an owned pocket address for the single-network EVM balance lookup; preserve existing portfolio/token protections.
 - [x] Keep coin research public; count each paid CoinMarketCap call against the existing quote 40/min connection allowance, only inside cache loaders; refuse on unavailable/unreadable counters or missing connection identity (Bobby approved custom-counter trade-off Dec 23). Test denial before provider access and cached-read availability.
