@@ -25,12 +25,12 @@ export function SentinelPause() {
       {query.isPending ? <Loading /> : query.error || !d ? (
         <p role="alert" className="text-sm text-destructive">Couldn't load the pause. Refresh to retry.</p>
       ) : !d.known ? (
-        <p role="alert" className="text-sm text-destructive">Seeds can't read whether trading is paused, so new orders are being refused. Refresh to retry.</p>
+        <p role="alert" className="text-sm text-destructive">Seeds can't read whether trading is paused, so new orders, sends, swaps, withdrawals, loans and sales are being refused. Refresh to retry.</p>
       ) : d.open.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Trading is open. If HME Sentinel cuts Seeds off from its AWS keys, new orders and matching pause here until an admin reopens them.</p>
+        <p className="text-sm text-muted-foreground">Trading is open. If HME Sentinel cuts Seeds off from its AWS keys, new orders, matching, sends, swaps, withdrawals, loans and sales pause here until an admin reopens them.</p>
       ) : (
         <div className="space-y-3">
-          <p role="alert" className="text-sm font-medium text-destructive">New orders and matching are paused.</p>
+          <p role="alert" className="text-sm font-medium text-destructive">New orders, matching, sends, swaps, withdrawals, loans and sales are paused.</p>
           <ul className="space-y-1 text-sm">
             {d.open.map((p) => (
               <li key={`${p.incidentId}:${p.noticeType}`}>
@@ -38,7 +38,7 @@ export function SentinelPause() {
               </li>
             ))}
           </ul>
-          <Note>Reopening changes nothing in AWS. Reopen only after the cutoff is resolved there and the keys work again; until then orders would be placed that cannot settle.</Note>
+          <Note>Reopening changes nothing in AWS. Reopen only after the cutoff is resolved there and the keys work again; until then members would start orders and sends that cannot be signed.</Note>
           <label className={fieldLabel} htmlFor="sentinel-lift-note">Why it is safe to trade again</label>
           <textarea id="sentinel-lift-note" className={inputCls} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

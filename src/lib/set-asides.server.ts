@@ -143,8 +143,18 @@ const SPEND_LOCK_WAIT_MS = 8_000;
  * per member, so two requests at once can't both promise the same coins. A short lease
  * row (pocket_spend_locks) — not a database session lock, which wouldn't survive between
  * the separate calls a request makes. Never nest two of these for the same member.
+ *
+ * HME Sentinel: while a Sentinel pause is open (or cannot be read) this refuses before the
+ * lock is taken and before `fn` runs, so nothing is checked, held or recorded for an action
+ * whose signature AWS would refuse anyway. `duringPause` is only for housekeeping that
+ * spends nothing and must not wait for an admin (ending a member's expired spending access).
  */
-export async function withPocketSpendLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+export async function withPocketSpendLock<T>(userId: string, fn: () => Promise<T>, opts: { duringPause?: boolean } = {}): Promise<T> {
+  if (!opts.duringPause) {
+    const { sentinelSpendPauseProblem } = await import("@/lib/sentinel/pause.server");
+    const paused = await sentinelSpendPauseProblem();
+    if (paused) throw new Error(paused);
+  }
   const token = crypto.randomUUID();
   const until = Date.now() + SPEND_LOCK_WAIT_MS;
   for (;;) {

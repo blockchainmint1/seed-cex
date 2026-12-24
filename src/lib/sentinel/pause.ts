@@ -5,7 +5,8 @@
  * Two things follow here and nothing else:
  *   1. each notice is recorded once (application + cutoff id + notice type), so a repeated
  *      delivery neither messages the team twice nor pauses twice;
- *   2. a recorded notice pauses new orders and matching until an admin lifts the pause.
+ *   2. a recorded notice pauses new orders, matching and every action that would spend from a
+ *      trading pocket (sends, swaps, withdrawals, loans, sales) until an admin lifts the pause.
  * Seeds never un-pauses itself: Sentinel sends no "all clear" notice, by design.
  */
 import type { SentinelNotice } from "@/lib/aws-alarm/sentinel";
@@ -26,6 +27,19 @@ export type OpenPause = { incidentId: string; noticeType: SentinelNotice["type"]
 export function pauseProblem(read: { ok: true; open: OpenPause[] } | { ok: false }): string | null {
   if (!read.ok) return SENTINEL_PAUSE_UNKNOWN;
   return read.open.length ? SENTINEL_PAUSE_MESSAGE : null;
+}
+
+/** What the member reads when a send, swap, withdrawal, loan or sale is refused. */
+export const SENTINEL_SPEND_PAUSE_MESSAGE =
+  "Sends, swaps and trading are paused while the Seeds team checks a security alert. Nothing was done, and your coins stay in your wallet. Please try again later.";
+
+export const SENTINEL_SPEND_PAUSE_UNKNOWN =
+  "Seeds couldn't confirm that sending is open right now, so nothing was done. Please try again in a minute.";
+
+/** The refusal for anything that would spend from a trading pocket, or null when open. A failed read refuses. */
+export function spendPauseProblem(read: { ok: true; open: OpenPause[] } | { ok: false }): string | null {
+  if (!read.ok) return SENTINEL_SPEND_PAUSE_UNKNOWN;
+  return read.open.length ? SENTINEL_SPEND_PAUSE_MESSAGE : null;
 }
 
 export type RecordOutcome = "relay" | "busy" | "done";

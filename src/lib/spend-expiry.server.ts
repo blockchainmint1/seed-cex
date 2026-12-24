@@ -115,7 +115,7 @@ async function endOne(l: DueLink): Promise<"ended" | "waiting" | "skipped"> {
       .not("key_ciphertext", "is", null).select("id");
     if (error) throw new Error("erase failed");
     return data?.length ? ("ended" as const) : ("skipped" as const);
-  });
+  }, { duringPause: true }); // spends nothing; a member's chosen end date must not wait for a pause to be lifted
   if (erased !== "ended") return erased;
 
   await supabaseAdmin.from("hme_trade_proposals").update({ status: "expired" }).eq("link_id", l.id).eq("status", "pending");

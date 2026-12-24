@@ -4,7 +4,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { SentinelNotice } from "@/lib/aws-alarm/sentinel";
-import { SENTINEL_APP, pauseProblem, type OpenPause, type RecordOutcome } from "./pause";
+import { SENTINEL_APP, pauseProblem, spendPauseProblem, type OpenPause, type RecordOutcome } from "./pause";
 
 /** Record a verified notice and pause trading for it, in one transaction. Null when recording failed. */
 export async function recordSentinelNotice(topicArn: string, n: SentinelNotice): Promise<RecordOutcome | null> {
@@ -38,6 +38,11 @@ export async function readOpenPauses(): Promise<{ ok: true; open: OpenPause[] } 
 /** The refusal for a new order or a match while Sentinel has trading paused; null when open. */
 export async function sentinelPauseProblem(): Promise<string | null> {
   return pauseProblem(await readOpenPauses());
+}
+
+/** The refusal for anything that would spend from a trading pocket while Sentinel has a pause open; null when open. */
+export async function sentinelSpendPauseProblem(): Promise<string | null> {
+  return spendPauseProblem(await readOpenPauses());
 }
 
 /** Lift every open pause. The caller has already passed requireAdmin; the database checks the role again. */
