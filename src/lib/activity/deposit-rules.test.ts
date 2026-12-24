@@ -89,8 +89,8 @@ describe("shortAddr (AP2)", () => {
 
 describe("deposit Telegram alerts (QA 4650402c)", () => {
   const now = Date.parse("2026-12-06T12:00:00Z");
-  const row = (o: Partial<{ network: string; from_seeds: string | null; block_time: string | null; source: string }>) =>
-    ({ network: "txc", from_seeds: null, block_time: "2026-12-06T11:00:00Z", source: "chain", ...o });
+  const row = (o: Partial<{ network: string; coin: string; amount: number | string; from_seeds: string | null; block_time: string | null; source: string }>) =>
+    ({ network: "txc", coin: "TXC", amount: 1, from_seeds: null, block_time: "2026-12-06T11:00:00Z", source: "chain", ...o });
   test("a fresh mining deposit to an already-synced pocket alerts", () => {
     expect(depositsToAlert([row({})], { txc: true }, now)).toHaveLength(1);
     expect(depositsToAlert([row({ network: "isk" })], { isk: true }, now)).toHaveLength(1);
@@ -99,6 +99,27 @@ describe("deposit Telegram alerts (QA 4650402c)", () => {
     expect(depositsToAlert([row({})], {}, now)).toHaveLength(0);
     expect(depositsToAlert([row({ from_seeds: "Swap payout" })], { txc: true }, now)).toHaveLength(0);
     expect(depositsToAlert([row({ block_time: "2026-12-04T11:00:00Z" })], { txc: true }, now)).toHaveLength(0);
+  });
+  test("the six tiny USDC receipts in Bobby's screenshot stay recorded but never alert", () => {
+    const receipts = Array.from({ length: 6 }, () => row({ network: "base", coin: "USDC", amount: "0.000012" }));
+    expect(depositsToAlert(receipts, { base: true }, now)).toEqual([]);
+    expect(receipts).toHaveLength(6);
+  });
+  test("sub-cent stablecoins stay quiet, one cent and larger still alert", () => {
+    for (const coin of ["USDC", "USDT", "TSD"]) {
+      expect(depositsToAlert([row({ coin, amount: 0.009999 })], { txc: true }, now)).toHaveLength(0);
+      expect(depositsToAlert([row({ coin, amount: 0.01 })], { txc: true }, now)).toHaveLength(1);
+      expect(depositsToAlert([row({ coin, amount: 10 })], { txc: true }, now)).toHaveLength(1);
+    }
+  });
+  test("tiny native coin and mining receipts keep their alerts", () => {
+    for (const coin of ["BTC", "ETH", "TXC", "ISK", "ZCU"]) {
+      expect(depositsToAlert([row({ coin, amount: 0.000012 })], { txc: true }, now)).toHaveLength(1);
+    }
+  });
+  test("a mixed batch alerts only its normal receipt", () => {
+    const normal = row({ coin: "USDC", amount: 5 });
+    expect(depositsToAlert([row({ coin: "USDC", amount: 0.000012 }), normal], { txc: true }, now)).toEqual([normal]);
   });
 });
 

@@ -207,11 +207,22 @@ export function shortAddr(a: string): string {
 
 /** Deposits worth a Telegram note: not Seeds' own deliveries, not first-time history backfill, and seen in the last day (QA 4650402c). */
 export const DEPOSIT_ALERT_MAX_AGE_MS = 24 * 3600_000;
-export function depositsToAlert<T extends { network: string; from_seeds: string | null; block_time: string | null; source: string }>(
+/** Alert-only dust filter. Never use this to hide history or decide spendable balances.
+ * Stablecoins have a known unit scale; native coins must not share this cutoff.
+ */
+export const STABLE_DEPOSIT_ALERT_MIN = 0.01;
+export function quietDepositDust(coin: string, amount: number | string): boolean {
+  if (!["USDC", "USDT", "TSD"].includes(coin.toUpperCase())) return false;
+  const n = Number(amount);
+  return Number.isFinite(n) && n >= 0 && n < STABLE_DEPOSIT_ALERT_MIN;
+}
+
+export function depositsToAlert<T extends { network: string; coin: string; amount: number | string; from_seeds: string | null; block_time: string | null; source: string }>(
   rows: T[], backfilledBefore: Record<string, boolean>, nowMs: number,
 ): T[] {
   return rows.filter((r) => {
     if (r.from_seeds) return false;
+    if (quietDepositDust(r.coin, r.amount)) return false;
     const key = r.network === "txc-omni" ? "txc" : r.network;
     if (r.source === "chain" && !backfilledBefore[key]) return false;
     if (r.block_time && nowMs - Date.parse(r.block_time) > DEPOSIT_ALERT_MAX_AGE_MS) return false;
