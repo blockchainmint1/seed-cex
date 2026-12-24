@@ -87,6 +87,7 @@ import { Route as TradeAvaxTsdRouteImport } from './routes/trade.avax-tsd'
 import { Route as TradeBtcTsdRouteImport } from './routes/trade.btc-tsd'
 import { Route as TradeEthTsdRouteImport } from './routes/trade.eth-tsd'
 import { Route as TradeHexTsdRouteImport } from './routes/trade.hex-tsd'
+import { Route as TradeHiveTsdRouteImport } from './routes/trade.hive-tsd'
 import { Route as TradeHypeTsdRouteImport } from './routes/trade.hype-tsd'
 import { Route as TradeIskTsdRouteImport } from './routes/trade.isk-tsd'
 import { Route as TradeLtcTsdRouteImport } from './routes/trade.ltc-tsd'
@@ -607,6 +608,11 @@ const TradeEthTsdRoute = TradeEthTsdRouteImport.update({
 const TradeHexTsdRoute = TradeHexTsdRouteImport.update({
   id: '/trade/hex-tsd',
   path: '/trade/hex-tsd',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TradeHiveTsdRoute = TradeHiveTsdRouteImport.update({
+  id: '/trade/hive-tsd',
+  path: '/trade/hive-tsd',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TradeHypeTsdRoute = TradeHypeTsdRouteImport.update({
@@ -1389,6 +1395,7 @@ export interface FileRoutesByFullPath {
   '/trade/btc-tsd': typeof TradeBtcTsdRoute
   '/trade/eth-tsd': typeof TradeEthTsdRoute
   '/trade/hex-tsd': typeof TradeHexTsdRoute
+  '/trade/hive-tsd': typeof TradeHiveTsdRoute
   '/trade/hype-tsd': typeof TradeHypeTsdRoute
   '/trade/isk-tsd': typeof TradeIskTsdRoute
   '/trade/ltc-tsd': typeof TradeLtcTsdRoute
@@ -1595,6 +1602,7 @@ export interface FileRoutesByTo {
   '/trade/btc-tsd': typeof TradeBtcTsdRoute
   '/trade/eth-tsd': typeof TradeEthTsdRoute
   '/trade/hex-tsd': typeof TradeHexTsdRoute
+  '/trade/hive-tsd': typeof TradeHiveTsdRoute
   '/trade/hype-tsd': typeof TradeHypeTsdRoute
   '/trade/isk-tsd': typeof TradeIskTsdRoute
   '/trade/ltc-tsd': typeof TradeLtcTsdRoute
@@ -1802,6 +1810,7 @@ export interface FileRoutesById {
   '/trade/btc-tsd': typeof TradeBtcTsdRoute
   '/trade/eth-tsd': typeof TradeEthTsdRoute
   '/trade/hex-tsd': typeof TradeHexTsdRoute
+  '/trade/hive-tsd': typeof TradeHiveTsdRoute
   '/trade/hype-tsd': typeof TradeHypeTsdRoute
   '/trade/isk-tsd': typeof TradeIskTsdRoute
   '/trade/ltc-tsd': typeof TradeLtcTsdRoute
@@ -2012,6 +2021,7 @@ export interface FileRouteTypes {
     | '/trade/btc-tsd'
     | '/trade/eth-tsd'
     | '/trade/hex-tsd'
+    | '/trade/hive-tsd'
     | '/trade/hype-tsd'
     | '/trade/isk-tsd'
     | '/trade/ltc-tsd'
@@ -2218,6 +2228,7 @@ export interface FileRouteTypes {
     | '/trade/btc-tsd'
     | '/trade/eth-tsd'
     | '/trade/hex-tsd'
+    | '/trade/hive-tsd'
     | '/trade/hype-tsd'
     | '/trade/isk-tsd'
     | '/trade/ltc-tsd'
@@ -2424,6 +2435,7 @@ export interface FileRouteTypes {
     | '/trade/btc-tsd'
     | '/trade/eth-tsd'
     | '/trade/hex-tsd'
+    | '/trade/hive-tsd'
     | '/trade/hype-tsd'
     | '/trade/isk-tsd'
     | '/trade/ltc-tsd'
@@ -2625,6 +2637,7 @@ export interface RootRouteChildren {
   TradeBtcTsdRoute: typeof TradeBtcTsdRoute
   TradeEthTsdRoute: typeof TradeEthTsdRoute
   TradeHexTsdRoute: typeof TradeHexTsdRoute
+  TradeHiveTsdRoute: typeof TradeHiveTsdRoute
   TradeHypeTsdRoute: typeof TradeHypeTsdRoute
   TradeIskTsdRoute: typeof TradeIskTsdRoute
   TradeLtcTsdRoute: typeof TradeLtcTsdRoute
@@ -3255,6 +3268,13 @@ declare module '@tanstack/react-router' {
       path: '/trade/hex-tsd'
       fullPath: '/trade/hex-tsd'
       preLoaderRoute: typeof TradeHexTsdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/trade/hive-tsd': {
+      id: '/trade/hive-tsd'
+      path: '/trade/hive-tsd'
+      fullPath: '/trade/hive-tsd'
+      preLoaderRoute: typeof TradeHiveTsdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/trade/hype-tsd': {
@@ -4439,6 +4459,7 @@ const rootRouteChildren: RootRouteChildren = {
   TradeBtcTsdRoute: TradeBtcTsdRoute,
   TradeEthTsdRoute: TradeEthTsdRoute,
   TradeHexTsdRoute: TradeHexTsdRoute,
+  TradeHiveTsdRoute: TradeHiveTsdRoute,
   TradeHypeTsdRoute: TradeHypeTsdRoute,
   TradeIskTsdRoute: TradeIskTsdRoute,
   TradeLtcTsdRoute: TradeLtcTsdRoute,
