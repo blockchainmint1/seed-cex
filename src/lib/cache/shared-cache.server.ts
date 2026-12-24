@@ -38,12 +38,19 @@ export type SharedOptions<T> = CacheTimes & {
   force?: boolean;
 };
 
+/** `shared`, plus when the returned copy was read live (null = a failed answer with no copy to show). */
+export type Stamped<T> = { value: T; at: number | null };
+
 export async function shared<T>(key: string, opts: SharedOptions<T>, load: () => Promise<T>): Promise<T> {
+  return (await sharedStamped(key, opts, load)).value;
+}
+
+export async function sharedStamped<T>(key: string, opts: SharedOptions<T>, load: () => Promise<T>): Promise<Stamped<T>> {
   const now = Date.now();
   const good = opts.good ?? (() => true);
   const mem = memory.get(key);
   if (mem && now - mem.at <= memoryMs(opts.freshMs) && !(opts.force && forceAllowed(now, mem.refreshedAt))) {
-    return mem.value as T;
+    return { value: mem.value as T, at: mem.refreshedAt };
   }
 
   const db = await admin();
@@ -62,7 +69,7 @@ export async function shared<T>(key: string, opts: SharedOptions<T>, load: () =>
 
   if (plan === "fresh") {
     remember(key, rowAt!, row!.value);
-    return row!.value as T;
+    return { value: row!.value as T, at: rowAt };
   }
 
   if (plan === "refresh" && db) {
@@ -75,7 +82,7 @@ export async function shared<T>(key: string, opts: SharedOptions<T>, load: () =>
     }
     if (!claimed) {
       remember(key, rowAt!, row!.value);
-      return row!.value as T;
+      return { value: row!.value as T, at: rowAt };
     }
   }
 
@@ -84,12 +91,12 @@ export async function shared<T>(key: string, opts: SharedOptions<T>, load: () =>
   try {
     value = await load();
   } catch (e) {
-    if (showable) return showable.value as T;
+    if (showable) return { value: showable.value as T, at: rowAt };
     throw e;
   }
   if (!good(value)) {
     // A failed lookup never replaces a good copy that is still showable.
-    return showable ? (showable.value as T) : value;
+    return showable ? { value: showable.value as T, at: rowAt } : { value, at: null };
   }
   const at = Date.now();
   remember(key, at, value);
@@ -100,5 +107,5 @@ export async function shared<T>(key: string, opts: SharedOptions<T>, load: () =>
       /* the next reader refreshes it */
     }
   }
-  return value;
+  return { value, at };
 }

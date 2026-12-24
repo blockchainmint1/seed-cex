@@ -6,6 +6,8 @@ import { ScanQr } from "@/components/site/ScanQr";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { getAddressStats } from "@/lib/txc.functions";
+import { BalanceAsOf } from "@/components/account/BalanceAsOf";
+import { staleBalances } from "@/lib/account/balance-as-of";
 import { getTsdBalance } from "@/lib/omni.functions";
 import { getUtxoBalances } from "@/lib/utxo.functions";
 import { getBtcBalance } from "@/lib/wrap.functions";
@@ -84,6 +86,13 @@ export function HmePocketBalances({ addresses, linkId }: { addresses: Record<str
         <RefreshCw className={query.isFetching ? "animate-spin motion-reduce:animate-none" : ""} /> {query.isFetching ? "Syncing…" : "Refresh"}
       </Button>
     </div>
+    <BalanceAsOf className="mb-2" stale={d ? staleBalances([
+      d.txc && { symbol: "TXC", ...d.txc },
+      d.tsd && { symbol: "TSD", ...d.tsd },
+      d.btc && { symbol: "BTC", ...d.btc },
+      ...(d.utxo ?? []),
+      ...(d.evm ?? []),
+    ]) : null} />
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="border-y border-border font-mono text-xs text-muted-foreground"><tr><th className="py-3 pr-3">Asset</th><th className="py-3 pr-3">Network</th><th className="py-3 text-right">In pocket</th><th className="py-3 text-right">Receive</th></tr></thead>

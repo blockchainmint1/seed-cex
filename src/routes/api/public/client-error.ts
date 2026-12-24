@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { TRACKED_HOSTS, isBotUA, isSameOriginRequest } from "@/lib/site-traffic";
-import { ERRORS_PER_MINUTE, errorReportAllowed, hostKind, ignoredError, scrubErrorMessage, scrubErrorSource, signatureBase } from "@/lib/qa/error-log-rules";
+import { ERRORS_PER_MINUTE, errorContextLabel, errorReportAllowed, hostKind, ignoredError, scrubErrorMessage, scrubErrorSource, signatureBase } from "@/lib/qa/error-log-rules";
 import { cleanText, describeDevice, scrubPagePath } from "@/lib/qa/qa-rules";
 
 // Seeds' own error log (Admin → Bugs → Errors): browser errors nobody reported.
@@ -17,6 +17,8 @@ const schema = z.object({
   page: z.string().max(2000),
   viewport: z.string().max(40).optional(),
   appVersion: z.string().max(80).optional(),
+  lang: z.string().max(40).optional(),
+  translated: z.boolean().optional(),
 });
 const LIVE = new Set<string>([...TRACKED_HOSTS]);
 const noContent = () => new Response(null, { status: 204 });
@@ -70,7 +72,7 @@ export const Route = createFileRoute("/api/public/client-error")({
           _signature: signature, _kind: d.kind, _message: message,
           _source: scrubErrorSource(d.file, d.line, d.col, origin), _page: page,
           _browser: cleanText(device.browser, 80), _os: cleanText(device.os, 80),
-          _viewport: cleanText(d.viewport ?? "", 40), _version: cleanText(d.appVersion ?? "", 80),
+          _viewport: cleanText(errorContextLabel(d.viewport ?? "", d.lang, d.translated), 40), _version: cleanText(d.appVersion ?? "", 80),
           // null = a visitor (the generated type lists the argument as text only)
           _host: host, _account: (await accountFrom(request)) as unknown as string,
         });

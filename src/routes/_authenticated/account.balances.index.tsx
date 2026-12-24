@@ -16,6 +16,7 @@ import { hiddenReason, showsTokenSymbol, SPAM_ROW_LABEL, tokenAriaName, type Tok
 import { Card, Note, TabTitle } from "@/components/account/ui";
 import { HmeWalletLinkCard } from "@/components/wallet/HmeWalletLinkCard";
 import { fmtCoin, fmtUsd, usePocketBalances, usePocketLink } from "@/components/account/use-pocket";
+import { BalanceAsOf } from "@/components/account/BalanceAsOf";
 import { Arriving } from "@/components/account/Arriving";
 import { revokeCheck, listCoins } from "@/lib/pockets/hme-support";
 import { rowKey, useSetAsides } from "@/components/account/use-set-asides";
@@ -50,7 +51,7 @@ function SpotBalances() {
   const [showHidden, setShowHidden] = useState(false);
   const link = usePocketLink();
   const l = link.data;
-  const { rows, total, unpriced, balances, refreshNow } = usePocketBalances(l?.addresses, l?.id);
+  const { rows, total, unpriced, balances, refreshNow, stale } = usePocketBalances(l?.addresses, l?.id);
   const held = useSetAsides(rows, Boolean(l));
   const [hideZero, setHideZero] = useState(false);
   const [stickyHeader, setStickyHeader] = useState(false);
@@ -133,6 +134,7 @@ function SpotBalances() {
             <p className="mt-1 text-xs text-muted-foreground">
               Pocket #{l.account} · confirmed on-chain balances · live market prices, TSD at $1{unpriced || (tokens.data ?? []).some((t) => (t.balance ?? 0) > 0) ? " · coins without a price (like tokens bought in a pool swap) aren't counted" : ""}
             </p>
+            <BalanceAsOf stale={stale} className="mt-1" />
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild><Link to="/account/balances/deposit"><ArrowDownToLine /> Deposit</Link></Button>

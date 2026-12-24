@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { BUILD_ID } from "@/lib/qa/build-id";
-import { ERRORS_PER_PAGE, errorReportAllowed, ignoredError, scrubErrorMessage } from "@/lib/qa/error-log-rules";
+import { ERRORS_PER_PAGE, browserLang, errorReportAllowed, ignoredError, pageTranslated, scrubErrorMessage } from "@/lib/qa/error-log-rules";
 import { scrubPagePath, viewportLabel } from "@/lib/qa/qa-rules";
 import { chunkReloading } from "@/lib/chunk-reload";
 
@@ -35,6 +35,13 @@ export async function sendClientError(kind: "error" | "rejection", raw: unknown,
         page: scrubPagePath(window.location.href),
         viewport: viewportLabel(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1),
         appVersion: BUILD_ID,
+        // Audit HY1: tells a browser-translated page from a real Seeds mismatch. Nothing personal.
+        lang: browserLang(navigator.language) || undefined,
+        translated: pageTranslated({
+          htmlClass: document.documentElement.className,
+          htmlLang: document.documentElement.lang,
+          marker: Boolean(document.querySelector("[_msttexthash], font[style*='vertical-align: inherit']")),
+        }),
       }),
     });
   } catch { /* the error log must never cause errors of its own */ }

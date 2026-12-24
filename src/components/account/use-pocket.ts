@@ -12,6 +12,7 @@ import { getMyExtraPocketBalances } from "@/lib/pockets/pockets.functions";
 import { getReferencePrices } from "@/lib/cmc.functions";
 import { DEPOSIT_ASSETS, pocketBalanceKey, type DepositAsset, type DepositNetwork } from "@/lib/account/deposit-options";
 import { arrivingShown } from "@/lib/account/arriving";
+import { staleBalances } from "@/lib/account/balance-as-of";
 
 /** The member's active HME Wallet link (shared cache with the link card). */
 export function usePocketLink() {
@@ -20,11 +21,12 @@ export function usePocketLink() {
 }
 
 type Raw = {
-  txc: { online: boolean; confirmed: number; arriving?: number } | null;
-  tsd: { online: boolean; balance: number; arriving?: number } | null;
-  utxo: { symbol: string; online: boolean; balance: number; arriving?: number }[];
-  btc: { online: boolean; confirmed: number; arriving?: number } | null;
-  evm: { chain: string; symbol: string; online: boolean; balance: number }[];
+  // `asOf` = set by the server only when the balance is an older copy (audit BL1).
+  txc: { online: boolean; confirmed: number; arriving?: number; asOf?: number | null } | null;
+  tsd: { online: boolean; balance: number; arriving?: number; asOf?: number | null } | null;
+  utxo: { symbol: string; online: boolean; balance: number; arriving?: number; asOf?: number | null }[];
+  btc: { online: boolean; confirmed: number; arriving?: number; asOf?: number | null } | null;
+  evm: { chain: string; symbol: string; online: boolean; balance: number; asOf?: number | null }[];
   extra: { coin: string; address?: string; balance: number | null; arriving?: number }[];
 };
 
@@ -144,7 +146,15 @@ export function usePocketBalances(addresses: Record<string, string> | undefined,
     freshNext.current = true;
     return balances.refetch();
   };
-  return { balances, prices, rows, total, unpriced, refreshNow };
+  // Balances that are an older copy because the network couldn't be read (audit BL1).
+  const stale = d ? staleBalances([
+    d.txc && { symbol: "TXC", ...d.txc },
+    d.tsd && { symbol: "TSD", ...d.tsd },
+    d.btc && { symbol: "BTC", ...d.btc },
+    ...d.utxo,
+    ...d.evm,
+  ]) : null;
+  return { balances, prices, rows, total, unpriced, refreshNow, stale };
 }
 
 export const fmtCoin = (n: number | null) => (n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: 8 }));

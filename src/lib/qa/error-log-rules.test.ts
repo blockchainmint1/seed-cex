@@ -54,3 +54,31 @@ describe("grouping and alerts", () => {
     expect(errorAlertText({ back: false, message: "<b>x</b>", pagePath: "/swap", host: "live", device: "Chrome 131", link: "https://seeds.honest.money/admin/bugs/errors" })).toContain("&lt;b&gt;x&lt;/b&gt;");
   });
 });
+
+import { browserLang, errorContextLabel, pageTranslated } from "./error-log-rules";
+
+describe("translated-page marker (audit HY1)", () => {
+  test("browser language is kept only as a plain tag", () => {
+    expect(browserLang("pt-BR")).toBe("pt-BR");
+    expect(browserLang("EN")).toBe("en");
+    expect(browserLang("zh-Hant-TW")).toBe("zh-Hant");
+    expect(browserLang("<script>")).toBe("");
+    expect(browserLang(undefined)).toBe("");
+  });
+  test("an untouched English page is not translated", () => {
+    expect(pageTranslated({ htmlClass: "dark", htmlLang: "en", marker: false })).toBe(false);
+    expect(pageTranslated({ htmlClass: "dark", htmlLang: "en-US", marker: false })).toBe(false);
+  });
+  test("Chrome, Edge and Google translation are each recognised", () => {
+    expect(pageTranslated({ htmlClass: "dark translated-ltr", htmlLang: "en", marker: false })).toBe(true);
+    expect(pageTranslated({ htmlClass: "dark", htmlLang: "es", marker: false })).toBe(true);
+    expect(pageTranslated({ htmlClass: "dark", htmlLang: "en", marker: true })).toBe(true);
+  });
+  test("the stored line holds size, language and the marker within 40 characters", () => {
+    expect(errorContextLabel("1298x917@1", "pt-BR", true)).toBe("1298x917@1 · pt-BR · translated");
+    expect(errorContextLabel("1298x917@1", "en-US", false)).toBe("1298x917@1 · en-US");
+    expect(errorContextLabel("1298x917@1", undefined, undefined)).toBe("1298x917@1");
+    expect(errorContextLabel("12345x12345@2.25", "zh-Hant", true).length).toBeLessThanOrEqual(40);
+    expect(errorContextLabel("javascript:alert(1)", "xx", "yes")).toBe("xx");
+  });
+});

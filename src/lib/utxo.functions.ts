@@ -15,8 +15,8 @@ export const getUtxoBalances = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await (await import("./ip-rate.server")).requireIpAllowance("balance", (await import("./ip-rate")).IP_LIMITS.balance);
     const { loadDisplayUtxosFor, fetchArrivingFor, utxoChainOnline } = await import("./utxo/io.server");
-    const { shared } = await import("./cache/shared-cache.server");
-    const { CACHE_TIMES, balanceKey } = await import("./cache/shared-cache-rules");
+    const { sharedStamped } = await import("./cache/shared-cache.server");
+    const { CACHE_TIMES, balanceKey, staleStamp } = await import("./cache/shared-cache-rules");
     const entries = [
       { chain: "ltc" as const, symbol: "LTC", address: data.ltcAddress ?? null },
       { chain: "isk" as const, symbol: "ISK", address: data.iskAddress ?? null },
@@ -25,12 +25,12 @@ export const getUtxoBalances = createServerFn({ method: "POST" })
     return Promise.all(
       entries.map(async (e) => {
         if (!e.address || !utxoChainOnline(e.chain)) {
-          return { ...e, balance: 0, arriving: 0, online: false };
+          return { ...e, balance: 0, arriving: 0, online: false, asOf: null as number | null };
         }
         // Display only (sends pick coins from a live read). ISK reads the
         // mempool.iskandercoin.com address index first, so it keeps a minute like the rest.
         const address = e.address;
-        return shared(balanceKey(e.chain, address), { ...CACHE_TIMES.balance, force: data.fresh, good: (r) => r.online }, async () => {
+        const r = await sharedStamped(balanceKey(e.chain, address), { ...CACHE_TIMES.balance, force: data.fresh, good: (r) => r.online }, async () => {
           try {
             // `arriving` = coins still waiting for a block, only for the grey note (never the balance).
             const [utxos, arriving] = await Promise.all([loadDisplayUtxosFor(e.chain, address), fetchArrivingFor(e.chain, address)]);
@@ -39,6 +39,7 @@ export const getUtxoBalances = createServerFn({ method: "POST" })
             return { ...e, balance: 0, arriving: 0, online: false };
           }
         });
+        return { ...r.value, asOf: staleStamp(Date.now(), r.at, CACHE_TIMES.balance.freshMs) };
       }),
     );
   });

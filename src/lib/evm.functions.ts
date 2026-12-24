@@ -42,14 +42,16 @@ export const getEvmPortfolio = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await guardOwnEvm(context.userId, data.address);
     const { fetchEvmBalances } = await import("./evm.server");
-    const { shared } = await import("./cache/shared-cache.server");
-    const { CACHE_TIMES, balanceKey } = await import("./cache/shared-cache-rules");
+    const { sharedStamped } = await import("./cache/shared-cache.server");
+    const { CACHE_TIMES, balanceKey, staleStamp } = await import("./cache/shared-cache-rules");
     const chains = ["base", "ethereum", "bsc", "zcu", "pulsechain", "hyperevm", "avalanche"] as const;
     // One copy per chain, kept only when that chain answered; gas checks and sends read live.
     const results = await Promise.all(chains.map((c) =>
-      shared(balanceKey(`evm-${c}`, data.address), { ...CACHE_TIMES.balance, force: data.fresh, good: (rows) => rows.length > 0 && rows.every((r) => r.online) },
+      sharedStamped(balanceKey(`evm-${c}`, data.address), { ...CACHE_TIMES.balance, force: data.fresh, good: (rows) => rows.length > 0 && rows.every((r) => r.online) },
         () => fetchEvmBalances(c, data.address))));
-    return results.flat();
+    // `asOf` is set only on rows served from an older copy (audit BL1).
+    const now = Date.now();
+    return results.flatMap((r) => { const asOf = staleStamp(now, r.at, CACHE_TIMES.balance.freshMs); return r.value.map((row) => ({ ...row, asOf })); });
   });
 
 export const getEvmStatus = createServerFn({ method: "GET" }).handler(async () => {

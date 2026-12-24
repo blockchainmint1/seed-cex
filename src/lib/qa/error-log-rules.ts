@@ -78,3 +78,34 @@ export function errorAlertText(r: { back: boolean; message: string; pagePath: st
     `<a href="${tgEsc(r.link)}">Open Admin → Bugs → Errors</a>`,
   ].join("\n");
 }
+
+/* ---------------- audit HY1: was the page rewritten by a translator? ---------------- */
+
+/** A plain browser language tag such as "en", "pt-BR" or "zh-Hant"; anything else becomes "". */
+export function browserLang(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const m = /^([A-Za-z]{2,3})(?:-([A-Za-z0-9]{2,4}))?/.exec(raw.trim());
+  if (!m) return "";
+  return m[2] ? `${m[1]!.toLowerCase()}-${m[2]}` : m[1]!.toLowerCase();
+}
+
+/**
+ * True when the browser's own translation rewrote the page: Chrome adds a `translated-…`
+ * class and changes the page language, Edge stamps `_msttexthash`, Google's translator
+ * wraps text in <font>. Seeds serves every page as lang="en".
+ */
+export function pageTranslated(p: { htmlClass: string; htmlLang: string; marker: boolean }): boolean {
+  if (/(^|\s)translated-(ltr|rtl)(\s|$)/.test(p.htmlClass)) return true;
+  const lang = p.htmlLang.trim().toLowerCase();
+  if (lang && lang !== "en" && !lang.startsWith("en-")) return true;
+  return p.marker;
+}
+
+/**
+ * The stored "viewport" line with the two extra facts: "1298x917@1 · pt-BR · translated".
+ * No new stored field, nothing personal; at most 40 characters.
+ */
+export function errorContextLabel(viewport: unknown, lang: unknown, translated: unknown): string {
+  const parts = [typeof viewport === "string" && /^[0-9x@.]{1,16}$/.test(viewport.trim()) ? viewport.trim() : "", browserLang(lang), translated === true ? "translated" : ""];
+  return parts.filter(Boolean).join(" · ").slice(0, 40);
+}
