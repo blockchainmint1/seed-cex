@@ -8452,6 +8452,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      record_sentinel_notice: {
+        Args: { _app: string; _incident_id: string; _notice: Json; _notice_type: string; _source_topic: string }
+        Returns: string
+      }
+      mark_sentinel_notice_relayed: {
+        Args: { _app: string; _incident_id: string; _notice_type: string; _source_topic: string }
+        Returns: undefined
+      }
+      sentinel_open_pauses: {
+        Args: never
+        Returns: { incident_id: string; notice_type: string; paused_at: string }[]
+      }
+      lift_sentinel_pauses: {
+        Args: { _admin: string; _note: string }
+        Returns: number
+      }
       abort_asset_capacity: {
         Args: {
           _asset: string

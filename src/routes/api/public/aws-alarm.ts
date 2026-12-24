@@ -4,8 +4,9 @@ import { createFileRoute } from "@tanstack/react-router";
  * Amazon SNS → Seeds Telegram group (audit M1). AWS CloudWatch alarms on the pocket-key KMS key
  * publish to one SNS topic; this page accepts only messages signed by SNS for exactly that topic
  * (SEEDS_ALARM_SNS_TOPIC_ARN), confirms the subscription once, and posts alarms to the group.
- * It never changes anything else; the alarm also reaches the team by email/text straight from AWS.
- * HME Sentinel cutoff notices (src/lib/aws-alarm/sentinel.ts) arrive on the same topic and are relayed the same way.
+ * Alarms change nothing else; the alarm also reaches the team by email/text straight from AWS.
+ * HME Sentinel cutoff notices (src/lib/aws-alarm/sentinel.ts) arrive on the same topic; each is recorded once,
+ * pauses new orders and matching, and is relayed once (src/lib/sentinel/pause.ts).
  */
 export const Route = createFileRoute("/api/public/aws-alarm")({
   staticData: { sitemap: false },
@@ -37,17 +38,32 @@ export const Route = createFileRoute("/api/public/aws-alarm")({
         }
         if (m.Type !== "Notification") return Response.json({ ok: true });
 
-        // HME Sentinel cutoff notices arrive on the same topic. Like alarms, they are only relayed:
-        // Sentinel has already cut the keys in AWS, and nothing here changes a key, an order or a link.
-        const { sentinelText } = await import("@/lib/aws-alarm/sentinel");
-        const text = sentinelText(m.Message) ?? alarmText(m.Message);
-        if (!text) return Response.json({ ok: true, posted: false });
         const { postToQaGroup } = await import("@/lib/qa/qa.server");
-        let posted = await postToQaGroup(text);
-        if (!posted) {
+        const tellTeam = async (text: string) => {
+          if (await postToQaGroup(text)) return true;
           const { alertAdmins } = await import("@/lib/alerts.server");
-          await alertAdmins(text).then(() => { posted = true; }).catch((e) => console.error("[aws-alarm] admin alert failed", e));
+          return alertAdmins(text).then(() => true).catch((e) => { console.error("[aws-alarm] admin alert failed", e); return false; });
+        };
+
+        // HME Sentinel cutoff notices arrive on the same topic. Sentinel has already cut the keys in AWS.
+        // Seeds records each notice once, pauses new orders and matching, and tells the team once
+        // (src/lib/sentinel/pause.ts). It changes no key, order, trade or link.
+        const { parseSentinelNotice, sentinelText } = await import("@/lib/aws-alarm/sentinel");
+        const notice = parseSentinelNotice(m.Message);
+        if (notice) {
+          const [{ relayStep }, { recordSentinelNotice, markSentinelNoticeRelayed }] = await Promise.all([import("@/lib/sentinel/pause"), import("@/lib/sentinel/pause.server")]);
+          const step = relayStep(await recordSentinelNotice(topic, notice));
+          if (!step.send) return Response.json({ ok: step.status === 200, posted: false }, { status: step.status });
+          const sent = await tellTeam(sentinelText(m.Message)!);
+          const marked = sent && step.markAfter ? await markSentinelNoticeRelayed(topic, notice) : false;
+          // Anything short of "sent and marked" asks SNS to deliver again; the record stops a second message.
+          const done = sent && marked;
+          return Response.json({ ok: done, posted: sent }, { status: done ? step.okStatus : step.failStatus });
         }
+
+        const text = alarmText(m.Message);
+        if (!text) return Response.json({ ok: true, posted: false });
+        const posted = await tellTeam(text);
         return Response.json({ ok: true, posted });
       },
     },

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtAgo } from "@/lib/format";
 import { WelcomeGiftWallet } from "@/components/admin/WelcomeGiftWallet";
+import { SentinelPause } from "@/components/admin/SentinelPause";
 import { getBalanceScanStatus, scanBalancesNow } from "@/lib/balance-snapshot/balance-snapshot.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
@@ -57,6 +58,7 @@ function AdminSettingsPage() {
           </Note>
           <TierEditor tiers={d.tiers} members={d.members} maxWaiting={d.maxWaiting} />
           <MemberLimits members={d.members} tiers={d.tiers} me={d.me} meTwoFactor={d.meTwoFactor} />
+          <SentinelPause />
           <WelcomeGiftWallet />
           <GasWallet />
           <BalanceScan />

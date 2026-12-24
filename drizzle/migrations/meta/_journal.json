@@ -1989,6 +1989,13 @@
       "when": 1798078324394,
       "tag": "0283_p2p_dispute_ruling_on_trade",
       "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1798081924394,
+      "tag": "0284_sentinel_notices_and_pause",
+      "breakpoints": true
     }
   ]
 }

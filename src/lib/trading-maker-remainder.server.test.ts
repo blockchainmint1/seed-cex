@@ -7,6 +7,7 @@ test("QA-0113: a valid fill cancels the maker's crumb and closes its approval", 
     mock.module("@/lib/set-asides.server", () => ({ withPocketSpendLock: async (_id, run) => run() }));
     mock.module("@/lib/settle/confirm.server", () => ({ tradingFrozenReason: async () => null }));
     mock.module("@/lib/order-pause.server", () => ({ orderPauseFor: async () => ({ paused: false }) }));
+    mock.module("@/lib/sentinel/pause.server", () => ({ sentinelPauseProblem: async () => null }));
     mock.module("@/lib/order-book.server", () => ({ opposingBook: async () => [{ id: "maker-order", user_id: "maker-user", amount: 15.00005, filled: 0, price: 1 }] }));
     mock.module("@/lib/order-readiness", () => ({ payLegOf: () => "tsd", payAmountOf: (_side, amount, price) => amount * price, repeatFailureMessage: () => "paused" }));
     mock.module("@/lib/pocket-send/trade.server", () => ({ orderPayProblem: async () => null }));

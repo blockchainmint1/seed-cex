@@ -40,6 +40,10 @@ export async function matchOrder(userId: string, pair: string, input: PlaceOrder
 
 /** Account-level reasons this member can't place orders right now (frozen, repeat failures), or null. */
 export async function orderGateProblem(userId: string): Promise<string | null> {
+  // HME Sentinel cut Seeds off from its keys: no new orders and no matching until an admin lifts it.
+  const { sentinelPauseProblem } = await import("@/lib/sentinel/pause.server");
+  const sentinel = await sentinelPauseProblem();
+  if (sentinel) return sentinel;
   // A member whose trade payment vanished can't trade until an admin clears it (audit #3 A1).
   const { tradingFrozenReason } = await import("@/lib/settle/confirm.server");
   const frozen = await tradingFrozenReason(userId);
