@@ -1,3 +1,6 @@
+## Admin-page front door (Bobby, Dec 24)
+- [x] Auditor AT1: Cloudflare rate limit, challenge or Access rule on `/admin/*`. Bobby decided Dec 24 to leave it alone. No data leaked — an anonymous visitor gets only the public page shell, and the issue data needs a signed-in admin session plus a fresh authenticator code. Also not reachable from here: honest.money's DNS is on AWS Route 53 pointing straight at our hosting, so there is no Cloudflare account of ours in front of the site. Closed; do not re-propose unless Bobby asks or the domain's DNS moves.
+
 ## Unlisted HIVE order book (Bobby, Dec 24)
 - [x] Prepare `/trade/hive-tsd` as an unlisted, noindex preview matching the Seeds order-book layout. No sample prices, property number, active orders, wallet access or payment calls; do not add to PAIRS, navigation or market feeds.
 - [ ] Independent auditor review before publication.
