@@ -1070,7 +1070,7 @@ export const voteDispute = createServerFn({ method: "POST" })
 /** Emergency recovery only: the signed session must prove a code entered for this ruling. */
 export const forceReleaseDispute = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ id: z.string().uuid() }).parse(i))
+  .inputValidator((i) => z.object({ id: z.string().uuid(), forSeller: z.boolean() }).parse(i))
   .handler(async ({ data, context }) => {
     await requireAdmin(context as never);
     const nowSec = Math.floor(Date.now() / 1000);
@@ -1079,7 +1079,7 @@ export const forceReleaseDispute = createServerFn({ method: "POST" })
     const { newestTotpTimestampSec } = await import("./two-factor");
     const proofAt = newestTotpTimestampSec(context.claims as never);
     if (proofAt == null) throw new Error("Enter a new authenticator code for this emergency release.");
-    return (await engine()).forceP2pRelease(data.id, context.userId, new Date(proofAt * 1000).toISOString());
+    return (await engine()).forceP2pRelease(data.id, context.userId, new Date(proofAt * 1000).toISOString(), data.forSeller);
   });
 
 /** Audit MR1: one admin with a fresh code may restart a mirrored conversion the bridge refunded. */
@@ -1096,12 +1096,26 @@ export const retryMirrorConversion = createServerFn({ method: "POST" })
 
 export const resolveDispute = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ id: z.string().uuid(), outcome: z.enum(["release", "refund"]) }).parse(i))
+  .inputValidator((i) =>
+    z
+      .discriminatedUnion("outcome", [
+        z.object({ id: z.string().uuid(), outcome: z.literal("refund") }),
+        z.object({ id: z.string().uuid(), outcome: z.literal("release"), forSeller: z.boolean() }),
+      ])
+      .parse(i),
+  )
   .handler(async ({ data, context }) => {
     await requireAdmin(context as never);
     const db = await admin();
     const { releaseTrade, systemMessage } = await engine();
     if (data.outcome === "release") {
+      // Audit SC1: the admin states whom the release was for, on the trade itself, before it goes out.
+      const { error: rulingError } = await db
+        .from("p2p_trades")
+        .update({ release_for_seller: data.forSeller })
+        .eq("id", data.id)
+        .eq("status", "disputed");
+      if (rulingError) throw new Error(rulingError.message);
       return await releaseTrade(data.id, context.userId, "release_by_arbitration");
     }
     const { data: moved, error: cancelError } = await db.rpc("cancel_p2p_trade", {

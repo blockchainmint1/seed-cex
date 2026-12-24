@@ -81,7 +81,11 @@ function TradeRoom() {
   const reportM = useMutation({ mutationFn: (reason: string) => report({ data: { tradeId: id, reason } }), onSuccess: () => toast.success("Report sent to Seeds admins"), onError: err });
   const [comment, setComment] = useState("");
   const feedback = useMutation({ mutationFn: (positive: boolean) => fb({ data: { id, positive, comment } }), onSuccess: refresh, onError: err });
-  const rule = useMutation({ mutationFn: (outcome: "release" | "refund") => resolve({ data: { id, outcome } }), onSuccess: refresh, onError: err });
+  const rule = useMutation({
+    mutationFn: (x: { outcome: "refund" } | { outcome: "release"; forSeller: boolean }) => resolve({ data: x }),
+    onSuccess: refresh,
+    onError: err,
+  });
   const t = q.data;
   const left = useCountdown(t?.expiresAt ?? new Date().toISOString());
   if (!t) return <div className="mx-auto max-w-7xl px-5 py-10 text-muted-foreground">{q.error ? <div className="max-w-lg"><P2pErrorAlert error={p2pErrorDetails(q.error, "trade")} /></div> : q.isLoading ? "Loading…" : "This trade couldn’t be found. It may have been removed, or the link is incomplete."}</div>;
@@ -237,8 +241,9 @@ function TradeRoom() {
             {t.isAdmin ? (
               <>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => { if (confirm("Ask the seller to approve this release in Telegram?")) rule.mutate("release"); }}>Rule: ask seller to release</Button>
-                  <Button size="sm" variant="outline" disabled={Boolean(t.mirror?.started)} onClick={() => rule.mutate("refund")}>Rule: cancel, seller keeps coins</Button>
+                  <Button size="sm" onClick={() => { if (confirm("Release the coins to the buyer, and record that this release was FOR the seller?")) rule.mutate({ outcome: "release", forSeller: true }); }}>Rule: release for the seller</Button>
+                  <Button size="sm" variant="outline" onClick={() => { if (confirm("Release the coins to the buyer, and record that this release was AGAINST the seller?")) rule.mutate({ outcome: "release", forSeller: false }); }}>Rule: release against the seller</Button>
+                  <Button size="sm" variant="outline" disabled={Boolean(t.mirror?.started)} onClick={() => rule.mutate({ outcome: "refund" })}>Rule: cancel, seller keeps coins</Button>
                 </div>
                 {!t.mirror && t.emergencyRelease?.available ? <EmergencyReleaseButton tradeId={id} crypto={t.crypto} asset={t.asset} buyerAddress={t.buyerAddress} onDone={refresh} /> : null}
               </>

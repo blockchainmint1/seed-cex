@@ -11,3 +11,13 @@ export function txcBalanceSource(explorer: { online: boolean } | null, scanRunni
   if (explorer?.online) return "explorer";
   return scanRunning ? "unavailable" : "node";
 }
+
+/**
+ * Audit TF1: the node runs one full coin scan at a time for the whole deployment, not one
+ * per server instance. The shared lease answer decides; `null` means there was no database
+ * to ask, so this instance's own flag is the only guard left.
+ */
+export function nodeScanAllowed(lease: boolean | null, instanceBusy: boolean): boolean {
+  if (lease === false) return false;
+  return !instanceBusy;
+}

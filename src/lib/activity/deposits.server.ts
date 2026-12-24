@@ -12,7 +12,7 @@ import { nodeEndpoints, type NodeNetwork } from "@/lib/nodes.server";
 import { EXPLORER_BASE } from "@/lib/utxo/explorer-rules";
 import { EVM_NATIVE, WITHDRAW_COINS, type WithdrawCoin } from "@/lib/withdraw/catalog";
 import {
-  CHAIN_HISTORY_NETWORKS, FIRST_PAGES, depositsToAlert, SYNC_EVERY_MS, alchemyDeposits, esploraDeposit, isOmniCarrier, omniDepositBatch, seedsLabel, watchedDeposit, zcuDeposits,
+  CHAIN_HISTORY_NETWORKS, FIRST_PAGES, ZCU_FIRST_PAGES, depositsToAlert, SYNC_EVERY_MS, alchemyDeposits, esploraDeposit, isOmniCarrier, omniDepositBatch, seedsLabel, watchedDeposit, zcuDeposits,
   type AlchemyTransfer, type EsploraTx, type FoundDeposit, type OmniTx, type SeedsTx, type ZcuExplorerTx,
 } from "./deposit-rules";
 
@@ -152,7 +152,12 @@ const ZCU_EXPLORER = "https://explorer.zerochill.com";
  */
 async function readZcu(address: string, known: Set<string>, firstTime: boolean): Promise<{ rows: Row[]; complete: boolean }> {
   const rows: Row[] = [];
-  const maxPages = firstTime ? FIRST_PAGES : 2;
+  // Audit ZD1: a first read must reach the oldest deposit instead of stopping at eight
+  // pages and calling itself complete. The explorer answers in well under a second per
+  // page, so the backfill keeps paging until it says nothing older exists, under a hard
+  // page and time cap so one pocket can never hold the sync open.
+  const maxPages = firstTime ? ZCU_FIRST_PAGES : 2;
+  const deadline = Date.now() + (firstTime ? 30_000 : 10_000);
   for (let page = 1; page <= maxPages; page++) {
     type Page = { history?: { available?: boolean; totalPages?: number; transactions?: ZcuExplorerTx[] } };
     const body: Page | null = await fetch(`${ZCU_EXPLORER}/api/v1/address/${encodeURIComponent(address)}?page=${page}`, { headers: UA, signal: AbortSignal.timeout(8_000) })
@@ -168,8 +173,10 @@ async function readZcu(address: string, known: Set<string>, firstTime: boolean):
     }
     const totalPages = Number(body.history.totalPages);
     if ((hitKnown && !firstTime) || list.length < 25 || !(totalPages > page)) return { rows, complete: true };
+    if (Date.now() > deadline) return { rows, complete: !firstTime };
   }
-  return { rows, complete: true };
+  // Stopped at the cap with pages still unread: say so, like the TXC and Alchemy readers.
+  return { rows, complete: !firstTime };
 }
 
 /* ------------------------------ balance watch ------------------------------ */

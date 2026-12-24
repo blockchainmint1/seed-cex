@@ -4747,6 +4747,7 @@ export type Database = {
           asset: string
           code_verified_at: string
           created_at: string
+          for_seller: boolean | null
           from_address: string
           id: string
           source_approval_id: string
@@ -4762,6 +4763,7 @@ export type Database = {
           asset: string
           code_verified_at: string
           created_at?: string
+          for_seller?: boolean | null
           from_address: string
           id?: string
           source_approval_id: string
@@ -4776,6 +4778,7 @@ export type Database = {
           asset?: string
           code_verified_at?: string
           created_at?: string
+          for_seller?: boolean | null
           from_address?: string
           id?: string
           source_approval_id?: string
@@ -5177,6 +5180,7 @@ export type Database = {
           paid_at: string | null
           payment_method: string
           price: number
+          release_for_seller: boolean | null
           release_txid: string | null
           released_at: string | null
           reserve_amount: number | null
@@ -5212,6 +5216,7 @@ export type Database = {
           paid_at?: string | null
           payment_method: string
           price: number
+          release_for_seller?: boolean | null
           release_txid?: string | null
           released_at?: string | null
           reserve_amount?: number | null
@@ -5246,6 +5251,7 @@ export type Database = {
           paid_at?: string | null
           payment_method?: string
           price?: number
+          release_for_seller?: boolean | null
           release_txid?: string | null
           released_at?: string | null
           reserve_amount?: number | null
@@ -8943,6 +8949,7 @@ export type Database = {
         Args: {
           _admin: string
           _code_verified_at: string
+          _for_seller: boolean
           _from: string
           _leg: string
           _link: string

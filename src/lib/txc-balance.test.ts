@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { coinTotal, txcBalanceSource } from "./txc-balance";
+import { coinTotal, nodeScanAllowed, txcBalanceSource } from "./txc-balance";
 
 describe("TXC display balance fallback (audit BL1)", () => {
   test("a working explorer answer is used as is", () => {
@@ -18,5 +18,14 @@ describe("TXC display balance fallback (audit BL1)", () => {
     expect(coinTotal([{ amount: 0.1 }, { amount: 0.2 }])).toBe(0.3);
     expect(coinTotal([{ amount: 2660.54632246 }, { amount: 283.45367754 }])).toBe(2944);
     expect(coinTotal([])).toBe(0);
+  });
+  test("audit TF1: only the reader that holds the shared lease may scan the node", () => {
+    expect(nodeScanAllowed(true, false)).toBe(true);
+    expect(nodeScanAllowed(false, false)).toBe(false);
+    expect(nodeScanAllowed(false, true)).toBe(false);
+    // No database to ask: this instance's own flag is the only guard left.
+    expect(nodeScanAllowed(null, false)).toBe(true);
+    expect(nodeScanAllowed(null, true)).toBe(false);
+    expect(nodeScanAllowed(true, true)).toBe(false);
   });
 });

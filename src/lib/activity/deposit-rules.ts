@@ -178,6 +178,8 @@ export function seedsLabel(txid: string, known: SeedsTx): string | null {
 export const SYNC_EVERY_MS = 2 * 60_000;
 /** Most history pages read on the first look (25 transactions each on Esplora, 100 on Alchemy). */
 export const FIRST_PAGES = 8;
+/** Audit ZD1: a ZCU pocket's first read keeps paging to its oldest deposit (40 pages = 1,000 transactions). */
+export const ZCU_FIRST_PAGES = 40;
 
 /**
  * QA-0012 address poisoning: a deposit whose sender looks like an address the member sent to
