@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { HELP_ARTICLES, HELP_CATEGORIES, HELP_FAQS, HELP_SUPPORT, POPULAR, helpArticle } from "./content";
 import { searchHelp } from "./search";
-import { DEFAULT_TIERS } from "../withdraw-limits";
+import { DEFAULT_TIERS, WITHDRAW_AMOUNT_LIMITS_ON } from "../withdraw-limits";
 import { LISTING_PACKAGES } from "../listing";
 import { FEE_PREP } from "../fee-prep";
 import { LAUNCH_DATE_LABEL } from "../launch";
@@ -64,10 +64,14 @@ describe("help facts match Seeds' own rules", () => {
   const text = (slug: string) => allText(helpArticle(slug)!);
   const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 
-  test("withdrawal levels match the starting levels", () => {
+  test("withdrawal help says there is no dollar limit and gives each starting level's wait", () => {
     const t = text("withdrawal-levels");
+    expect(WITHDRAW_AMOUNT_LIMITS_ON).toBe(false);
+    expect(t).toContain("no dollar limit");
+    expect(t).not.toMatch(/\$\d[\d,]* (per withdrawal|a day)/);
     for (const tier of DEFAULT_TIERS) {
-      expect(t).toContain(`**${tier.name}:** ${money(tier.perWithdrawalUsd)} per withdrawal, ${money(tier.dailyUsd)} a day, ${tier.holdHours}-hour hold`);
+      expect(t).toContain(`**${tier.name}`);
+      expect(t).toContain(`${tier.holdHours}-hour wait`);
     }
   });
 

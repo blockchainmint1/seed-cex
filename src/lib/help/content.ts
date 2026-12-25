@@ -485,17 +485,18 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "withdrawal-levels",
-    title: "Withdrawal limits and how they grow",
-    summary: "New members start with low limits that rise automatically as you build history. Limits apply to withdrawals Seeds sends.",
+    title: "Withdrawal levels and the wait",
+    summary: "Seeds sets no dollar limit on withdrawals right now. Your level decides how long a withdrawal waits before it goes out.",
     category: "money",
     keywords: ["limits", "levels", "tier", "daily limit", "increase limit"],
     blocks: [
-      { p: "Limits apply to withdrawals Seeds sends for you. Your level, limits and progress show on the Withdraw page. These are the starting values; Seeds may adjust them." },
+      { p: "Seeds sets no dollar limit on the withdrawals it sends for you right now. Dollar limits will come back as part of the paid plans." },
+      { p: "Every withdrawal still waits before it goes out, and you can cancel it during the wait. That wait protects you if someone else gets into your account. Your level and its wait show on the Withdraw page." },
       { list: [
-        "**New:** $100 per withdrawal, $250 a day, 48-hour hold.",
-        "**Regular:** $250 per withdrawal, $1,000 a day, 24-hour hold. After 30 days and 3 withdrawals, with two-factor on.",
-        "**Trusted:** $1,000 per withdrawal, $5,000 a day, 24-hour hold. After 90 days, 10 withdrawals and $1,000 withdrawn, with two-factor on.",
-        "**Established:** $5,000 per withdrawal, $20,000 a day, 24-hour hold. After 180 days, 25 withdrawals, $10,000 withdrawn and 5 trades, with two-factor on.",
+        "**New:** 48-hour wait.",
+        "**Regular:** 24-hour wait. After 30 days and 3 withdrawals, with two-factor on.",
+        "**Trusted:** 24-hour wait. After 90 days, 10 withdrawals and $1,000 withdrawn, with two-factor on.",
+        "**Established:** 24-hour wait. After 180 days, 25 withdrawals, $10,000 withdrawn and 5 trades, with two-factor on.",
       ] },
       { p: "You move up automatically when you qualify. Turning two-factor off drops you back down." },
     ],
@@ -867,7 +868,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     category: "swaps",
     keywords: ["swap", "thorchain", "maya", "cross-chain", "convert", "exchange", "btc", "xrp", "two-step", "two steps"],
     blocks: [
-      { note: "Swap prices are open to everyone. Sending real swaps is open to every signed-in member, up to **$250 per swap and $1,000 a day**." },
+      { note: "Swap prices are open to everyone. Sending real swaps needs a signed-in account. Seeds sets no limit on swap size right now; each route's own minimum and maximum still apply." },
       { steps: [
         "Open **Swap** and choose what you're paying with and what you want.",
         "Seeds gets quotes from THORChain and Maya and highlights the one that gives you the most. You see the expected amount and every fee.",
@@ -941,7 +942,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         "You pay the network fee from your pocket: ETH on Ethereum and Base, BNB on BNB Chain, PLS on PulseChain. Seeds charges no fee.",
         "Anyone can create a token. Warnings flag thin pools, brand-new coins, big price moves and poor sell-back, but they're not a guarantee.",
         "Some tokens charge a hidden tax when you buy or sell. They may need 3–10% price protection, and the test run catches many that block selling.",
-        "Open to every member, up to $250 per swap and $1,000 a day.",
+        "Seeds sets no limit on swap size right now.",
       ] },
     ],
     links: [{ label: "Swap", to: "/swap" }],

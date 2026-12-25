@@ -51,8 +51,8 @@ export async function limitsFor(userId: string): Promise<MemberLimits & { histor
   if (!l) throw new Error("Withdrawal levels aren't set up, so withdrawals are closed. Contact support@honest.money.");
   const { data: roles } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId).in("role", ["admin", "beta"]).limit(1);
   const tester = Boolean(roles?.length);
-  const { testerLimits } = await import("./withdraw-limits");
-  return { ...(tester ? testerLimits(l) : l), history, tester };
+  const { testerLimits, withoutAmountLimits } = await import("./withdraw-limits");
+  return { ...(tester ? testerLimits(l) : withoutAmountLimits(l)), history, tester };
 }
 
 /** Everyone's history at once, for the admin table. */

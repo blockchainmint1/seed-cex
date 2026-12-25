@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { swapCoin } from "./assets";
 import { getChain } from "@/lib/chains";
 import { approveData, depositWithExpiryData, roundTo1e8Units, selector, tokenContract, toTokenUnits } from "./evm-router";
-import { landsOutsideHmeWallet, receivePocket, requoteOk, sendPilotLimited, sendBlocker, sendSource, swapEvmNetwork, swapProgress, SWAP_LIMITS, swapLimitsFor, thorTxId, trackerUrl } from "./send-rules";
+import { landsOutsideHmeWallet, receivePocket, requoteOk, sendPilotLimited, sendBlocker, sendSource, swapEvmNetwork, swapProgress, SWAP_CAPS_ON, SWAP_LIMITS, swapLimitSentence, swapLimitsFor, thorTxId, trackerUrl } from "./send-rules";
 import { usePathStates } from "@/lib/paths/use-states.test";
 usePathStates("open");
 
@@ -49,10 +49,11 @@ describe("which coins Seeds can send", () => {
 });
 
 describe("who can send", () => {
-  test("launch (Dec 25 2026): every member can send, inside the member swap limit", () => {
+  test("once the path is open every member can send, with no Seeds size limit (Dec 25 2026)", () => {
     expect(sendPilotLimited()).toBe(false);
     expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: 50 })).toBeNull();
-    expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: SWAP_LIMITS.perSwapUsd + 1 })).toMatch(/limited to \$250 each/);
+    expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: SWAP_LIMITS.perSwapUsd + 1 })).toBeNull();
+    expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: 50_000 })).toBeNull();
     expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: null })).toMatch(/limit can't be checked/);
   });
   test("approve-every-trade links can't send", () => {
@@ -61,11 +62,17 @@ describe("who can send", () => {
   test("pocket must include the coin's network", () => {
     expect(sendBlocker({ from: c("DOGE"), link, isAdmin: true, amountUsd: 50 })).toMatch(/doesn't include/);
   });
-  test("beta testers (isAdmin = tester) have no Seeds swap limit; others keep $250 / $1,000 a day", () => {
-    expect(SWAP_LIMITS.perSwapUsd).toBe(250);
-    expect(SWAP_LIMITS.dailyUsd).toBe(1000);
-    expect(swapLimitsFor(false)).toEqual({ perSwapUsd: 250, dailyUsd: 1000 });
-    expect(swapLimitsFor(true).perSwapUsd).toBeGreaterThan(1e9);
+  test("member swap caps are off (Dec 25 2026); switched back on they are $250 / $1,000 a day, never for early access", () => {
+    expect(SWAP_CAPS_ON).toBe(false);
+    for (const tester of [false, true]) {
+      expect(swapLimitsFor(tester).perSwapUsd).toBeGreaterThan(1e9);
+      expect(swapLimitsFor(tester).dailyUsd).toBeGreaterThan(1e9);
+      expect(swapLimitSentence(tester)).toBe("Seeds sets no limit on swap size.");
+    }
+    expect(SWAP_LIMITS).toEqual({ perSwapUsd: 250, dailyUsd: 1000 });
+    expect(swapLimitsFor(false, true)).toEqual({ perSwapUsd: 250, dailyUsd: 1000 });
+    expect(swapLimitsFor(true, true).perSwapUsd).toBeGreaterThan(1e9);
+    expect(swapLimitSentence(false, true)).toBe("Seeds limits are $250 per swap and $1000 per day.");
     expect(sendBlocker({ from: c("BTC"), link, isAdmin: true, amountUsd: 50_000 })).toBeNull();
   });
   test("no price, no send", () => {
@@ -133,9 +140,9 @@ describe("sending into Maya", () => {
   test("a coin THORChain can send but Maya can't says so", () => {
     expect(sendBlocker({ from: c("LTC"), link, isAdmin: true, amountUsd: 10, protocol: "maya" })).toBe("Seeds sends LTC through THORChain only for now.");
   });
-  test("Maya sends follow the same rules: members inside the limit, the early-access group with no size limit", () => {
+  test("Maya sends follow the same rules: no Seeds size limit for members or the early-access group", () => {
     expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: 10, protocol: "maya" })).toBeNull();
-    expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: SWAP_LIMITS.perSwapUsd + 1, protocol: "maya" })).toMatch(/limited to/);
+    expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: SWAP_LIMITS.perSwapUsd + 1, protocol: "maya" })).toBeNull();
     expect(sendBlocker({ from: c("BTC"), link, isAdmin: true, amountUsd: SWAP_LIMITS.perSwapUsd + 1, protocol: "maya" })).toBeNull();
     expect(sendBlocker({ from: c("BTC"), link, isAdmin: true, amountUsd: 10, protocol: "maya" })).toBeNull();
   });

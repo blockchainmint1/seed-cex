@@ -158,12 +158,24 @@ export function nextLevelText(l: MemberLimits): string | null {
   if (l.waitingOnTwoFactor) return `The Seeds team set you to ${l.waitingOnTwoFactor.name}. Turn on two-factor sign-in (Account → Security) to use it.`;
   if (l.source === "admin" || !l.next) return null;
   const { tier, missing } = l.next;
-  const up = `$${tier.perWithdrawalUsd.toLocaleString("en-US")} each, $${tier.dailyUsd.toLocaleString("en-US")} a day`;
+  const up = WITHDRAW_AMOUNT_LIMITS_ON ? `$${tier.perWithdrawalUsd.toLocaleString("en-US")} each, $${tier.dailyUsd.toLocaleString("en-US")} a day` : `${tier.holdHours}-hour wait`;
   return missing.length ? `Next level, ${tier.name} (${up}): ${missing.join(", ")}.` : `You qualify for ${tier.name} (${up}).`;
 }
 
 /** Stand-in for "no limit" where the database wants a number. */
 export const TESTER_NO_LIMIT_USD = 1e12;
+
+/**
+ * Bobby, Dec 25 2026: "get rid of all caps and limits - we'll re-address this in paid subscriptions next."
+ * The dollar limits on withdrawals are off for every member. Levels still decide the wait before a
+ * withdrawal goes out and whether two-factor is needed: the launch checklist keeps those as
+ * protections, not limits. Set this to true to apply each level's dollar limits again.
+ */
+export const WITHDRAW_AMOUNT_LIMITS_ON = false;
+/** A member's limits with the dollar limits lifted; the wait, the level and the two-factor rule are unchanged. */
+export function withoutAmountLimits<T extends MemberLimits>(l: T, on: boolean = WITHDRAW_AMOUNT_LIMITS_ON): T {
+  return on ? l : { ...l, perWithdrawalUsd: TESTER_NO_LIMIT_USD, dailyUsd: TESTER_NO_LIMIT_USD };
+}
 
 /**
  * Bobby, Nov 19 2026: the early-access group (and admins) withdraw with no Seeds amount limit and no hold.

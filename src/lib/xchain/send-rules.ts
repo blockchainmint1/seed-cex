@@ -36,9 +36,19 @@ export const sendPilotLimited = (): boolean => !pathOpen("thor_send");
 export const SWAP_LIMITS = { perSwapUsd: 250, dailyUsd: 1000 } as const;
 /** Stand-in for "no limit" where the database wants a number. */
 export const NO_LIMIT_USD = 1e12;
-/** Bobby, Nov 19 2026: the early-access group (and admins) have no Seeds swap limits; everyone else gets SWAP_LIMITS. */
-export function swapLimitsFor(tester: boolean): { perSwapUsd: number; dailyUsd: number } {
-  return tester ? { perSwapUsd: NO_LIMIT_USD, dailyUsd: NO_LIMIT_USD } : SWAP_LIMITS;
+/**
+ * Bobby, Dec 25 2026: "get rid of all caps and limits - we'll re-address this in paid subscriptions next."
+ * Member swap caps are off. SWAP_LIMITS above stays as the last values used; set this to true to
+ * apply them again (the plan work will replace this switch with per-plan limits).
+ */
+export const SWAP_CAPS_ON = false;
+/** With the caps off nobody has a Seeds swap limit. With them on, early access and admins still have none (Bobby, Nov 19 2026). */
+export function swapLimitsFor(tester: boolean, capsOn: boolean = SWAP_CAPS_ON): { perSwapUsd: number; dailyUsd: number } {
+  return tester || !capsOn ? { perSwapUsd: NO_LIMIT_USD, dailyUsd: NO_LIMIT_USD } : SWAP_LIMITS;
+}
+/** The sentence the swap forms show about Seeds' own size limits. */
+export function swapLimitSentence(tester: boolean, capsOn: boolean = SWAP_CAPS_ON): string {
+  return tester || !capsOn ? "Seeds sets no limit on swap size." : `Seeds limits are $${SWAP_LIMITS.perSwapUsd} per swap and $${SWAP_LIMITS.dailyUsd} per day.`;
 }
 /** A quote must have at least this long left when we sign. */
 export const MIN_SEND_QUOTE_SECONDS = 120;

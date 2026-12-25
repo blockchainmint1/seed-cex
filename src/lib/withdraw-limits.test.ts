@@ -106,3 +106,31 @@ describe("beta testers (Bobby, Nov 19 2026)", () => {
     expect(l.holdHours).toBeGreaterThan(0);
   });
 });
+
+// Bobby, Dec 25 2026: dollar limits off for every member; the wait and the two-factor rule stay.
+import { WITHDRAW_AMOUNT_LIMITS_ON as AMOUNT_LIMITS_ON, withoutAmountLimits, nextLevelText as nextText, memberLimits as limitsOf, DEFAULT_TIERS as TIERS } from "./withdraw-limits";
+describe("withdrawal dollar limits are off; the wait stays", () => {
+  const fresh = { accountDays: 0, withdrawals: 0, withdrawnUsd: 0, trades: 0, twoFactor: false };
+  test("a new member has no dollar limit and still waits the New level's 48 hours", () => {
+    expect(AMOUNT_LIMITS_ON).toBe(false);
+    const l = withoutAmountLimits(limitsOf(TIERS, fresh, null)!);
+    expect(l.perWithdrawalUsd).toBeGreaterThan(1e9);
+    expect(l.dailyUsd).toBeGreaterThan(1e9);
+    expect(l.holdHours).toBe(48);
+    expect(l.frozen).toBe(false);
+  });
+  test("a team pause still stops withdrawals", () => {
+    const l = withoutAmountLimits(limitsOf(TIERS, fresh, { tierLevel: null, frozen: true, note: "review" })!);
+    expect(l.frozen).toBe(true);
+  });
+  test("switched back on, each level's dollar limits apply again", () => {
+    const l = withoutAmountLimits(limitsOf(TIERS, fresh, null)!, true);
+    expect(l.perWithdrawalUsd).toBe(100);
+    expect(l.dailyUsd).toBe(250);
+  });
+  test("the next-level line talks about the wait, not dollars", () => {
+    const t = nextText(limitsOf(TIERS, fresh, null)!);
+    expect(t).toMatch(/24-hour wait/);
+    expect(t).not.toMatch(/\$/);
+  });
+});

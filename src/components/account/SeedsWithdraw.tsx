@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { WITHDRAW_AMOUNT_LIMITS_ON } from "@/lib/withdraw-limits";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -154,7 +155,7 @@ export function SeedsWithdraw({ coin, from, balance }: { coin: WithdrawCoin; fro
               ) : (
                 <>
                   <span className="font-semibold text-foreground">Your withdrawal level: {d.level.name}</span>
-                  {" "}· up to ${d.limits.perWithdrawalUsd.toLocaleString("en-US")} each, ${d.limits.dailyUsd.toLocaleString("en-US")} a day,
+                  {" "}· {WITHDRAW_AMOUNT_LIMITS_ON ? `up to $${d.limits.perWithdrawalUsd.toLocaleString("en-US")} each, $${d.limits.dailyUsd.toLocaleString("en-US")} a day` : "no Seeds amount limit"},
                   {" "}{d.holdHours}-hour wait, {d.limits.maxWaiting} waiting at once.
                 </>
               )}
