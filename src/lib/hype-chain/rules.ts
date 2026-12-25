@@ -24,8 +24,8 @@ export type HypeChainStatus =
 
 export const HYPE_CHAIN_TERMINAL: readonly HypeChainStatus[] = ["done", "failed", "kept_mid", "declined", "expired", "cancelled"];
 export const isHypeChainTerminal = (s: string) => (HYPE_CHAIN_TERMINAL as readonly string[]).includes(s);
-/** Chained HYPE swaps are for beta testers first (Relay is). */
-export const HYPE_CHAIN_TESTERS_ONLY = true;
+/** Launch switch for chained HYPE and TON swaps. Opened to all members Dec 25 2026 (Bobby: the beta is over). Set back to true to close this family to everyone but admins and the early-access group. */
+export const HYPE_CHAIN_TESTERS_ONLY = false;
 /** A hop still waiting after this long gets a note for the team; nothing is re-sent. */
 export const HOP_STUCK_MINUTES = 120;
 

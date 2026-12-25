@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  afterBridgeFeeUnits, approvalSteps, buildSwapCall, dexStepIndex, dexSwapBlocker, feeProblem, isDexTerminal, minOutUnits, receivedFromLogs, recordedPermissionAction, shouldFollowRecordedSwap,
+  DEX_SWAP_TESTERS_ONLY, afterBridgeFeeUnits, approvalSteps, buildSwapCall, dexStepIndex, dexSwapBlocker, feeProblem, isDexTerminal, minOutUnits, receivedFromLogs, recordedPermissionAction, shouldFollowRecordedSwap,
   requoteUnitsOk, scaledReference, sendMinOut, settleFees, sendFeeWei, upfrontGasUnits, TRANSFER_TOPIC, TSD_DEX, tsdPairProblem, WITHDRAWAL_TOPIC, BRIDGE_USDC_ETH,
 } from "./swap-rules";
 import { DEX_NETWORKS, NATIVE } from "./venues";
@@ -131,8 +131,10 @@ describe("fees", () => {
 
 describe("who can swap", () => {
   const link = { mode: "access", hasKey: true, pockets: ["EVM", "TXC"] };
-  test("beta testers only during the pilot, with Telegram connected", () => {
-    expect(dexSwapBlocker({ tester: false, link, tsdSide: null, telegramVerified: true })).toMatch(/beta testers/);
+  test("launch (Dec 25 2026): open to every member, with Telegram connected", () => {
+    expect(DEX_SWAP_TESTERS_ONLY).toBe(false);
+    expect(dexSwapBlocker({ tester: false, link, tsdSide: null, telegramVerified: true })).toBeNull();
+    expect(dexSwapBlocker({ tester: false, link, tsdSide: null, telegramVerified: false })).toMatch(/Telegram/);
     expect(dexSwapBlocker({ tester: true, link, tsdSide: null, telegramVerified: false })).toMatch(/Telegram/);
     expect(dexSwapBlocker({ tester: true, link, tsdSide: null, telegramVerified: true })).toBeNull();
   });

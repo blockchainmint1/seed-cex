@@ -1,4 +1,4 @@
-// Full public launch is separate from live beta trading and class schedules.
+// Seeds opened to every member on Dec 25 2026 (Bobby). The Jan 1 2027 date is kept for records and class schedules; the site no longer counts down to it.
 export const LAUNCH_DATE_LABEL = "January 1, 2027";
 export const LAUNCH_UTC = "2027-01-01T00:00:00Z";
 

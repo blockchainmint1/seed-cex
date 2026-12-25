@@ -12,7 +12,7 @@ export type AdminUserRow = {
   hmStatus: string;
   isAdmin: boolean;
   adminSince: string | null;
-  /** In the beta tester group (admins are always beta testers too). */
+  /** In the early-access group, database role "beta" (admins always count too). */
   isBeta: boolean;
   createdAt: string;
   lastSignInAt: string | null;
@@ -141,15 +141,15 @@ export const setAdminAccess = createServerFn({ method: "POST" })
   });
 
 const BETA_MESSAGES: Record<string, string> = {
-  not_admin: "Only admins can change the beta tester group.",
+  not_admin: "Only admins can change the early-access group.",
   no_hme: "This person needs an Honest.Money membership first.",
   unchanged: "Nothing to change.",
 };
 
 /**
- * Add or remove a member from the beta tester group (Bobby, Nov 19 2026). Beta testers get the
+ * Add or remove a member from the early-access group, database role "beta" (Bobby, Nov 19 2026). The group gets the
  * pilot features (swaps, TSD swaps, Seeds AI real buying, PulseChain withdrawals) with no Seeds
- * limits. Admins are always beta testers. Logged in admin_role_events; the member is emailed.
+ * limits. Admins always count. Logged in admin_role_events; the member is emailed.
  */
 export const setBetaAccess = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -163,20 +163,22 @@ export const setBetaAccess = createServerFn({ method: "POST" })
     const { data: code, error } = await supabaseAdmin.rpc("set_beta_role", { _actor: context.userId, _target: data.userId, _grant: data.grant });
     if (error) {
       console.error("[admin-users] set_beta_role failed", error);
-      return { ok: false, message: "Couldn't change beta access. Try again." };
+      return { ok: false, message: "Couldn't change early access. Try again." };
     }
-    if (code !== "ok") return { ok: false, message: BETA_MESSAGES[String(code)] ?? "Couldn't change beta access." };
-    const { emailUser } = await import("./email/send.server");
+    if (code !== "ok") return { ok: false, message: BETA_MESSAGES[String(code)] ?? "Couldn't change early access." };
+    const { emailAccountNotice } = await import("./email/send.server");
     const { data: names } = await supabaseAdmin.from("profiles").select("id, display_name").in("id", [context.userId, data.userId]);
     const actorName = names?.find((n) => n.id === context.userId)?.display_name || "a Seeds admin";
     const targetName = names?.find((n) => n.id === data.userId)?.display_name || "This member";
-    await emailUser(data.userId, "account-change", (r) => ({
-      name: r.name, thing: "Seeds beta testing", at: new Date().toISOString(), timezone: r.timezone,
-      headline: data.grant ? "You're now a Seeds beta tester." : "You're no longer a Seeds beta tester.",
-      changes: [data.grant
-        ? `Added by ${actorName}. You can now try swaps, TSD swaps, Seeds AI real buying and PulseChain withdrawals, with no Seeds limits. Real coins move — start small.`
-        : `Removed by ${actorName}. Test features are closed again for your account.`],
+    await emailAccountNotice(data.userId, {
+      eyebrow: "Account update",
+      headline: data.grant ? "Your Seeds account now has early access" : "Your Seeds account no longer has early access",
+      intro: "The Seeds team changed a setting on your account.",
+      rows: [["What changed", data.grant
+        ? `Added by ${actorName}. Your account has no Seeds swap or withdrawal limits and no withdrawal wait, and you can send feedback from any page. Real coins move, so start small.`
+        : `Removed by ${actorName}. The standard Seeds swap and withdrawal limits and the withdrawal wait apply to your account again.`]],
+      ifNotYouLead: "If you think this is a mistake: ",
       ifNotYou: "tell the Seeds team at support@honest.money.",
-    })).catch((e: unknown) => console.error("[admin-users] beta email failed", e));
-    return { ok: true, message: data.grant ? `${targetName} is now a beta tester.` : `${targetName} is no longer a beta tester.` };
+    }).catch((e: unknown) => console.error("[admin-users] early-access email failed", e));
+    return { ok: true, message: data.grant ? `${targetName} now has early access.` : `${targetName} no longer has early access.` };
   });

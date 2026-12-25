@@ -1,16 +1,16 @@
 import type { EvmBridgeNetwork } from "@/lib/bridge";
 
-/** Circle member admission/signing remain closed; LI.FI has its own independent opening. */
-export const EVM_BRIDGE_EXECUTION_OPEN = false;
-export const EVM_BRIDGE_SIGNING_OPEN = false;
+/** Circle member admission and signing. Bobby, Dec 25 2026: open to all members. Set both to false to fall back to the tester-only opening below. */
+export const EVM_BRIDGE_EXECUTION_OPEN = true;
+export const EVM_BRIDGE_SIGNING_OPEN = true;
 /** All-member LI.FI candidate: requires independent clearance and funded tests before publication. */
 export const LIFI_EXECUTION_OPEN = true;
 /** Tester-only Circle opening. Flip to true only after the auditor clears this exact candidate. */
 export const CIRCLE_TESTER_OPEN = true;
 /** Retain the independently cleared tester opening if the member opening is paused. */
 export const LIFI_TESTER_OPEN = true;
-export const LIFI_TESTER_ONLY = "LI.FI transfers are open to Seeds beta testers only for now. No coins were sent.";
-export const CIRCLE_TESTER_ONLY = "Circle transfers are open to Seeds beta testers only for now. No coins were sent.";
+export const LIFI_TESTER_ONLY = "LI.FI transfers aren't open to all members right now. No coins were sent.";
+export const CIRCLE_TESTER_ONLY = "Circle transfers aren't open to all members right now. No coins were sent.";
 export const LIFI_EXECUTION_PAUSED = "LI.FI transfers are built but remain paused for independent review and small funded tests. Price previews remain available.";
 export const EVM_BRIDGE_PAUSED = "Circle and LI.FI transfers are built but remain paused for independent review and small funded tests. No coins were sent.";
 export const EVM_BRIDGE_REQUOTE_TOLERANCE_BPS = 100;

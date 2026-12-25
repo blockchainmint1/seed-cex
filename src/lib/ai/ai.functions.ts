@@ -21,7 +21,7 @@ export type MyAiPlan = {
   lastCheck: { day: string; message: string; sentAt: string | null } | null;
   /** Up to 14 most recent daily checks, newest first. */
   history: { day: string; message: string; sentAt: string | null }[];
-  /** Real buying switched on for this plan (beta testers). */
+  /** Real buying switched on for this plan. */
   execute: boolean;
   competitionQualified: boolean;
   /** What the plan owns from its finished real trades (TSD + coin units), when real buying has run. */
@@ -101,7 +101,7 @@ export const getMyAiPlans = createServerFn({ method: "GET" })
       limits: { maxCommitTsd: tester ? null : settings.maxCommitTsd, oneTapLimitUsd: oneTap.limit },
       executionEnabled: settings.executionEnabled,
       realBuyingAvailable: realBuyingAvailable({ tester, membersOn: settings.executionEnabled, testersOn: settings.adminExecutionEnabled }),
-      /** Beta tester (admins included): may switch real buying on, no plan-size/count limits. */
+      /** Early-access group (admins included): may switch real buying on, no plan-size/count limits. */
       tester,
       testerExecutionOn: settings.adminExecutionEnabled,
       telegramLinked: telegram.data?.telegram_verified === true,
@@ -256,7 +256,7 @@ export const getRealStartPreview = createServerFn({ method: "POST" })
   });
 
 /**
- * Signed-in (beta testers): switch real buying on or off for one of my plans. Turning it on
+ * Signed-in: switch real buying on or off for one of my plans. Turning it on
  * prepares the plan's first real trades from its latest check and asks me to confirm them;
  * nothing is sent until I do. Turning it off stops anything not yet started. With startNow
  * ("Buy now anyway", basket plans waiting in TSD) the latest check is redone as a buy-in day

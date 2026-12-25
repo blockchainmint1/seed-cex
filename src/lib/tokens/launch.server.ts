@@ -4,7 +4,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { canonicalTermsForHash, normalizeTokenTerms, type TokenTerms, type TokenTermsInput } from "./rules";
 import { buildUnsignedIssuance, broadcastIssuance, signIssuance } from "./omni-issuance.server";
-import { launchLostTxDecision } from "./launch-rules";
+import { launchLostTxDecision, TOKEN_LAUNCH_CLOSED, tokenLaunchOpenTo } from "./launch-rules";
 
 export const TOKEN_LAUNCH_MAX_FEE = 0.01;
 type Row = Database["public"]["Tables"]["token_launches"]["Row"];
@@ -37,6 +37,7 @@ export async function tokenStudioContext(userId: string, tester: boolean) {
   const { canApproveSends } = await import("@/lib/approval-pin/method.server");
   return {
     tester,
+    launchOpen: tokenLaunchOpenTo(tester),
     linked: Boolean(link?.hasKey && link.mode === "access" && link.addresses.TXC),
     issuerAddress: link?.addresses.TXC ?? null,
     approvalReady: profile.data?.telegram_verified === true || await canApproveSends(userId),
@@ -45,7 +46,7 @@ export async function tokenStudioContext(userId: string, tester: boolean) {
 }
 
 export async function requestTokenLaunch(userId: string, tester: boolean, input: TokenTermsInput) {
-  if (!tester) throw new Error("Token launching is currently being tested with the Seeds beta group.");
+  if (!tokenLaunchOpenTo(tester)) throw new Error(TOKEN_LAUNCH_CLOSED);
   const terms = normalizeTokenTerms(input);
   const { loadLink } = await import("@/lib/xchain/send.server");
   const link = await loadLink(userId);

@@ -212,7 +212,7 @@ async function prepare(userId: string, tester: boolean, input: WithdrawInput) {
       if (why) throw new Error(why);
     }
   }
-  // Beta testers have no dollar limits, so a coin without a live price (ISK, ZCU) can still go; members need a price.
+  // The early-access group has no dollar limits, so a coin without a live price (ISK, ZCU) can still go; members need a price.
   if (price == null && !lim.tester) throw new Error(`No live price for ${coin.symbol} right now, so your withdrawal limit can't be checked.`);
   const amountUsd = price == null ? 0 : Math.round(amount * price * 100) / 100;
   if (amountUsd > lim.perWithdrawalUsd) throw new Error(`Your withdrawal level allows up to $${lim.perWithdrawalUsd.toLocaleString("en-US")} per withdrawal.`);
@@ -277,7 +277,7 @@ async function requestWithdrawalUnlocked(userId: string, tester: boolean, input:
   const rowId = id as string;
   if (p.tag != null) await supabaseAdmin.from("pocket_withdrawals").update({ destination_tag: p.tag }).eq("id", rowId);
 
-  const hold = p.lim.holdHours > 0 ? `then a ${p.lim.holdHours}-hour wait you can cancel` : "then it goes out within a few minutes (beta tester: no wait)";
+  const hold = p.lim.holdHours > 0 ? `then a ${p.lim.holdHours}-hour wait you can cancel` : "then it goes out within a few minutes (your account has no wait)";
   try {
     if (p.comment) {
       const { data: noted, error: noteError } = await supabaseAdmin.from("pocket_withdrawals")

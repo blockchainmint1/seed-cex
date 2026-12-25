@@ -7,7 +7,8 @@
 import { GAS, swapGasUnits } from "@/lib/dex/swap-rules";
 import { NODE_DUST_FLOOR_UNITS } from "@/lib/utxo/dust";
 
-export const WRAPPED_CHAIN_TESTERS_ONLY = true;
+/** Opened to all members Dec 25 2026 (Bobby: the beta is over). Set back to true to close this family to everyone but admins and the early-access group. */
+export const WRAPPED_CHAIN_TESTERS_ONLY = false;
 
 export type WrappedNative = "TXC" | "ISK" | "ZCU";
 /**

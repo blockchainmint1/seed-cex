@@ -50,23 +50,25 @@ describe("pinned USDT and unchanged pocket", () => {
 });
 
 describe("send rules and audit stage", () => {
-  test("only beta testers can move it at the testers stage", () => {
-    expect(tronUsdtStage()).toBe("testers");
+  test("launch (Dec 25 2026): open to every member; the testers stage still refuses members", () => {
+    expect(tronUsdtStage()).toBe("open");
     expect(tronUsdtBlocker(true)).toBeNull();
     expect(tronUsdtBlocker(true, "review")).not.toBeNull();
-    expect(tronUsdtBlocker(false)).not.toBeNull();
+    expect(tronUsdtBlocker(false)).toBeNull();
+    expect(tronUsdtBlocker(false, "testers")).not.toMatch(/beta/i);
     expect(tronUsdtBlocker(false, "testers")).not.toBeNull();
     expect(tronUsdtBlocker(true, "testers")).toBeNull();
     expect(tronUsdtBlocker(false, "open")).toBeNull();
   });
-  test("tester deposits require verified send readiness; non-testers still cannot withdraw", () => {
+  test("deposits require verified send readiness; members can withdraw now, and not at the testers stage", () => {
     const net = findNetwork(findAsset("USDT"), "trx");
     if (!net) throw new Error("Missing TRON network");
     expect(depositState(net, true, { TRX: from }, null)).toEqual({ ok: true, address: from });
-    expect(depositState(net, true, { TRX: from }, tronUsdtBlocker(false)).ok).toBe(false);
+    expect(depositState(net, true, { TRX: from }, tronUsdtBlocker(false)).ok).toBe(true);
+    expect(depositState(net, true, { TRX: from }, tronUsdtBlocker(false, "testers")).ok).toBe(false);
     expect(depositState(net, true, { TRX: from }).ok).toBe(false);
     expect(withdrawalBlocker({ symbol: "USDT", networkLabel: "TRON", pocket: "TRX", tester: true, frozen: false, link: { mode: "access", hasKey: true, address: from } })).toBeNull();
-    expect(withdrawalBlocker({ symbol: "USDT", networkLabel: "TRON", pocket: "TRX", tester: false, frozen: false, link: { mode: "access", hasKey: true, address: from } })).not.toBeNull();
+    expect(withdrawalBlocker({ symbol: "USDT", networkLabel: "TRON", pocket: "TRX", tester: false, frozen: false, link: { mode: "access", hasKey: true, address: from } })).toBeNull();
   });
   test("TRON USDT sends through THORChain, not Maya or Ethereum", () => {
     const coin = swapCoin("USDT.TRON");
@@ -75,16 +77,16 @@ describe("send rules and audit stage", () => {
     expect(sendSource(coin, "maya")).toBeNull();
     expect(routePockets("buy", coin).sort()).toEqual(["EVM", "TRX", "TXC"]);
   });
-  test("swaps open to testers only, both directions", () => {
+  test("swaps are open to members and testers, both directions", () => {
     const coin = swapCoin("USDT.TRON"), btc = swapCoin("BTC");
     if (!coin || !btc) throw new Error("Missing swap coin");
     const link = { mode: "access", hasKey: true, pockets: ["TXC", "TRX", "EVM", "BTC"] };
     for (const direction of ["buy", "sell"] as const) {
       expect(routeBlocker({ direction, coin, link, isAdmin: true, amountUsd: 50, tsdAmount: 50 })).toBeNull();
-      expect(routeBlocker({ direction, coin, link, isAdmin: false, amountUsd: 50, tsdAmount: 50 })).not.toBeNull();
+      expect(routeBlocker({ direction, coin, link, isAdmin: false, amountUsd: 50, tsdAmount: 50 })).toBeNull();
     }
     expect(sendBlocker({ from: coin, to: btc, link, isAdmin: true, amountUsd: 50 })).toBeNull();
-    expect(sendBlocker({ from: btc, to: coin, link, isAdmin: false, amountUsd: 50 })).not.toBeNull();
+    expect(sendBlocker({ from: btc, to: coin, link, isAdmin: false, amountUsd: 50 })).toBeNull();
     expect(sendBlocker({ from: btc, link, isAdmin: true, amountUsd: 50 })).toBeNull();
   });
   test("prefilled Balances links select the intended one-tap TSD pair", () => {

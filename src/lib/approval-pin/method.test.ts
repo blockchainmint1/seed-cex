@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { methodAfterFirstPin, methodChangeNeedsPin, PIN_RESET_HOLD_HOURS, approvalComplete, approvalFactors, canApprove, effectiveMethod, methodChangeProblem, pinLinkFresh, PIN_MAX_TRIES, PIN_LOCK_MINUTES } from "./rules";
+import { PIN_TESTERS_ONLY, methodAfterFirstPin, methodChangeNeedsPin, PIN_RESET_HOLD_HOURS, approvalComplete, approvalFactors, canApprove, effectiveMethod, methodChangeProblem, pinLinkFresh, PIN_MAX_TRIES, PIN_LOCK_MINUTES } from "./rules";
 
 describe("Trade approval choice (Bobby, Dec 1: PIN, Telegram tap, or both)", () => {
   test("each choice asks for exactly its checks on trades and swaps", () => {
@@ -12,8 +12,10 @@ describe("Trade approval choice (Bobby, Dec 1: PIN, Telegram tap, or both)", () 
     expect(approvalFactors("telegram", "withdrawal")).toEqual({ pin: false, tap: true });
     expect(approvalFactors("both", "withdrawal")).toEqual({ pin: true, tap: true });
   });
-  test("non-testers and members without a PIN stay on Telegram", () => {
-    expect(effectiveMethod({ chosen: "pin", tester: false, pinSet: true })).toBe("telegram");
+  test("launch (Dec 25 2026): any member with a PIN can use it; members without a PIN stay on Telegram", () => {
+    expect(PIN_TESTERS_ONLY).toBe(false);
+    expect(effectiveMethod({ chosen: "pin", tester: false, pinSet: true })).toBe("pin");
+    expect(effectiveMethod({ chosen: "both", tester: false, pinSet: false })).toBe("telegram");
     expect(effectiveMethod({ chosen: "both", tester: true, pinSet: false })).toBe("telegram");
     expect(effectiveMethod({ chosen: "pin", tester: true, pinSet: true })).toBe("pin");
     expect(effectiveMethod({ chosen: "junk", tester: true, pinSet: true })).toBe("telegram");
@@ -24,7 +26,8 @@ describe("Trade approval choice (Bobby, Dec 1: PIN, Telegram tap, or both)", () 
     expect(canApprove("telegram", true)).toBe(true);
   });
   test("switching needs a PIN for PIN choices and Telegram for tap choices", () => {
-    expect(methodChangeProblem({ method: "pin", tester: false, pinSet: true, telegramReady: true })).not.toBeNull();
+    expect(methodChangeProblem({ method: "pin", tester: false, pinSet: true, telegramReady: true })).toBeNull();
+    expect(methodChangeProblem({ method: "pin", tester: false, pinSet: false, telegramReady: true })).not.toBeNull();
     expect(methodChangeProblem({ method: "pin", tester: true, pinSet: false, telegramReady: true })).not.toBeNull();
     expect(methodChangeProblem({ method: "both", tester: true, pinSet: true, telegramReady: false })).not.toBeNull();
     expect(methodChangeProblem({ method: "pin", tester: true, pinSet: true, telegramReady: false })).toBeNull();

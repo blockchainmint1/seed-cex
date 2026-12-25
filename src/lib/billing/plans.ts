@@ -77,7 +77,7 @@ export function planPrice(id: PlanId, term: Term): number {
   return term === "year" ? cents(p.monthlyUsd * YEARLY_PAID_MONTHS) : p.monthlyUsd;
 }
 
-/** Who can buy each plan today. Pro is open to everyone; Starter waits until its benefits work (Bobby, Dec 17 2026). */
+/** Who can buy each plan today. Pro is open to everyone; Starter waits until its benefits work (Bobby, Dec 17 2026). Not opened at the Dec 25 launch: Starter has no live benefit yet, so selling it would charge members for nothing. */
 export type SaleStage = "testers" | "everyone";
 export const planSaleStage = (id: PlanId): SaleStage => (id === "pro" ? "everyone" : "testers");
 

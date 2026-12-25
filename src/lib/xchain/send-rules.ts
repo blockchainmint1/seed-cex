@@ -28,12 +28,12 @@ export const MAYA_SEND_ASSETS = new Set<string>([
   // Dash: plain send to Maya's vault, outputs [vault, change, OP_RETURN memo] as Maya's live quote notes say (Dec 1 2026).
   "DASH.DASH",
 ]);
-/** Pilot switch: until each coin has had a small real-money test, only admins can send. */
-export const SEND_PILOT_ADMIN_ONLY = true;
+/** Launch switch for THORChain and Maya sends. Opened to all members Dec 25 2026 (Bobby: the beta is over). Set back to true to close this family to everyone but admins and the early-access group. */
+export const SEND_PILOT_ADMIN_ONLY = false;
 export const SWAP_LIMITS = { perSwapUsd: 250, dailyUsd: 1000 } as const;
 /** Stand-in for "no limit" where the database wants a number. */
 export const NO_LIMIT_USD = 1e12;
-/** Bobby, Nov 19 2026: beta testers (and admins) have no Seeds swap limits; everyone else gets SWAP_LIMITS. */
+/** Bobby, Nov 19 2026: the early-access group (and admins) have no Seeds swap limits; everyone else gets SWAP_LIMITS. */
 export function swapLimitsFor(tester: boolean): { perSwapUsd: number; dailyUsd: number } {
   return tester ? { perSwapUsd: NO_LIMIT_USD, dailyUsd: NO_LIMIT_USD } : SWAP_LIMITS;
 }
@@ -114,12 +114,12 @@ export function sendBlocker(p: {
   const protocol = p.protocol ?? SEND_PROTOCOL;
   const src = sendSource(p.from, protocol);
   if (!src) return protocol === "maya" && sendSource(p.from) ? `Seeds sends ${p.from.symbol} through THORChain only for now.` : `Seeds can't send ${p.from.symbol} on ${p.from.network} yet.`;
-  if (SEND_PILOT_ADMIN_ONLY && !p.isAdmin) return "Sending is open to beta testers first. It opens to members after that.";
+  if (SEND_PILOT_ADMIN_ONLY && !p.isAdmin) return "Swaps that send from your pocket aren't open to all members right now.";
   if (!p.link) return "Link your HME Wallet trading pocket first (Profile).";
   if (p.link.mode !== "access" || !p.link.hasKey) return noKeyMessage(p.link, "Your pocket is linked in approve-every-trade mode. Swaps need instant access for now.");
   if (!p.link.pockets.includes(src.pocket)) return `Your linked pocket doesn't include ${p.from.network}.`;
   if (p.amountUsd == null) return "No live price for this coin, so the limit can't be checked.";
-  if (p.amountUsd > swapLimitsFor(p.isAdmin).perSwapUsd) return `Swaps are limited to $${SWAP_LIMITS.perSwapUsd} each during the test.`;
+  if (p.amountUsd > swapLimitsFor(p.isAdmin).perSwapUsd) return `Swaps are limited to $${SWAP_LIMITS.perSwapUsd} each.`;
   return null;
 }
 

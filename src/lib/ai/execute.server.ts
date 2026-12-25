@@ -34,7 +34,7 @@ const TERMINAL = ["done", "refunded", "kept_usdc", "failed"];
 
 type PlanRow = { id: string; user_id: string; name: string; status: string; commit_tsd: number; settings: unknown; execute: boolean };
 
-/** Beta testers: members admins switched on, plus every admin. */
+/** The early-access group (database role "beta"): members admins switched on, plus every admin. */
 export async function isTesterUser(userId: string): Promise<boolean> {
   const { data } = await db.from("user_roles").select("role").eq("user_id", userId).in("role", ["admin", "beta"]).limit(1);
   return Boolean(data?.length);

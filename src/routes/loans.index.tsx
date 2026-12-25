@@ -18,7 +18,7 @@ const description =
   "Borrow against your crypto or lend stablecoins to real people. Every loan has its own lockbox, and Seeds never takes a cut. Switched off for now while the rules are reworked.";
 
 export const Route = createFileRoute("/loans/")({
-  // Private preview: unlinked and kept out of search until beta access is set up.
+  // Private preview: unlinked and kept out of search until lending opens.
   staticData: { sitemap: false },
   head: () => ({
     meta: [
@@ -359,7 +359,7 @@ function DeskPanel({ desk, price }: { desk: Desk; price: number | null }) {
     <section className="mb-10 grid gap-4 lg:grid-cols-2">
       {!desk.tester ? (
         <p className="rounded-sm border border-warning/40 bg-warning/10 p-3 text-sm lg:col-span-2">
-          Private beta: you can post and negotiate, but real loans start only between beta testers for now.
+          You can post and negotiate, but real loans aren't open to all members yet.
         </p>
       ) : null}
       <div className="rounded-sm border border-border bg-surface p-4">

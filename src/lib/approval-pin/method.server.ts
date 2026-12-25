@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { effectiveMethod, canApprove, type TradeApprovalMethod } from "./rules";
+import { effectiveMethod, canApprove, pinOpenTo, type TradeApprovalMethod } from "./rules";
 
 /** The member's approval setup, read live (never cached). */
 export async function approvalSetup(userId: string) {
@@ -17,7 +17,7 @@ export async function approvalSetup(userId: string) {
   const chosen = (prof?.trade_approval_method ?? "telegram") as TradeApprovalMethod;
   const method = effectiveMethod({ chosen, tester, pinSet });
   const lockedUntil = pin?.locked_until && Date.parse(pin.locked_until) > Date.now() ? pin.locked_until : null;
-  return { chosen, method, tester, pinSet, lockedUntil, telegramReady, chatId: chat, canApprove: canApprove(method, telegramReady) };
+  return { chosen, method, tester, pinOpen: pinOpenTo(tester), pinSet, lockedUntil, telegramReady, chatId: chat, canApprove: canApprove(method, telegramReady) };
 }
 
 /** Drop-in for the old "telegram_verified" send gates: true when the member can approve a send their chosen way. */

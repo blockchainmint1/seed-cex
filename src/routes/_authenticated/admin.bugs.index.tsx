@@ -15,9 +15,9 @@ export const Route = createFileRoute("/_authenticated/admin/bugs/")({
   head: () => ({
     meta: [
       { title: "Bugs & feedback — Seeds admin" },
-      { name: "description", content: "Triage beta testers' bug reports and feedback: status, severity, assignee and duplicates." },
+      { name: "description", content: "Triage members' bug reports and feedback: status, severity, assignee and duplicates." },
       { property: "og:title", content: "Bugs & feedback — Seeds admin" },
-      { property: "og:description", content: "Triage beta testers' bug reports and feedback." },
+      { property: "og:description", content: "Triage members' bug reports and feedback." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -100,7 +100,7 @@ function AdminBugs() {
 
   return (
     <div className="space-y-6">
-      <TabTitle title="Bugs & feedback" desc="Reports beta testers send with the Feedback button. Testers only ever see their own." />
+      <TabTitle title="Bugs & feedback" desc="Reports the early-access group sends with the Feedback button. Each member only ever sees their own." />
       <BugsTabs />
       {q.isPending ? <Loading /> : q.error ? <Note tone="error">{(q.error as Error).message}</Note> : (
         <>
@@ -193,7 +193,7 @@ function AdminBugs() {
             <div className="space-y-4 border-t border-border p-4">
           <Card title="Test mode" desc="Off hides the Feedback button for everyone and refuses new reports. Reports already sent stay here.">
                 <div className="space-y-3">
-                  <Toggle checked={q.data.settings.enabled} disabled={setSettings.isPending} label="Feedback button on for beta testers and admins" onChange={(v) => setSettings.mutate({ enabled: v, recordingsEnabled: q.data.settings.recordingsEnabled })} />
+                  <Toggle checked={q.data.settings.enabled} disabled={setSettings.isPending} label="Feedback button on for the early-access group and admins" onChange={(v) => setSettings.mutate({ enabled: v, recordingsEnabled: q.data.settings.recordingsEnabled })} />
                   <Toggle checked={q.data.settings.recordingsEnabled} disabled={setSettings.isPending} label="Allow short screen recordings (30 s)" onChange={(v) => setSettings.mutate({ enabled: q.data.settings.enabled, recordingsEnabled: v })} />
                   {setSettings.error ? <Note tone="error">{(setSettings.error as Error).message}</Note> : null}
                 </div>

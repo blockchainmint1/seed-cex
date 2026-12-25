@@ -158,7 +158,7 @@ export function realBuyingBlocker(i: {
   neededPockets: string[];
 }): string | null {
   if (!realBuyingAvailable({ tester: i.isAdmin, membersOn: i.membersExecutionOn, testersOn: i.adminExecutionOn })) {
-    return i.isAdmin ? "Real buying for beta testers is switched off in Admin → Seeds AI." : "Real buying is open to beta testers for now. Your plan keeps running on paper.";
+    return i.isAdmin ? "Real buying for the early-access group is switched off in Admin → Seeds AI." : "Real buying is switched off right now. Your plan keeps running on paper.";
   }
   if (i.planStatus !== "locked") return "Resume the plan first.";
   if (i.unroutableCoins.length) return `Seeds can't swap ${i.unroutableCoins.join(", ")} from TSD yet, so this plan stays on paper.`;

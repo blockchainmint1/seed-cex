@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { prepareUsdtTronSend, sendUsdtTron, tronTxAbsent, usdtTronTxStatus } from "./tron-usdt.server";
 
-test("non-testers are refused before any node, recorder or key access; bad destinations too", async () => {
+test("bad destinations are refused before any node, recorder or key access, for members and testers", async () => {
   let networkCalls = 0, recorded = 0;
   const original = globalThis.fetch;
   globalThis.fetch = (async () => { networkCalls++; throw new Error("Network must not be called"); }) as typeof fetch;
   try {
-    await expect(prepareUsdtTronSend("not-an-address", "not-an-address", 12_000_000n, false)).rejects.toThrow(/beta testers/);
+    await expect(prepareUsdtTronSend("not-an-address", "not-an-address", 12_000_000n, false)).rejects.toThrow();
     await expect(prepareUsdtTronSend("not-an-address", "not-an-address", 12_000_000n, true)).rejects.toThrow();
     await expect(sendUsdtTron({ id: "not-a-link", ciphertext: null }, "not-an-address", "not-an-address", 12_000_000n, async () => { recorded++; }, true)).rejects.toThrow();
     expect(networkCalls).toBe(0);

@@ -122,8 +122,8 @@ export const P2P_STRAIGHT_TALK: string[] = [
   "Some payment methods can be reversed by the sender weeks later. Sellers should release only when the money is truly in their account.",
   "A seller's speed and feedback are history, not a guarantee of the next trade.",
   "Every offer is priced and paid in US dollars.",
-  "Bitcoin on P2P is real Bitcoin, sent on the Bitcoin network from the seller\u2019s own pocket. Bitcoin and Monero are being switched on in stages, beta testers first.",
-  "Seeds is in beta. Start small while you learn how a trade feels.",
+  "Bitcoin on P2P is real Bitcoin, sent on the Bitcoin network from the seller\u2019s own pocket. Monero is sent the same way, on the Monero network.",
+  "Trades use real coins and can't be undone. Start small while you learn how a trade feels.",
   `Posting your own offers needs Seeds ${planById(P2P_LISTING_PLAN)!.name} ($${planById(P2P_LISTING_PLAN)!.monthlyUsd} a month). Buying from or selling to an existing offer is free.`,
 ];
 

@@ -102,8 +102,8 @@ function AdminUsersPage() {
   async function toggleBeta(u: AdminUserRow) {
     const grant = !u.isBeta;
     const ok = window.confirm(grant
-      ? `Make ${u.name} a beta tester?\n\nThey can try swaps, TSD swaps, Seeds AI real buying and PulseChain withdrawals with real coins and no Seeds limits. They get an email.`
-      : `Remove ${u.name} from beta testing?\n\nTest features close for them right away. Anything already running finishes. They get an email.`);
+      ? `Give ${u.name} early access?\n\nTheir account gets no Seeds swap or withdrawal limits, no withdrawal wait, the Feedback button, and Seeds AI real buying when its early-access switch is on. They get an email.`
+      : `Remove early access from ${u.name}?\n\nThe standard limits and the withdrawal wait apply to them right away. Anything already running finishes. They get an email.`);
     if (!ok) return;
     setBusy(`beta:${u.id}`);
     setNotice(null);
@@ -112,7 +112,7 @@ function AdminUsersPage() {
       setNotice({ tone: r.ok ? "ok" : "error", text: r.message });
       await qc.invalidateQueries({ queryKey: ["admin-users"] });
     } catch (e) {
-      setNotice({ tone: "error", text: (e as Error).message || "Couldn't change beta access." });
+      setNotice({ tone: "error", text: (e as Error).message || "Couldn't change early access." });
     } finally {
       setBusy(null);
     }
@@ -121,8 +121,8 @@ function AdminUsersPage() {
   return (
     <div className="space-y-5">
       <TabTitle
-        title="Admin & beta access"
-        desc="Choose which members can open this admin console, who is a beta tester, and give a member a Seeds plan for free."
+        title="Admin & early access"
+        desc="Choose which members can open this admin console, who has early access, and give a member a Seeds plan for free."
       />
       {q.isPending ? <Loading /> : q.error || !d ? <p role="alert" className="text-sm text-destructive">Couldn't load accounts. Refresh to retry.</p> : (
         <>
@@ -177,7 +177,7 @@ function AdminUsersPage() {
                     <SortHeader label="Joined" k="createdAt" sort={sort} onSort={onSort} />
                     <SortHeader label="Last sign-in" k="lastSignInAt" sort={sort} onSort={onSort} />
                     <th scope="col" className="px-3 py-2 text-left font-normal">Plan</th>
-                    <th scope="col" className="px-3 py-2 text-left font-normal">Beta tester</th>
+                    <th scope="col" className="px-3 py-2 text-left font-normal">Early access</th>
                     <SortHeader label="Access" k="access" sort={sort} onSort={onSort} align="right" />
                   </tr>
                 </thead>
@@ -216,7 +216,7 @@ function AdminUsersPage() {
                           ) : (
                             <Button size="sm" variant={u.isBeta ? "outline" : "ghost"} disabled={busy === `beta:${u.id}` || (!u.isBeta && !u.hmMemberId)}
                               title={!u.isBeta && !u.hmMemberId ? "Needs an Honest.Money membership first" : undefined} onClick={() => toggleBeta(u)}>
-                              <FlaskConical /> {busy === `beta:${u.id}` ? "Saving…" : u.isBeta ? "Beta · remove" : "Make beta tester"}
+                              <FlaskConical /> {busy === `beta:${u.id}` ? "Saving…" : u.isBeta ? "Early access · remove" : "Give early access"}
                             </Button>
                           )}
                         </td>
@@ -244,7 +244,7 @@ function AdminUsersPage() {
           </section>
 
           <p className="text-xs text-muted-foreground">
-            Beta testers ({d.betaCount} members plus every admin) can use swaps, TSD swaps, Seeds AI real buying and PulseChain withdrawals with real coins and no Seeds limits.
+            Early access ({d.betaCount} members plus every admin): no Seeds swap or withdrawal limits, no withdrawal wait, the Feedback button, and Seeds AI real buying when its early-access switch is on.
           </p>
 
           <Card title="Miner gift" desc="Qualifying Honest.Money miners choose when to start their one complimentary month of Seeds Pro.">
@@ -267,12 +267,12 @@ function AdminUsersPage() {
             )}
           </Card>
 
-          <Card title="History" desc="Every time admin or beta access was given or removed.">
+          <Card title="History" desc="Every time admin or early access was given or removed.">
             {d.history.length === 0 ? <p className="text-sm text-muted-foreground">No changes yet. Changes made here will show up in this list.</p> : (
               <ul className="space-y-2 text-sm">
                 {d.history.map((h, i) => (
                   <li key={i} className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span><span className="font-semibold">{h.actorName}</span> {h.role === "beta" ? (h.action === "grant" ? "made a beta tester:" : "removed from beta testing:") : h.action === "grant" ? "gave admin access to" : "removed admin access from"} <span className="font-semibold">{h.targetName}</span></span>
+                    <span><span className="font-semibold">{h.actorName}</span> {h.role === "beta" ? (h.action === "grant" ? "gave early access to" : "removed early access from") : h.action === "grant" ? "gave admin access to" : "removed admin access from"} <span className="font-semibold">{h.targetName}</span></span>
                     <span className="font-mono text-xs text-muted-foreground">{fmtAgo(h.at)}</span>
                   </li>
                 ))}

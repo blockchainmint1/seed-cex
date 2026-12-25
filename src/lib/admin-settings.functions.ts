@@ -131,7 +131,7 @@ export const setWithdrawalOverride = createServerFn({ method: "POST" })
       const lines = l.frozen
         ? ["The Seeds team paused withdrawals on your account", "Anything already waiting won't be sent while paused"]
         : l.tester
-          ? [`Your withdrawal level is now ${l.tier.name}`, "As a beta tester you have no Seeds withdrawal limit and no wait"]
+          ? [`Your withdrawal level is now ${l.tier.name}`, "Your account has no Seeds withdrawal limit and no wait"]
           : [`Your withdrawal level is now ${l.tier.name}`, `Up to $${l.perWithdrawalUsd.toLocaleString("en-US")} per withdrawal and $${l.dailyUsd.toLocaleString("en-US")} a day`, `Seeds waits ${l.holdHours} hours before sending`];
       void emailAccountNotice(data.userId, {
         eyebrow: "Withdrawal limits", headline: l.frozen ? "The Seeds team paused withdrawals on your account" : "The Seeds team changed your withdrawal limits",

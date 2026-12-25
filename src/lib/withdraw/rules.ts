@@ -22,7 +22,7 @@ export const EMAIL_CODE_MAX_TRIES = 5;
 export const EMAIL_CODES_PER_HOUR = 5;
 /** How many withdrawals may wait (for a tap, on hold or sending) at once. */
 export const MAX_WAITING = 3;
-/** Bobby (Nov 20 2026): open to every member who follows the rules. Set true to limit to beta testers again. */
+/** Bobby (Nov 20 2026): open to every member who follows the rules. Set true to limit to the early-access group again. */
 export const WITHDRAW_PILOT_TESTERS_ONLY = false;
 
 export type WithdrawReadiness = "ready" | "needs_2fa" | "needs_telegram" | "needs_relink";
@@ -94,7 +94,7 @@ export function sendBlocker(p: { link: LinkLike; tester: boolean; frozen: boolea
   // Gate by the pocket too, so a token on a new chain (USD₮ on TON) follows that chain's stage.
   const newChain = edSendBlocker(p.pocket ?? p.symbol, p.tester) ?? edSendBlocker(p.symbol, p.tester);
   if (newChain) return newChain;
-  if (WITHDRAW_PILOT_TESTERS_ONLY && !p.tester) return "Withdrawals from Seeds are open to beta testers first. They open to members after that.";
+  if (WITHDRAW_PILOT_TESTERS_ONLY && !p.tester) return "Withdrawals from Seeds aren't open to all members right now.";
   if (p.frozen) return "Withdrawals are paused on your account while the Seeds team takes a look. Contact support@honest.money if you didn't expect this.";
   if (!p.link) {
     return p.kind && isKeyKind(p.kind)

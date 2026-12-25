@@ -12,10 +12,10 @@ export const Route = createFileRoute("/_authenticated/feedback")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
-      { title: "My feedback reports — Seeds beta" },
-      { name: "description", content: "The bug reports and feedback you've sent the Seeds team during the beta, and where each one stands." },
-      { property: "og:title", content: "My feedback reports — Seeds beta" },
-      { property: "og:description", content: "Follow your bug reports and feedback from the Seeds beta." },
+      { title: "My feedback reports — Seeds" },
+      { name: "description", content: "The bug reports and feedback you've sent the Seeds team, and where each one stands." },
+      { property: "og:title", content: "My feedback reports — Seeds" },
+      { property: "og:description", content: "Follow the bug reports and feedback you sent to Seeds." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -38,7 +38,7 @@ function MyReports() {
   return (
     <div className="mx-auto max-w-7xl px-5 py-10">
       <header className="mb-6 border-b border-border pb-6">
-        <p className="font-mono text-[10px] tracking-[0.24em] text-muted-foreground uppercase">Beta testing</p>
+        <p className="font-mono text-[10px] tracking-[0.24em] text-muted-foreground uppercase">Feedback</p>
         <h1 className="font-display text-3xl font-black tracking-tight">My reports</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           Everything you've sent with the <strong className="text-foreground">Feedback</strong> button, and where it stands. Only you and the Seeds team can see these.
@@ -47,7 +47,7 @@ function MyReports() {
       {q.isPending ? <p className="font-mono text-xs text-muted-foreground">Loading…</p> : q.error ? (
         <p role="alert" className="text-sm text-destructive">{(q.error as Error).message}</p>
       ) : !q.data?.tester ? (
-        <p className="text-sm text-muted-foreground">The feedback tools are for Seeds beta testers. <Link to="/account" className="text-primary hover:underline">Back to your account</Link>.</p>
+        <p className="text-sm text-muted-foreground">The feedback tools are for the Seeds early-access group. <Link to="/account" className="text-primary hover:underline">Back to your account</Link>.</p>
       ) : reports.length === 0 ? (
         <p className="text-sm text-muted-foreground">No reports yet. Press <strong className="text-foreground">Feedback</strong> at the bottom of any page to send one.</p>
       ) : (

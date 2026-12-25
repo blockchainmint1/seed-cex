@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { swapCoin } from "./assets";
 import { getChain } from "@/lib/chains";
 import { approveData, depositWithExpiryData, roundTo1e8Units, selector, tokenContract, toTokenUnits } from "./evm-router";
-import { landsOutsideHmeWallet, receivePocket, requoteOk, sendBlocker, sendSource, swapEvmNetwork, swapProgress, SWAP_LIMITS, swapLimitsFor, thorTxId, trackerUrl } from "./send-rules";
+import { landsOutsideHmeWallet, receivePocket, requoteOk, SEND_PILOT_ADMIN_ONLY, sendBlocker, sendSource, swapEvmNetwork, swapProgress, SWAP_LIMITS, swapLimitsFor, thorTxId, trackerUrl } from "./send-rules";
 
 const c = (id: string) => swapCoin(id)!;
 const link = { mode: "access", hasKey: true, pockets: ["BTC", "LTC", "EVM"] };
@@ -47,8 +47,11 @@ describe("which coins Seeds can send", () => {
 });
 
 describe("who can send", () => {
-  test("pilot: members who aren't admins are blocked", () => {
-    expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: 50 })).toMatch(/test/);
+  test("launch (Dec 25 2026): every member can send, inside the member swap limit", () => {
+    expect(SEND_PILOT_ADMIN_ONLY).toBe(false);
+    expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: 50 })).toBeNull();
+    expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: SWAP_LIMITS.perSwapUsd + 1 })).toMatch(/limited to \$250 each/);
+    expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: null })).toMatch(/limit can't be checked/);
   });
   test("approve-every-trade links can't send", () => {
     expect(sendBlocker({ from: c("BTC"), link: { ...link, mode: "approve", hasKey: false }, isAdmin: true, amountUsd: 50 })).toMatch(/instant access/);
@@ -128,8 +131,9 @@ describe("sending into Maya", () => {
   test("a coin THORChain can send but Maya can't says so", () => {
     expect(sendBlocker({ from: c("LTC"), link, isAdmin: true, amountUsd: 10, protocol: "maya" })).toBe("Seeds sends LTC through THORChain only for now.");
   });
-  test("Maya sends keep the same pilot rules (testers, no size limit)", () => {
-    expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: 10, protocol: "maya" })).toMatch(/beta testers/);
+  test("Maya sends follow the same rules: members inside the limit, the early-access group with no size limit", () => {
+    expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: 10, protocol: "maya" })).toBeNull();
+    expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: SWAP_LIMITS.perSwapUsd + 1, protocol: "maya" })).toMatch(/limited to/);
     expect(sendBlocker({ from: c("BTC"), link, isAdmin: true, amountUsd: SWAP_LIMITS.perSwapUsd + 1, protocol: "maya" })).toBeNull();
     expect(sendBlocker({ from: c("BTC"), link, isAdmin: true, amountUsd: 10, protocol: "maya" })).toBeNull();
   });

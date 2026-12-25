@@ -17,7 +17,6 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
-import { DemoBanner } from "@/components/site/DemoBanner";
 import { PinApprovalPrompt } from "@/components/site/PinApprovalPrompt";
 import { VisitCounter } from "@/components/site/VisitCounter";
 import { FeedbackButton } from "@/components/qa/FeedbackButton";
@@ -202,7 +201,6 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <div className="flex min-h-screen flex-col bg-background">
-        <DemoBanner />
         <SiteHeader />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <main className="flex-1">

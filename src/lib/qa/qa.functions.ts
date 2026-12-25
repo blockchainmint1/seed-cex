@@ -1,6 +1,6 @@
 /**
  * Tester side of the QA Center. Every function re-checks on the server that the caller is a
- * beta tester (beta role or admin); reads use the caller's own session (row-level security
+ * member of the early-access group (beta role or admin); reads use the caller's own session (row-level security
  * shows only their own reports), writes go through the server only.
  */
 import { createServerFn } from "@tanstack/react-start";
@@ -11,7 +11,7 @@ import {
   QA_LIMITS, QA_MAX_FILES, QA_REPORTS_PER_HOUR, cleanFileName, cleanText, extFor, fileProblem, isCategory, retestResult, scrubPagePath,
 } from "./qa-rules";
 
-const NOT_TESTER = "The feedback tools are for Seeds beta testers.";
+const NOT_TESTER = "The feedback tools are for the Seeds early-access group.";
 
 /** Whether to show the Feedback button: tester + the QA switch on. Never throws for non-testers. */
 export const getQaState = createServerFn({ method: "GET" })

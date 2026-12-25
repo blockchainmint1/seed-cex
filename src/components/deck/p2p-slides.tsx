@@ -45,7 +45,7 @@ function Closing() {
           <h2 className="vision-closing-title">Find a seller.<br />Pay them.<br /><span className="text-deck-leaf">Get your coins.</span></h2>
           <p className="vision-closing-copy">Browse live offers at <b className="text-deck-ink">seeds.honest.money/p2p</b></p>
         </div>
-        <div className="vision-cover-footer"><span>NOT AN OFFER OR A PROMISE OF RETURNS. SEEDS IS IN BETA.</span><span>PART OF THE HONEST.MONEY ECOSYSTEM</span></div>
+        <div className="vision-cover-footer"><span>NOT AN OFFER OR A PROMISE OF RETURNS.</span><span>PART OF THE HONEST.MONEY ECOSYSTEM</span></div>
       </div>
     </div>
   );

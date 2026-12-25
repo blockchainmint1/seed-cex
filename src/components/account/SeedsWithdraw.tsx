@@ -79,7 +79,7 @@ export function SeedsWithdraw({ coin, from, balance }: { coin: WithdrawCoin; fro
       return request({ data: { ...details, emailCode } });
     },
     onSuccess: (r) => {
-      setAsked({ id: r.id, text: `${r.needsPin && !r.needsTap ? "Enter your Seeds PIN in the box that just opened, within 15 minutes," : r.needsPin ? "Enter your Seeds PIN in the box that just opened, then tap Approve in Telegram, within 15 minutes," : "Check Telegram now: tap Approve within 15 minutes"} for ${r.amount} ${coin.symbol} (about $${r.amountUsd}). ${r.holdHours > 0 ? `Then Seeds waits ${r.holdHours} hours before sending — you can cancel until then.` : "Beta tester, so no wait: it goes out a few minutes after you approve."}` });
+      setAsked({ id: r.id, text: `${r.needsPin && !r.needsTap ? "Enter your Seeds PIN in the box that just opened, within 15 minutes," : r.needsPin ? "Enter your Seeds PIN in the box that just opened, then tap Approve in Telegram, within 15 minutes," : "Check Telegram now: tap Approve within 15 minutes"} for ${r.amount} ${coin.symbol} (about $${r.amountUsd}). ${r.holdHours > 0 ? `Then Seeds waits ${r.holdHours} hours before sending — you can cancel until then.` : "Your account has no wait: it goes out a few minutes after you approve."}` });
       setAmount(""); setTo(""); setTag(""); setComment(""); setPaymentError(null); setChecked(false); setSent(null); setEmailCode(""); refresh();
     },
     onSettled: () => setAuthCode(""),
@@ -94,7 +94,7 @@ export function SeedsWithdraw({ coin, from, balance }: { coin: WithdrawCoin; fro
     <div className="space-y-4">
       <Note tone="info">
         Seeds sends {coin.symbol} on {coin.networkLabel} for you, only to the address you type below. Every withdrawal needs three checks: a code we email you,
-        the code from your authenticator app, and your approval — your Seeds PIN or your tap in Telegram, whichever you chose in Account → Security. {d?.tester ? "As a beta tester you have no wait after the tap." : `After your tap there's a ${d?.holdHours ?? 24}-hour wait you can cancel.`}
+        the code from your authenticator app, and your approval — your Seeds PIN or your tap in Telegram, whichever you chose in Account → Security. {d?.tester ? "Your account has no wait after the tap." : `After your tap there's a ${d?.holdHours ?? 24}-hour wait you can cancel.`}
       </Note>
       {d?.blocker ? (
         <div className="space-y-2">
@@ -150,7 +150,7 @@ export function SeedsWithdraw({ coin, from, balance }: { coin: WithdrawCoin; fro
           <div className="rounded-sm border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
             <p>
               {d.tester ? (
-                <span className="font-semibold text-foreground">Beta tester · no Seeds withdrawal limit, no wait ({d.limits.maxWaiting} waiting at once).</span>
+                <span className="font-semibold text-foreground">No Seeds withdrawal limit and no wait on your account ({d.limits.maxWaiting} waiting at once).</span>
               ) : (
                 <>
                   <span className="font-semibold text-foreground">Your withdrawal level: {d.level.name}</span>

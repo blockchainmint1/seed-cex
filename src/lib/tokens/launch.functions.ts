@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { pilotTesterAccess } from "@/lib/admin-guard";
 import { advanceTokenLaunch, cancelTokenLaunch, requestTokenLaunch, tokenStudioContext } from "./launch.server";
+import { TOKEN_LAUNCH_CLOSED, tokenLaunchOpenTo } from "./launch-rules";
 
 const LaunchInput = z.object({
   kind: z.enum(["fixed", "managed"]),
@@ -53,7 +54,7 @@ export const uploadTokenIcon = createServerFn({ method: "POST" })
     return { file };
   })
   .handler(async ({ data, context }) => {
-    if (!(await pilotTesterAccess(context))) throw new Error("Token image uploads are currently limited to the Seeds beta group.");
+    if (!tokenLaunchOpenTo(await pilotTesterAccess(context))) throw new Error(TOKEN_LAUNCH_CLOSED);
     if (data.file.size <= 0 || data.file.size > 1_000_000) throw new Error("Choose an image smaller than 1 MB.");
     const bytes = new Uint8Array(await data.file.arrayBuffer());
     const kind = imageKind(bytes, data.file.type);

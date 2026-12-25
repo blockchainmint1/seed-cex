@@ -62,7 +62,7 @@ const toc: TocItem[] = [
 function Terms() {
   return (
     <DocLayout
-      kicker="Terms of use · Last updated 17 December 2026 · About 25 minutes"
+      kicker="Terms of use · Last updated 25 December 2026 · About 25 minutes"
       title="Terms of Use"
       intro={
         <p>
@@ -126,12 +126,11 @@ function Terms() {
             material describe Seeds but are not part of this agreement.
           </p>
         </Sub>
-        <Sub title="2.4 Beta service">
+        <Sub title="2.4 Changes to the service">
           <p>
-            Seeds is in beta. Features may be incomplete, limited to testers, changed, paused or
-            removed, and limits may be lower than they will be later. Beta trading uses real funds.
-            Each feature shows its current status; a feature marked as testing, paused or coming
-            soon is not promised to you.
+            Features may be changed, limited, paused or removed, and limits may change. Trading
+            uses real funds. Each feature shows its current status; a feature marked as paused or
+            coming soon is not promised to you.
           </p>
         </Sub>
       </Section>

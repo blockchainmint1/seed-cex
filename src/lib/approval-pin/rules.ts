@@ -1,6 +1,10 @@
 export const PIN_DIGITS = 6;
-/** PIN trade approvals run for beta testers only until the independent audit clears them. */
+/** Master switch for PIN approvals. Off = every approval is a Telegram tap. */
 export const PIN_EXECUTION_ENABLED = true;
+/** Bobby, Dec 25 2026: PIN approvals are open to all members. Set to true to limit them to admins and the early-access group again. */
+export const PIN_TESTERS_ONLY = false;
+/** May this account approve with a PIN? */
+export const pinOpenTo = (tester: boolean): boolean => tester || !PIN_TESTERS_ONLY;
 export const PIN_MAX_TRIES = 5;
 export const PIN_LOCK_MINUTES = 60;
 /** A PIN may be set or changed only this long after the member's wallet link was made. */
@@ -17,7 +21,7 @@ export function approvalFactors(method: TradeApprovalMethod, _purpose: string): 
 /** The member's choice only takes effect when everything it needs is in place; otherwise Telegram (today's rule). */
 export function effectiveMethod(i: { chosen: string | null | undefined; tester: boolean; pinSet: boolean }): TradeApprovalMethod {
   const m = i.chosen === "pin" || i.chosen === "both" ? i.chosen : "telegram";
-  if (m === "telegram" || !PIN_EXECUTION_ENABLED || !i.tester || !i.pinSet) return "telegram";
+  if (m === "telegram" || !PIN_EXECUTION_ENABLED || !pinOpenTo(i.tester) || !i.pinSet) return "telegram";
   return m;
 }
 
@@ -28,7 +32,7 @@ export function canApprove(method: TradeApprovalMethod, telegramReady: boolean):
 
 /** Why a member can't switch to this method, or null. */
 export function methodChangeProblem(i: { method: TradeApprovalMethod; tester: boolean; pinSet: boolean; telegramReady: boolean }): string | null {
-  if (i.method !== "telegram" && !i.tester) return "PIN approvals are open to beta testers only for now.";
+  if (i.method !== "telegram" && !pinOpenTo(i.tester)) return "PIN approvals aren't open to all members right now.";
   if (i.method !== "telegram" && !i.pinSet) return "Set your Seeds PIN first.";
   if (i.method !== "pin" && !i.telegramReady) return "Connect and confirm Telegram first.";
   return null;

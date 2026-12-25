@@ -6,8 +6,8 @@ import { EVM_BRIDGE_EXECUTION_OPEN } from "./rules";
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("EVM bridge execution wiring", () => {
-  test("the public previews cannot start a transfer while the independent-review gate is closed", () => {
-    expect(EVM_BRIDGE_EXECUTION_OPEN).toBe(false);
+  test("the Swap page never starts a transfer itself: only the start card does, and the server re-checks admission", () => {
+    expect(EVM_BRIDGE_EXECUTION_OPEN).toBe(true);
     const swap = read("../../routes/swap.tsx");
     expect(swap).not.toContain("requestMyEvmBridge");
     expect(swap).toContain("out: null");

@@ -45,7 +45,7 @@ function AdminErrors() {
 
   return (
     <div className="space-y-6">
-      <TabTitle title="Bugs & feedback" desc="Reports beta testers send, plus browser errors nobody reported." />
+      <TabTitle title="Bugs & feedback" desc="Reports the early-access group sends, plus browser errors nobody reported." />
       <BugsTabs />
       {q.isPending ? <Loading /> : q.error ? <Note tone="error">{(q.error as Error).message}</Note> : (
         <>

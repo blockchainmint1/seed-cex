@@ -33,10 +33,11 @@ test("a sale keeps the fee limit free and a send over the limit is refused", () 
   expect(btcFeeProblem(Number.NaN)).toMatch(/Nothing was sent/);
 });
 
-test("only beta testers can sell Bitcoin on P2P until it is opened", () => {
-  expect(p2pBtcBlocker(false)).toMatch(/beta testers first/);
+test("launch (Dec 25 2026): every member can sell Bitcoin on P2P; the testers stage still refuses members", () => {
+  expect(p2pBtcBlocker(false)).toBeNull();
   expect(p2pBtcBlocker(true)).toBeNull();
-  expect(p2pBtcBlocker(false, "open")).toBeNull();
+  expect(p2pBtcBlocker(false, "testers")).toMatch(/isn't open to all members/);
+  expect(p2pBtcBlocker(true, "testers")).toBeNull();
 });
 
 test("the wBTC order book takes no new orders, and no other market is paused by it", () => {

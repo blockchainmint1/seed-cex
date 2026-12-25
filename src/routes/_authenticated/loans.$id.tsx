@@ -224,7 +224,7 @@ function ActionCard({ d }: { d: Data }) {
     <section className="rounded-sm border border-primary/40 bg-primary/5 p-5">
       <h2 className="font-display text-lg font-bold">Next step</h2>
       <div className="mt-2">{body}</div>
-      {!d.tester && l.status !== "closed" && d.role !== "viewer" ? <p className="mt-2 text-xs text-muted-foreground">Real sends are open to beta testers only during the private beta.</p> : null}
+      {!d.tester && l.status !== "closed" && d.role !== "viewer" ? <p className="mt-2 text-xs text-muted-foreground">Real sends for loans aren't open to all members yet.</p> : null}
     </section>
   );
 }

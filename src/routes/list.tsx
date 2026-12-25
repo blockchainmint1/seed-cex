@@ -6,7 +6,6 @@ import { ArrowRight, BadgeCheck, Ban, Bot, Check, Clock, Coins, Handshake, Shiel
 import { useSession } from "@/hooks/use-session";
 import { checkListingPromo, getListingPrices, getMyListingApplications, startListingCheckout, submitListingApplication } from "@/lib/listing.functions";
 import { DEFAULT_PRICES, LISTING_NETWORKS, PAYMENT_LABEL, packageById, pricedPackages, type ListingPrices, type PackageId, type PaymentStatus } from "@/lib/listing";
-import { LAUNCH_DATE_LABEL } from "@/lib/launch";
 import { shownEmail } from "@/lib/key-signin/rules";
 import { storedSignupRef } from "@/lib/referral-capture";
 import { EmbeddedDeck } from "@/components/deck/embedded-player";
@@ -64,7 +63,7 @@ const STEPS = [
   { title: "Apply and pay", body: "Pick a package, tell us about your coin and pay in crypto through NectarPay. Takes about five minutes." },
   { title: "We review", body: "We check the coin and its network. We can say no — and if we do, we refund your payment in full." },
   { title: "We set it up", body: "We add your markets, make sure coins can move in and out of members’ wallets safely, and agree a start date." },
-  { title: "Your market opens", body: `Trading on Seeds opens ${LAUNCH_DATE_LABEL}. Listings go live from then.` },
+  { title: "Your market opens", body: "Trading on Seeds is live. Your market opens on the start date we agree." },
 ];
 
 function ListOnSeeds() {
@@ -96,7 +95,7 @@ function ListOnSeeds() {
             Apply to list
           </a>
         </div>
-        <p className="mt-4 text-sm text-muted-foreground">Trading on Seeds opens {LAUNCH_DATE_LABEL}. Applications are open now.</p>
+        <p className="mt-4 text-sm text-muted-foreground">Trading on Seeds is live. Applications are open now.</p>
       </section>
 
       <section className="mt-10">

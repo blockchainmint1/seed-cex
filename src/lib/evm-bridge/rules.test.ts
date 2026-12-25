@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { EVM_BRIDGE_EXECUTION_OPEN, EVM_BRIDGE_SIGNING_OPEN, LIFI_EXECUTION_OPEN, isEvmBridgeTerminal, nextBridgeAttemptDelayMs, requoteAllowed } from "./rules";
 
 describe("EVM bridge gates", () => {
-  test("LI.FI opens independently while Circle member admission and signing stay closed", () => {
-    expect(EVM_BRIDGE_EXECUTION_OPEN).toBe(false);
-    expect(EVM_BRIDGE_SIGNING_OPEN).toBe(false);
+  test("launch (Dec 25 2026): Circle member admission and signing are open, and so is LI.FI", () => {
+    expect(EVM_BRIDGE_EXECUTION_OPEN).toBe(true);
+    expect(EVM_BRIDGE_SIGNING_OPEN).toBe(true);
     expect(LIFI_EXECUTION_OPEN).toBe(true);
   });
   test("fresh minimum can be at most one percent below shown", () => {
@@ -23,10 +23,12 @@ describe("EVM bridge gates", () => {
 import { CIRCLE_TESTER_ONLY, LIFI_TESTER_ONLY, CIRCLE_TESTER_OPEN, bridgeAdmissionProblem, bridgeSigningProblem } from "./rules";
 const testerOpening = { memberOpen: false, signingOpen: false, testerOpen: true, lifiOpen: false };
 describe("tester-only Circle opening", () => {
-  test("open to testers only, as the auditor cleared", () => {
+  test("on the live gates Circle admits members and testers; the tester opening stays as the fallback", () => {
     expect(CIRCLE_TESTER_OPEN).toBe(true);
     expect(bridgeAdmissionProblem("circle", true)).toBeNull();
-    expect(bridgeAdmissionProblem("circle", false)).toBe(CIRCLE_TESTER_ONLY);
+    expect(bridgeAdmissionProblem("circle", false)).toBeNull();
+    expect(bridgeAdmissionProblem("circle", false, testerOpening)).toBe(CIRCLE_TESTER_ONLY);
+    expect(CIRCLE_TESTER_ONLY).not.toMatch(/beta/i);
     expect(bridgeAdmissionProblem("lifi", true)).toBeNull();
     expect(bridgeAdmissionProblem("lifi", false)).toBeNull();
   });
@@ -65,13 +67,14 @@ describe("all-member LI.FI opening, isolated from Circle", () => {
       expect(bridgeAdmissionProblem("lifi", tester)).toBeNull();
       expect(bridgeAdmissionProblem("lifi", tester, lifiMembers)).toBeNull();
     }
-    expect(bridgeAdmissionProblem("circle", false)).toBe(CIRCLE_TESTER_ONLY);
+    expect(bridgeAdmissionProblem("circle", false, lifiMembers)).toBe(CIRCLE_TESTER_ONLY);
   });
   test("ordinary members can sign LI.FI reset, approval and origin without opening Circle signing", () => {
     for (const kind of ["reset", "approve", "origin"] as const) {
       expect(bridgeSigningProblem("lifi", kind, false)).toBeNull();
       expect(bridgeSigningProblem("lifi", kind, false, lifiMembers)).toBeNull();
-      expect(bridgeSigningProblem("circle", kind, false)).toBe(CIRCLE_TESTER_ONLY);
+      expect(bridgeSigningProblem("circle", kind, false, lifiMembers)).toBe(CIRCLE_TESTER_ONLY);
+      expect(bridgeSigningProblem("circle", kind, false)).toBeNull();
     }
   });
   test("removing the tester role cannot stop a LI.FI member before the origin payment", async () => {

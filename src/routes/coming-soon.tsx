@@ -1,9 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowRight, Bell, CalendarDays, Check, Clock, KeyRound, Link2, LineChart, UserRound, Video } from "lucide-react";
+import { ArrowRight, Bell, CalendarDays, Check, Clock, KeyRound, Link2, LineChart, UserRound, Video } from "lucide-react";
 import { getIgniteSeats } from "@/lib/ignite.functions";
-import { LAUNCH_DATE_LABEL } from "@/lib/launch";
-import { LaunchCountdown } from "@/components/site/LaunchCountdown";
 import { Button } from "@/components/ui/button";
 import { RECORDING_NOTE } from "@/lib/ignite-registration";
 
@@ -11,10 +9,10 @@ export const Route = createFileRoute("/coming-soon")({
   staticData: { sitemap: true },
   head: () => ({
     meta: [
-      { title: "Seeds Beta — Live trading · Full launch January 1, 2027" },
-      { name: "description", content: "Seeds is in live beta testing. Trade from your own wallet now; full launch is January 1, 2027 at 00:00 UTC. Beta trading uses real funds." },
-      { property: "og:title", content: "Seeds Beta — Full launch January 1, 2027" },
-      { property: "og:description", content: "Trading is live in beta. Count down to the Seeds full launch at midnight UTC on January 1, 2027. Your coins remain in your own wallet." },
+      { title: "Seeds is live — trade from your own wallet" },
+      { name: "description", content: "Seeds is open to every member. Trade on the markets, P2P and swaps from your own wallet; your coins stay with you." },
+      { property: "og:title", content: "Seeds is live — trade from your own wallet" },
+      { property: "og:description", content: "Seeds is open to every member. Markets, P2P trades and swaps run from your own trading pocket. Your coins remain in your own wallet." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -26,14 +24,14 @@ const readyNow = [
   { icon: UserRound, title: "Set up your account", body: "Sign in with Honest.Money, a coin or another wallet." },
   { icon: Link2, title: "Link your trading wallet", body: "Connect your trading pocket. Linking doesn't move your coins; they stay in your own wallet." },
   { icon: Bell, title: "Choose your approval and alerts", body: "Choose PIN, Telegram or both for approvals, and set up your account protections." },
-  { icon: LineChart, title: "Trade during beta", body: "Markets, P2P trades and supported swaps are live. Some features remain limited to approved beta testers." },
+  { icon: LineChart, title: "Trade", body: "Markets, P2P trades and swaps are open to every member, from your own trading pocket." },
 ];
 
-const betaNotes = [
-  "Live trading uses real coins, not pretend balances.",
+const goodHabits = [
+  "Trading uses real coins, not pretend balances.",
   "Start small and check the coin, network and fees.",
-  "Some features and networks are still being tested.",
-  "Report anything that doesn't look right to the Seeds team.",
+  "Blockchain sends can't be undone, so read every approval.",
+  "Tell the Seeds team about anything that doesn't look right.",
 ];
 
 function ComingSoon() {
@@ -46,32 +44,31 @@ function ComingSoon() {
   return (
     <div className="mx-auto max-w-7xl px-5 pb-20 pt-12 lg:pt-20">
       {/* Hero */}
-      <section className="grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-end">
+      <section>
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-destructive/60 px-3 py-1 font-mono text-[11px] font-semibold tracking-[0.2em] text-destructive uppercase">
-            <AlertTriangle aria-hidden className="size-3.5" /> Beta mode · Trading is live
+          <p className="inline-flex items-center gap-2 rounded-full border border-primary/60 px-3 py-1 font-mono text-[11px] font-semibold tracking-[0.2em] text-primary uppercase">
+            <Check aria-hidden className="size-3.5" /> Trading is live
           </p>
           <h1 className="mt-6 font-display text-4xl font-bold leading-[1.05] tracking-[-0.03em] text-foreground sm:text-6xl">
-            Seeds full launch
+            Seeds is live.
             <br />
-            <span className="text-primary">{LAUNCH_DATE_LABEL}.</span>
+            <span className="text-primary">Open to every member.</span>
           </h1>
           <p className="mt-6 max-w-xl text-lg text-muted-foreground">
-            Trading is live while we beta test Seeds. The full launch is at midnight UTC on January 1, 2027. Your coins stay in your own wallet, and beta trades use real funds.
+            Trade on the markets, with other members on P2P, or swap between coins. Your coins stay in your own wallet, and every trade uses real funds.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button asChild size="lg"><Link to="/markets">Explore live markets <ArrowRight aria-hidden className="size-4" /></Link></Button>
             <Button asChild size="lg" variant="outline"><Link to="/account">My account</Link></Button>
           </div>
         </div>
-        <LaunchCountdown />
       </section>
 
       {/* Now vs launch */}
       <section className="mt-20 grid gap-4 lg:grid-cols-2">
         <div className="border-t border-primary/40 py-6 sm:py-8 lg:pr-8">
           <p className="font-mono text-[11px] tracking-[0.24em] text-primary uppercase">Ready now</p>
-          <h2 className="mt-3 font-display text-2xl text-foreground sm:text-3xl">Join the live beta</h2>
+          <h2 className="mt-3 font-display text-2xl text-foreground sm:text-3xl">Start trading</h2>
           <ul className="mt-6 space-y-5">
             {readyNow.map(({ icon: Icon, title, body }) => (
               <li key={title} className="flex gap-4">
@@ -86,10 +83,10 @@ function ComingSoon() {
         </div>
 
         <div className="border-t border-border py-6 sm:py-8">
-          <p className="font-mono text-[11px] tracking-[0.24em] text-muted-foreground uppercase">Before full launch</p>
-          <h2 className="mt-3 font-display text-2xl text-foreground sm:text-3xl">Real trading. Still testing.</h2>
+          <p className="font-mono text-[11px] tracking-[0.24em] text-muted-foreground uppercase">Good habits</p>
+          <h2 className="mt-3 font-display text-2xl text-foreground sm:text-3xl">Real coins. Take care.</h2>
           <ul className="mt-6 space-y-3">
-            {betaNotes.map((t) => (
+            {goodHabits.map((t) => (
               <li key={t} className="flex items-center gap-3 text-foreground">
                 <Check aria-hidden className="size-4 shrink-0 text-primary" /> {t}
               </li>
@@ -98,7 +95,7 @@ function ComingSoon() {
           <div className="mt-8 rounded-xl border border-destructive/50 bg-destructive/10 p-4 text-sm">
             <p className="font-semibold text-foreground">Use at your own risk.</p>
             <p className="mt-1 text-muted-foreground">
-              Seeds is still being tested, but trades and network fees are real. Bugs, delays and losses are possible. Check every approval carefully and only trade amounts you can afford to lose. Read the{" "}
+              Trades and network fees are real. Bugs, delays and losses are possible. Check every approval carefully and only trade amounts you can afford to lose. Read the{" "}
               <Link to="/risk" className="font-semibold text-foreground underline underline-offset-4">risk disclosure</Link>.
             </p>
           </div>

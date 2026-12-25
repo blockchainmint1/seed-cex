@@ -42,11 +42,10 @@ describe("audit T4: step 2 only hands on what step 1 brought in", () => {
   });
 });
 
-describe("audit T2: two-step swaps stay testers-only", () => {
-  test("must stay on until each step checks the member's own caps", () => {
-    // Inner steps skip per-swap caps (held once by reserve_two_step_swap). Opening two-step
-    // swaps to capped members needs that change first; see TWO_STEP_TESTERS_ONLY in rules.ts.
-    expect(TWO_STEP_TESTERS_ONLY).toBe(true);
+describe("two-step swaps are open to members (launch, Dec 25 2026)", () => {
+  test("the switch is off; the member's caps are held once by the reservation (audit T2 notes the separate daily total)", () => {
+    // Inner steps skip per-swap caps because reserve_two_step_swap holds them once for the whole swap.
+    expect(TWO_STEP_TESTERS_ONLY).toBe(false);
   });
 });
 

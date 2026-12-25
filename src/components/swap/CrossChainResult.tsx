@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Check, ExternalLink, X } from "lucide-react";
 import { PROTOCOL_LABEL, type Protocol, type SwapCoin } from "@/lib/xchain/assets";
 import { getSwapApproval, type getSwapQuotes, type getSwapSendContext, sendSwap } from "@/lib/xchain/swap.functions";
-import { isOwnPocketDestination, sendBlocker, sendSource, TRACKER_NAME, trackerUrl } from "@/lib/xchain/send-rules";
+import { isOwnPocketDestination, sendBlocker, sendSource, SWAP_LIMITS, TRACKER_NAME, trackerUrl } from "@/lib/xchain/send-rules";
 import { CodeField } from "@/components/account/CodeField";
 import { proveTwoFactor } from "@/components/account/two-factor";
 
@@ -228,7 +228,7 @@ function SendPanel(props: {
       <label className="flex items-start gap-2 text-xs text-muted-foreground">
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 accent-primary" />
         <span>
-          I checked the receiving address. Blockchain sends can't be undone. Beta testers have no Seeds limit on swap size.
+          I checked the receiving address. Blockchain sends can't be undone. {props.ctx.isAdmin ? "Your account has no Seeds limit on swap size." : `Seeds limits are $${SWAP_LIMITS.perSwapUsd} per swap and $${SWAP_LIMITS.dailyUsd} per day.`}
         </span>
       </label>
       <button

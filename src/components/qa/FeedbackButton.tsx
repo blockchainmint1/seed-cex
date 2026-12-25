@@ -11,7 +11,7 @@ import { ReportDialog } from "./ReportDialog";
 const CLOSED_KEY = "seeds-qa-closed";
 
 /**
- * Floating "Feedback" button for the prelaunch test: only signed-in beta testers and admins
+ * Floating "Feedback" button for the early-access group: only signed-in members with early access and admins
  * see it, and only while the QA switch in Admin → Bugs is on (the server decides both).
  * It sits bottom-left so it never sits under the help bubble (bottom-right), and its × closes
  * it for the rest of this browser session.

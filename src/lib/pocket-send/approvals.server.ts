@@ -565,7 +565,7 @@ async function finishApproval(row: ApprovalRow, answer: (text: string, alert?: b
       : row.purpose === "dex_swap" || row.purpose === "two_step" || row.purpose === "relay_swap" || row.purpose === "hype_chain" || row.purpose === "wrapped_chain" || row.purpose === "evm_bridge"
       ? `✅ <b>Approved</b>\n${what}\nSwapping now, after one last price check and a test run. You'll get a message when it's done.`
       : row.purpose === "withdrawal"
-      ? `✅ <b>Approved</b>\n${what}\nSeeds sends it after your withdrawal wait (none for beta testers). You can still cancel on Seeds until then.`
+      ? `✅ <b>Approved</b>\n${what}\nSeeds sends it after your withdrawal wait, if your account has one. You can still cancel on Seeds until then.`
       : `✅ <b>Approved</b>\n${what}\nSending now. You'll get a message when it's on the way.`);
   await answer(row.purpose === "order" ? "Approved. Placing your order now." : "Approved. Sending now.");
   await continueAfter({ ...row, status: "approved" });

@@ -162,7 +162,7 @@ export function TsdRouteResult({ direction, coin, amount, q, signedIn, link, isA
               <span>
                 I understand blockchain sends can't be undone, and the final amount can differ a little from this price (Seeds asks me
                 again if it moves more than 2%). {isAdmin
-                  ? "Beta testers have no Seeds limit on swap size; TSD Bridge's own minimum and maximum still apply."
+                  ? "Your account has no Seeds limit on swap size; TSD Bridge's own minimum and maximum still apply."
                   : `Seeds limits are $${SWAP_LIMITS.perSwapUsd} per swap and $${SWAP_LIMITS.dailyUsd} per day; TSD Bridge's own minimum and maximum still apply.`}
               </span>
             </label>

@@ -17,7 +17,7 @@ export function MyPlans({ coins, highlight, onLoad }: { coins: AiCoin[]; highlig
     mutationFn: (v: { id: string; status?: "locked" | "paused" | "ended"; telegramDaily?: boolean }) => update({ data: v }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["ai-my-plans"] }),
   });
-  // Beta testers switch real buying on in Account → AI strategies (it has the confirm step and the day's trades).
+  // Members with real buying switched on turn it on in Account → AI strategies (it has the confirm step and the day's trades).
   const canReal = q.data?.realBuyingAvailable === true;
   const symbol = (id: string) => coins.find((c) => c.id === id)?.symbol.toUpperCase() ?? id;
 

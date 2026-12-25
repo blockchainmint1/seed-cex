@@ -14,7 +14,7 @@ export function edSendBlocker(symbol: string, tester = false): string | null {
   const stage = edSendStage();
   if (edStageAllows(stage, tester)) return null;
   if (stage === "review") return "Stellar, TON and Sui deposits and withdrawals are awaiting security review and a small live send test.";
-  if (stage === "testers" && !tester) return "Stellar, TON and Sui deposits and withdrawals are open to beta testers first while live send tests are completed.";
+  if (stage === "testers" && !tester) return "Stellar, TON and Sui deposits and withdrawals aren't open to all members right now.";
   return null;
 }
 

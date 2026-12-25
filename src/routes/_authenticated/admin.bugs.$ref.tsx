@@ -15,9 +15,9 @@ export const Route = createFileRoute("/_authenticated/admin/bugs/$ref")({
   head: ({ params }) => ({
     meta: [
       { title: `Report QA-${params.ref.padStart(4, "0")} — Seeds admin` },
-      { name: "description", content: "One beta tester report: details, attachments, comments and history." },
-      { property: "og:title", content: "Beta report — Seeds admin" },
-      { property: "og:description", content: "One beta tester report with its triage history." },
+      { name: "description", content: "One feedback report: details, attachments, comments and history." },
+      { property: "og:title", content: "Feedback report — Seeds admin" },
+      { property: "og:description", content: "One feedback report with its triage history." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

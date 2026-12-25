@@ -37,7 +37,7 @@ export const HELP_SUPPORT: { blurb: string; short: string; links: HelpLink[] } =
 };
 
 const DEMO_NOTE =
-  "Seeds is in **beta mode with live trading**. Full launch is **January 1, 2027 at 00:00 UTC**. Beta trades use real funds; some features remain limited to approved beta testers. Your coins stay in your own wallet.";
+  "Trading on Seeds is **live and open to every member**. Trades use real funds and can't be undone, so start small. Your coins stay in your own wallet.";
 
 export const HELP_ARTICLES: HelpArticle[] = [
   /* ------------------------------ getting started ----------------------------- */
@@ -66,7 +66,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       ] },
       { note: DEMO_NOTE },
     ],
-    links: [{ label: "Sign in", to: "/auth" }, { label: "Launch details", to: "/coming-soon" }, { label: "No KYC", to: "/about/kyc" }],
+    links: [{ label: "Sign in", to: "/auth" }, { label: "How to start", to: "/coming-soon" }, { label: "No KYC", to: "/about/kyc" }],
     related: ["sign-in", "setup-guide", "fees"],
   },
   {
@@ -143,19 +143,19 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "demo-mode",
-    title: "Beta mode and full launch",
-    summary: "Trading is live during beta. Full launch is January 1, 2027 at midnight UTC.",
+    title: "Seeds is live",
+    summary: "Trading is open to every member, with real coins from your own wallet.",
     category: "start",
-    keywords: ["beta", "demo", "launch", "coming soon", "banner", "red banner", "live trading", "when"],
+    keywords: ["beta", "demo", "launch", "coming soon", "banner", "live trading", "when", "open"],
     blocks: [
-      { p: "The bar at the top of every page reads **Beta: trading is live with real funds. Trades can't be undone, so start small**, with a countdown to the full launch at **00:00 UTC on January 1, 2027**." },
-      { h: "Works today" },
-      { list: ["Signing in and the setup guide", "Two-factor and Telegram alerts", "Linking your trading pocket and seeing your balances", "Markets, prices and charts", "Seeds AI plan testing", "To the Moon class registration"] },
-      { h: "Live beta trading" },
-      { list: ["Order-book trading", "The P2P marketplace", "Supported coin swaps; some features remain limited to approved beta testers"] },
-      { note: "Full launch is **January 1, 2027 at 00:00 UTC**. Beta trades and network fees are real. Start small, check every approval and report problems to the Seeds team." },
+      { p: "Seeds is **open to every member**. The notice bar that used to sit at the top of every page is gone." },
+      { h: "What you can do" },
+      { list: ["Sign in and follow the setup guide", "Set up two-factor, Telegram alerts and how you approve trades", "Link your trading pocket and see your balances", "Trade on the order books and the P2P marketplace", "Swap between coins from your own pocket", "Test and save Seeds AI plans", "Register for To the Moon classes"] },
+      { h: "What stays in place" },
+      { list: ["Every send needs your approval: your Seeds PIN, your tap in Telegram, or both", "Withdrawals need an email code, an authenticator code and your approval, then a wait you can cancel", "Swap and withdrawal limits, fee caps and minimum-price protection"] },
+      { note: "Trades and network fees are real, and blockchain sends can't be undone. Start small, check every approval and tell the Seeds team about any problem." },
     ],
-    links: [{ label: "Launch details", to: "/coming-soon" }, { label: "To the Moon classes", to: "/to-the-moon" }],
+    links: [{ label: "How to start", to: "/coming-soon" }, { label: "To the Moon classes", to: "/to-the-moon" }],
     related: ["what-is-seeds", "ignite"],
   },
 
@@ -867,7 +867,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     category: "swaps",
     keywords: ["swap", "thorchain", "maya", "cross-chain", "convert", "exchange", "btc", "xrp", "two-step", "two steps"],
     blocks: [
-      { note: "Swap prices are open to everyone. Sending real swaps is open to **beta testers** for now (no Seeds size limit) and opens to members later ($250 per swap, $1,000 a day to start).", tone: "warn" },
+      { note: "Swap prices are open to everyone. Sending real swaps is open to every signed-in member, up to **$250 per swap and $1,000 a day**." },
       { steps: [
         "Open **Swap** and choose what you're paying with and what you want.",
         "Seeds gets quotes from THORChain and Maya and highlights the one that gives you the most. You see the expected amount and every fee.",
@@ -941,7 +941,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         "You pay the network fee from your pocket: ETH on Ethereum and Base, BNB on BNB Chain, PLS on PulseChain. Seeds charges no fee.",
         "Anyone can create a token. Warnings flag thin pools, brand-new coins, big price moves and poor sell-back, but they're not a guarantee.",
         "Some tokens charge a hidden tax when you buy or sell. They may need 3–10% price protection, and the test run catches many that block selling.",
-        "Beta testers first; swaps open to every member after the first real test on each network.",
+        "Open to every member, up to $250 per swap and $1,000 a day.",
       ] },
     ],
     links: [{ label: "Swap", to: "/swap" }],
@@ -1018,18 +1018,18 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     slug: "save-plan",
     title: "Save a plan and get daily updates",
-    summary: "Lock a plan to follow it against fresh prices with a daily Telegram note. Beta testers can switch on real buying from their own pocket.",
+    summary: "Lock a plan to follow it against fresh prices with a daily Telegram note. When real buying is switched on, a plan can buy from your own pocket.",
     category: "ai",
-    keywords: ["lock", "save plan", "paper", "daily", "telegram", "ai strategies", "execute", "real buying", "beta", "confirm"],
+    keywords: ["lock", "save plan", "paper", "daily", "telegram", "ai strategies", "execute", "real buying", "confirm"],
     blocks: [
       { p: "Happy with a test? Lock it in. A locked plan **runs on paper** at first: Seeds follows it against fresh prices and can send a daily Telegram note (\"Based on your plan, we should…\")." },
-      { p: "**Beta testers** can press **Turn on real buying** on a plan. Each day Seeds works out the trades the plan wants and asks first: one tap in Telegram for days up to the one-tap limit, a **Confirm** button in Account → AI strategies for bigger ones. Each trade is an ordinary TSD swap from your own trading pocket, one at a time. When a plan goes to cash, the TSD stays in your pocket and isn't set aside; if it's not there when the plan buys back in, Seeds tells you to deposit more TSD." },
+      { p: "When Seeds has **real buying** switched on, you can press **Turn on real buying** on a plan. Until then every plan runs on paper. Each day Seeds works out the trades the plan wants and asks first: one tap in Telegram for days up to the one-tap limit, a **Confirm** button in Account → AI strategies for bigger ones. Each trade is an ordinary TSD swap from your own trading pocket, one at a time. When a plan goes to cash, the TSD stays in your pocket and isn't set aside; if it's not there when the plan buys back in, Seeds tells you to deposit more TSD." },
       { p: "Each check, Seeds sends one Telegram message: what you hold now, what your rule says, and buttons for what to do. When the rule says **move to TSD**, you can follow it, tap **Override: keep holding**, or skip the day. When you're in TSD and the rule says **stay in TSD** (for example Bitcoin is below its 50-day average), you can stay or tap **Override: buy now**. The same choices appear on Account → AI strategies, and when you turn real buying on. Days within your one-tap limit start right from Telegram; bigger ones are confirmed on Seeds." },
       { p: "Your **one-tap limit** starts at Seeds' default. Change it in Account → Alerts → One-tap approvals: lowering it (or $0, so every day is confirmed on Seeds) works any time; raising it needs two-factor sign-in and a fresh code from your authenticator app. Seeds tells your Telegram whenever it changes." },
       { p: "An override starts the clock that day: from then on your rules look forward, so a coin goes back to TSD only if it climbs above its average and then falls under it again, and a stop-loss counts from the highest price after your choice." },
       { list: [
-        "From 10 TSD up to 1,000 TSD per plan, with up to 10 coins (beta testers: no upper limit).",
-        "Up to 3 active plans (beta testers: no limit).",
+        "From 10 TSD up to 1,000 TSD per plan, with up to 10 coins.",
+        "Up to 3 active plans.",
         "Manage them in Account → **AI strategies**: **Edit name & amount**, **Change rules**, **Telegram daily: on/off**, **Pause** or **Resume**, and **End plan**.",
       ] },
     ],
@@ -1102,7 +1102,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 ];
 
 export const HELP_FAQS: HelpFaq[] = [
-  { category: "start", q: "Is trading live yet?", a: "Not yet. Seeds is in demo mode until **November 30, 2026**. You can set up your account, link your wallet and look around today.", article: "demo-mode" },
+  { category: "start", q: "Is trading live yet?", a: "Yes. Trading is live and open to every member, with real coins from your own trading pocket. Start small while you learn.", article: "demo-mode" },
   { category: "start", q: "Does Seeds hold my coins?", a: "No. Your coins stay in your own trading pocket, made from your own wallet. Trades settle wallet to wallet, and nothing leaves your pocket until you tap Approve in Telegram.", article: "what-is-seeds" },
   { category: "start", q: "Do I need to verify my ID?", a: "No. There's no passport, selfie or proof of address. You sign in with your Honest.Money membership.", links: [{ label: "No KYC", to: "/about/kyc" }] },
   { category: "start", q: "How do I create a Seeds account?", a: "Join Honest.Money, then tap **Sign in** on Seeds and choose **Sign in with Honest.Money**. Your Seeds account is created the first time you sign in.", article: "sign-in" },
@@ -1144,7 +1144,7 @@ export const HELP_FAQS: HelpFaq[] = [
   { category: "p2p", q: "I paid but the seller hasn't released.", a: "Make sure you tapped **I've paid** and added your receipt in the chat. If the seller doesn't respond, open a dispute. The coins stay reserved while it's reviewed.", article: "p2p-safety" },
   { category: "swaps", q: "Can I swap now?", a: "You can see live quotes. Sending real swaps is a small staff-only test until launch.", article: "swaps" },
   { category: "swaps", q: "What happens if the price moves during a swap?", a: "Seeds re-checks the price right before sending. If it slips past the limit, THORChain or Maya refunds you instead of delivering a worse price.", article: "swaps" },
-  { category: "ai", q: "Does Seeds AI trade with my money?", a: "Only if you're a beta tester and switch on real buying for a plan, and even then only after you confirm each day's trades. Everyone else's locked plans run on paper with optional daily Telegram notes.", article: "save-plan" },
+  { category: "ai", q: "Does Seeds AI trade with my money?", a: "Only if you switch on real buying for a plan, and even then only after you confirm each day's trades. Until you do, and while Seeds has real buying switched off, locked plans run on paper with optional daily Telegram notes.", article: "save-plan" },
   { category: "ai", q: "How far back do Seeds AI tests go?", a: "You choose, with **Going back** (or a start and end date). Results always show the period they cover.", article: "seeds-ai" },
   { category: "more", q: "When is the next To the Moon class?", a: "To the Moon classes run regularly. The To the Moon page lists every upcoming class with its dates, price and seats left. HME miners attend free.", article: "ignite" },
   { category: "more", q: "How can my project list a coin?", a: "Apply on the List page, which shows the current package prices. You pay in crypto when you apply; if Seeds declines the coin, you get the full payment back.", article: "list-coin" },

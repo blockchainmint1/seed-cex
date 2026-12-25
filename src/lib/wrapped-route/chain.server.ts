@@ -144,7 +144,7 @@ async function requestUnlocked(userId: string, tester: boolean, input: WrappedBu
   const C = WRAPPED_NATIVES[coin];
   const closed = wrappedCoinClosed(coin);
   if (closed) throw new Error(closed);
-  if (WRAPPED_CHAIN_TESTERS_ONLY && !tester) throw new Error(`TSD → ${coin} through Uniswap is open to beta testers for now.`);
+  if (WRAPPED_CHAIN_TESTERS_ONLY && !tester) throw new Error(`TSD → ${coin} through Uniswap isn't open to all members right now.`);
   if (!Number.isInteger(input.slippageBps) || input.slippageBps < 10 || input.slippageBps > 1000) throw new Error("Pick a price protection between 0.1% and 10%.");
   if (!process.env[BRIDGES[coin].secretEnv]) throw new Error(`The ${C.wrapped} bridge isn't connected right now.`);
   const { loadLink } = await import("@/lib/xchain/send.server");

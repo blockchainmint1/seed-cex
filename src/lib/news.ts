@@ -54,7 +54,7 @@ export const tradingCompetitionNews: NewsPost = {
     {
       title: "Before trading",
       paragraphs: [
-        "Seeds is currently in live beta. Trades use real funds and involve real risk. A competition is not a promise of profit, so only trade amounts you can afford to lose.",
+        "Trades on Seeds use real funds and involve real risk. A competition is not a promise of profit, so only trade amounts you can afford to lose.",
       ],
     },
   ],

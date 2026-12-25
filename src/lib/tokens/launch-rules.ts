@@ -36,3 +36,9 @@ export function launchLostTxDecision(input: {
   if (Number.isNaN(sent) || input.now - sent >= TOKEN_LAUNCH_LOST_TX_MS) return "fail";
   return "rebroadcast";
 }
+
+/** Launch switch for Omni token launches. Opened to all members Dec 25 2026 (Bobby: the beta is over). Set to true to close them to everyone but admins and the early-access group. */
+export const TOKEN_LAUNCH_TESTERS_ONLY = false;
+export const TOKEN_LAUNCH_CLOSED = "Token launching isn't open to all members right now.";
+/** May this account start a launch (and upload a token image)? */
+export const tokenLaunchOpenTo = (tester: boolean): boolean => tester || !TOKEN_LAUNCH_TESTERS_ONLY;

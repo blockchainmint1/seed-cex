@@ -46,7 +46,7 @@ export function lockBlocker(p: {
   maxCommitTsd: number;
   activePlans: number;
   missingPockets: string[];
-  /** Beta testers and admins: no plan-size or plan-count limit (Bobby, Nov 19 2026). */
+  /** Early-access group and admins: no plan-size or plan-count limit (Bobby, Nov 19 2026). */
   noLimits?: boolean;
 }): string | null {
   const name = p.name.trim();

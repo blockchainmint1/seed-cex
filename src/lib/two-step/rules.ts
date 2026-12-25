@@ -77,11 +77,12 @@ export function midToHandOn(reported: number | null, pocketBalance: number | nul
 }
 
 /**
- * Two-step swaps are for beta testers only. Their inner steps skip the per-swap caps (the
- * caps are held once, by reserve_two_step_swap, like a TSD swap). Before turning this off,
- * make each step check the member's own caps without counting the swap twice (audit T2).
+ * Launch switch for two-step swaps. Opened to all members Dec 25 2026 (Bobby: the beta is over). Set back to true to close this family to everyone but admins and the early-access group.
+ * Their inner steps skip the per-swap caps because the caps are held once, by reserve_two_step_swap.
+ * Known limit (audit T2): that reservation counts two-step swaps only, so a member's two-step total
+ * and their other swaps each have their own daily cap instead of sharing one.
  */
-export const TWO_STEP_TESTERS_ONLY = true;
+export const TWO_STEP_TESTERS_ONLY = false;
 
 /**
  * Step 1 paid out but nothing showed above the starting balance (the member may have spent the

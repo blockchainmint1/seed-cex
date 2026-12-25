@@ -42,7 +42,7 @@ export const getMyApprovalSetup = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { approvalSetup } = await import("./method.server");
     const s = await approvalSetup(context.userId);
-    return { chosen: s.chosen, method: s.method, tester: s.tester, pinSet: s.pinSet, lockedUntil: s.lockedUntil, telegramReady: s.telegramReady };
+    return { chosen: s.chosen, method: s.method, tester: s.tester, pinOpen: s.pinOpen, pinSet: s.pinSet, lockedUntil: s.lockedUntil, telegramReady: s.telegramReady };
   });
 
 /** Changing how trades are approved needs "confirm it's you" (email code or 2FA) — the same check as setting a PIN. */
@@ -58,7 +58,7 @@ export const saveMyApprovalMethod = createServerFn({ method: "POST" })
     await requireStepUp(context.userId, context.claims, "approval_pin", data.proof, since);
     const { saveMethod } = await import("./method.server");
     const s = await saveMethod(context.userId, data.method, data.currentPin, process.env["SEEDS_APPROVAL_PIN_SECRET"] ?? "");
-    return { chosen: s.chosen, method: s.method, tester: s.tester, pinSet: s.pinSet, lockedUntil: s.lockedUntil, telegramReady: s.telegramReady };
+    return { chosen: s.chosen, method: s.method, tester: s.tester, pinOpen: s.pinOpen, pinSet: s.pinSet, lockedUntil: s.lockedUntil, telegramReady: s.telegramReady };
   });
 
 export const getMyPinRequests = createServerFn({ method: "GET" })

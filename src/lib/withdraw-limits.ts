@@ -166,7 +166,7 @@ export function nextLevelText(l: MemberLimits): string | null {
 export const TESTER_NO_LIMIT_USD = 1e12;
 
 /**
- * Bobby, Nov 19 2026: beta testers (and admins) withdraw with no Seeds amount limit and no hold.
+ * Bobby, Nov 19 2026: the early-access group (and admins) withdraw with no Seeds amount limit and no hold.
  * Two-factor rules and an admin pause still apply — those protect the account, not the amount.
  */
 export function testerLimits<T extends MemberLimits>(l: T): T {

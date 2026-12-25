@@ -35,7 +35,7 @@ export async function aiSettings(db?: Admin) {
     oneTapMemberMaxUsd: Number(data?.one_tap_member_max_usd ?? 1000),
     maxCommitTsd: Number(data?.max_commit_tsd ?? 1000),
     executionEnabled: data?.execution_enabled === true,
-    /** Beta testers' (admins included) real buying. */
+    /** The early-access group's (admins included) real buying. */
     adminExecutionEnabled: data?.admin_execution_enabled !== false,
   };
 }

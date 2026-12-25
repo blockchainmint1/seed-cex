@@ -137,7 +137,7 @@ export function TokenBuilder() {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  const canLaunch = Boolean(user && studio?.tester && studio.linked && studio.approvalReady && !openLaunch && !problem);
+  const canLaunch = Boolean(user && studio?.launchOpen && studio.linked && studio.approvalReady && !openLaunch && !problem);
 
   return (
     <div className="mx-auto max-w-7xl px-5 pb-20 pt-10 lg:pt-16">
@@ -197,9 +197,9 @@ export function TokenBuilder() {
           {createMutation.error && <p className="mt-6 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{createMutation.error.message}</p>}
 
           {!sessionLoading && !user && <div className="mt-6 rounded-xl border border-border bg-background p-4"><p className="text-sm font-semibold text-foreground">Sign in to launch from your own pocket.</p><Button asChild className="mt-3"><Link to="/auth" search={{ redirect: "/tokens" }}>Sign in to continue <ArrowRight /></Link></Button></div>}
-          {user && studio && !studio.tester && <p className="mt-6 rounded-xl border border-border bg-background p-4 text-sm text-muted-foreground">Token launching is currently being tested with the Seeds beta group. You can design and preview your token now.</p>}
-          {user && studio?.tester && !studio.linked && <div className="mt-6 rounded-xl border border-border bg-background p-4"><p className="text-sm text-muted-foreground">Connect an instant-access TXC trading pocket first. No private key or seed phrase is entered here.</p><Button asChild variant="outline" className="mt-3"><Link to="/account">Open your account</Link></Button></div>}
-          {user && studio?.tester && studio.linked && !studio.approvalReady && <div className="mt-6 rounded-xl border border-border bg-background p-4"><p className="text-sm text-muted-foreground">Connect Telegram or set up your Seeds approval PIN before launching.</p><Button asChild variant="outline" className="mt-3"><Link to="/account/security">Set up approvals</Link></Button></div>}
+          {user && studio && !studio.launchOpen && <p className="mt-6 rounded-xl border border-border bg-background p-4 text-sm text-muted-foreground">Token launching isn't open to all members right now. You can design and preview your token now.</p>}
+          {user && studio?.launchOpen && !studio.linked && <div className="mt-6 rounded-xl border border-border bg-background p-4"><p className="text-sm text-muted-foreground">Connect an instant-access TXC trading pocket first. No private key or seed phrase is entered here.</p><Button asChild variant="outline" className="mt-3"><Link to="/account">Open your account</Link></Button></div>}
+          {user && studio?.launchOpen && studio.linked && !studio.approvalReady && <div className="mt-6 rounded-xl border border-border bg-background p-4"><p className="text-sm text-muted-foreground">Connect Telegram or set up your Seeds approval PIN before launching.</p><Button asChild variant="outline" className="mt-3"><Link to="/account/security">Set up approvals</Link></Button></div>}
           {openLaunch && <p className="mt-6 rounded-xl border border-border bg-background p-4 text-sm text-muted-foreground">Your current launch, <strong className="text-foreground">{openLaunch.name}</strong>, needs to finish or be cancelled before you start another.</p>}
 
           <Button size="lg" className="mt-8 w-full sm:w-auto" disabled={!canLaunch || createMutation.isPending} onClick={() => setReviewOpen(true)}>Review token launch <ArrowRight /></Button>

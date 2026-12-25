@@ -64,7 +64,7 @@ export function TradeApprovalCard({ returnTo = "/account/security" }: { returnTo
       ) : (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">Everyone needs an email code and a two-factor code to withdraw. Withdrawals always need a Telegram tap too. Choose what approves each trade and swap:</p>
-          {!d.tester ? <Note tone="warn">PIN approvals are open to beta testers only until the security review is done. Until then, trades use your Telegram tap.</Note> : null}
+          {!d.pinOpen ? <Note tone="warn">PIN approvals aren't open to all members right now. Until they are, trades use your Telegram tap.</Note> : null}
           <div role="radiogroup" aria-label="How you approve trades" className="grid gap-2 sm:grid-cols-3">
             {CHOICES.map((c) => {
               const on = (pick ?? current) === c.id;
@@ -78,7 +78,7 @@ export function TradeApprovalCard({ returnTo = "/account/security" }: { returnTo
               );
             })}
           </div>
-          {d.chosen !== d.method ? <Note tone="warn">Trades use your Telegram tap until {!d.tester ? "PIN approvals open to everyone" : "you set your Seeds PIN"}.</Note> : null}
+          {d.chosen !== d.method ? <Note tone="warn">Trades use your Telegram tap until {!d.pinOpen ? "PIN approvals open to everyone" : "you set your Seeds PIN"}.</Note> : null}
           {d.lockedUntil ? <Note tone="error">Your Seeds PIN is locked until {new Date(d.lockedUntil).toLocaleTimeString()} after 5 wrong tries.</Note> : null}
           {changing ? (
             <div className="space-y-3">

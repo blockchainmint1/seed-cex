@@ -123,7 +123,7 @@ function AdminAiPage() {
             {settingsM.error ? <p className="mt-2 text-sm text-destructive">{(settingsM.error as Error).message}</p> : null}
             <div className="mt-3 flex flex-wrap items-center gap-3 rounded-sm border border-border p-3 text-sm">
               <span>
-                Real buying for <b>beta testers</b> (admins included): <span className="font-semibold">{q.data.settings.adminExecutionEnabled ? "on" : "off"}</span>
+                Real buying for the <b>early-access group</b> (admins included): <span className="font-semibold">{q.data.settings.adminExecutionEnabled ? "on" : "off"}</span>
               </span>
               <button className="seed-btn-ghost min-h-0 px-3 py-1 text-xs" disabled={testerM.isPending}
                 onClick={() => testerM.mutate(!q.data!.settings.adminExecutionEnabled)}>
@@ -137,7 +137,7 @@ function AdminAiPage() {
             </div>
             {memberM.error ? <p role="alert" className="mt-2 text-sm text-destructive">{(memberM.error as Error).message}</p> : null}
             <p className="mt-3 text-xs text-muted-foreground">
-              Beta testers have no plan-size, plan-count or swap-size limit; the max per plan above applies to other members. One-tap limit: trade days up to it confirm with one tap in Telegram, bigger ones are confirmed on Seeds.
+              The early-access group has no plan-size, plan-count or swap-size limit; the max per plan above applies to other members. One-tap limit: trade days up to it confirm with one tap in Telegram, bigger ones are confirmed on Seeds.
               Every member starts on the default; in Account → Alerts they can lower theirs any time, or raise it up to the highest above with a two-factor code. Switching off stops trades that haven't started.
             </p>
           </Panel>

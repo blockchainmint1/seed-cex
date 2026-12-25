@@ -12,12 +12,13 @@ export const USDT_TRON_DECIMALS = 6;
 export const TRON_USDT_MAX_FEE_SUN = 100_000_000n;
 export const TRON_USDT_MAX_BYTES = 1500n;
 export type TronUsdtStage = "review" | "testers" | "open";
-export function tronUsdtStage(): TronUsdtStage { return "testers"; }
+/** Bobby, Dec 25 2026: open to all members. */
+export function tronUsdtStage(): TronUsdtStage { return "open"; }
 export function tronUsdtBlocker(tester = false, stage = tronUsdtStage()): string | null {
   if (stage === "open" || (stage === "testers" && tester)) return null;
   return stage === "review"
     ? "USDT on TRON deposits, withdrawals and swaps are awaiting security review and a small live send test."
-    : "USDT on TRON is open to beta testers first while live send tests are completed.";
+    : "USDT on TRON isn't open to all members right now.";
 }
 
 export function tronHexAddress(address: string): string { return bytesToHex(tronDecodeAddress(address)); }

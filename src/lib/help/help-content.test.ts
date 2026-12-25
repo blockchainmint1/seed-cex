@@ -92,8 +92,14 @@ describe("help facts match Seeds' own rules", () => {
     expect(t).toContain("HME miners attend free");
   });
 
-  test("launch date matches the demo banner page", () => {
-    expect(text("demo-mode")).toContain(LAUNCH_DATE_LABEL);
+  test("the launch article says Seeds is open to every member, with no beta or countdown wording", () => {
+    const t = text("demo-mode");
+    expect(t).toContain("open to every member");
+    expect(t).not.toContain(LAUNCH_DATE_LABEL);
+    expect(t).not.toMatch(/beta (mode|tester|trad)/i);
+  });
+  test("no article tells members a feature is limited to beta testers", () => {
+    for (const a of HELP_ARTICLES) expect(text(a.slug)).not.toMatch(/beta testers?/i);
   });
 
   test("P2P payment guide covers every payment method buyers can pick, with the trade room's own tips", () => {

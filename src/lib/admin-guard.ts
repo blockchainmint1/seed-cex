@@ -76,10 +76,10 @@ export async function pilotAdminAccess(ctx: RoleCtx, pilotAdminOnly: boolean): P
   return false;
 }
 
-/** Beta testers: members admins switched on, plus every admin. */
+/** The early-access group (database role "beta"): members admins switched on, plus every admin. */
 export const TESTER_ROLES = ["admin", "beta"] as const;
 
-/** Is this account a beta tester? (Read as the caller, through their own session.) */
+/** Is this account in the early-access group? (Read as the caller, through their own session.) */
 export async function hasTesterRole(ctx: RoleCtx): Promise<boolean> {
   const { data } = await ctx.supabase.from("user_roles").select("role").eq("user_id", ctx.userId).in("role", TESTER_ROLES as unknown as string[]).limit(1);
   return Boolean(data?.length);

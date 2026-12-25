@@ -14,7 +14,7 @@ function refuseWhileClosed() {
   const why = lendingClosedProblem();
   if (why) throw new Error(why);
 }
-const TESTERS_ONLY = "Seeds Lend is in a private beta: real loans are open to beta testers for now.";
+const TESTERS_ONLY = "Real loans on Seeds Lend aren't open to all members yet.";
 
 const termsSchema = z.object({
   coin: z.enum(LOAN_COINS),

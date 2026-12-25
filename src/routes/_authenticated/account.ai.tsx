@@ -103,7 +103,7 @@ function AiTab() {
           if it's gone when the plan buys back in, Seeds tells you to deposit more TSD.
         </Note>
       ) : q.data && !q.data.executionEnabled ? (
-        <Note tone="info"><b>Plans run on paper for now.</b> Seeds sends the daily check but doesn't buy or sell yet. Real buying is open to beta testers first.</Note>
+        <Note tone="info"><b>Plans run on paper for now.</b> Seeds sends the daily check but doesn't buy or sell. Real buying is switched off right now.</Note>
       ) : null}
       {real.error ? <Note tone="error">{(real.error as Error).message}</Note> : null}
       {answer.error ? <Note tone="error">{(answer.error as Error).message}</Note> : null}
@@ -288,7 +288,7 @@ function EditDialog({ plan, maxCommit, onClose, onSave }: {
             <span className={fieldLabel}>Commit (TSD)</span>
             <input className={`${inputCls} mt-1`} type="number" min={LOCK_LIMITS.minCommitTsd} max={maxCommit} value={commit} onChange={(e) => setCommit(e.target.value)} />
             <span className="mt-1 block text-xs text-muted-foreground">
-              {maxCommit != null ? `${LOCK_LIMITS.minCommitTsd}–${maxCommit.toLocaleString("en-US")} TSD.` : `At least ${LOCK_LIMITS.minCommitTsd} TSD. No upper limit for beta testers.`}
+              {maxCommit != null ? `${LOCK_LIMITS.minCommitTsd}–${maxCommit.toLocaleString("en-US")} TSD.` : `At least ${LOCK_LIMITS.minCommitTsd} TSD. No upper limit on your account.`}
             </span>
           </label>
           {err ? <Note tone="error">{err}</Note> : null}

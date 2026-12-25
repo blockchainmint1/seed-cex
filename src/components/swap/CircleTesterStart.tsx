@@ -8,7 +8,7 @@ import { shortTermsHash } from "@/lib/evm-bridge/rules";
 
 type Pair = { originNetwork: "ethereum" | "base"; destinationNetwork: "ethereum" | "base"; tokenIn: string; tokenOut: string };
 
-/** Circle start button, shown only when the server says this member may start one (testers during the tester opening). */
+/** Circle / LI.FI start button, shown only when the server says this member may start one. */
 export function CircleTesterStart({ pair, amount, preview, signedIn, overAvailable = false, provider = "circle" }: { pair: Pair; amount: string; preview: BridgePreview; signedIn: boolean; overAvailable?: boolean; provider?: "circle" | "lifi" }) {
   const lifi = provider === "lifi";
   const name = lifi ? "LI.FI" : "Circle";
@@ -36,7 +36,7 @@ export function CircleTesterStart({ pair, amount, preview, signedIn, overAvailab
   return (
     <section aria-label={`${name} transfer`} className="space-y-4 rounded-sm border-2 border-primary bg-surface p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">Send with {name} <span className="ml-1 rounded-sm bg-primary/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase text-primary">{lifi ? "Beta" : "Beta testers"}</span></h2>
+        <h2 className="text-lg font-semibold">Send with {name}</h2>
         <span className="text-xs text-muted-foreground">{lifi ? `Backup route · carried by ${preview.rail}` : "Official USDC bridge · no Circle fee"}</span>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 font-mono tabular-nums">

@@ -7,7 +7,6 @@ import { safeUrl } from "@/lib/markets/coin-research";
 import { PAIRS } from "@/lib/chains";
 import { SWAP_COINS } from "@/lib/xchain/assets";
 import { pricedPackages, type ListingPrices } from "@/lib/listing";
-import { LAUNCH_DATE_LABEL } from "@/lib/launch";
 import { CHANNEL_MAX, LEAD_EXCHANGES, chainFromCmc, chainName, isCoinTeam, type Channel } from "./recruit-rules";
 
 const CMC = "https://pro-api.coinmarketcap.com";
@@ -132,7 +131,7 @@ export function keepTeam(c: Candidate, onSeeds: Set<string>): "keep" | "on_seeds
 
 /** The facts the AI may use, with the live package prices (admins can change them). */
 const pitch = (prices: ListingPrices) => `About Seeds (use only these facts):
-- Seeds (seeds.honest.money) is a crypto exchange in the Honest.Money ecosystem (honest.money). Trading opens ${LAUNCH_DATE_LABEL}.
+- Seeds (seeds.honest.money) is a crypto exchange in the Honest.Money ecosystem (honest.money). Trading is live.
 - Members keep their own keys. Seeds never holds their coins.
 - Holders pay no Seeds fees on trades, ever. They only pay network fees and outside services' fees, and Seeds never marks those up.
 - No trading-volume requirement, no market-maker or liquidity deposit.
