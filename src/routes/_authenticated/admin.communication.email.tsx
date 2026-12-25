@@ -17,7 +17,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { fmtAgo } from "@/lib/format";
 import { getCoinWaitlist, unsubscribeCoinWaitlist } from "@/lib/coin-waitlist.functions";
 import { PinResetPanel } from "@/components/admin/PinResetPanel";
-import { PIN_RESET_AUDIENCE, PIN_RESET_DRAFT } from "@/lib/approval-pin/team-reset";
+import { PIN_RESET_DRAFT } from "@/lib/approval-pin/team-reset";
+import { isAccountAudience } from "@/lib/email-admin";
 
 const TABS = [["send", "Write an email"], ["sent", "Sent emails"], ["person", "Look up a person"], ["subscribers", "Subscribers"], ["coin", "Coin waitlist"]] as const;
 type Tab = (typeof TABS)[number][0];
@@ -109,7 +110,7 @@ function EmailPage() {
 
 const EMPTY: Draft = { subject: "", body: "", eyebrow: "", buttonLabel: "", buttonUrl: "" };
 
-function Compose({ audiences, onSent }: { audiences: { key: string; label: string; count: number; kind: "class" | "news" }[]; onSent: (id: string) => void }) {
+function Compose({ audiences, onSent }: { audiences: { key: string; label: string; count: number; kind: "class" | "news"; expect?: string }[]; onSent: (id: string) => void }) {
   const qc = useQueryClient();
   const preview = useServerFn(previewEmail);
   const test = useServerFn(sendEmailTest);
@@ -134,7 +135,7 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
     if (!aud) return;
     setConfirm(false);
     await run("send", async () => {
-      const c = await start({ data: { draft: d, audience: aud.key, trackLinks: track } });
+      const c = await start({ data: { draft: d, audience: aud.key, trackLinks: track, expect: aud.expect } });
       let sent = 0, failed = 0, left = c.total;
       // Each call sends a small batch; keep going until nobody is waiting.
       for (let i = 0; left > 0 && i < 500; i++) {
@@ -147,16 +148,16 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
       if (failed || left) toast.error(`Sent to ${sent}. ${failed} didn't send${left ? ` and ${left} are still waiting` : ""}. Open the email to see who.`);
       else toast.success(`Sent to ${sent} ${sent === 1 ? "person" : "people"}.`);
       setD(EMPTY); setHtml(null);
-      await qc.invalidateQueries({ queryKey: ["admin-email"] });
+      await Promise.all([qc.invalidateQueries({ queryKey: ["admin-email"] }), qc.invalidateQueries({ queryKey: ["admin-pin-reset"] })]);
       onSent(c.id);
     });
     setProgress(null);
   }
 
-  const account = aud?.key === PIN_RESET_AUDIENCE;
+  const account = isAccountAudience(aud?.key ?? "");
   return (
     <>
-    <PinResetPanel canSend={audiences.some((a) => a.key === PIN_RESET_AUDIENCE)} onUseDraft={() => { setAudience(PIN_RESET_AUDIENCE); setD(PIN_RESET_DRAFT); setHtml(null); }} />
+    <PinResetPanel canSend={(key) => audiences.some((a) => a.key === key)} onUseDraft={(key) => { setAudience(key); setD(PIN_RESET_DRAFT); setHtml(null); }} />
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <Card title="Write an email" desc="Plain words. A blank line starts a new paragraph.">
         <form className="space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); if (!problem) setConfirm(true); }}>
@@ -166,7 +167,7 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
               {audiences.map((a) => <option key={a.key} value={a.key}>{a.label} ({a.count})</option>)}
             </select>
             <span className="mt-1 block text-xs text-muted-foreground">
-              {account ? "Members whose Seeds PIN the team reset, plus anyone who still has the old one. An account notice: it has no unsubscribe link, so use it only for this. The send and every recipient are kept under Sent emails." : aud?.key === "coin_waitlist" ? "Only confirmed addresses receive SEEDS coin pre-order updates. These people did not join general Seeds news. Every copy carries a coin-only unsubscribe link." : aud?.kind === "class" ? "Everyone with a paid seat in this class. Use it only for news about this class: it has no unsubscribe link. Anything else, such as another class or a product, goes to the subscriber list." : "Everyone on the subscriber list. Every copy carries a one-click unsubscribe link."}
+              {account ? "Only the members that reset wiped who still need the notice: not anyone who already set a new PIN, already got it, or has no email address. An account notice has no unsubscribe link, so use it only for this. The send is refused if this list changed after the page loaded. The send and every recipient are kept under Sent emails." : aud?.key === "coin_waitlist" ? "Only confirmed addresses receive SEEDS coin pre-order updates. These people did not join general Seeds news. Every copy carries a coin-only unsubscribe link." : aud?.kind === "class" ? "Everyone with a paid seat in this class. Use it only for news about this class: it has no unsubscribe link. Anything else, such as another class or a product, goes to the subscriber list." : "Everyone on the subscriber list. Every copy carries a one-click unsubscribe link."}
             </span>
           </label>
           <label className="block">

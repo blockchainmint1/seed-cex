@@ -19,8 +19,8 @@ import { depositState, findAsset, findNetwork } from "@/lib/account/deposit-opti
 import { withdrawCoin } from "@/lib/withdraw/catalog";
 import { maybeBroadcast } from "@/lib/broadcast-rules";
 import { suiPaid, tonTraceStatus, stellarExpired, tonExpired, suiExpired, type TonTrace } from "./ed-confirm-rules";
-import { usePathStates } from "@/lib/paths/use-states.test";
-usePathStates("open");
+import { pathStatesForFile } from "@/lib/paths/use-states.test";
+pathStatesForFile("open");
 
 const key = new Uint8Array(32).fill(7);
 const other = new Uint8Array(32).fill(8);

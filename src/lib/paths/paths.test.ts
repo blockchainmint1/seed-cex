@@ -85,3 +85,152 @@ describe("launch paths: wiring", () => {
     expect(sql).toContain("launch path history is append-only");
   });
 });
+
+// SEEDS-016: "saved", "the server decides by it" and "open pages show it" are three different facts.
+import { PATH_BROWSER_REFRESH_SECONDS, PATH_OFF_EFFECT, PATH_SERVER_REFRESH_SECONDS, PATH_TIMING, savedMessage } from "./registry";
+import { currentPathStates, pathStatesDiffer } from "./state";
+
+describe("launch paths: what a saved change does and when (SEEDS-016)", () => {
+  const page = readFileSync("src/routes/_authenticated/admin.markets_.paths.tsx", "utf8");
+  const root = readFileSync("src/routes/__root.tsx", "utf8");
+  const server = readFileSync("src/lib/paths/paths.server.ts", "utf8");
+
+  test("the page no longer promises a site-wide update or that running work is untouched", () => {
+    expect(page).not.toMatch(/reaches the whole site/);
+    expect(page).not.toMatch(/stops new starts only/);
+    expect(page).toContain("PATH_TIMING.map");
+    expect(page).toContain("{PATH_OFF_EFFECT}");
+  });
+  test("the timing text names the saved switch, the server's copy and open pages separately, with their real intervals", () => {
+    expect(PATH_TIMING.length).toBe(3);
+    expect(PATH_TIMING[0]).toMatch(/^Saved:/);
+    expect(PATH_TIMING[1]).toContain(`${PATH_SERVER_REFRESH_SECONDS} seconds`);
+    expect(PATH_TIMING[1]).toMatch(/last good copy/);
+    expect(PATH_TIMING[2]).toContain(`${PATH_BROWSER_REFRESH_SECONDS} seconds`);
+    expect(PATH_TIMING[2]).toMatch(/display only/);
+    expect(server).toContain("PATH_REFRESH_MS = PATH_SERVER_REFRESH_SECONDS * 1_000");
+    expect(root).toContain("PATH_BROWSER_REFRESH_SECONDS * 1_000");
+  });
+  test("switching off is described as it works: later steps of running work are refused too", () => {
+    expect(PATH_OFF_EFFECT).toMatch(/next step of anything already running/);
+    expect(PATH_OFF_EFFECT).toMatch(/coins stay in the member's own pocket/);
+    expect(PATH_OFF_EFFECT).toMatch(/already sent to the network is not undone/);
+    for (const key of ["tsd_compound", "thor_send", "withdraw", "p2p_mirror"] as PathKey[]) expect((PATH_BY_KEY[key] as { whenOff?: string }).whenOff).toBeTruthy();
+    expect((PATH_BY_KEY.p2p_mirror as { whenOff?: string }).whenOff).toMatch(/buyer who has paid then waits/);
+  });
+  test("a path with no early-access stage is never described as something to open for a test", () => {
+    for (const p of PATHS.filter((x) => !x.testerStage)) {
+      expect((p as { caution?: string }).caution).toMatch(/Don't open it only to test/);
+      expect((p as { caution?: string }).caution).not.toMatch(/close it again/);
+    }
+    expect(page).not.toMatch(/To test it, open it/);
+  });
+  test("the message after a save says whether the server confirmed it", () => {
+    expect(savedMessage("Relay", "open", true)).toBe(`Saved. Relay: open to all members. The server is deciding by it now. Pages members already have open follow within about ${PATH_BROWSER_REFRESH_SECONDS} seconds or on their next page load.`);
+    expect(savedMessage("Relay", "off", false)).toMatch(/^Saved\. Relay: off for everyone\. But the server could not confirm/);
+    expect(page).toContain("savedMessage(def.name, r.state, r.serverHasIt)");
+  });
+  test("an open page can tell whether new switches change anything, without changing what it holds", () => {
+    withPathStates({}, () => {
+      applyPathStates({ relay: "testers" });
+      const before = currentPathStates();
+      expect(pathStatesDiffer({ relay: "testers" })).toBe(false);
+      expect(pathStatesDiffer({ relay: "open" })).toBe(true);
+      expect(pathStatesDiffer({ relay: "off" })).toBe(true);
+      expect(pathStatesDiffer(null)).toBe(false);
+      expect(pathStatesDiffer({ relay: "testers", nonsense: "open" })).toBe(false);
+      // A path with no early-access stage reads a saved "testers" as off, so it is not a change from off.
+      expect(pathStatesDiffer({ relay: "testers", btc_market: "testers" })).toBe(false);
+      expect(currentPathStates()).toEqual(before);
+      applyPathStates({});
+    });
+  });
+  test("an open page asks again on a timer and when the tab is shown, applies a change and reloads its forms", () => {
+    expect(root).toMatch(/window\.setInterval\(\(\) => void check\(\), PATH_BROWSER_REFRESH_SECONDS \* 1_000\)/);
+    expect(root).toContain('document.addEventListener("visibilitychange", onVisible)');
+    expect(root).toMatch(/if \(stopped \|\| !pathStatesDiffer\(states\)\) return;\s+applyPathStates\(states\);\s+await router\.invalidate\(\);/);
+    expect(page).toContain("router.invalidate()");
+  });
+  test("a page render never writes the server's copy, and a failed load keeps what the page had", () => {
+    expect(root).toContain('if (typeof window !== "undefined" && loadedPaths) applyPathStates(loadedPaths);');
+    expect(root).not.toMatch(/applyPathStates\(Route\.useLoaderData\(\)/);
+  });
+});
+
+describe("launch paths: the server's copy through a failed read and a recovery (SEEDS-016)", () => {
+  // The real paths.server.ts against a stand-in database whose answers the test controls.
+  const run = (body: string) => Bun.spawnSync(["bun", "-e", `
+    import { mock } from "bun:test";
+    const db = { rows: [], fail: false, rpc: "ok" };
+    const table = { select: async () => (db.fail ? { data: null, error: { message: "down" } } : { data: db.rows, error: null }) };
+    mock.module("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: () => table, rpc: async () => ({ data: db.rpc, error: null }) } }));
+    const { refreshPaths, pathServerStatus, savePath } = await import("./src/lib/paths/paths.server.ts");
+    const { pathState } = await import("./src/lib/paths/state.ts");
+    const same = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(what + ": got " + JSON.stringify(a) + ", wanted " + JSON.stringify(b)); };
+    const origError = console.error; console.error = () => {}; console.info = () => {};
+    ${body}
+    console.error = origError;
+  `], { stdout: "pipe", stderr: "pipe" });
+
+  test("before any good read the server decides by the starting states and says it has never read them", () => {
+    const r = run(`
+      db.fail = true;
+      await refreshPaths(true);
+      same(pathState("relay"), "testers", "relay default");
+      same(pathState("withdraw"), "open", "withdraw default");
+      const s = pathServerStatus();
+      same(s.lastGoodReadAt, null, "never read");
+      if (!s.failingSince) throw new Error("a failed first read must be reported");
+    `);
+    expect(r.stderr.toString()).toBe("");
+    expect(r.exitCode).toBe(0);
+  });
+  test("a good read applies the saved switches; a later failed read keeps them and is reported; the next good read clears the report", () => {
+    const r = run(`
+      db.rows = [{ key: "relay", state: "open" }, { key: "withdraw", state: "off" }];
+      await refreshPaths(true);
+      same([pathState("relay"), pathState("withdraw")], ["open", "off"], "after a good read");
+      same(pathServerStatus().failingSince, null, "no failure yet");
+      // The owner switches Relay off, but this server can't read the table.
+      db.rows = [{ key: "relay", state: "off" }, { key: "withdraw", state: "off" }];
+      db.fail = true;
+      await new Promise((r) => setTimeout(r, 5));
+      await refreshPaths(true);
+      same([pathState("relay"), pathState("withdraw")], ["open", "off"], "a failed read keeps the last good copy");
+      if (!pathServerStatus().failingSince) throw new Error("the failed read must be reported");
+      // Recovery.
+      db.fail = false;
+      await new Promise((r) => setTimeout(r, 5));
+      await refreshPaths(true);
+      same(pathState("relay"), "off", "after recovery");
+      same(pathServerStatus().failingSince, null, "recovered");
+    `);
+    expect(r.stderr.toString()).toBe("");
+    expect(r.exitCode).toBe(0);
+  });
+  test("a save reports whether this server now holds the new state, in both directions and when its re-read fails", () => {
+    const r = run(`
+      const admin = "11111111-1111-1111-1111-111111111111";
+      db.rows = [{ key: "relay", state: "open" }];
+      let saved = await savePath(admin, { key: "relay", state: "open", notes: "", tested: false });
+      same(saved, { key: "relay", state: "open", serverHasIt: true }, "opened");
+      db.rows = [{ key: "relay", state: "off" }];
+      saved = await savePath(admin, { key: "relay", state: "off", notes: "", tested: false });
+      same(saved, { key: "relay", state: "off", serverHasIt: true }, "switched off");
+      same(pathState("relay"), "off", "the gate reads off at once");
+      // Saved in the database, but the re-read fails: the server still holds "off" and must say so.
+      db.fail = true;
+      await new Promise((r) => setTimeout(r, 5));
+      saved = await savePath(admin, { key: "relay", state: "open", notes: "", tested: false });
+      same(saved, { key: "relay", state: "open", serverHasIt: false }, "unconfirmed save");
+      same(pathState("relay"), "off", "the gate still reads the last good copy");
+      // A refused save changes nothing and is an error.
+      db.fail = false; db.rpc = "not_admin";
+      let refused = false;
+      try { await savePath(admin, { key: "relay", state: "open", notes: "", tested: false }); } catch { refused = true; }
+      if (!refused) throw new Error("a refused save must throw");
+    `);
+    expect(r.stderr.toString()).toBe("");
+    expect(r.exitCode).toBe(0);
+  });
+});

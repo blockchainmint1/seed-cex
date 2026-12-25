@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { adminGate, adminUnlockedUntil, hasAdminRole, requireAdmin, type AdminGate } from "./admin-guard";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { OPEN_TRADE_STATUSES, overviewReadProblem, tradeTotals, type TradeTotalRow } from "./admin-accounts";
-import { collectWindow } from "./market-stats";
+import { OPEN_TRADE_STATUSES, overviewReadProblem, totalsFromDatabase } from "./admin-accounts";
+import { collectByKey } from "./market-stats";
 
 export type AdminAccountRow = {
   userId: string;
@@ -112,19 +112,24 @@ export const getAdminOverview = createServerFn({ method: "GET" })
 
     const since = new Date(Date.now() - 86_400_000).toISOString();
 
-    // SEEDS-007: totals are read on their own, from every row, page by page. The lists below
-    // ("recent", "open") are only lists and never feed a total.
-    const page = <T,>(read: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) =>
-      collectWindow<T>(async (from, to) => { const r = await read(from, to); return r.error ? null : (r.data ?? []); });
-    const [allTrades, openTradeList, openOrderList, delegationList, escrowList] = await Promise.all([
-      page<TradeTotalRow>((from, to) => supabaseAdmin.from("trades").select("status, price, amount, created_at").order("created_at", { ascending: false }).order("id").range(from, to)),
-      page((from, to) => supabaseAdmin.from("trades").select("id, pair, side, price, amount, status, maker_id, taker_id, created_at, expires_at")
-        .in("status", [...OPEN_TRADE_STATUSES]).order("created_at", { ascending: false }).order("id").range(from, to)),
-      page((from, to) => supabaseAdmin.from("orders").select("id, user_id, pair, side, price, amount, filled, status, created_at")
-        .in("status", ["open", "partial"]).order("created_at", { ascending: false }).order("id").range(from, to)),
-      page((from, to) => supabaseAdmin.from("wallet_delegations").select("user_id, asset, chain, max_amount, expires_at, revoked_at").is("revoked_at", null).order("id").range(from, to)),
-      page((from, to) => supabaseAdmin.from("escrows").select("trade_id, leg, status, release_txid").order("id").range(from, to)),
+    // SEEDS-007: totals come from one database read over every trade (admin_trade_totals, no row
+    // ceiling). The lists below are read whole, by key; a list that is too long to read whole
+    // fails the page instead of being cut short. "Recent trades" is only a list and feeds no total.
+    type Keyed = { id: string };
+    const whole = async <T extends Keyed>(read: (after: string | null, limit: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[] | null> => {
+      const r = await collectByKey<T>(async (after, limit) => { const page = await read(after, limit); return page.error ? null : (page.data ?? []); }, (row) => row.id);
+      return r.ok ? r.rows : null;
+    };
+    const newest = <T extends { created_at: string; id: string }>(rows: T[] | null) => rows && [...rows].sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at) || (x.id < y.id ? -1 : 1));
+    const [totalsRead, openTradesRaw, openOrdersRaw, delegationList, escrowList] = await Promise.all([
+      supabaseAdmin.rpc("admin_trade_totals", { _since: since }),
+      whole((after, limit) => { const q = supabaseAdmin.from("trades").select("id, pair, side, price, amount, status, maker_id, taker_id, created_at, expires_at").in("status", [...OPEN_TRADE_STATUSES]); return (after ? q.gt("id", after) : q).order("id").limit(limit); }),
+      whole((after, limit) => { const q = supabaseAdmin.from("orders").select("id, user_id, pair, side, price, amount, filled, status, created_at").in("status", ["open", "partial"]); return (after ? q.gt("id", after) : q).order("id").limit(limit); }),
+      whole((after, limit) => { const q = supabaseAdmin.from("wallet_delegations").select("id, user_id, asset, chain, max_amount, expires_at, revoked_at").is("revoked_at", null); return (after ? q.gt("id", after) : q).order("id").limit(limit); }),
+      whole((after, limit) => { const q = supabaseAdmin.from("escrows").select("id, trade_id, leg, status, release_txid"); return (after ? q.gt("id", after) : q).order("id").limit(limit); }),
     ]);
+    const openTradeList = newest(openTradesRaw), openOrderList = newest(openOrdersRaw);
+    const totalsRow = totalsRead.error ? null : totalsRead.data?.[0] ?? null;
 
     const [profiles, wallets, trades, apiKeys, withdrawals] =
       await Promise.all([
@@ -143,7 +148,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
       ]);
 
     const problem = overviewReadProblem({
-      trades: allTrades ? { error: null } : null, "open trades": openTradeList ? { error: null } : null, "open orders": openOrderList ? { error: null } : null,
+      "trade totals": totalsRow ? { error: null } : null, "open trades": openTradeList ? { error: null } : null, "open orders": openOrderList ? { error: null } : null,
       authorizations: delegationList ? { error: null } : null, "trade legs": escrowList ? { error: null } : null,
       accounts: profiles, wallets, "recent trades": trades, "API keys": apiKeys, withdrawals,
     });
@@ -152,7 +157,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
     const orderRows = openOrderList!;
     const tradeRows = trades.data ?? [];
     const escrowRows = escrowList!;
-    const totals = tradeTotals(allTrades!, since);
+    const totals = totalsFromDatabase(totalsRow!);
 
     const now = Date.now();
     const liveDelegations = delegationRows.filter(

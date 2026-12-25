@@ -43,12 +43,33 @@ END; $$;
 REVOKE ALL ON FUNCTION public.set_approval_pin(uuid, integer, text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.set_approval_pin(uuid, integer, text, text, text) TO service_role;
 
--- Wipes every stored PIN. Each member's wipe is logged in the permanent history with the admin and the
--- reason, and a waiting "forgot my PIN" reset is cancelled so an old hash can never be applied later.
+-- Each team reset is one identified batch: who ran it, why, and exactly which members it wiped.
+-- The member notice is tied to a batch, so it can only reach the members that batch wiped.
+CREATE TABLE public.approval_pin_reset_batches (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor uuid NOT NULL,
+  reason text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE public.approval_pin_reset_members (
+  batch_id uuid NOT NULL REFERENCES public.approval_pin_reset_batches(id),
+  user_id uuid NOT NULL,
+  old_revision integer NOT NULL,
+  PRIMARY KEY (batch_id, user_id)
+);
+ALTER TABLE public.approval_pin_reset_batches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.approval_pin_reset_members ENABLE ROW LEVEL SECURITY;
+-- Read-only for the server: rows are written only by team_reset_approval_pins below.
+REVOKE ALL ON public.approval_pin_reset_batches, public.approval_pin_reset_members FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT ON public.approval_pin_reset_batches, public.approval_pin_reset_members TO service_role;
+
+-- Wipes every stored PIN and returns the id of the batch. Each member's wipe is logged in the permanent
+-- history with the batch, the admin and the reason, and a waiting "forgot my PIN" reset is cancelled so
+-- an old hash can never be applied later. Nothing is recorded when there is no stored PIN to wipe.
 -- Approval choices are not changed: until a member sets a new PIN their sends fall back to the Telegram tap.
-CREATE FUNCTION public.team_reset_approval_pins(_actor uuid, _reason text) RETURNS integer
+CREATE FUNCTION public.team_reset_approval_pins(_actor uuid, _reason text) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE n integer := 0; target uuid; old_revision integer;
+DECLARE n integer := 0; target uuid; old_revision integer; batch uuid;
 BEGIN
   IF _actor IS NULL OR NOT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = _actor AND role = 'admin') THEN
     RAISE EXCEPTION 'Only an admin can reset Seeds PINs';
@@ -57,18 +78,22 @@ BEGIN
     RAISE EXCEPTION 'Give a reason of 10 to 200 characters';
   END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('seeds-approval-pin-team-reset', 0));
+  INSERT INTO public.approval_pin_reset_batches(actor, reason) VALUES (_actor, btrim(_reason)) RETURNING id INTO batch;
   FOR target IN SELECT user_id FROM public.approval_pins ORDER BY user_id LOOP
     -- Same per-member lock, taken in the same order, as set_approval_pin.
     PERFORM pg_advisory_xact_lock(hashtextextended('seeds-approval-pin|' || target::text, 0));
+    old_revision := NULL;
     DELETE FROM public.approval_pins WHERE user_id = target RETURNING revision INTO old_revision;
     IF old_revision IS NOT NULL THEN
       UPDATE public.approval_pin_holds SET status = 'cancelled', closed_at = now() WHERE user_id = target AND status = 'pending';
+      INSERT INTO public.approval_pin_reset_members(batch_id, user_id, old_revision) VALUES (batch, target, old_revision);
       INSERT INTO public.approval_pin_events(user_id, action, revision, detail)
-      VALUES (target, 'reset_by_team', old_revision, left('admin ' || _actor::text || ': ' || btrim(_reason), 300));
+      VALUES (target, 'reset_by_team', old_revision, left('batch ' || batch::text || ' admin ' || _actor::text || ': ' || btrim(_reason), 300));
       n := n + 1;
     END IF;
   END LOOP;
-  RETURN n;
+  IF n = 0 THEN RAISE EXCEPTION 'No stored PIN to reset'; END IF;
+  RETURN batch;
 END; $$;
 REVOKE ALL ON FUNCTION public.team_reset_approval_pins(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.team_reset_approval_pins(uuid, text) TO service_role;

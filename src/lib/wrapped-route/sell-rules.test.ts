@@ -21,9 +21,9 @@ test("only an exact successful wrapped-token receipt after two blocks can start 
   expect(confirmedWrappedReceipt({ ...p, amountsToPocket: [99n] })).toBe(false);
 });
 import { sameWrapOrder, rebroadcastDue } from "./sell-rules";
-import { usePathStates } from "@/lib/paths/use-states.test";
+import { pathStatesForFile } from "@/lib/paths/use-states.test";
 import { withPathStates } from "@/lib/paths/state";
-usePathStates("open");
+pathStatesForFile("open");
 describe("NS1 second read", () => {
   const o = { id: "a", depositAddress: "T111", depositChain: "TXC", expectedOut: "1.0" };
   test("same order passes", () => expect(sameWrapOrder(o, { ...o, depositChain: "txc" })).toBeNull());

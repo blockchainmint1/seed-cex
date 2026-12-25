@@ -1,3 +1,12 @@
+## Second audit round on the launch branch (Dec 25)
+- [x] SEEDS-014: each database fixture has one P2P trades table again; all 15 database suites pass on new databases in both orders (scripts/run-database-suites.sh).
+- [x] SEEDS-015: the PIN notice is tied to one identified reset; preview and send use the same list (send refused if it changed); affected, to send, left out and delivery are counted separately.
+- [x] SEEDS-016: the Paths page reports saved, server and open pages separately; open pages refresh every 60 seconds; "off" is described as it works (later steps of running work are refused too).
+- [x] SEEDS-004/005/007: whole reads by key with a fixed window; a failed or over-long read is an error; admin totals are one database statement (migration 0287); the public market addresses answer JSON 503.
+- [ ] Staging only, not possible from here: both deposit alert paths (SEEDS-001), a member page left open across a path change, the PIN notice in a mail sandbox, and the real migration runner applying 0284-0287 in order.
+- [ ] Owner decisions: confirm removing swap and withdrawal dollar limits; Terms 2.4 title and date; the "much faster" line in the PIN notice.
+- [ ] Not opened for testing: BTC / TSD book and P2P USDC payout have no early-access stage. Build one, or test on a staging copy.
+
 ## Launch paths, audit fixes, PIN reset, no caps (Bobby, Dec 25)
 - [x] Paths: every money path is an owner switch (Off / early access / open) in Admin → Trading → Paths, with the funded test steps, notes and a history. Supersedes the two Dec 25 "opened" lines further down: nothing is opened by the code any more, and a deploy leaves every path as production ran it.
 - [ ] Bobby: test each path on the Paths page and open it when it works (21 paths; 4 are off, 13 early access, 4 already open).

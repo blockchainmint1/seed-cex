@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { liveGates } from "./rules";
-import { usePathStates } from "@/lib/paths/use-states.test";
-usePathStates("open");
+import { pathStatesForFile } from "@/lib/paths/use-states.test";
+pathStatesForFile("open");
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 

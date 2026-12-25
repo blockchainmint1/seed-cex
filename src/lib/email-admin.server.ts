@@ -28,15 +28,18 @@ function linkSecret(): string {
   return s;
 }
 
-async function recipientsFor(audience: string): Promise<{ people: Person[]; label: string; kind: "class" | "news" } | null> {
+async function recipientsFor(audience: string): Promise<{ people: Person[]; label: string; kind: "class" | "news"; setKey?: string } | null> {
   const a = audienceKind(audience);
   if (!a) return null;
   const sb = await db();
   if (isAccountAudience(audience)) {
-    const { pinResetPeople } = await import("./approval-pin/team-reset.server");
-    const { PIN_RESET_AUDIENCE_LABEL } = await import("./approval-pin/team-reset");
-    const { people } = await pinResetPeople();
-    return { kind: "class", label: PIN_RESET_AUDIENCE_LABEL, people: uniquePeople(people, isPlaceholderEmail) };
+    // One identified PIN reset. The bare "pin_reset" key renders previews only and has no recipients.
+    const { pinResetBatchOf } = await import("./approval-pin/team-reset");
+    const batchId = pinResetBatchOf(audience);
+    if (!batchId) return null;
+    const { pinNoticeFor } = await import("./approval-pin/team-reset.server");
+    const notice = await pinNoticeFor(batchId);
+    return notice ? { kind: "class", label: notice.label, people: notice.plan.recipients, setKey: notice.setKey } : null;
   }
   if (isCoinAudience(audience)) {
     const rows: { email: string }[] = [];
@@ -66,7 +69,8 @@ async function recipientsFor(audience: string): Promise<{ people: Person[]; labe
   return { kind: "news", label: "Seeds news subscribers", people: uniquePeople(rows, isPlaceholderEmail) };
 }
 
-export type AudienceOption = { key: string; label: string; count: number; kind: "class" | "news" };
+/** `expect` is set for account notices: the fingerprint of the recipients counted here, which the send must still match. */
+export type AudienceOption = { key: string; label: string; count: number; kind: "class" | "news"; expect?: string };
 export type CampaignRow = {
   id: string; subject: string; audienceLabel: string; createdAt: string; trackLinks: boolean;
   total: number; sent: number; failed: number; waiting: number; interrupted: number; skipped: number; clicks: number; clickers: number;
@@ -89,8 +93,11 @@ export async function emailOverview(): Promise<{ audiences: AudienceOption[]; ca
   const coin = await sb.from("seeds_coin_waitlist").select("id", { count: "exact", head: true }).not("confirmed_at", "is", null).is("unsubscribed_at", null);
   if (coin.error) throw new Error("Couldn't load the coin waitlist.");
   audiences.push({ key: "coin_waitlist", label: "SEEDS coin waitlist — confirmed, coin updates only", count: coin.count ?? 0, kind: "news" });
-  const pinReset = await recipientsFor("pin_reset").catch(() => null);
-  if (pinReset?.people.length) audiences.push({ key: "pin_reset", label: `${pinReset.label} — account notice`, count: pinReset.people.length, kind: "class" });
+  // One entry per PIN reset that still has members to tell. `expect` pins the send to the list shown here.
+  const { pinNotices } = await import("./approval-pin/team-reset.server");
+  for (const n of await pinNotices()) {
+    if (n.plan.recipients.length) audiences.push({ key: n.audience, label: `${n.label} — account notice`, count: n.plan.recipients.length, kind: "class", expect: n.setKey });
+  }
   const ids = (camps ?? []).map((c) => c.id);
   const { data: stats } = ids.length ? await sb.rpc("email_campaign_stats", { _ids: ids }) : { data: [] };
   const by = new Map((stats ?? []).map((s) => [s.campaign_id, s]));
@@ -129,13 +136,18 @@ export async function previewDraft(d: Draft, kind: "class" | "news", coinUpdates
 }
 
 /** Saves the send and one waiting line per person. Nothing is emailed yet. */
-export async function createCampaign(input: Draft & { audience: string; trackLinks: boolean }, adminId: string): Promise<{ id: string; total: number }> {
+export async function createCampaign(input: Draft & { audience: string; trackLinks: boolean; expect?: string }, adminId: string): Promise<{ id: string; total: number }> {
   const problem = draftProblem(input);
   if (problem) throw new Error(problem);
   if (!sesConfigured()) throw new Error("Email isn't set up right now.");
   const aud = await recipientsFor(input.audience);
   if (!aud) throw new Error("Pick who this goes to.");
   if (!aud.people.length) throw new Error("Nobody is in that group yet.");
+  // An account notice goes to exactly the people the admin was shown, or to nobody.
+  if (aud.setKey && input.expect !== aud.setKey) {
+    const { PIN_NOTICE_CHANGED } = await import("./approval-pin/team-reset");
+    throw new Error(PIN_NOTICE_CHANGED);
+  }
   const sb = await db();
   const row = draftRow(input, aud.kind);
   const { data: camp, error } = await sb.from("email_campaigns").insert({ ...row, audience: input.audience, audience_label: aud.label, track_links: input.trackLinks, created_by: adminId }).select("id").single();

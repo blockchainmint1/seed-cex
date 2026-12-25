@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { HOP_WAIT_MINUTES, twoStepOpenTo, stopForMissingMid, firstHopOk, isTwoStepTerminal, midToHandOn, secondHopOk, twoStepIndex } from "./rules";
-import { usePathStates } from "@/lib/paths/use-states.test";
-usePathStates("open");
+import { pathStatesForFile } from "@/lib/paths/use-states.test";
+pathStatesForFile("open");
 
 describe("two-step swap rules", () => {
   test("first hop goes ahead within 2% of the shown price, not past it", () => {

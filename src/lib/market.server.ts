@@ -1,4 +1,4 @@
-import { bookSide, collectWindow, dayStats, type DayStats } from "./market-stats";
+import { bookSide, collectByKey, dayStats, newestFirst, type DayStats } from "./market-stats";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -39,70 +39,67 @@ export const BOOK_MAX_LEVELS = 50;
 /** Most price levels per side the public depth API returns (its documented maximum). */
 export const API_DEPTH_MAX_LEVELS = 1000;
 
-function aggregate(rows: Array<{ price: string | number; amount: string | number; filled: string | number }>) {
-  const byPrice = new Map<number, number>();
-  for (const r of rows) {
-    const price = Number(r.price);
-    const remaining = Number(r.amount) - Number(r.filled);
-    if (remaining <= 0) continue;
-    byPrice.set(price, (byPrice.get(price) ?? 0) + remaining);
-  }
-  return byPrice;
+type OpenOrderRow = { id: string; side: "buy" | "sell"; price: string | number; amount: string | number; filled: string | number; created_at: string };
+
+/**
+ * SEEDS-005: every open order of a pair, read by key until there are no more. One request returns
+ * at most 1,000 rows, so a single read would cut a deep book short and could drop a whole side.
+ */
+async function readOpenOrderRows(pair: string) {
+  const supabase = publicClient();
+  return collectByKey<OpenOrderRow>(async (after, limit) => {
+    let query = supabase.from("orders").select("id, side, price, amount, filled, created_at").eq("pair", pair).in("status", ["open", "partial"]);
+    if (pair === "BTC_TSD") query = query.eq("settlement_model", "native_btc");
+    if (after) query = query.gt("id", after);
+    const { data, error } = await query.order("id", { ascending: true }).limit(limit);
+    if (error) { console.error("[market] order book read failed", error); return null; }
+    return data ?? [];
+  }, (r) => r.id);
 }
 
-export async function fetchOrderBook(pair: string, maxLevels = BOOK_MAX_LEVELS): Promise<OrderBook> {
-  const supabase = publicClient();
-  let query = supabase
-    .from("orders")
-    .select("side, price, amount, filled")
-    .eq("pair", pair)
-    .in("status", ["open", "partial"]);
-  if (pair === "BTC_TSD") query = query.eq("settlement_model", "native_btc");
-  const { data, error } = await query;
-
-  if (error) {
-    console.error("[market] order book read failed", error);
-    return { pair, bids: [], asks: [], spread: null, mid: null };
-  }
-
-  const rows = data ?? [];
-  const bidMap = aggregate(rows.filter((r) => r.side === "buy"));
-  const askMap = aggregate(rows.filter((r) => r.side === "sell"));
-
+/** The book from every open order: best prices, levels and whole-book totals are all from the full set. */
+function bookFrom(pair: string, rows: OpenOrderRow[], maxLevels: number): OrderBook {
   const levels = Math.min(Math.max(1, Math.floor(maxLevels)), API_DEPTH_MAX_LEVELS);
-  const bids = bookSide(rows.filter((r) => r.side === "buy"), true, levels);
-  const asks = bookSide(rows.filter((r) => r.side === "sell"), false, levels);
-  const sum = (m: Map<number, number>) => [...m.entries()].reduce((t, [p, a]) => ({ size: t.size + a, value: t.value + p * a }), { size: 0, value: 0 });
-  const b = sum(bidMap), a = sum(askMap);
-  const totals = { bidSize: b.size, bidValue: b.value, bidLevels: bidMap.size, askSize: a.size, askValue: a.value, askLevels: askMap.size };
-  const bestBid = bids[0]?.price ?? null;
-  const bestAsk = asks[0]?.price ?? null;
-
+  const buys = rows.filter((r) => r.side === "buy"), sells = rows.filter((r) => r.side === "sell");
+  // Aggregate every order at each price first, then cut to the levels asked for.
+  const allBids = bookSide(buys, true, Number.MAX_SAFE_INTEGER), allAsks = bookSide(sells, false, Number.MAX_SAFE_INTEGER);
+  const sum = (side: BookLevel[]) => side.reduce((t, l) => ({ size: t.size + l.amount, value: t.value + l.price * l.amount }), { size: 0, value: 0 });
+  const b = sum(allBids), a = sum(allAsks);
+  const bestBid = allBids[0]?.price ?? null;
+  const bestAsk = allAsks[0]?.price ?? null;
   return {
     pair,
-    bids,
-    asks,
+    bids: allBids.slice(0, levels),
+    asks: allAsks.slice(0, levels),
     spread: bestBid !== null && bestAsk !== null ? bestAsk - bestBid : null,
     mid: bestBid !== null && bestAsk !== null ? (bestBid + bestAsk) / 2 : null,
-    totals,
+    totals: { bidSize: b.size, bidValue: b.value, bidLevels: allBids.length, askSize: a.size, askValue: a.value, askLevels: allAsks.length },
   };
 }
 
-/** Every open order with something left to fill, unaggregated (CoinMarketCap feed: full depth, level 3). */
-export async function fetchOpenOrders(pair: string): Promise<{ side: "buy" | "sell"; price: number; remaining: number }[] | null> {
-  let query = publicClient()
-    .from("orders")
-    .select("side, price, amount, filled")
-    .eq("pair", pair)
-    .in("status", ["open", "partial"])
-    .order("created_at", { ascending: true });
-  if (pair === "BTC_TSD") query = query.eq("settlement_model", "native_btc");
-  const { data, error } = await query;
-  if (error) {
-    console.error("[market] open orders read failed", error);
-    return null;
+/** The book, or an error when it could not be read in full. For callers that must not publish a partial book (the depth API). */
+export async function readOrderBook(pair: string, maxLevels = BOOK_MAX_LEVELS): Promise<OrderBook> {
+  const read = await readOpenOrderRows(pair);
+  if (!read.ok) throw new Error("The order book is unavailable right now.");
+  return bookFrom(pair, read.rows, maxLevels);
+}
+
+/** The book for pages that show "no orders" when it can't be read (logged). Never a partial book. */
+export async function fetchOrderBook(pair: string, maxLevels = BOOK_MAX_LEVELS): Promise<OrderBook> {
+  const read = await readOpenOrderRows(pair);
+  if (!read.ok) {
+    console.error("[market] order book unavailable", read.reason);
+    return { pair, bids: [], asks: [], spread: null, mid: null };
   }
-  return (data ?? []).map((r) => ({ side: r.side, price: Number(r.price), remaining: Number(r.amount) - Number(r.filled) }));
+  return bookFrom(pair, read.rows, maxLevels);
+}
+
+/** Every open order with something left to fill, unaggregated, oldest first (CoinMarketCap feed: full depth, level 3). */
+export async function fetchOpenOrders(pair: string): Promise<{ side: "buy" | "sell"; price: number; remaining: number }[] | null> {
+  const read = await readOpenOrderRows(pair);
+  if (!read.ok) return null;
+  return [...read.rows].sort((x, y) => Date.parse(x.created_at) - Date.parse(y.created_at) || (x.id < y.id ? -1 : 1))
+    .map((r) => ({ side: r.side, price: Number(r.price), remaining: Number(r.amount) - Number(r.filled) }));
 }
 
 /** Every market's 24h figures and best bid/ask in one database read (CoinMarketCap summary and ticker). */
@@ -160,25 +157,33 @@ export type MarketStats = {
 };
 
 /**
- * SEEDS-004: the whole last 24 hours of printed trades (read page by page) plus the last printed
- * price before it, taken with one cutoff. Every 24-hour number is derived from this one read.
+ * SEEDS-004: every printed trade in one fixed window, [now - 24h, now], plus the last printed price
+ * before it. Both ends are fixed before the first read and the rows are read by key, so a trade
+ * that arrives while reading is outside the window and can't shift a page. Every 24-hour number
+ * is derived from this one set. A failed or over-long read is an error, never part of a day.
  */
 export async function fetchDayStats(pair: string, now = Date.now()): Promise<DayStats & { openTime: number; closeTime: number }> {
   const supabase = publicClient();
   const cutoff = now - 86_400_000;
   const since = new Date(cutoff).toISOString();
+  const until = new Date(now).toISOString();
   const [window, prior] = await Promise.all([
-    collectWindow(async (from, to) => {
-      const { data, error } = await supabase.from("trades").select("price, amount, created_at").eq("pair", pair).or(PRINTED_TRADE_FILTER)
-        .gte("created_at", since).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, to);
+    collectByKey(async (after, limit) => {
+      let query = supabase.from("trades").select("id, price, amount, created_at").eq("pair", pair).or(PRINTED_TRADE_FILTER)
+        .gte("created_at", since).lte("created_at", until);
+      if (after) query = query.gt("id", after);
+      const { data, error } = await query.order("id", { ascending: true }).limit(limit);
       if (error) { console.error("[market] day window read failed", error); return null; }
-      return (data ?? []).map((t) => ({ price: Number(t.price), amount: Number(t.amount), createdAt: t.created_at }));
-    }),
+      return (data ?? []).map((t) => ({ id: t.id, price: Number(t.price), amount: Number(t.amount), createdAt: t.created_at }));
+    }, (t) => t.id),
     supabase.from("trades").select("price").eq("pair", pair).or(PRINTED_TRADE_FILTER).lt("created_at", since)
-      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  if (window == null || prior.error) throw new Error("Market numbers are unavailable right now.");
-  return { ...dayStats(window, prior.data ? Number(prior.data.price) : null), openTime: cutoff, closeTime: now };
+  if (!window.ok || prior.error) {
+    if (!window.ok) console.error("[market] day numbers unavailable", window.reason);
+    throw new Error("Market numbers are unavailable right now.");
+  }
+  return { ...dayStats(newestFirst(window.rows), prior.data ? Number(prior.data.price) : null), openTime: cutoff, closeTime: now };
 }
 
 export async function fetchStats(pair: string): Promise<MarketStats> {

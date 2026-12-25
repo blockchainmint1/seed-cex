@@ -103,9 +103,17 @@ export function tradeTotals(rows: TradeTotalRow[], sinceIso: string) {
     if (!countsAsTraded(t.status)) continue;
     const v = Number(t.price) * Number(t.amount);
     tradesAll++; valueAll += v;
-    if (t.created_at >= sinceIso) { trades24h++; value24h += v; }
+    if (Date.parse(t.created_at) >= Date.parse(sinceIso)) { trades24h++; value24h += v; }
   }
   return { openTrades, tradesAll, trades24h, tradedQuoteValueAll: valueAll, tradedQuoteValue24h: value24h };
+}
+
+/** The same totals from the database's own count (admin_trade_totals, migration 0287): one read over every trade. */
+export function totalsFromDatabase(r: { open_trades: number | string; trades_all: number | string; trades_24h: number | string; traded_quote_value_all: number | string; traded_quote_value_24h: number | string }): ReturnType<typeof tradeTotals> {
+  return {
+    openTrades: Number(r.open_trades), tradesAll: Number(r.trades_all), trades24h: Number(r.trades_24h),
+    tradedQuoteValueAll: Number(r.traded_quote_value_all), tradedQuoteValue24h: Number(r.traded_quote_value_24h),
+  };
 }
 
 /** A failed read must never look like zero activity: name what failed and stop. */

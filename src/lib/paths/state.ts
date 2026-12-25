@@ -3,9 +3,9 @@
  *
  * Every gate in the app asks pathOpenTo(key, tester). The answer comes from a snapshot of the
  * launch_paths table: the server refreshes it before each request (paths.server.ts), the browser
- * gets it with the page. Where the table has no row, or before the first read, the path's default
- * in registry.ts applies, and no default is wider than "testers": a failed read can close a path,
- * never open one.
+ * gets it with the page and asks again while the page stays open. Where the table has no row, or
+ * before the first read, the path's default in registry.ts applies (what production ran on
+ * Dec 25 2026; four of them are "open"). After a good read, a failed read changes nothing.
  */
 import { PATH_BY_KEY, type PathKey, type PathState } from "./registry";
 
@@ -20,6 +20,21 @@ export function applyPathStates(states: Partial<Record<string, string>> | null |
     next[def.key] = state === "testers" && !def.testerStage ? "off" : state;
   }
   snapshot = next;
+}
+
+/** Every path's current state, in registry order. */
+export function currentPathStates(): Record<PathKey, PathState> {
+  return Object.fromEntries((Object.keys(PATH_BY_KEY) as PathKey[]).map((k) => [k, pathState(k)])) as Record<PathKey, PathState>;
+}
+/** True when `states` would change what any gate answers now. Unknown keys and values are ignored, as applyPathStates ignores them. */
+export function pathStatesDiffer(states: Partial<Record<string, string>> | null | undefined): boolean {
+  if (!states) return false;
+  const before = snapshot;
+  const now = currentPathStates();
+  applyPathStates(states);
+  const next = currentPathStates();
+  snapshot = before;
+  return (Object.keys(now) as PathKey[]).some((k) => now[k] !== next[k]);
 }
 
 export function pathState(key: PathKey): PathState {

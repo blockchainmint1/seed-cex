@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { PAIRS } from "./chains";
 import { PAIRS as ALL_PAIRS, retiredMarketProblem } from "./chains";
 import { cmcBook, cmcFigures, cmcFrozen, cmcTradeId, cmcTradeWindow, contractOf, parseBookQuery, parseTradesLimit, ucidOf } from "./cmc-spec";
-import { usePathStates } from "@/lib/paths/use-states.test";
-usePathStates("open");
+import { pathStatesForFile } from "@/lib/paths/use-states.test";
+pathStatesForFile("open");
 
 describe("coin numbers", () => {
   test("listed coins carry CoinMarketCap's number; unlisted or wrapped coins carry none", () => {

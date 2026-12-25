@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/admin-guard";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-/** Admins: how many members have a stored PIN now, and how many the team has already wiped. */
+/** Admins: how many members have a stored PIN now, and each reset so far with who its notice would reach. */
 export const getPinResetStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

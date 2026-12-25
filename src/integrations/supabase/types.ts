@@ -986,6 +986,18 @@ export type Database = {
         }
         Relationships: []
       }
+      approval_pin_reset_batches: {
+        Row: { id: string; actor: string; reason: string; created_at: string }
+        Insert: { id?: string; actor: string; reason: string; created_at?: string }
+        Update: { id?: string; actor?: string; reason?: string; created_at?: string }
+        Relationships: []
+      }
+      approval_pin_reset_members: {
+        Row: { batch_id: string; user_id: string; old_revision: number }
+        Insert: { batch_id: string; user_id: string; old_revision: number }
+        Update: { batch_id?: string; user_id?: string; old_revision?: number }
+        Relationships: []
+      }
       approval_pins: {
         Row: {
           changed_at: string
@@ -9647,9 +9659,19 @@ export type Database = {
         Args: { _actor: string; _key: string; _state: string; _notes: string; _tested: boolean }
         Returns: string
       }
+      admin_trade_totals: {
+        Args: { _since: string }
+        Returns: {
+          open_trades: number
+          trades_all: number
+          trades_24h: number
+          traded_quote_value_all: number
+          traded_quote_value_24h: number
+        }[]
+      }
       team_reset_approval_pins: {
         Args: { _actor: string; _reason: string }
-        Returns: number
+        Returns: string
       }
       set_approval_pin: {
         Args: {

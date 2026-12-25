@@ -1,6 +1,7 @@
 import { ReferralCapture } from "@/components/site/ReferralCapture";
 import { getPathStates } from "@/lib/paths/paths.functions";
-import { applyPathStates } from "@/lib/paths/state";
+import { applyPathStates, pathStatesDiffer } from "@/lib/paths/state";
+import { PATH_BROWSER_REFRESH_SECONDS } from "@/lib/paths/registry";
 import { HonestMoneyScripts } from "@/components/site/HonestMoneyScripts";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -172,10 +173,31 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  // Applied before anything below renders. Without it the built-in defaults apply (never wider than production had).
-  applyPathStates(Route.useLoaderData()?.paths);
+  // Browser only: the server's copy is refreshed before each request (src/start.ts) and a page
+  // render must never write it. A failed load (null) keeps what the page already had.
+  const loadedPaths = Route.useLoaderData()?.paths;
+  if (typeof window !== "undefined" && loadedPaths) applyPathStates(loadedPaths);
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+
+  // A page that stays open asks for the switches again on a timer and when the tab is looked at
+  // again. When something changed, the routes reload so every form shows the new state.
+  useEffect(() => {
+    let stopped = false;
+    const check = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const states = await getPathStates();
+        if (stopped || !pathStatesDiffer(states)) return;
+        applyPathStates(states);
+        await router.invalidate();
+      } catch { /* keep what the page has; the server decides every request anyway */ }
+    };
+    const timer = window.setInterval(() => void check(), PATH_BROWSER_REFRESH_SECONDS * 1_000);
+    const onVisible = () => void check();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { stopped = true; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [router]);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {

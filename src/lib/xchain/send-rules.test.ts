@@ -3,8 +3,8 @@ import { swapCoin } from "./assets";
 import { getChain } from "@/lib/chains";
 import { approveData, depositWithExpiryData, roundTo1e8Units, selector, tokenContract, toTokenUnits } from "./evm-router";
 import { landsOutsideHmeWallet, receivePocket, requoteOk, sendPilotLimited, sendBlocker, sendSource, swapEvmNetwork, swapProgress, SWAP_CAPS_ON, SWAP_LIMITS, swapLimitSentence, swapLimitsFor, thorTxId, trackerUrl } from "./send-rules";
-import { usePathStates } from "@/lib/paths/use-states.test";
-usePathStates("open");
+import { pathStatesForFile } from "@/lib/paths/use-states.test";
+pathStatesForFile("open");
 
 const c = (id: string) => swapCoin(id)!;
 const link = { mode: "access", hasKey: true, pockets: ["BTC", "LTC", "EVM"] };

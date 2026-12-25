@@ -9,7 +9,7 @@
  */
 
 import { PAIRS, getPair, retiredMarketProblem, type PairDef } from "@/lib/chains";
-import { fetchDayStats, fetchOrderBook, fetchTape, fetchStats, type TapeEntry } from "@/lib/market.server";
+import { fetchDayStats, fetchTape, fetchStats, type TapeEntry, readOrderBook } from "@/lib/market.server";
 import { filtersForQuote } from "@/lib/order-filters";
 
 /* ------------------------------- responses -------------------------------- */
@@ -65,6 +65,19 @@ export const ERR = {
 
 export function apiError(code: number, msg: string, status = 400) {
   return apiJson({ code, msg }, { status, headers: { "cache-control": "no-store" } });
+}
+
+/**
+ * SEEDS-004/005: market numbers are either complete or refused. When a read can't be finished the
+ * caller gets a JSON 503 it can retry, never an HTML error page and never part of the data.
+ */
+export async function marketData(build: () => Promise<unknown>, maxAgeSeconds: number): Promise<Response> {
+  try {
+    return publicJson(await build(), maxAgeSeconds);
+  } catch (e) {
+    console.error("[api] market data unavailable", e instanceof Error ? e.message : e);
+    return apiError(ERR.DISCONNECTED, "Market data is unavailable right now. Try again shortly.", 503);
+  }
 }
 
 /* -------------------------------- symbols --------------------------------- */
@@ -133,7 +146,8 @@ export function buildExchangeInfo() {
 const n8 = (v: number) => v.toFixed(8);
 
 export async function buildDepth(pair: PairDef, limit: number) {
-  const book = await fetchOrderBook(pair.id, limit);
+  // SEEDS-005: read in full or fail; an unreadable book is an error here, not an empty one.
+  const book = await readOrderBook(pair.id, limit);
   return {
     lastUpdateId: Date.now(),
     symbol: symbolOf(pair),
@@ -156,7 +170,7 @@ export async function buildTrades(pair: PairDef, limit: number) {
 
 export async function build24hr(pair: PairDef) {
   // SEEDS-004: one read of the whole window; every field below comes from it.
-  const [stats, book] = await Promise.all([fetchDayStats(pair.id), fetchOrderBook(pair.id)]);
+  const [stats, book] = await Promise.all([fetchDayStats(pair.id), readOrderBook(pair.id)]);
   return {
     symbol: symbolOf(pair),
     lastPrice: n8(stats.last ?? 0),

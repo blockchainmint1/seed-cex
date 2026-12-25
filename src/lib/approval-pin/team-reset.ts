@@ -2,15 +2,93 @@
  * Team reset of Seeds PINs and the notice that goes with it (pure, tested; no I/O).
  *
  * After the Dec 2026 server move the stored PINs could no longer be checked, so the team wipes
- * them (database function team_reset_approval_pins, migration 0284) and tells each affected
- * member to set a new one. The notice is sent from Admin → Communication → Email so the send
+ * them (database function team_reset_approval_pins, migration 0284) and tells the members that
+ * reset wiped to set a new one. The notice is sent from Admin → Communication → Email so the send
  * and every recipient are kept under Sent emails.
  */
-import type { Draft } from "@/lib/email-admin";
+import type { Draft, Person } from "@/lib/email-admin";
 
-/** Audience key for "members whose Seeds PIN was reset by the team, or who still have the old one". */
+/**
+ * The notice goes to one identified reset (a "batch"), never to "everyone with a PIN": the audience
+ * key is pin_reset:<batch id>. The bare word is used only to render previews and tests.
+ */
 export const PIN_RESET_AUDIENCE = "pin_reset";
-export const PIN_RESET_AUDIENCE_LABEL = "Members whose Seeds PIN was reset";
+const BATCH_KEY = /^pin_reset:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+export const pinResetAudience = (batchId: string) => `${PIN_RESET_AUDIENCE}:${batchId}`;
+/** The batch id inside an audience key, or null when the key isn't a reset batch. */
+export function pinResetBatchOf(key: string): string | null { return BATCH_KEY.exec(key)?.[1] ?? null; }
+export function pinResetAudienceLabel(resetAt: string): string {
+  const day = new Date(resetAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return `Members whose Seeds PIN was reset on ${day}`;
+}
+
+/** One member wiped by a batch. `email` is null when the account has no real address. */
+export type NoticeMember = { userId: string; email: string | null; name: string | null };
+export type NoticePlan = {
+  /** Members this batch wiped. */
+  affected: number;
+  /** Who a send now would reach. */
+  recipients: Person[];
+  /** Left out: already set a new PIN, so the notice would be wrong for them. */
+  alreadySet: number;
+  /** Left out: this batch's notice is already sent or waiting to send to them. */
+  alreadySent: number;
+  /** Left out: no real email address on the account. */
+  noEmail: number;
+};
+/**
+ * Who gets a batch's notice now. Only members the batch wiped are ever considered, so a member
+ * from an earlier reset or one who set their first PIN afterwards can't be reached by it.
+ * One reason per member, in this order: already set a new PIN, already sent, no email address.
+ * A member whose earlier send failed is not "already sent" and is offered again.
+ */
+export function pinNoticePlan(members: readonly NoticeMember[], facts: { hasPinNow: ReadonlySet<string>; notified: ReadonlySet<string> }): NoticePlan {
+  const plan: NoticePlan = { affected: 0, recipients: [], alreadySet: 0, alreadySent: 0, noEmail: 0 };
+  const seen = new Set<string>();
+  for (const m of members) {
+    if (seen.has(m.userId)) continue;
+    seen.add(m.userId);
+    plan.affected++;
+    if (facts.hasPinNow.has(m.userId)) plan.alreadySet++;
+    else if (facts.notified.has(m.userId)) plan.alreadySent++;
+    else if (!m.email) plan.noEmail++;
+    else plan.recipients.push({ userId: m.userId, email: m.email, name: m.name });
+  }
+  plan.recipients.sort((a, b) => (a.userId ?? "").localeCompare(b.userId ?? ""));
+  return plan;
+}
+/** One line per recipient in a fixed order. The server hashes this so "what I looked at" and "what is sent" can be compared. */
+export function recipientSetText(people: readonly Person[]): string {
+  return people.map((p) => `${p.userId ?? ""} ${p.email}`).sort().join("\n");
+}
+/** Message states that mean "this member has the notice or is about to get it". A failed or skipped line is not one. */
+const NOTIFIED_STATES: readonly string[] = ["queued", "sending", "sent"];
+export function notifiedMembers(messages: readonly { user_id: string | null; status: string }[]): Set<string> {
+  return new Set(messages.filter((m) => m.user_id && NOTIFIED_STATES.includes(m.status)).map((m) => m.user_id as string));
+}
+/** Delivery so far, counted from the stored message lines (not from the reset count). */
+export function deliveryCounts(messages: readonly { status: string }[]): { sent: number; failed: number; waiting: number } {
+  const n = (...states: string[]) => messages.filter((m) => states.includes(m.status)).length;
+  return { sent: n("sent"), failed: n("failed"), waiting: n("queued", "sending") };
+}
+const people = (n: number) => `${n} ${n === 1 ? "member" : "members"}`;
+/** The lines the admin panel shows for one reset: affected, who a send reaches, who is left out and why, and delivery. */
+export function noticeCountsText(r: { affected: number; toSend: number; alreadySet: number; alreadySent: number; noEmail: number; delivery: { sent: number; failed: number; waiting: number } }): { affected: string; toSend: string; left: string[]; delivery: string } {
+  const left: string[] = [];
+  if (r.alreadySet) left.push(`Left out: ${people(r.alreadySet)} already set a new PIN.`);
+  if (r.alreadySent) left.push(`Left out: ${people(r.alreadySent)} already sent this notice, or waiting in a send.`);
+  if (r.noEmail) left.push(`Can't be reached: ${people(r.noEmail)} with no email address on the account.`);
+  const d = r.delivery;
+  return {
+    affected: `This reset wiped the PIN of ${people(r.affected)}.`,
+    toSend: r.toSend ? `A send now would go to ${people(r.toSend)}.` : "Nobody is left to send to.",
+    left,
+    delivery: d.sent || d.failed || d.waiting
+      ? `Emails so far: ${d.sent} sent, ${d.failed} failed, ${d.waiting} waiting. A failed one is offered again.`
+      : "No notice has been sent for this reset yet.",
+  };
+}
+export const PIN_NOTICE_CHANGED = "The list of members for this notice changed since you looked at it. Nothing was sent. Check the list above and send again.";
 
 /** Typed by the admin before the wipe runs. */
 export const PIN_RESET_CONFIRM_WORDS = "RESET PINS";

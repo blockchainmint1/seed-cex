@@ -5,8 +5,8 @@ import {
   mirrorHoldsTerminal, mirrorMemberActionProblem, mirrorOfferProblem, mirrorPayoutProblem, mirrorReserveAmount, mirrorTsdInput, mirrorWaitError,
 } from "./p2p-mirror";
 import { BRIDGE_USDC_CONTRACT } from "./xchain/tsd-route";
-import { usePathStates } from "@/lib/paths/use-states.test";
-usePathStates("open");
+import { pathStatesForFile } from "@/lib/paths/use-states.test";
+pathStatesForFile("open");
 
 const seller = `0x${"12".repeat(20)}`;
 const txc = "Tseller";

@@ -1,20 +1,32 @@
 import { describe, expect, test } from "bun:test";
-import { overviewReadProblem, tradeTotals } from "./admin-accounts";
-import { collectWindow } from "./market-stats";
+import { readFileSync } from "node:fs";
+import { overviewReadProblem, tradeTotals, totalsFromDatabase } from "./admin-accounts";
 import { fmtPairPrice, priceUnitLabel, HOME_PRICE_PAIR, getPair } from "./chains";
 
 // SEEDS-007
 describe("admin overview totals", () => {
   const since = "2026-12-24T00:00:00.000Z";
   const settled = (i: number) => ({ status: "settled", price: 2, amount: 1, created_at: i < 3 ? "2026-12-24T10:00:00.000Z" : "2026-11-01T00:00:00.000Z" });
-  test("501 settled trades count as 501, read across pages", async () => {
-    const rows = Array.from({ length: 501 }, (_, i) => settled(i));
-    const all = await collectWindow(async (from, to) => rows.slice(from, to + 1), 100);
-    const t = tradeTotals(all!, since);
+  test("501 settled trades count as 501", () => {
+    const t = tradeTotals(Array.from({ length: 501 }, (_, i) => settled(i)), since);
     expect(t.tradesAll).toBe(501);
     expect(t.trades24h).toBe(3);
     expect(t.tradedQuoteValueAll).toBe(1002);
     expect(t.tradedQuoteValue24h).toBe(6);
+  });
+  test("the 24-hour line compares times, not text: the database's own timestamp format is read correctly", () => {
+    const row = (created_at: string) => ({ status: "settled", price: 1, amount: 1, created_at });
+    // "+00:00" and fewer decimals sort differently as text than "Z" with milliseconds.
+    expect(tradeTotals([row("2026-12-24T00:00:00+00:00"), row("2026-12-24T00:00:00.5+00:00"), row("2026-12-23T23:59:59.999999+00:00")], since).trades24h).toBe(2);
+  });
+  test("the page's totals come from one database read over every trade, not from rows paged into the app", () => {
+    const fn = readFileSync("src/lib/admin.functions.ts", "utf8");
+    expect(fn).toContain('supabaseAdmin.rpc("admin_trade_totals", { _since: since })');
+    expect(fn).toContain("totalsFromDatabase(totalsRow!)");
+    expect(fn).not.toMatch(/\.range\(/);
+    expect(fn).toContain('"trade totals": totalsRow ? { error: null } : null');
+    expect(totalsFromDatabase({ open_trades: "2", trades_all: 250001, trades_24h: 7, traded_quote_value_all: "500002.5", traded_quote_value_24h: 14 }))
+      .toEqual({ openTrades: 2, tradesAll: 250001, trades24h: 7, tradedQuoteValueAll: 500002.5, tradedQuoteValue24h: 14 });
   });
   test("an open trade older than the newest 500 is still counted as open", () => {
     const rows = [...Array.from({ length: 600 }, (_, i) => settled(i)), { status: "both_funded", price: 1, amount: 1, created_at: "2026-10-01T00:00:00.000Z" }];

@@ -37,7 +37,7 @@ No HME Wallet yet? Start with a **Cold Storage Coin** (scan its QR on the separa
 
 | Feature | What you get |
 |---|---|
-| **Spot markets** | TXC/TSD, TSD/USDC, LTC/TSD, ISK/TSD and ZCU/TSD, with order books, charts and trade history. **BTC/TSD is paused** while native Bitcoin settlement is reviewed and tested; **ETH/TSD is paused** after retirement of the old TEXITcoin Ether token. TSD is Texas Stable Dollar, Omni property #39 on TEXITcoin; each other leg stays on its own supported network. |
+| **Spot markets** | TXC/TSD, TSD/USDC, LTC/TSD, ISK/TSD and ZCU/TSD, with order books, charts and trade history. **BTC/TSD** (real Bitcoin) is behind an owner switch that starts off: see Status below for what this repository can and cannot tell you about it. **ETH/TSD is retired** in code along with the old TEXITcoin Ether token. TSD is Texas Stable Dollar, Omni property #39 on TEXITcoin; each other leg stays on its own supported network. |
 | **P2P desk** | Buy and sell TSD and TXC with real people. A seller's coins are checked on-chain and watched until the trade finishes. Also: payment instructions, trust scores, seller profiles, receipts, chat, block/report and disputes. |
 | **Cross-chain swaps** | Live THORChain routes across dozens of coins and networks, plus Maya quotes. Each route is checked first: the swap instructions are validated, two separate servers must agree on where the coins go, and price limits are enforced. Pay in TSD through TSD Bridge. |
 | **Seeds AI** | Test basket and momentum strategies on historical prices, then lock in a plan and get a daily Telegram check-in. TSD works as the "cash" position. |
@@ -68,8 +68,12 @@ The full picture, including the trade-offs, is in [/how-it-works](https://seeds.
 
 Seeds is **live**. Please read this before trusting it with real money:
 
-- ✅ Live for every member: HME sign-in, the order book markets, linking trading pockets, deposits, withdrawals, P2P, Telegram and email alerts, the bot API, AI strategy testing.
-- 🔀 Switched by the owner, one path at a time: cross-network swaps (THORChain, Maya, Relay), pool and two-step swaps, HYPE, wrapped-coin routes, Circle and LI.FI bridging, Monero, USDT on TRON, Bitcoin on P2P, the BTC / TSD book, PIN approvals and token launches. Each is off, open to an early-access group, or open to everyone. The setting is a database switch (`src/lib/paths/`), so **this repository cannot tell you which paths are open today**; the code only fixes the starting state. A path is opened after a funded test.
+- ✅ Not switchable, live in code for every member: HME sign-in, the TXC, TSD/USDC, LTC, ISK and ZCU order books, linking trading pockets, deposits, TSD and TXC on P2P, Telegram and email alerts, the bot API, AI strategy testing.
+- 🔀 Switched by the owner, one path at a time (21 paths, listed in `src/lib/paths/registry.ts`). Each is off, open to an early-access group, or open to everyone, and is opened after a funded test. The setting is a database row, so **this repository cannot tell you which paths are open today**. What it can tell you is the starting state each path has until the owner changes it, as of 25 December 2026:
+  - starts open: direct TSD swaps, LI.FI bridging, Stellar/TON/Sui sends, withdrawals;
+  - starts early access only: cross-network swaps (THORChain, Maya), pool swaps, two-step swaps, Relay, HYPE, TSD to a native coin through Uniswap, Circle bridging, Monero, USDT on TRON, Bitcoin on P2P, PIN approvals, token launches, Starter plan checkout;
+  - starts off: TSD steps inside longer swaps, native coin sell-back, the BTC / TSD book, P2P listings paid out in USDC.
+- 💵 Seeds' own dollar limits on swap size and withdrawal size are switched off in code (25 December 2026). The wait before a withdrawal goes out, two-factor rules and approvals are unchanged.
 - 🤖 AI plans: testing is open to everyone. Real buying has its own two switches (early access, other members) and is off unless the owner turned it on.
 - 🔒 Closed: Seeds Lend, the welcome gift, and locked trading balances (these need HME Wallet co-signing, legal review and auditor sign-off).
 

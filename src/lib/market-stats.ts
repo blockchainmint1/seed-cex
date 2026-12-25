@@ -56,25 +56,61 @@ export function dayStats(window: TapeLike[], priorPrice: number | null): DayStat
   return { last, changePct: first ? ((last - first) / first) * 100 : null, high24h: high, low24h: low, volume24h: volume, quoteVolume24h: quote, count: window.length };
 }
 
-/** Rows read per request when collecting a whole day (the data API returns at most 1,000 rows a call). */
+/** Rows read per request (the data API returns at most 1,000 rows a call). */
 export const DAY_PAGE = 1000;
-/** A stop so a runaway read can't loop forever: 200,000 trades in a day. */
-export const DAY_MAX_PAGES = 200;
+/** The most rows one whole read may hold. Past it the read is refused, never cut short. */
+export const COLLECT_MAX_ROWS = 200_000;
+
+/** A whole result, or why there isn't one. A partial result is never returned. */
+export type Collected<T> = { ok: true; rows: T[] } | { ok: false; reason: "read_failed" | "too_many" };
 
 /**
- * Reads a whole window page by page (newest first). `readPage(from, to)` returns rows from..to
- * inclusive, or null when the read failed; a failed page fails the whole window rather than
- * publishing numbers from part of a day.
+ * Reads a whole result a page at a time by key, never by position (SEEDS-004/005/007).
+ * `readAfter(key, limit)` returns up to `limit` rows whose key is greater than `key` (all rows
+ * when key is null), in ascending key order, or null when the read failed. Because each page
+ * starts after the last key seen, a row added or removed while reading can't shift the next page:
+ * no row is returned twice and none is skipped by the paging itself.
+ * More than `maxRows` rows is "too_many", so a caller can say "unavailable" instead of
+ * publishing numbers from part of the data.
  */
-export async function collectWindow<T>(readPage: (from: number, to: number) => Promise<T[] | null>, pageSize = DAY_PAGE, maxPages = DAY_MAX_PAGES): Promise<T[] | null> {
-  const out: T[] = [];
-  for (let page = 0; page < maxPages; page++) {
-    const rows = await readPage(page * pageSize, page * pageSize + pageSize - 1);
-    if (rows == null) return null;
-    out.push(...rows);
-    if (rows.length < pageSize) return out;
+export async function collectByKey<T>(
+  readAfter: (afterKey: string | null, limit: number) => Promise<T[] | null>,
+  keyOf: (row: T) => string,
+  pageSize = DAY_PAGE,
+  maxRows = COLLECT_MAX_ROWS,
+): Promise<Collected<T>> {
+  const rows: T[] = [];
+  const seen = new Set<string>();
+  let after: string | null = null;
+  for (;;) {
+    const page = await readAfter(after, pageSize);
+    if (page == null) return { ok: false, reason: "read_failed" };
+    let fresh = 0;
+    for (const row of page) {
+      const key = keyOf(row);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push(row);
+      fresh++;
+    }
+    if (rows.length > maxRows) return { ok: false, reason: "too_many" };
+    if (page.length < pageSize) return { ok: true, rows };
+    // A full page with nothing new means the reader ignored the key: stop rather than loop.
+    if (!fresh) return { ok: false, reason: "read_failed" };
+    after = keyOf(page[page.length - 1]!);
   }
-  return out;
+}
+
+/** A database timestamp as whole microseconds, so two trades in the same millisecond still order correctly. */
+export function timestampMicros(iso: string): number {
+  const ms = Date.parse(iso);
+  const frac = /\.(\d+)/.exec(iso)?.[1] ?? "";
+  const micros = Number((frac + "000000").slice(3, 6));
+  return ms * 1000 + micros;
+}
+/** Newest first; trades at the same instant by id, newest id first. */
+export function newestFirst<T extends { createdAt: string; id: string }>(rows: T[]): T[] {
+  return [...rows].sort((x, y) => timestampMicros(y.createdAt) - timestampMicros(x.createdAt) || (x.id < y.id ? 1 : x.id > y.id ? -1 : 0));
 }
 
 /** SEEDS-005: one side of the book, best price first, same-price orders added together, cut to `limit` levels. */

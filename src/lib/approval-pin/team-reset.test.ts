@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { audienceKind, draftProblem, isAccountAudience } from "@/lib/email-admin";
 import { parseBody, personalize } from "@/lib/email/compose";
 import { PIN_LINK_WINDOW_MS, effectiveMethod } from "./rules";
-import { PIN_RESET_AUDIENCE, PIN_RESET_CONFIRM_WORDS, PIN_RESET_DEFAULT_REASON, PIN_RESET_DRAFT, pinResetProblem } from "./team-reset";
+import { PIN_NOTICE_CHANGED, PIN_RESET_AUDIENCE, PIN_RESET_CONFIRM_WORDS, PIN_RESET_DEFAULT_REASON, PIN_RESET_DRAFT, deliveryCounts, noticeCountsText, notifiedMembers, pinNoticePlan, pinResetAudience, pinResetAudienceLabel, pinResetBatchOf, pinResetProblem, recipientSetText, type NoticeMember } from "./team-reset";
 
 describe("PIN reset notice", () => {
   const text = PIN_RESET_DRAFT.body;
@@ -42,10 +42,23 @@ describe("PIN reset notice", () => {
 });
 
 describe("PIN reset audience and confirmation", () => {
-  test("the audience is an account notice: no unsubscribe list, security footer", () => {
-    expect(audienceKind(PIN_RESET_AUDIENCE)).toEqual({ kind: "class" });
+  const batch = "9b2f6c1e-0d6a-4d55-9a53-1c5f0a7e2b11";
+  test("the audience is one identified reset: an account notice with no unsubscribe list", () => {
+    const key = pinResetAudience(batch);
+    expect(key).toBe(`pin_reset:${batch}`);
+    expect(key.length).toBeLessThanOrEqual(60);
+    expect(pinResetBatchOf(key)).toBe(batch);
+    expect(audienceKind(key)).toEqual({ kind: "class" });
+    expect(isAccountAudience(key)).toBe(true);
+    for (const other of ["subscribers", "coin_waitlist", "class:00000000-0000-4000-8000-000000000000", "", "pin_reset:all", "pin_reset:"]) expect(isAccountAudience(other)).toBe(false);
+  });
+  test("the bare word renders previews only: it names no reset, so it has no recipients", () => {
     expect(isAccountAudience(PIN_RESET_AUDIENCE)).toBe(true);
-    for (const other of ["subscribers", "coin_waitlist", "class:00000000-0000-4000-8000-000000000000", ""]) expect(isAccountAudience(other)).toBe(false);
+    expect(pinResetBatchOf(PIN_RESET_AUDIENCE)).toBeNull();
+    for (const bad of ["pin_reset:not-a-batch", `pin_reset:${batch} `, `class:${batch}`]) expect(pinResetBatchOf(bad)).toBeNull();
+  });
+  test("the audience label names the day of the reset", () => {
+    expect(pinResetAudienceLabel("2026-12-26T03:10:00Z")).toBe("Members whose Seeds PIN was reset on Dec 26, 2026");
   });
   test("the wipe needs the exact words and a reason", () => {
     expect(pinResetProblem({ confirm: PIN_RESET_CONFIRM_WORDS, reason: PIN_RESET_DEFAULT_REASON })).toBeNull();
@@ -64,7 +77,114 @@ describe("migration 0284", () => {
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.team_reset_approval_pins(uuid, text) FROM PUBLIC, anon, authenticated");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.team_reset_approval_pins(uuid, text) TO service_role");
   });
+  test("each reset is a batch with its own member list; an empty reset records nothing", () => {
+    expect(sql).toContain("CREATE TABLE public.approval_pin_reset_batches");
+    expect(sql).toContain("INSERT INTO public.approval_pin_reset_members(batch_id, user_id, old_revision)");
+    expect(sql).toContain("IF n = 0 THEN RAISE EXCEPTION 'No stored PIN to reset'");
+    expect(sql).toMatch(/RETURNS uuid/);
+  });
   test("a first PIN after a reset continues the member's numbering instead of reusing revision 1", () => {
     expect(sql).toMatch(/IF current_revision IS NULL THEN\s+SELECT coalesce\(max\(revision\), 0\) \+ 1 INTO next_revision/);
+  });
+});
+
+// SEEDS-015: the notice must reach only the members one completed reset wiped, and the people the
+// admin looked at must be the people the send goes to.
+describe("who a reset's notice reaches (SEEDS-015)", () => {
+  const member = (n: number, email: string | null = `m${n}@example.test`): NoticeMember => ({ userId: `0000000${n}-0000-4000-8000-000000000000`, email, name: `Member ${n}` });
+  const id = (n: number) => member(n).userId;
+  const none = new Set<string>();
+  // This reset wiped members 1-4. Member 5 was wiped by an earlier reset; member 6 set a first PIN afterwards.
+  const wiped = [member(1), member(2), member(3), member(4, null)];
+
+  test("first send: every wiped member with an address, and nobody else", () => {
+    const plan = pinNoticePlan(wiped, { hasPinNow: new Set([id(6)]), notified: none });
+    expect(plan.affected).toBe(4);
+    expect(plan.recipients.map((p) => p.userId)).toEqual([id(1), id(2), id(3)]);
+    expect(plan).toMatchObject({ alreadySet: 0, alreadySent: 0, noEmail: 1 });
+  });
+  test("a member from an earlier reset and a new PIN holder can't be reached: only the batch's own members are considered", () => {
+    const plan = pinNoticePlan(wiped, { hasPinNow: new Set([id(5), id(6)]), notified: new Set([id(5)]) });
+    const reached = plan.recipients.map((p) => p.userId);
+    expect(reached).not.toContain(id(5));
+    expect(reached).not.toContain(id(6));
+    expect(plan.affected + 0).toBe(4);
+    expect(plan.alreadySet + plan.alreadySent).toBe(0);
+  });
+  test("before any reset there is no batch, so there is nobody to send to", () => {
+    expect(pinNoticePlan([], { hasPinNow: new Set([id(1), id(2)]), notified: none })).toEqual({ affected: 0, recipients: [], alreadySet: 0, alreadySent: 0, noEmail: 0 });
+  });
+  test("repeat send: members already sent the notice, or waiting in a send, are left out", () => {
+    const notified = notifiedMembers([{ user_id: id(1), status: "sent" }, { user_id: id(2), status: "queued" }, { user_id: id(3), status: "sending" }]);
+    const plan = pinNoticePlan(wiped, { hasPinNow: none, notified });
+    expect(plan.recipients).toEqual([]);
+    expect(plan).toMatchObject({ affected: 4, alreadySent: 3, noEmail: 1 });
+  });
+  test("a member whose earlier send failed or was skipped is offered again", () => {
+    const notified = notifiedMembers([{ user_id: id(1), status: "sent" }, { user_id: id(2), status: "failed" }, { user_id: id(3), status: "skipped" }, { user_id: null, status: "sent" }]);
+    expect([...notified]).toEqual([id(1)]);
+    expect(pinNoticePlan(wiped, { hasPinNow: none, notified }).recipients.map((p) => p.userId)).toEqual([id(2), id(3)]);
+  });
+  test("a member who already set a replacement PIN is left out: the notice would be wrong for them", () => {
+    const plan = pinNoticePlan(wiped, { hasPinNow: new Set([id(2), id(4)]), notified: none });
+    expect(plan.recipients.map((p) => p.userId)).toEqual([id(1), id(3)]);
+    // Member 4 has no address and already has a new PIN: counted once, as already set.
+    expect(plan).toMatchObject({ alreadySet: 2, noEmail: 0 });
+  });
+  test("a member with no real email address is counted as unreachable, never dropped silently", () => {
+    const plan = pinNoticePlan(wiped, { hasPinNow: none, notified: none });
+    expect(plan.noEmail).toBe(1);
+    expect(plan.recipients.length + plan.alreadySet + plan.alreadySent + plan.noEmail).toBe(plan.affected);
+  });
+  test("every member is counted exactly once, whatever the mix", () => {
+    for (const has of [none, new Set([id(1)]), new Set([id(1), id(2), id(3), id(4)])]) for (const sent of [none, new Set([id(1), id(3)])]) {
+      const plan = pinNoticePlan([...wiped, member(1)], { hasPinNow: has, notified: sent });
+      expect(plan.affected).toBe(4);
+      expect(plan.recipients.length + plan.alreadySet + plan.alreadySent + plan.noEmail).toBe(4);
+    }
+  });
+  test("the recipient fingerprint is the same for the same people in any order and changes when anyone joins, leaves or changes address", () => {
+    const a = pinNoticePlan(wiped, { hasPinNow: none, notified: none }).recipients;
+    expect(recipientSetText([...a].reverse())).toBe(recipientSetText(a));
+    expect(recipientSetText(a.slice(1))).not.toBe(recipientSetText(a));
+    expect(recipientSetText([...a, { userId: id(7), email: "m7@example.test", name: null }])).not.toBe(recipientSetText(a));
+    expect(recipientSetText(a.map((p, i) => (i ? p : { ...p, email: "new@example.test" })))).not.toBe(recipientSetText(a));
+    expect(PIN_NOTICE_CHANGED).toMatch(/Nothing was sent/);
+  });
+  test("delivery is counted from the stored message lines, separately from the reset count", () => {
+    const lines = [{ status: "sent" }, { status: "sent" }, { status: "failed" }, { status: "queued" }, { status: "sending" }, { status: "skipped" }];
+    expect(deliveryCounts(lines)).toEqual({ sent: 2, failed: 1, waiting: 2 });
+    const text = noticeCountsText({ affected: 26, toSend: 20, alreadySet: 3, alreadySent: 2, noEmail: 1, delivery: deliveryCounts(lines) });
+    expect(text.affected).toBe("This reset wiped the PIN of 26 members.");
+    expect(text.toSend).toBe("A send now would go to 20 members.");
+    expect(text.left).toEqual([
+      "Left out: 3 members already set a new PIN.",
+      "Left out: 2 members already sent this notice, or waiting in a send.",
+      "Can't be reached: 1 member with no email address on the account.",
+    ]);
+    expect(text.delivery).toBe("Emails so far: 2 sent, 1 failed, 2 waiting. A failed one is offered again.");
+    const fresh = noticeCountsText({ affected: 1, toSend: 0, alreadySet: 1, alreadySent: 0, noEmail: 0, delivery: deliveryCounts([]) });
+    expect(fresh.toSend).toBe("Nobody is left to send to.");
+    expect(fresh.delivery).toBe("No notice has been sent for this reset yet.");
+  });
+});
+
+describe("the send is tied to the list the admin was shown (SEEDS-015)", () => {
+  const server = readFileSync(join(import.meta.dir, "../email-admin.server.ts"), "utf8");
+  const reset = readFileSync(join(import.meta.dir, "team-reset.server.ts"), "utf8");
+  test("an account notice is refused unless the recipients still match the fingerprint the admin's page carried", () => {
+    expect(server).toMatch(/if \(aud\.setKey && input\.expect !== aud\.setKey\)[\s\S]{0,160}PIN_NOTICE_CHANGED/);
+    // The check runs before the campaign row is written.
+    expect(server.indexOf("input.expect !== aud.setKey")).toBeLessThan(server.indexOf('from("email_campaigns").insert'));
+  });
+  test("the audience list, the admin panel and the send all read one function, and no audience means 'everyone with a PIN'", () => {
+    expect(server).toContain("pinNoticeFor(batchId)");
+    expect(server).toContain("for (const n of await pinNotices())");
+    expect(reset).not.toMatch(/reset_by_team/);
+    expect(reset).toContain('from("approval_pin_reset_members")');
+  });
+  test("a failed read of the list throws instead of sending to a shorter list", () => {
+    expect(reset).toMatch(/if \(members\.error \|\| pins\.error \|\| camps\.error\) fail\(/);
+    expect(reset).toMatch(/if \(e && e\.status !== 404\) fail\(/);
   });
 });

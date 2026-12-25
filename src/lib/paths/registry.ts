@@ -6,8 +6,10 @@
  * the switches live in the launch_paths table and are changed in Admin → Trading → Paths.
  *
  * defaultState is what production ran on Dec 25 2026, before the switches existed. It applies
- * where the table has no row and when the table can't be read, so a deploy or a failed read
- * never opens anything that wasn't already open.
+ * where the table has no row, and on a server that has not yet managed one read of the table.
+ * After a first good read, a failed read keeps the last good copy. So a deploy opens nothing that
+ * wasn't already open; the one gap is a path whose default is open that the owner later switched
+ * off: a freshly started server that can't read the table treats it as open until a read succeeds.
  */
 export type PathState = "off" | "testers" | "open";
 export const PATH_STATES: readonly PathState[] = ["off", "testers", "open"];
@@ -31,7 +33,32 @@ export type PathDef = {
   testerStage: boolean;
   /** Anything the owner should know before opening it. */
   caution?: string;
+  /** What switching this off does to work that has already started, when it is more than "that step is refused". */
+  whenOff?: string;
 };
+
+/** How long a server trusts one read of the switches. */
+export const PATH_SERVER_REFRESH_SECONDS = 5;
+/** How often a page that is already open asks again. It also asks when the tab is looked at again. */
+export const PATH_BROWSER_REFRESH_SECONDS = 60;
+/**
+ * What a saved change does and when, in the words the admin page shows. Three separate things:
+ * the saved switch, the server's copy that decides every request, and the pages people have open.
+ */
+export const PATH_TIMING: readonly string[] = [
+  "Saved: the switch and a history line are written to the database at once.",
+  `Server: every request is decided by the server's copy of the switches, read again when it is more than ${PATH_SERVER_REFRESH_SECONDS} seconds old. The server that saved your change re-reads at once and the page tells you whether it now holds the new state. If a read fails, the server keeps deciding by its last good copy until a read works; the status line below shows when that happened.`,
+  `Pages already open: a member's open page asks again every ${PATH_BROWSER_REFRESH_SECONDS} seconds and when they come back to the tab. Until then it can still show the old form. That is display only: pressing the button is decided by the server.`,
+];
+/** What the admin is told after a save. `serverHasIt` = the server that saved it re-read the switches and now holds the new state. */
+export function savedMessage(name: string, state: PathState, serverHasIt: boolean): string {
+  const saved = `Saved. ${name}: ${PATH_STATE_LABEL[state].toLowerCase()}.`;
+  return serverHasIt
+    ? `${saved} The server is deciding by it now. Pages members already have open follow within about ${PATH_BROWSER_REFRESH_SECONDS} seconds or on their next page load.`
+    : `${saved} But the server could not confirm it is deciding by the new state yet. Reload this page and read the server check line before relying on it.`;
+}
+/** True for every path: the gate is asked again at each later step, not only at the start. */
+export const PATH_OFF_EFFECT = "Switching a path off (or back to early access) refuses new starts, and also the next step of anything already running that needs this path. A swap or withdrawal stopped that way ends at that step: nothing more is sent, and the coins stay in the member's own pocket, possibly as the in-between coin (for example USDC or TSD). A step that was already sent to the network is not undone. Before switching a path off, check Trading → Orders & trades and Team issues for work in progress.";
 
 const SMALL = "Use the smallest amount the form accepts.";
 const ARRIVES = "The coins arrive in the pocket the quote named, and the amount is at or above the minimum the quote showed.";
@@ -45,6 +72,7 @@ const defs = [
     where: "/swap — pick two coins on different networks, e.g. LTC → BTC.",
     test: [SMALL, "Get a quote, approve it, and watch the send leave your pocket.", ARRIVES, ACTIVITY, "Start a second swap and let the approval run out: nothing is sent and the swap shows as cancelled.", REFUSED],
     defaultState: "testers", testerStage: true,
+    whenOff: "The second leg of a two-step swap is refused too, so a two-step swap between its legs ends holding the in-between coin in the member's pocket.",
   },
   {
     key: "tsd_direct", group: "Swaps", name: "TSD swaps in one tap",
@@ -59,6 +87,7 @@ const defs = [
     where: "Any swap below that goes through TSD, e.g. a pool token → TSD, or an AI plan trade.",
     test: ["Open this for early access first, then run one pool swap and one wrapped-coin swap that pass through TSD.", "Each step asks for its own approval and shows the exact amounts.", ARRIVES, "Stop one swap half way (let the second approval run out): the coins from the first step are still in your pocket and Activity says where they are."],
     defaultState: "off", testerStage: true,
+    whenOff: "A longer swap that has not reached its TSD step yet stops there. A buy that had sent nothing ends with nothing sent; a sell that already holds USDC ends with that USDC left in the member's pocket, and the member is told.",
     caution: "Paused since the approval repair (TP1). It has had no independent audit and no funded run since the repair.",
   },
   {
@@ -145,6 +174,7 @@ const defs = [
     where: "Account → Balances → Withdraw.",
     test: ["Withdraw a small amount of TXC and of one EVM coin: both arrive.", "Withdraw to a new address: the wait and the approval work as the page says."],
     defaultState: "open", testerStage: true,
+    whenOff: "A withdrawal that is still waiting out its hold is checked again when it is due and is not sent while this is off.",
   },
   {
     key: "btc_market", group: "Order book", name: "BTC / TSD order book (real Bitcoin)",
@@ -152,7 +182,7 @@ const defs = [
     where: "/trade — BTC / TSD.",
     test: ["With two accounts, place a small sell and a matching buy.", "The Bitcoin arrives in the buyer's Bitcoin pocket and the TSD in the seller's TXC pocket.", "Activity shows the trade as settled on both accounts, with both transactions.", "Place an order and cancel it: nothing moves.", "Let one matched trade time out without paying: both sides keep their coins."],
     defaultState: "off", testerStage: false,
-    caution: "Never audited and never run with real Bitcoin. This switch has no early-access stage: opening it opens the book to everyone, so test with two of your own accounts and close it again if anything looks wrong.",
+    caution: "Never audited and never run with real Bitcoin. This switch has no early-access stage: opening it opens the book to every member at once. Don't open it only to test. Test it on a staging copy, or ask for an early-access stage to be built first.",
   },
   {
     key: "p2p_btc", group: "P2P", name: "Bitcoin on P2P",
@@ -167,7 +197,8 @@ const defs = [
     where: "/p2p — post a TSD sell listing with “Also offer this listing as USDC” on, then take it as USDC from a second account.",
     test: ["The buyer receives exactly the USDC amount shown.", "The seller's TSD pot goes down by the trade plus no more than the 3% cushion; the unused cushion comes back.", "Cancel a second trade before paying: the seller's whole pot is free again."],
     defaultState: "off", testerStage: false,
-    caution: "Never audited and never run with real coins. No early-access stage: test with two of your own accounts and close it again if anything looks wrong.",
+    caution: "Never audited and never run with real coins. No early-access stage: opening it opens it to every member at once. Don't open it only to test. Test it on a staging copy, or ask for an early-access stage to be built first.",
+    whenOff: "Switching this off also refuses the release of USDC-payout trades that are already open. A buyer who has paid then waits until it is switched on again or the team rules on a dispute. A conversion that has already started carries on.",
   },
   {
     key: "pin", group: "Account", name: "Seeds PIN approvals",

@@ -2010,6 +2010,13 @@
       "when": 1798234499771,
       "tag": "0286_launch_paths",
       "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1798234500771,
+      "tag": "0287_admin_trade_totals",
+      "breakpoints": true
     }
   ]
 }

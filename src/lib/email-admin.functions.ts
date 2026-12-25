@@ -31,8 +31,8 @@ export const sendEmailTest = createServerFn({ method: "POST" })
 
 export const startEmailCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ draft, audience: z.string().max(60), trackLinks: z.boolean() }).parse(d))
-  .handler(async ({ data, context }) => { await requireAdmin(context as never); return createCampaign({ ...data.draft, audience: data.audience, trackLinks: data.trackLinks }, context.userId); });
+  .inputValidator((d) => z.object({ draft, audience: z.string().max(60), trackLinks: z.boolean(), expect: z.string().max(64).optional() }).parse(d))
+  .handler(async ({ data, context }) => { await requireAdmin(context as never); return createCampaign({ ...data.draft, audience: data.audience, trackLinks: data.trackLinks, expect: data.expect }, context.userId); });
 
 export const sendEmailBatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

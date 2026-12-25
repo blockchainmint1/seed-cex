@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { pinOpenTo, methodAfterFirstPin, methodChangeNeedsPin, PIN_RESET_HOLD_HOURS, approvalComplete, approvalFactors, canApprove, effectiveMethod, methodChangeProblem, pinLinkFresh, PIN_MAX_TRIES, PIN_LOCK_MINUTES } from "./rules";
-import { usePathStates } from "@/lib/paths/use-states.test";
-usePathStates("open");
+import { pathStatesForFile } from "@/lib/paths/use-states.test";
+pathStatesForFile("open");
 
 describe("Trade approval choice (Bobby, Dec 1: PIN, Telegram tap, or both)", () => {
   test("each choice asks for exactly its checks on trades and swaps", () => {

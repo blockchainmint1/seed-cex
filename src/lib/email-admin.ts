@@ -52,8 +52,8 @@ export function draftProblem(d: Draft): string | null {
  * Account notices go to members about their own account (today: the Seeds PIN reset). They are not an
  * opt-in list and carry the security footer instead of an unsubscribe link.
  */
-export const ACCOUNT_AUDIENCES: readonly string[] = ["pin_reset"];
-export function isAccountAudience(key: string): boolean { return ACCOUNT_AUDIENCES.includes(key); }
+/** Account notices (no unsubscribe link). "pin_reset" renders previews; "pin_reset:<batch id>" is one reset's members. */
+export function isAccountAudience(key: string): boolean { return key === "pin_reset" || /^pin_reset:[0-9a-f-]{36}$/.test(key); }
 
 /**
  * class = sent to everyone in the group with no unsubscribe link (a class's paid seats, or an account

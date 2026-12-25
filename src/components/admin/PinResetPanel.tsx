@@ -4,17 +4,19 @@ import { useServerFn } from "@tanstack/react-start";
 import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { getPinResetStatus, resetAllSeedsPins } from "@/lib/approval-pin/team-reset.functions";
-import { PIN_RESET_CONFIRM_WORDS, PIN_RESET_DEFAULT_REASON, PIN_RESET_REASON_MAX, pinResetProblem } from "@/lib/approval-pin/team-reset";
+import { PIN_RESET_CONFIRM_WORDS, PIN_RESET_DEFAULT_REASON, PIN_RESET_REASON_MAX, noticeCountsText, pinResetProblem } from "@/lib/approval-pin/team-reset";
 import { Note, fieldLabel, inputCls } from "@/components/account/ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
+const day = (iso: string) => new Date(iso).toLocaleString("en-US", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+
 /**
  * Admin → Communication → Email: the two steps of the Seeds PIN reset. Step 1 wipes the stored
- * PINs (logged per member); step 2 loads the saved notice into the form, where it is previewed,
- * sent and kept under Sent emails like any other send.
+ * PINs as one logged reset; step 2 loads the notice for that reset into the form, where it is
+ * previewed, sent and kept under Sent emails. The notice can only reach members that reset wiped.
  */
-export function PinResetPanel({ onUseDraft, canSend }: { onUseDraft: () => void; canSend: boolean }) {
+export function PinResetPanel({ onUseDraft, canSend }: { onUseDraft: (audience: string) => void; canSend: (audience: string) => boolean }) {
   const qc = useQueryClient();
   const load = useServerFn(getPinResetStatus);
   const reset = useServerFn(resetAllSeedsPins);
@@ -24,14 +26,16 @@ export function PinResetPanel({ onUseDraft, canSend }: { onUseDraft: () => void;
   const [reason, setReason] = useState(PIN_RESET_DEFAULT_REASON);
   const [busy, setBusy] = useState(false);
   const problem = pinResetProblem({ confirm, reason });
-  if (q.isPending || q.error || !q.data || (!q.data.withPin && !q.data.wiped)) return null;
-  const { withPin, wiped } = q.data;
+  if (q.isPending) return null;
+  if (q.error || !q.data) return <Note tone="warn">The Seeds PIN reset status couldn't be loaded. Don't send a PIN notice until it loads.</Note>;
+  const { withPin, resets } = q.data;
+  if (!withPin && !resets.length) return null;
 
   async function run() {
     setBusy(true);
     try {
       const r = await reset({ data: { confirm, reason } });
-      toast.success(`${r.wiped} ${r.wiped === 1 ? "PIN was" : "PINs were"} reset.`);
+      toast.success(`${r.wiped} ${r.wiped === 1 ? "PIN was" : "PINs were"} reset. No email was sent.`);
       setOpen(false); setConfirm("");
       await Promise.all([qc.invalidateQueries({ queryKey: ["admin-pin-reset"] }), qc.invalidateQueries({ queryKey: ["admin-email"] })]);
     } catch (e) {
@@ -43,13 +47,36 @@ export function PinResetPanel({ onUseDraft, canSend }: { onUseDraft: () => void;
     <div className="mb-5 rounded-sm border border-border bg-surface p-4">
       <p className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="h-4 w-4 text-primary" /> Seeds PIN reset</p>
       <p className="mt-1 text-sm text-muted-foreground">
-        {withPin} {withPin === 1 ? "member has" : "members have"} a stored PIN now. {wiped} {wiped === 1 ? "PIN has" : "PINs have"} been reset by the team.
-        {" "}Until a member sets a new PIN, their sends ask for the Telegram tap instead.
+        {withPin} {withPin === 1 ? "member has" : "members have"} a stored PIN now. Until a member sets a new PIN after a reset, their sends ask for the Telegram tap instead.
       </p>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3">
         <Button type="button" variant="outline" size="sm" disabled={!withPin} onClick={() => setOpen(true)}>1 · Reset {withPin} stored {withPin === 1 ? "PIN" : "PINs"}</Button>
-        <Button type="button" variant="outline" size="sm" disabled={!canSend} onClick={onUseDraft}>2 · Load the reset notice</Button>
       </div>
+      {resets.map((r) => {
+        const c = noticeCountsText(r);
+        return (
+          <div key={r.batchId} className="mt-4 border-t border-border pt-3 text-sm">
+            <p className="font-medium">Reset of {day(r.resetAt)}</p>
+            <ul className="mt-1 space-y-0.5 text-muted-foreground">
+              <li>{c.affected}</li>
+              <li>{c.toSend}</li>
+              {c.left.map((line) => <li key={line}>{line}</li>)}
+              <li>{c.delivery}</li>
+            </ul>
+            {r.recipients.length ? (
+              <details className="mt-2">
+                <summary className="cursor-pointer text-xs text-muted-foreground">Show who a send now would reach</summary>
+                <ul className="mt-1 max-h-48 overflow-y-auto text-xs text-muted-foreground">
+                  {r.recipients.map((p) => <li key={p.email} className="break-all">{p.name ? `${p.name} · ` : ""}{p.email}</li>)}
+                </ul>
+              </details>
+            ) : null}
+            <div className="mt-2">
+              <Button type="button" variant="outline" size="sm" disabled={!r.toSend || !canSend(r.audience)} onClick={() => onUseDraft(r.audience)}>2 · Load the notice for this reset</Button>
+            </div>
+          </div>
+        );
+      })}
       <Dialog open={open} onOpenChange={(o) => { if (!busy) setOpen(o); }}>
         <DialogContent>
           <DialogHeader>

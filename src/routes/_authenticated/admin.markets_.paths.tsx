@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -9,8 +9,10 @@ import { Loading } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { fmtAgo } from "@/lib/format";
 import { getAdminPaths, saveAdminPath } from "@/lib/paths/paths.functions";
-import { OTHER_SWITCHES, PATHS, PATH_BY_KEY, PATH_GROUPS, PATH_STATE_LABEL, pathChangeProblem, type PathKey, type PathState } from "@/lib/paths/registry";
-import type { PathEvent, PathRow } from "@/lib/paths/paths.server";
+import { OTHER_SWITCHES, PATHS, PATH_BY_KEY, PATH_GROUPS, PATH_OFF_EFFECT, PATH_STATE_LABEL, PATH_TIMING, pathChangeProblem, savedMessage, type PathKey, type PathState } from "@/lib/paths/registry";
+import type { PathEvent, PathRow, PathServerStatus } from "@/lib/paths/paths.server";
+
+const fmtTime = (iso: string) => `${new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: "UTC" })} UTC`;
 
 export const Route = createFileRoute("/_authenticated/admin/markets_/paths")({
   staticData: { sitemap: false },
@@ -48,7 +50,7 @@ function PathsPage() {
     <div className="space-y-5">
       <TabTitle
         title="Paths"
-        desc="Every way money moves on Seeds. Test a path with real coins, write down what happened, and open it when it works. A change reaches the whole site within a few seconds."
+        desc="Every way money moves on Seeds. Test a path with real coins, write down what happened, and open it when it works."
         right={<Button asChild variant="outline" size="sm"><Link to="/admin/markets">Orders & trades</Link></Button>}
       />
       {q.isPending ? <Loading /> : q.error || !q.data ? <p role="alert" className="text-sm text-destructive">Couldn't load the paths. Refresh to retry. Nothing was changed.</p> : (
@@ -59,8 +61,15 @@ function PathsPage() {
           </p>
           <Note tone="info">
             <b>Early access</b> means admins and the members you switched on in Admin → Accounts. Use it to test a path yourself before members can reach it.
-            Turning a path off stops new starts only: anything already running finishes or refunds as usual.
           </Note>
+          <ServerLine server={q.data.server} differs={PATHS.filter((p) => q.data!.serverStates[p.key] !== rows.get(p.key)?.state).map((p) => p.name)} />
+          <details className="rounded-sm border border-border bg-surface px-4 py-3 text-sm">
+            <summary className="cursor-pointer font-semibold">What a saved change does, and when</summary>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+              {PATH_TIMING.map((line) => <li key={line}>{line}</li>)}
+              <li>{PATH_OFF_EFFECT}</li>
+            </ul>
+          </details>
           {PATH_GROUPS.map((group) => {
             const list = PATHS.filter((p) => p.group === group);
             if (!list.length) return null;
@@ -90,10 +99,26 @@ function PathsPage() {
   );
 }
 
+/** What the server answering this page is deciding by. "Saved" above is the database; this is the copy the gates read. */
+function ServerLine({ server, differs }: { server: PathServerStatus; differs: string[] }) {
+  if (server.failingSince || differs.length) {
+    return (
+      <Note tone="warn">
+        <b>The server is not deciding by what is saved.</b>{" "}
+        {server.failingSince ? `It could not read the switches at ${fmtTime(server.failingSince)} and is using ${server.lastGoodReadAt ? `its copy from ${fmtTime(server.lastGoodReadAt)}` : "the built-in starting states"}. ` : ""}
+        {differs.length ? `Different from what is saved: ${differs.join(", ")}. ` : ""}
+        It tries again on every request. Reload this page in a few seconds; if this stays, tell the developer before relying on any switch.
+      </Note>
+    );
+  }
+  return <p className="text-xs text-muted-foreground">Server check: the server answering this page read the switches at {server.lastGoodReadAt ? fmtTime(server.lastGoodReadAt) : "—"} and is deciding by what is saved.</p>;
+}
+
 function PathCard({ pathKey, row, events }: { pathKey: PathKey; row: PathRow; events: PathEvent[] }) {
   const def = PATH_BY_KEY[pathKey];
   const qc = useQueryClient();
   const save = useServerFn(saveAdminPath);
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<PathState>(row.state);
   const [notes, setNotes] = useState(row.notes);
@@ -105,9 +130,12 @@ function PathCard({ pathKey, row, events }: { pathKey: PathKey; row: PathRow; ev
   const m = useMutation({
     mutationFn: () => save({ data: { key: pathKey, state, notes, tested } }),
     onSuccess: async (r) => {
-      toast.success(`${def.name}: ${PATH_STATE_LABEL[r.state].toLowerCase()}.`);
+      // Three separate facts: saved, the server's copy, and open pages.
+      const msg = savedMessage(def.name, r.state, r.serverHasIt);
+      if (r.serverHasIt) toast.success(msg, { duration: 12_000 }); else toast.warning(msg, { duration: 20_000 });
       setTested(false);
-      await qc.invalidateQueries({ queryKey: ["admin-paths"] });
+      // This browser shows the new state now; the root route reloads the switches for every form.
+      await Promise.all([qc.invalidateQueries({ queryKey: ["admin-paths"] }), router.invalidate()]);
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't save the path."),
   });
@@ -139,6 +167,7 @@ function PathCard({ pathKey, row, events }: { pathKey: PathKey; row: PathRow; ev
       {open ? (
         <div className="mt-3 space-y-4 border-t border-border pt-3">
           {"caution" in def && def.caution ? <Note tone="warn">{def.caution}</Note> : null}
+          {"whenOff" in def && def.whenOff ? <Note tone="info"><b>If you switch this off while it is in use:</b> {def.whenOff}</Note> : null}
           <div>
             <p className={fieldLabel}>How to test it</p>
             <p className="mt-1 flex items-center gap-1 text-sm">
@@ -166,7 +195,7 @@ function PathCard({ pathKey, row, events }: { pathKey: PathKey; row: PathRow; ev
                 </label>
               ))}
             </div>
-            {!def.testerStage ? <p className="mt-1 text-xs text-muted-foreground">This path can't be limited to early access. To test it, open it, run the test with your own accounts, and switch it off again if anything looks wrong.</p> : null}
+            {!def.testerStage ? <p className="mt-1 text-xs text-muted-foreground">This path can't be limited to early access: Open means every member at once. Don't open it only to test it.</p> : null}
           </fieldset>
 
           <label className="flex items-center gap-2 text-sm">

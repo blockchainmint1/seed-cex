@@ -5,8 +5,8 @@ import {
 } from "./swap-rules";
 import { DEX_NETWORKS, NATIVE } from "./venues";
 import { SEL } from "./abi";
-import { usePathStates } from "@/lib/paths/use-states.test";
-usePathStates("open");
+import { pathStatesForFile } from "@/lib/paths/use-states.test";
+pathStatesForFile("open");
 
 const ME = "0x1111111111111111111111111111111111111111";
 const PEPE = "0x6982508145454Ce325dDbE47a25d4ec3d2311933";

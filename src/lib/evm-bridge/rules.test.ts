@@ -26,9 +26,9 @@ describe("EVM bridge gates", () => {
 });
 
 import { CIRCLE_TESTER_ONLY, LIFI_TESTER_ONLY, bridgeAdmissionProblem, bridgeSigningProblem } from "./rules";
-import { usePathStates } from "@/lib/paths/use-states.test";
+import { pathStatesForFile } from "@/lib/paths/use-states.test";
 import { withPathStates } from "@/lib/paths/state";
-usePathStates("open");
+pathStatesForFile("open");
 const testerOpening = { memberOpen: false, signingOpen: false, testerOpen: true, lifiOpen: false };
 describe("tester-only Circle opening", () => {
   test("on the live gates Circle admits members and testers; the tester opening stays as the fallback", () => {

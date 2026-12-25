@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { planSwap, type SwapSide } from "@/lib/swap/plan";
 import { swapPairForCoinSymbol, swapPairForToken, swapPairForRow, sideFor } from "./swap-link";
-import { usePathStates } from "@/lib/paths/use-states.test";
-usePathStates("open");
+import { pathStatesForFile } from "@/lib/paths/use-states.test";
+pathStatesForFile("open");
 
 /** The same words the swap page's URL accepts (src/routes/swap.tsx validateSearch). */
 const toSide = (v: string): SwapSide =>
