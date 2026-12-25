@@ -1,3 +1,7 @@
+## Secret cleanup and legacy lock check (Bobby, Dec 25)
+- [x] Confirmed November 17 history records a test lock made before AWS lock signing was connected. Live records still contain one lock and two spend attempts (one broadcast, one refused); no refund spend is recorded. Keep SEEDS_LOCK_MASTER unchanged; current on-chain funds were not checked.
+- [x] Removed ten settings with no active environment readers: SWAPKIT_API_KEY, SWAPKIT_SECRET, SWAPKIT_WIDGET_ID, TXC_EXPLORER, TXC_MEMPOOL, ISK_EXPLORER, ISK_MEMPOOL, ZCU_EXPLORER, ZCU_MEMPOOL, ZCU_CHAIN_ID. ZCU history uses a local constant, not the deleted setting. Verified 51 saved secrets remain, including SEEDS_LOCK_MASTER. No app code, member data or provider credentials were changed; nothing published.
+
 ## Quiet likely spam deposit alerts (Bobby, Dec 24)
 - [x] Filter USDC/USDT/TSD receipts below ten cents from both deposit-alert paths; preserve history, balances and native-coin/mining alerts.
 - [x] Targeted regression checks: 21 passed, including the six 0.000012 USDC receipts, the ten-cent boundary, mixed batches and unchanged mining alerts. Build clean; auditor handoff prepared.
