@@ -305,8 +305,11 @@ export function retiredLegProblem(leg: string): string | null {
     : null;
 }
 
-/** Review gate: native Bitcoin stays closed until independent audit and funded testing. */
-export function nativeBtcMarketStage(): "review" | "open" { return "review"; }
+/**
+ * BTC / TSD order book with real Bitcoin settlement. Bobby, Dec 25 2026 ("open every path we can possibly offer"): open. It had
+ * no independent audit and no funded trade when it was opened. Return "review" to pause the book again.
+ */
+export function nativeBtcMarketStage(): "review" | "open" { return "open"; }
 export function nativeBtcMarketProblem(stage: "review" | "open" = nativeBtcMarketStage()): string | null {
   return stage === "open" ? null : "The BTC / TSD order book is paused while real Bitcoin settlement is reviewed and tested. Bitcoin will be sent on the Bitcoin network, not TEXITcoin. Nothing was placed.";
 }

@@ -58,9 +58,9 @@ export function optionNeedsTsdRoute(o: RouteOption): boolean {
   return false;
 }
 
-/** Hide choices stopped by the TSD pause; direct routes are open to members while compound routes stay paused. */
-export function availableSwapOptions(options: RouteOption[], { tsdTester = false }: { tsdTester?: boolean } = {}): RouteOption[] {
-  if (!TSD_ROUTE_APPROVAL_PAUSE) return options;
+/** While the TSD pause is on, hide the choices it stops (direct routes stay). With the pause lifted, every choice is offered. */
+export function availableSwapOptions(options: RouteOption[], { tsdTester = false, pause = TSD_ROUTE_APPROVAL_PAUSE }: { tsdTester?: boolean; pause?: string | null } = {}): RouteOption[] {
+  if (!pause) return options;
   return options.filter((o) => !optionNeedsTsdRoute(o) || (o.kind === "tsd" && (TSD_DIRECT_OPEN || tsdTester)));
 }
 
@@ -174,7 +174,7 @@ export function planSwap(fromIn: SwapSide, toIn: SwapSide): SwapPlan {
   }
   if (from.kind === "txc") {
     if (to.kind === "tsd") return { options: [{ kind: "wrapped_chain", direction: "sell", coin: from.coin ?? "TXC" }], problem: null };
-    return none(`Sell ${from.coin ?? "TXC"} to TSD first, then choose the coin you want. Native sell-back is awaiting security review; the order book remains available.`);
+    return none(`${from.coin ?? "TXC"} swaps to TSD in one tap. Swap it to TSD first, then swap that TSD to the coin you want.`);
   }
 
   // USD₮ on TON: only from TON, on STON.fi, in the member's own TON pocket.

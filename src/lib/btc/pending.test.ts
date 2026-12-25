@@ -12,9 +12,10 @@ test("all three TEXITcoin wraps are unavailable, without retiring unrelated Ethe
   expect(WRAP_ASSETS).toEqual([]);
   for (const coin of ["BTC", "ETH", "LTC"]) expect(() => getWrapAsset(coin)).toThrow(/retired/);
 });
-test("native Bitcoin orders stay paused for review; ETH's retired book also stays paused", () => {
+test("the BTC / TSD book is open (Dec 25 2026) and can be paused again; ETH's retired book stays paused", () => {
   expect(getPair("BTC_TSD").baseLeg).toBe("btc");
-  expect(retiredMarketProblem(getPair("BTC_TSD"))).toContain("real Bitcoin");
+  expect(retiredMarketProblem(getPair("BTC_TSD"))).toBeNull();
+  expect(nativeBtcMarketProblem("review")).toContain("real Bitcoin");
   expect(retiredMarketProblem(getPair("ETH_TSD"))).toContain("no longer exists");
   expect(nativeBtcMarketProblem("open")).toBeNull();
 });

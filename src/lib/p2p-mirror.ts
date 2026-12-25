@@ -10,8 +10,11 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import { BRIDGE_USDC_CONTRACT } from "@/lib/xchain/tsd-route";
 import type { P2pAsset } from "./p2p-config";
 
-/** Closed until independent review and a funded test. Never enabled by browser input. */
-export const P2P_MIRROR_OPEN = false;
+/**
+ * Bobby, Dec 25 2026 ("open every path we can possibly offer"): open. It had no independent review and no funded test when it
+ * was opened. Never enabled by browser input; set to false to close it again.
+ */
+export const P2P_MIRROR_OPEN = true;
 export const P2P_MIRROR_CUSHION_BPS = 300;
 export const P2P_MIRROR_KIND = "usdc_from_tsd";
 export const P2P_MIRROR_PAUSED = "USDC mirror sales are waiting for independent review and a small funded test. No trade or payment was opened.";

@@ -110,7 +110,7 @@ describe("planSwap", () => {
   });
 });
 
-test("RO1: direct TSD routes stay visible to everyone while compound TSD routes remain hidden", () => {
+test("with the TSD pause lifted every route is offered; with it set, only direct TSD routes and routes without TSD remain", () => {
   const options: RouteOption[] = [
     { kind: "tsd", direction: "buy", coin: "BTC" },
     { kind: "dex", network: "ethereum", tokenIn: TSD_DEX, tokenOut: PEPE },
@@ -122,8 +122,10 @@ test("RO1: direct TSD routes stay visible to everyone while compound TSD routes 
     { kind: "dex", network: "ethereum", tokenIn: NATIVE, tokenOut: PEPE },
     { kind: "wrapped_chain", direction: "buy", coin: "TXC", tokenIn: NATIVE },
   ];
-  expect(availableSwapOptions(options)).toEqual([options[0], ...options.slice(6)]);
-  expect(availableSwapOptions(options, { tsdTester: true })).toEqual([options[0], ...options.slice(6)]);
+  expect(availableSwapOptions(options)).toEqual(options);
+  const pause = "paused";
+  expect(availableSwapOptions(options, { pause })).toEqual([options[0], ...options.slice(6)]);
+  expect(availableSwapOptions(options, { tsdTester: true, pause })).toEqual([options[0], ...options.slice(6)]);
 });
 
 describe("two-step helpers", () => {

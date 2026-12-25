@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { confirmedWrappedReceipt, wrapOrderProblem, WRAPPED_SELL_ENABLED } from "./sell-rules";
 
-test("native sell-back stays closed until independent review", () => expect(WRAPPED_SELL_ENABLED).toBe(false));
+test("native sell-back is enabled (Dec 25 2026, owner instruction)", () => expect(WRAPPED_SELL_ENABLED).toBe(true));
 test("a native wrap must have the exact zero-fee amount and native network", () => {
   const o = { depositAddress: "T" + "a".repeat(33), depositChain: "txc", expectedOut: "100.00000000", status: "awaiting_deposit", expiresAt: new Date(200000).toISOString() };
   expect(wrapOrderProblem("TXC", o, 10000000000n, 0)).toBeNull();

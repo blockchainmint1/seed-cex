@@ -20,16 +20,21 @@ export const BRIDGE_USDC_ID = "USDC";
 export const BRIDGE_USDC_CONTRACT = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 export const BRIDGE_CHAIN = "ethereum";
 
-/** QA-0118 containment: no new route until its first send has a real owner approval. */
-export const TSD_ROUTE_APPROVAL_PAUSE: string | null =
-  "New TSD swaps are temporarily paused while owner approval is restored. Nothing was sent.";
+/**
+ * QA-0118 containment: a non-null message here refuses every new compound TSD route (wrapped, pool, HYPE, AI)
+ * before any lock or key. Bobby, Dec 25 2026 ("open every path we can possibly offer"): lifted. The TP1 repair (owner approval proved in
+ * reserve_tsd_route) is code-complete but had no independent audit and no funded test when this was lifted.
+ * To pause again, set this back to the message below.
+ */
+export const TSD_ROUTE_PAUSED_MESSAGE = "New TSD swaps are temporarily paused while owner approval is restored. Nothing was sent.";
+export const TSD_ROUTE_APPROVAL_PAUSE: string | null = null;
 
 /** RO1: direct TSD routes are open to members; ordinary cross-chain sends keep their own pilot switch. */
 export const TSD_DIRECT_OPEN = true;
 
-/** Direct routes are open to everyone; every compound/AI route stays paused before locks or keys. */
-export function tsdRouteStartPause(tester: boolean, internal: boolean): string | null {
-  return internal || (!TSD_DIRECT_OPEN && !tester) ? TSD_ROUTE_APPROVAL_PAUSE : null;
+/** Direct routes are open to everyone. While a pause message is set, every compound/AI route is refused before locks or keys. */
+export function tsdRouteStartPause(tester: boolean, internal: boolean, pause: string | null = TSD_ROUTE_APPROVAL_PAUSE): string | null {
+  return internal || (!TSD_DIRECT_OPEN && !tester) ? pause : null;
 }
 
 export const TSD_ROUTE = {

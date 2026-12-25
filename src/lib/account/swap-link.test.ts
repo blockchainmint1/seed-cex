@@ -95,8 +95,9 @@ describe("balances Swap link", () => {
   });
 });
 
-test("TXC, ISK and ZCU rows open the one-tap swap form", () => {
-  expect(swapPairForRow("TXC", "txc", 5)).toEqual({ from: "TSD", to: "TXC" });
-  expect(swapPairForRow("ISK", "isk", 5)).toEqual({ from: "TSD", to: "ISK" });
+test("TXC, ISK and ZCU rows open the one-tap swap form: sell what you hold, otherwise buy with TSD", () => {
+  expect(swapPairForRow("TXC", "txc", 5)).toEqual({ from: "TXC", to: "TSD" });
+  expect(swapPairForRow("ISK", "isk", 5)).toEqual({ from: "ISK", to: "TSD" });
+  expect(swapPairForRow("TXC", "txc", 0)).toEqual({ from: "TSD", to: "TXC" });
   expect(swapPairForRow("ZCU", "zcu", 0)).toEqual({ from: "TSD", to: "ZCU" });
 });

@@ -3,7 +3,7 @@ import { swapCoin } from "./assets";
 import {
   afterBridgeFee, BRIDGE_USDC_CONTRACT, bridgeProgress, firstSendDone, formatEth, gasNeedWei, gasPreflight, gasTopUpWei,
   GAS_LIMITS, GAS_SWAP_LEG, GAS_USDC_TRANSFER, legPriceOk, legProtocols, mintOrderProblem, pickLeg,
-  redeemOrderProblem, routeBlocker, routeCoinProblem, routeGasUnits, routePockets, routeSteps, stepIndex, TSD_DIRECT_OPEN, TSD_ROUTE, TSD_ROUTE_APPROVAL_PAUSE, tsdRouteStartPause,
+  redeemOrderProblem, routeBlocker, routeCoinProblem, routeGasUnits, routePockets, routeSteps, stepIndex, TSD_DIRECT_OPEN, TSD_ROUTE, TSD_ROUTE_APPROVAL_PAUSE, TSD_ROUTE_PAUSED_MESSAGE, tsdRouteStartPause,
 } from "./tsd-route";
 import { SWAP_LIMITS } from "./send-rules";
 
@@ -74,13 +74,17 @@ describe("who can start a TSD swap", () => {
   test(`beta testers have no per-swap cap (others: $${SWAP_LIMITS.perSwapUsd})`, () => {
     expect(routeBlocker({ ...base, amountUsd: 25_000 })).toBeNull();
   });
-  test("RO1: direct routes are open to everyone; internal routes stay paused", () => {
+  test("the QA-0118 pause is lifted (Dec 25 2026): direct and internal routes may both start", () => {
     expect(TSD_DIRECT_OPEN).toBe(true);
-    expect(TSD_ROUTE_APPROVAL_PAUSE).toBeTruthy();
-    expect(tsdRouteStartPause(true, false)).toBeNull();
-    expect(tsdRouteStartPause(false, false)).toBeNull();
-    expect(tsdRouteStartPause(true, true)).toBe(TSD_ROUTE_APPROVAL_PAUSE);
-    expect(tsdRouteStartPause(false, true)).toBe(TSD_ROUTE_APPROVAL_PAUSE);
+    expect(TSD_ROUTE_APPROVAL_PAUSE).toBeNull();
+    for (const tester of [true, false]) for (const internal of [true, false]) expect(tsdRouteStartPause(tester, internal)).toBeNull();
+  });
+  test("with the pause message set, direct routes stay open and every internal route is refused", () => {
+    expect(TSD_ROUTE_PAUSED_MESSAGE).toMatch(/temporarily paused/);
+    expect(tsdRouteStartPause(true, false, TSD_ROUTE_PAUSED_MESSAGE)).toBeNull();
+    expect(tsdRouteStartPause(false, false, TSD_ROUTE_PAUSED_MESSAGE)).toBeNull();
+    expect(tsdRouteStartPause(true, true, TSD_ROUTE_PAUSED_MESSAGE)).toBe(TSD_ROUTE_PAUSED_MESSAGE);
+    expect(tsdRouteStartPause(false, true, TSD_ROUTE_PAUSED_MESSAGE)).toBe(TSD_ROUTE_PAUSED_MESSAGE);
   });
 });
 

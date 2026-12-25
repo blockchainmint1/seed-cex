@@ -95,9 +95,9 @@ describe("market figures", () => {
 
 describe("paused markets and token contracts", () => {
   const frozen = (label: string) => cmcFrozen(retiredMarketProblem(ALL_PAIRS.find((p) => p.label === label)!));
-  test("a paused or retired order book reports isFrozen 1; an open one reports 0", () => {
+  test("a retired order book reports isFrozen 1; an open one (BTC / TSD since Dec 25 2026) reports 0", () => {
     expect(frozen("ETH / TSD")).toBe(1);
-    expect(frozen("BTC / TSD")).toBe(1);
+    expect(frozen("BTC / TSD")).toBe(0);
     expect(frozen("TXC / TSD")).toBe(0);
     expect(frozen("TSD / USDC")).toBe(0);
   });

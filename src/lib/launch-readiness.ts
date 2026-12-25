@@ -55,7 +55,7 @@ export const SECTIONS: Section[] = [
   ]},
   { id: "restrictions", title: "Orderly removal of restrictions", why: "Open each feature on its own, never one big switch.", items: [
     { title: "Inventory of every launch limit and pause", status: "done", note: "Dec 13." },
-    { title: "Compound TSD routes (paused)", status: "todo" },
+    { title: "Compound TSD routes, native sell-back, BTC / TSD book, P2P USDC mirror — holds lifted", status: "doing", note: "Lifted Dec 25 on Bobby's instruction, without the independent audit or funded test each hold was waiting for. Run one small funded test of each before relying on it; each has its own switch to close it again." },
     { title: "Ordinary THORChain/Maya sends, pools, two-step, Relay, HYPE, wrapped buys, TRON USDT, Monero, Bitcoin on P2P, Circle, PIN approvals — open to all members", status: "done", note: "Opened together Dec 25 on Bobby's instruction. Not every family had a member-side funded test first; see the Dec 25 handoff." },
     { title: "Omni token launches — open to all members", status: "doing", note: "Opened Dec 25. One funded fixed + managed launch still to run." },
     { title: "Member swap caps $250 / $1,000 a day", status: "todo", note: "Kept at launch. Decide new levels; each swap family still counts its own daily total (audit T2)." },

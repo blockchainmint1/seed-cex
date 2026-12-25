@@ -1,6 +1,10 @@
 import { expect, mock, test } from "bun:test";
 import { NATIVE } from "@/lib/dex/venues";
 import { TSD_DEX } from "@/lib/dex/swap-rules";
+import { TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
+
+// These containment tests run only while the pause is on; it was lifted on Dec 25 2026.
+const whilePaused = test.skipIf(!TSD_ROUTE_APPROVAL_PAUSE);
 
 let lockCalls = 0;
 mock.module("@/lib/set-asides.server", () => ({
@@ -10,7 +14,7 @@ mock.module("@/lib/set-asides.server", () => ({
   },
 }));
 
-test("DX1: pool swaps with a TSD side stop before their reservation lock", async () => {
+whilePaused("DX1: pool swaps with a TSD side stop before their reservation lock", async () => {
   lockCalls = 0;
   const { requestDexSwap } = await import("@/lib/dex/swap.server");
   const input = {
@@ -30,7 +34,7 @@ test("DX1: pool swaps with a TSD side stop before their reservation lock", async
   expect(lockCalls).toBe(0);
 });
 
-test("DX1: a wrapped buy starting with TSD stops before its reservation lock", async () => {
+whilePaused("DX1: a wrapped buy starting with TSD stops before its reservation lock", async () => {
   lockCalls = 0;
   const { requestWrappedBuy } = await import("@/lib/wrapped-route/chain.server");
   await expect(
@@ -42,7 +46,7 @@ test("DX1: a wrapped buy starting with TSD stops before its reservation lock", a
   expect(lockCalls).toBe(0);
 });
 
-test("HC2: every HYPE/TON chain using TSD stops before its reservation lock", async () => {
+whilePaused("HC2: every HYPE/TON chain using TSD stops before its reservation lock", async () => {
   lockCalls = 0;
   const { requestHypeChain } = await import("@/lib/hype-chain/hype-chain.server");
   for (const direction of ["to_hype", "from_hype", "to_ton", "to_ton_usdt"] as const) {

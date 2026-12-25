@@ -146,7 +146,7 @@ describe("confirming a trade day on the website (audit #3 A6, Bobby: code above 
 });
 
 import { pauseDecision, pauseRetryDue, PAUSE_NOTE, PAUSE_WAIT_MS, PAUSE_RETRY_MS } from "./execute-rules";
-import { TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
+import { TSD_ROUTE_PAUSED_MESSAGE } from "@/lib/xchain/tsd-route";
 describe("paused swap routes", () => { const it = test;
   const t0 = Date.parse("2026-12-06T13:00:00Z");
   it("waits on a THORChain pause within 24 hours", () => {
@@ -166,8 +166,8 @@ describe("paused swap routes", () => { const it = test;
     expect(pauseDecision("Maya has halted Ethereum trading.", t0, t0 + 60_000)).toBe("wait");
   });
   it("PX1: Seeds' TSD owner-approval stop fails now instead of retrying for 24 hours", () => {
-    expect(TSD_ROUTE_APPROVAL_PAUSE).toBeTruthy();
-    expect(pauseDecision(TSD_ROUTE_APPROVAL_PAUSE!, t0, t0 + 60_000)).toBe("fail");
+    expect(TSD_ROUTE_PAUSED_MESSAGE).toBeTruthy();
+    expect(pauseDecision(TSD_ROUTE_PAUSED_MESSAGE, t0, t0 + 60_000)).toBe("fail");
   });
   it("retries a paused trade only every 10 minutes", () => {
     expect(pauseRetryDue(PAUSE_NOTE, t0, t0 + PAUSE_RETRY_MS - 1)).toBe(false);

@@ -40,7 +40,8 @@ test("launch (Dec 25 2026): every member can sell Bitcoin on P2P; the testers st
   expect(p2pBtcBlocker(true, "testers")).toBeNull();
 });
 
-test("the wBTC order book takes no new orders, and no other market is paused by it", () => {
-  expect(retiredMarketProblem(getPair("BTC_TSD"))).toMatch(/BTC \/ TSD order book is paused.*real Bitcoin/);
-  for (const p of PAIRS) if (p.id !== "BTC_TSD" && p.id !== "ETH_TSD") expect(retiredMarketProblem(p)).toBeNull();
+test("the BTC / TSD book settles in real Bitcoin and is open; only the retired ETH book is paused", () => {
+  expect(getPair("BTC_TSD").baseLeg).toBe("btc");
+  for (const p of PAIRS) if (p.id !== "ETH_TSD") expect(retiredMarketProblem(p)).toBeNull();
+  expect(retiredMarketProblem(getPair("ETH_TSD"))).toMatch(/no longer exists/);
 });
