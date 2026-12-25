@@ -12,6 +12,8 @@ export type AnnouncementProps = {
   kind: "class" | "news";
   unsubscribeUrl?: string;
   coinUpdates?: boolean;
+  /** An account notice to members (e.g. the PIN reset): security footer, never an unsubscribe link. */
+  account?: boolean;
 };
 
 function Spans({ line }: { line: Line }) {
@@ -26,7 +28,7 @@ function Lines({ lines }: { lines: Line[] }) {
 /** An announcement an admin writes in Admin → Communication. Text only; React escapes everything. */
 export function AnnouncementEmail(p: AnnouncementProps) {
   return (
-    <Layout preview={previewText(p.blocks) || p.subject} eyebrow={p.eyebrow} title={p.subject} footer={p.coinUpdates ? "coin" : p.kind} {...(p.unsubscribeUrl ? { unsubscribeUrl: p.unsubscribeUrl } : {})}>
+    <Layout preview={previewText(p.blocks) || p.subject} eyebrow={p.eyebrow} title={p.subject} footer={p.account ? "security" : p.coinUpdates ? "coin" : p.kind} {...(p.unsubscribeUrl ? { unsubscribeUrl: p.unsubscribeUrl } : {})}>
       {p.blocks.map((b, i) => {
         if (b.t === "h") return <Text key={i} style={{ margin: "8px 0 8px", fontSize: 18, lineHeight: "26px", fontWeight: 700, color: C.forest }}>{b.text}</Text>;
         if (b.t === "note") return <Note key={i}><Lines lines={b.lines} /></Note>;

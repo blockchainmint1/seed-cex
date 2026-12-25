@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtAgo } from "@/lib/format";
 import { getCoinWaitlist, unsubscribeCoinWaitlist } from "@/lib/coin-waitlist.functions";
+import { PinResetPanel } from "@/components/admin/PinResetPanel";
+import { PIN_RESET_AUDIENCE, PIN_RESET_DRAFT } from "@/lib/approval-pin/team-reset";
 
 const TABS = [["send", "Write an email"], ["sent", "Sent emails"], ["person", "Look up a person"], ["subscribers", "Subscribers"], ["coin", "Coin waitlist"]] as const;
 type Tab = (typeof TABS)[number][0];
@@ -151,7 +153,10 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
     setProgress(null);
   }
 
+  const account = aud?.key === PIN_RESET_AUDIENCE;
   return (
+    <>
+    <PinResetPanel canSend={audiences.some((a) => a.key === PIN_RESET_AUDIENCE)} onUseDraft={() => { setAudience(PIN_RESET_AUDIENCE); setD(PIN_RESET_DRAFT); setHtml(null); }} />
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <Card title="Write an email" desc="Plain words. A blank line starts a new paragraph.">
         <form className="space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); if (!problem) setConfirm(true); }}>
@@ -161,7 +166,7 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
               {audiences.map((a) => <option key={a.key} value={a.key}>{a.label} ({a.count})</option>)}
             </select>
             <span className="mt-1 block text-xs text-muted-foreground">
-              {aud?.key === "coin_waitlist" ? "Only confirmed addresses receive SEEDS coin pre-order updates. These people did not join general Seeds news. Every copy carries a coin-only unsubscribe link." : aud?.kind === "class" ? "Everyone with a paid seat in this class. Use it only for news about this class: it has no unsubscribe link. Anything else, such as another class or a product, goes to the subscriber list." : "Everyone on the subscriber list. Every copy carries a one-click unsubscribe link."}
+              {account ? "Members whose Seeds PIN the team reset, plus anyone who still has the old one. An account notice: it has no unsubscribe link, so use it only for this. The send and every recipient are kept under Sent emails." : aud?.key === "coin_waitlist" ? "Only confirmed addresses receive SEEDS coin pre-order updates. These people did not join general Seeds news. Every copy carries a coin-only unsubscribe link." : aud?.kind === "class" ? "Everyone with a paid seat in this class. Use it only for news about this class: it has no unsubscribe link. Anything else, such as another class or a product, goes to the subscriber list." : "Everyone on the subscriber list. Every copy carries a one-click unsubscribe link."}
             </span>
           </label>
           <label className="block">
@@ -170,7 +175,7 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
           </label>
           <label className="block">
             <span className={fieldLabel}>Small label above the title (optional)</span>
-            <input className={`${inputCls} mt-1`} value={d.eyebrow} onChange={set("eyebrow")} placeholder={aud?.kind === "class" ? "To the Moon class" : "Seeds news"} />
+            <input className={`${inputCls} mt-1`} value={d.eyebrow} onChange={set("eyebrow")} placeholder={account ? "Account notice" : aud?.kind === "class" ? "To the Moon class" : "Seeds news"} />
           </label>
           <label className="block">
             <span className={fieldLabel}>Message</span>
@@ -188,9 +193,9 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
           {progress ? <Note>{progress}</Note> : null}
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" disabled={Boolean(problem) || busy !== null || !aud}
-              onClick={() => void run("preview", async () => { setHtml((await preview({ data: { draft: d, kind: aud!.kind, coinUpdates: aud!.key === "coin_waitlist" } })).html); })}><Eye /> Preview</Button>
+              onClick={() => void run("preview", async () => { setHtml((await preview({ data: { draft: d, kind: aud!.kind, coinUpdates: aud!.key === "coin_waitlist", account } })).html); })}><Eye /> Preview</Button>
             <Button type="button" variant="outline" size="sm" disabled={Boolean(problem) || busy !== null || !aud}
-              onClick={() => void run("test", async () => { const r = await test({ data: { draft: d, kind: aud!.kind, coinUpdates: aud!.key === "coin_waitlist" } }); toast.success(`Test sent to ${r.to}.`); })}>Send me a test</Button>
+              onClick={() => void run("test", async () => { const r = await test({ data: { draft: d, kind: aud!.kind, coinUpdates: aud!.key === "coin_waitlist", account } }); toast.success(`Test sent to ${r.to}.`); })}>Send me a test</Button>
             <Button type="submit" size="sm" disabled={Boolean(problem) || busy !== null || !aud?.count}><Send /> {busy === "send" ? "Sending…" : `Send to ${aud?.count ?? 0}`}</Button>
           </div>
         </form>
@@ -211,6 +216,7 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
         </DialogContent>
       </Dialog>
     </div>
+    </>
   );
 }
 

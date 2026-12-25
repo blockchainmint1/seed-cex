@@ -9578,6 +9578,10 @@ export type Database = {
         Args: { _actor: string; _grant: boolean; _target: string }
         Returns: string
       }
+      team_reset_approval_pins: {
+        Args: { _actor: string; _reason: string }
+        Returns: number
+      }
       set_approval_pin: {
         Args: {
           _expected_revision: number

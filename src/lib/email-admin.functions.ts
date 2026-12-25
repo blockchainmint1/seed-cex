@@ -14,18 +14,18 @@ export const getEmailOverview = createServerFn({ method: "GET" })
 
 export const previewEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ draft, kind, coinUpdates: z.boolean().optional() }).parse(d))
-  .handler(async ({ data, context }) => { await requireAdmin(context as never); return previewDraft(data.draft, data.kind, data.coinUpdates); });
+  .inputValidator((d) => z.object({ draft, kind, coinUpdates: z.boolean().optional(), account: z.boolean().optional() }).parse(d))
+  .handler(async ({ data, context }) => { await requireAdmin(context as never); return previewDraft(data.draft, data.kind, data.coinUpdates, data.account); });
 
 export const sendEmailTest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ draft, kind, coinUpdates: z.boolean().optional() }).parse(d))
+  .inputValidator((d) => z.object({ draft, kind, coinUpdates: z.boolean().optional(), account: z.boolean().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     await requireAdmin(context as never);
     const { loadRecipient } = await import("./email/send.server");
     const me = await loadRecipient(context.userId);
     if (!me) throw new Error("Your account has no email address to send a test to.");
-    await sendTest(data.draft, data.kind, { userId: context.userId, email: me.email, name: me.name }, data.coinUpdates);
+    await sendTest(data.draft, data.kind, { userId: context.userId, email: me.email, name: me.name }, data.coinUpdates, data.account);
     return { to: me.email };
   });
 

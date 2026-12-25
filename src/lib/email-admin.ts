@@ -48,10 +48,21 @@ export function draftProblem(d: Draft): string | null {
   return null;
 }
 
-/** class = everyone with a paid seat in one class (not an opt-in list); news = the subscriber list. */
+/**
+ * Account notices go to members about their own account (today: the Seeds PIN reset). They are not an
+ * opt-in list and carry the security footer instead of an unsubscribe link.
+ */
+export const ACCOUNT_AUDIENCES: readonly string[] = ["pin_reset"];
+export function isAccountAudience(key: string): boolean { return ACCOUNT_AUDIENCES.includes(key); }
+
+/**
+ * class = sent to everyone in the group with no unsubscribe link (a class's paid seats, or an account
+ * notice; email_campaigns.kind only allows these two values); news = the subscriber list.
+ */
 export type AudienceKind = "class" | "news";
 export function audienceKind(key: string): { kind: AudienceKind; classId?: string } | null {
   if (key === "subscribers" || key === "coin_waitlist") return { kind: "news" };
+  if (isAccountAudience(key)) return { kind: "class" };
   const m = /^class:(.+)$/.exec(key);
   if (m?.[1] && UUID_RE.test(m[1])) return { kind: "class", classId: m[1] };
   return null;

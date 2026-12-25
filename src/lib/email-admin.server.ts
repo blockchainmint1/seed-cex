@@ -17,7 +17,7 @@ import { EMAIL_FROM, EMAIL_REPLY_TO } from "./email/send.server";
 import { sesConfigured, sesSend } from "./email/ses.server";
 import { isPlaceholderEmail } from "./key-signin/rules";
 import { isCoinAudience, coinEmailStatus } from "./coin-waitlist";
-import { audienceKind, BATCH_SIZE, cleanEmail, cleanSearch, draftProblem, MAX_RECIPIENTS, parseSubscriberLines, resubscribeReasonProblem, templateRows, uniquePeople, type Draft, type Person } from "./email-admin";
+import { audienceKind, isAccountAudience, BATCH_SIZE, cleanEmail, cleanSearch, draftProblem, MAX_RECIPIENTS, parseSubscriberLines, resubscribeReasonProblem, templateRows, uniquePeople, type Draft, type Person } from "./email-admin";
 
 async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -32,6 +32,12 @@ async function recipientsFor(audience: string): Promise<{ people: Person[]; labe
   const a = audienceKind(audience);
   if (!a) return null;
   const sb = await db();
+  if (isAccountAudience(audience)) {
+    const { pinResetPeople } = await import("./approval-pin/team-reset.server");
+    const { PIN_RESET_AUDIENCE_LABEL } = await import("./approval-pin/team-reset");
+    const { people } = await pinResetPeople();
+    return { kind: "class", label: PIN_RESET_AUDIENCE_LABEL, people: uniquePeople(people, isPlaceholderEmail) };
+  }
   if (isCoinAudience(audience)) {
     const rows: { email: string }[] = [];
     for (let from = 0; from < MAX_RECIPIENTS; from += 1000) {
@@ -83,6 +89,8 @@ export async function emailOverview(): Promise<{ audiences: AudienceOption[]; ca
   const coin = await sb.from("seeds_coin_waitlist").select("id", { count: "exact", head: true }).not("confirmed_at", "is", null).is("unsubscribed_at", null);
   if (coin.error) throw new Error("Couldn't load the coin waitlist.");
   audiences.push({ key: "coin_waitlist", label: "SEEDS coin waitlist — confirmed, coin updates only", count: coin.count ?? 0, kind: "news" });
+  const pinReset = await recipientsFor("pin_reset").catch(() => null);
+  if (pinReset?.people.length) audiences.push({ key: "pin_reset", label: `${pinReset.label} — account notice`, count: pinReset.people.length, kind: "class" });
   const ids = (camps ?? []).map((c) => c.id);
   const { data: stats } = ids.length ? await sb.rpc("email_campaign_stats", { _ids: ids }) : { data: [] };
   const by = new Map((stats ?? []).map((s) => [s.campaign_id, s]));
@@ -100,10 +108,11 @@ export async function emailOverview(): Promise<{ audiences: AudienceOption[]; ca
 function propsFor(d: { subject: string; body: string; eyebrow: string | null; button_label: string | null; button_url: string | null; kind: string; audience?: string }, name: string | null, unsubscribeUrl?: string): AnnouncementProps {
   return {
     subject: personalize(d.subject, name).slice(0, 160),
-    eyebrow: d.eyebrow?.trim() || (d.kind === "class" ? "To the Moon class" : "Seeds news"),
+    eyebrow: d.eyebrow?.trim() || (isAccountAudience(d.audience ?? "") ? "Account notice" : d.kind === "class" ? "To the Moon class" : "Seeds news"),
     blocks: parseBody(personalize(d.body, name)),
     kind: d.kind === "news" ? "news" : "class",
     coinUpdates: isCoinAudience(d.audience ?? ""),
+    ...(isAccountAudience(d.audience ?? "") ? { account: true } : {}),
     ...(d.button_label && d.button_url ? { button: { label: d.button_label, url: d.button_url } } : {}),
     ...(unsubscribeUrl ? { unsubscribeUrl } : {}),
   };
@@ -114,8 +123,8 @@ const draftRow = (d: Draft, kind: "class" | "news") => ({
 });
 
 /** The email exactly as it will look, for the on-page preview. Sends nothing. */
-export async function previewDraft(d: Draft, kind: "class" | "news", coinUpdates = false): Promise<{ html: string; subject: string }> {
-  const r = await renderTemplate("announcement", propsFor({ ...draftRow(d, kind), audience: coinUpdates ? "coin_waitlist" : "" }, "Alex", kind === "news" ? `${SITE}/api/public/email/unsubscribe?t=preview` : undefined));
+export async function previewDraft(d: Draft, kind: "class" | "news", coinUpdates = false, account = false): Promise<{ html: string; subject: string }> {
+  const r = await renderTemplate("announcement", propsFor({ ...draftRow(d, kind), audience: coinUpdates ? "coin_waitlist" : account ? "pin_reset" : "" }, "Alex", kind === "news" ? `${SITE}/api/public/email/unsubscribe?t=preview` : undefined));
   return { html: r.html, subject: r.subject };
 }
 
@@ -199,12 +208,12 @@ export async function sendCampaignBatch(campaignId: string): Promise<{ sent: num
 }
 
 /** One copy to the admin's own address, marked [Test]. Links are not tracked. */
-export async function sendTest(d: Draft, kind: "class" | "news", admin: { userId: string; email: string; name: string }, coinUpdates = false): Promise<void> {
+export async function sendTest(d: Draft, kind: "class" | "news", admin: { userId: string; email: string; name: string }, coinUpdates = false, account = false): Promise<void> {
   const problem = draftProblem(d);
   if (problem) throw new Error(problem);
   if (!sesConfigured()) throw new Error("Email isn't set up right now.");
   const { deliver } = await import("./email/send.server");
-  await deliver(admin.email, "announcement", propsFor({ ...draftRow(d, kind), audience: coinUpdates ? "coin_waitlist" : "" }, admin.name), { subjectPrefix: "[Test] ", userId: admin.userId, sentBy: admin.userId });
+  await deliver(admin.email, "announcement", propsFor({ ...draftRow(d, kind), audience: coinUpdates ? "coin_waitlist" : account ? "pin_reset" : "" }, admin.name), { subjectPrefix: "[Test] ", userId: admin.userId, sentBy: admin.userId });
 }
 
 export type MessageRow = { id: string; toEmail: string; toName: string | null; what: string; subject: string; status: string; note: string | null; at: string; clicks: number; lastClickedAt: string | null; campaignId: string | null };
