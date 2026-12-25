@@ -10,7 +10,7 @@ import {
   type ActivityKind, type ActivityRow, type Tone,
 } from "@/lib/activity/activity-rules";
 import { NETWORK_LABEL } from "@/lib/activity/deposit-rules";
-import { getPair, type PairId } from "@/lib/chains";
+import { fmtPairPrice, getPair, type PairId } from "@/lib/chains";
 import { LegPanel } from "@/components/trade/LegPanel";
 import { ActivityTable, TONE_CLASS, when } from "@/components/activity/ActivityTable";
 import { fmtAmount, fmtPrice } from "@/lib/format";
@@ -309,7 +309,7 @@ function OpenOrders({ orders, filtered }: { orders: Array<{ id: string; pair: st
                     <td className="px-4 py-2">{p ? <Link to={`/trade/${p.slug}` as string} className="text-primary hover:underline">{p.label}</Link> : o.pair}</td>
                     <td className="px-4 py-2">{o.order_type === "market" ? "Market" : "Limit"}</td>
                     <td className={`px-4 py-2 ${o.side === "buy" ? "text-bid" : "text-ask"}`}>{o.side.toUpperCase()}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{fmtPrice(o.price)}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{fmtPairPrice(o.price, o.pair)}</td>
                     <td className="px-4 py-2 text-right tabular-nums">{fmtAmount(size, 4)} {p?.base}</td>
                     <td className="px-4 py-2 text-right tabular-nums">{size ? `${Math.round((filled / size) * 100)}%` : "—"} <span className="text-muted-foreground">({ORDER_LABEL[o.status] ?? o.status})</span></td>
                     <td className="px-4 py-2 text-right tabular-nums">{fmtAmount(size * Number(o.price), 2)} {p?.quote}</td>
@@ -318,7 +318,7 @@ function OpenOrders({ orders, filtered }: { orders: Array<{ id: string; pair: st
                         type="button"
                         disabled={cancel.isPending || cancelAll.isPending}
                         onClick={() => {
-                          if (window.confirm(`Cancel this ${o.side} order for ${fmtAmount(Math.max(0, size - filled), 4)} ${p?.base ?? o.pair} at ${fmtPrice(o.price)} ${p?.quote ?? ""}? Any filled part stays filled.`)) cancel.mutate(o.id);
+                          if (window.confirm(`Cancel this ${o.side} order for ${fmtAmount(Math.max(0, size - filled), 4)} ${p?.base ?? o.pair} at ${fmtPairPrice(o.price, o.pair)} ${p?.quote ?? ""}? Any filled part stays filled.`)) cancel.mutate(o.id);
                         }}
                         className="text-muted-foreground hover:text-destructive disabled:opacity-50"
                       >
@@ -373,7 +373,7 @@ function TradeHistory({ coin }: { coin: string }) {
                       <td className="whitespace-nowrap px-4 py-2 text-muted-foreground">{when(t.createdAt)}</td>
                       <td className="px-4 py-2">{p ? <Link to={`/trade/${p.slug}` as string} className="text-primary hover:underline">{p.label}</Link> : t.pair}</td>
                       <td className={`px-4 py-2 ${side === "buy" ? "text-bid" : "text-ask"}`}>{side.toUpperCase()}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{fmtPrice(t.price)}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{fmtPairPrice(t.price, t.pair)}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{fmtAmount(t.amount, 4)} {p?.base}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{fmtAmount(t.amount * t.price, 2)} {p?.quote}</td>
                       <td className="px-4 py-2 text-muted-foreground">{t.role === "maker" ? "Maker" : "Taker"}</td>

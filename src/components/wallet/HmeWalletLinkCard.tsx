@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { COPY_FAILED, copyOrThrow, copyText } from "@/lib/clipboard";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -28,7 +30,7 @@ function LinkQr({ manifest, onCancel, updating }: { manifest: string; onCancel: 
   const copyLink = async () => {
     setCopyError(false);
     try {
-      await navigator.clipboard.writeText(manifest);
+      await copyOrThrow(manifest);
       setCopiedManifest(manifest);
     } catch {
       setCopiedManifest(null);
@@ -129,7 +131,7 @@ export function HmeWalletLinkCard({ showBalances = true, className = "border-y b
               <button
                 type="button"
                 title="Copy wallet identity address"
-                onClick={() => { navigator.clipboard.writeText(l.identityAddress); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+                onClick={() => { void copyText(l.identityAddress).then((ok) => { if (!ok) { toast.error(COPY_FAILED); return; } setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}
                 className="font-mono text-[12px] text-foreground underline decoration-dotted underline-offset-4"
               >
                 {l.identityAddress}

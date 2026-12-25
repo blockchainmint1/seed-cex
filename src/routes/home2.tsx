@@ -3,10 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { getMarketStats } from "@/lib/market.functions";
 import { getSettledVolume24h } from "@/lib/cmc.functions";
 import { getPlatformBalanceTotal } from "@/lib/balance-snapshot/balance-snapshot.functions";
-import { fmtPrice } from "@/lib/format";
 import { fmtTsdCompact, THOR_MARKETS, thorMarketForBookBase } from "@/lib/markets/thor-markets";
 import { Change, Price, thorMarketsQuery, marketsErrorText } from "@/components/markets/ThorMarketBits";
-import { PAIRS } from "@/lib/chains";
+import { HOME_PRICE_PAIR, PAIRS, fmtPairPrice, priceUnitLabel } from "@/lib/chains";
 import seedsCoin from "@/assets/seeds-cold-storage-coin.jpg.asset.json";
 import { IgnitePromo } from "@/components/ignite/IgnitePromo";
 import { GenesisHero, GENESIS_FIRST_FRAME, GENESIS_POSTER } from "@/components/home/GenesisHero";
@@ -61,8 +60,8 @@ function Index() {
   const spotlight = adsForSpot(live.data?.ads ?? [], "home_spotlight", { nowMs: live.data?.nowMs ?? ads?.nowMs ?? 0 });
 
   const stats = useQuery({
-    queryKey: ["market-stats", "TSD_TXC"],
-    queryFn: () => getMarketStats({ data: { pair: "TSD_TXC" } }),
+    queryKey: ["market-stats", HOME_PRICE_PAIR],
+    queryFn: () => getMarketStats({ data: { pair: HOME_PRICE_PAIR } }),
     refetchInterval: 30_000,
   });
 
@@ -93,8 +92,8 @@ function Index() {
             hint="settled trades, all Seeds markets"
           />
           <Stat
-            label="USDC/TXC last"
-            value={stats.data?.last != null ? fmtPrice(stats.data.last) : "—"}
+            label={`Last price, ${priceUnitLabel(HOME_PRICE_PAIR)}`}
+            value={stats.data?.last != null ? fmtPairPrice(stats.data.last, HOME_PRICE_PAIR) : "—"}
             hint="live order book"
           />
           <Stat

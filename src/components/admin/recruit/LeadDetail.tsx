@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { copyOrThrow } from "@/lib/clipboard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Copy, ExternalLink, RefreshCw, Sparkles } from "lucide-react";
@@ -203,7 +204,7 @@ function MessageCard({ m, leadId, names }: { m: Detail["messages"][number]; lead
     finally { setBusy(false); }
   }
   const copy = async () => {
-    await navigator.clipboard.writeText(ch === "email" && subject ? `Subject: ${subject}\n\n${body}` : body);
+    await copyOrThrow(ch === "email" && subject ? `Subject: ${subject}\n\n${body}` : body);
     toast.success("Copied");
   };
 

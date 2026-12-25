@@ -9,7 +9,7 @@
  */
 
 import { PAIRS, getPair, retiredMarketProblem, type PairDef } from "@/lib/chains";
-import { fetchOrderBook, fetchTape, fetchStats, type TapeEntry } from "@/lib/market.server";
+import { fetchDayStats, fetchOrderBook, fetchTape, fetchStats, type TapeEntry } from "@/lib/market.server";
 import { filtersForQuote } from "@/lib/order-filters";
 
 /* ------------------------------- responses -------------------------------- */
@@ -133,7 +133,7 @@ export function buildExchangeInfo() {
 const n8 = (v: number) => v.toFixed(8);
 
 export async function buildDepth(pair: PairDef, limit: number) {
-  const book = await fetchOrderBook(pair.id);
+  const book = await fetchOrderBook(pair.id, limit);
   return {
     lastUpdateId: Date.now(),
     symbol: symbolOf(pair),
@@ -155,14 +155,8 @@ export async function buildTrades(pair: PairDef, limit: number) {
 }
 
 export async function build24hr(pair: PairDef) {
-  const [stats, book, tape] = await Promise.all([
-    fetchStats(pair.id),
-    fetchOrderBook(pair.id),
-    fetchTape(pair.id, 500),
-  ]);
-  const cutoff = Date.now() - 86_400_000;
-  const window = tape.filter((t) => new Date(t.createdAt).getTime() >= cutoff);
-  const quoteVolume = window.reduce((s, t) => s + t.amount * t.price, 0);
+  // SEEDS-004: one read of the whole window; every field below comes from it.
+  const [stats, book] = await Promise.all([fetchDayStats(pair.id), fetchOrderBook(pair.id)]);
   return {
     symbol: symbolOf(pair),
     lastPrice: n8(stats.last ?? 0),
@@ -170,14 +164,14 @@ export async function build24hr(pair: PairDef) {
     highPrice: n8(stats.high24h ?? 0),
     lowPrice: n8(stats.low24h ?? 0),
     volume: n8(stats.volume24h),
-    quoteVolume: n8(quoteVolume),
+    quoteVolume: n8(stats.quoteVolume24h),
     bidPrice: n8(book.bids[0]?.price ?? 0),
     bidQty: n8(book.bids[0]?.amount ?? 0),
     askPrice: n8(book.asks[0]?.price ?? 0),
     askQty: n8(book.asks[0]?.amount ?? 0),
-    count: window.length,
-    openTime: cutoff,
-    closeTime: Date.now(),
+    count: stats.count,
+    openTime: stats.openTime,
+    closeTime: stats.closeTime,
   };
 }
 

@@ -45,6 +45,14 @@ function AdminAiPage() {
     mutationFn: (on: boolean) => saveSettings({ data: { oneTapLimitUsd: q.data!.settings.oneTapLimitUsd, maxCommitTsd: q.data!.settings.maxCommitTsd, testerExecution: on } }),
     onSuccess: reload,
   });
+  const stopAllM = useMutation({
+    mutationFn: () => {
+      const settings = q.data?.settings;
+      if (!settings) throw new Error("Settings have not loaded.");
+      return saveSettings({ data: { oneTapLimitUsd: settings.oneTapLimitUsd, maxCommitTsd: settings.maxCommitTsd, stopAll: true } });
+    },
+    onSuccess: reload,
+  });
   const memberM = useMutation({
     mutationFn: (on: boolean) => {
       const settings = q.data?.settings;
@@ -127,7 +135,7 @@ function AdminAiPage() {
               </span>
               <button className="seed-btn-ghost min-h-0 px-3 py-1 text-xs" disabled={testerM.isPending}
                 onClick={() => testerM.mutate(!q.data!.settings.adminExecutionEnabled)}>
-                {testerM.isPending ? "Saving…" : q.data.settings.adminExecutionEnabled ? "Switch off for everyone" : "Switch on"}
+                {testerM.isPending ? "Saving…" : q.data.settings.adminExecutionEnabled ? "Switch off for this group" : "Switch on for this group"}
               </button>
               {testerM.error ? <span className="text-destructive">{(testerM.error as Error).message}</span> : null}
             </div>
@@ -136,6 +144,18 @@ function AdminAiPage() {
               <label htmlFor="member-ai-execution" className="text-sm">Real buying for other members: {q.data.settings.executionEnabled ? "on" : "off"}</label>
             </div>
             {memberM.error ? <p role="alert" className="mt-2 text-sm text-destructive">{(memberM.error as Error).message}</p> : null}
+            <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-border pt-3 text-sm">
+              <button className="seed-btn-ghost min-h-0 px-3 py-1 text-xs" disabled={stopAllM.isPending || (!q.data.settings.adminExecutionEnabled && !q.data.settings.executionEnabled)}
+                onClick={() => stopAllM.mutate()}>
+                {stopAllM.isPending ? "Stopping…" : "Stop real buying for everyone"}
+              </button>
+              <span className="text-muted-foreground">
+                {q.data.settings.adminExecutionEnabled || q.data.settings.executionEnabled
+                  ? "Turns both switches off: testers and admins, and other members. Trades that haven't started stop."
+                  : "Real buying is off for both groups."}
+              </span>
+              {stopAllM.error ? <span role="alert" className="text-destructive">{(stopAllM.error as Error).message}</span> : null}
+            </div>
             <p className="mt-3 text-xs text-muted-foreground">
               The early-access group has no plan-size, plan-count or swap-size limit; the max per plan above applies to other members. One-tap limit: trade days up to it confirm with one tap in Telegram, bigger ones are confirmed on Seeds.
               Every member starts on the default; in Account → Alerts they can lower theirs any time, or raise it up to the highest above with a two-factor code. Switching off stops trades that haven't started.

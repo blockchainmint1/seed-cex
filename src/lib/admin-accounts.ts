@@ -85,3 +85,31 @@ export function pageOf<T>(rows: T[], page: number, size: number): { rows: T[]; p
   const slice = rows.slice(p * size, p * size + size);
   return { rows: slice, page: p, pages, from: slice.length ? p * size + 1 : 0, to: p * size + slice.length };
 }
+
+/** Trade states that are still in progress (admin overview "Open trades"). */
+export const OPEN_TRADE_STATUSES = ["matched", "maker_funded", "taker_funded", "both_funded", "disputed"] as const;
+
+/**
+ * SEEDS-007: admin overview totals from every trade, never from the "recent trades" list.
+ * Called-off matches (timed out / refunded) never traded, so they are left out of the traded
+ * counts and value; that is the one intended difference from a raw row count. Unlike the public
+ * tape, a trade counts here from the moment it is matched, not from its first payment.
+ */
+export type TradeTotalRow = { status: string; price: number | string; amount: number | string; created_at: string };
+export function tradeTotals(rows: TradeTotalRow[], sinceIso: string) {
+  let openTrades = 0, tradesAll = 0, trades24h = 0, valueAll = 0, value24h = 0;
+  for (const t of rows) {
+    if ((OPEN_TRADE_STATUSES as readonly string[]).includes(t.status)) openTrades++;
+    if (!countsAsTraded(t.status)) continue;
+    const v = Number(t.price) * Number(t.amount);
+    tradesAll++; valueAll += v;
+    if (t.created_at >= sinceIso) { trades24h++; value24h += v; }
+  }
+  return { openTrades, tradesAll, trades24h, tradedQuoteValueAll: valueAll, tradedQuoteValue24h: value24h };
+}
+
+/** A failed read must never look like zero activity: name what failed and stop. */
+export function overviewReadProblem(reads: Record<string, { error: unknown } | null>): string | null {
+  const failed = Object.entries(reads).filter(([, r]) => r == null || r.error).map(([name]) => name);
+  return failed.length ? `Couldn't read ${failed.join(", ")}. The overview is unavailable, not zero.` : null;
+}

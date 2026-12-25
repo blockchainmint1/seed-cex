@@ -19,7 +19,7 @@ import { getChainSnapshot } from "@/lib/txc.functions";
 import { getMyTicketFunds } from "@/lib/set-asides.functions";
 import { getReferencePrices } from "@/lib/cmc.functions";
 import { useSession } from "@/hooks/use-session";
-import { getPair, PAIRS, retiredMarketProblem, type PairId } from "@/lib/chains";
+import { fmtPairPrice, getPair, PAIRS, retiredMarketProblem, type PairId } from "@/lib/chains";
 import { fmtAgo, fmtAmount, fmtPrice, fmtTime } from "@/lib/format";
 import { MarketOrderConfirm } from "@/components/trade/MarketOrderConfirm";
 import { Button } from "@/components/ui/button";
@@ -131,7 +131,7 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
     queryFn: () => getReferencePrices(),
     refetchInterval: 60_000,
   });
-  const px = (v: number | string) => fmtPrice(v, pair.priceDigits ?? 5);
+  const px = (v: number | string) => fmtPairPrice(v, pair.id);
   // BTC, ETH and LTC also trade on THORChain: show its candlesticks (TSD = $1) above the book's own prints.
   const thor = pair.quote === "TSD" ? thorMarketForBookBase(pair.base) : null;
   const refQuote = ref.data?.quotes.find((q) => q.symbol === pair.base);

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { copyOrThrow } from "@/lib/clipboard";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Copy, Check, QrCode, RefreshCw } from "lucide-react";
@@ -119,7 +120,7 @@ export function HmePocketBalances({ addresses, linkId }: { addresses: Record<str
         {receive ? <>
           <div className="mx-auto bg-accent p-4 text-foreground"><ScanQr value={receive.address} size={192} /></div>
           <p data-qa-mask className="break-all text-center font-mono text-xs">{receive.address}</p>
-          <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(receive.address); setCopied(true); } catch { setCopied(false); } }}>{copied ? <Check /> : <Copy />}{copied ? "Copied" : "Copy address"}</Button>
+          <Button variant="outline" onClick={async () => { try { await copyOrThrow(receive.address); setCopied(true); } catch { setCopied(false); } }}>{copied ? <Check /> : <Copy />}{copied ? "Copied" : "Copy address"}</Button>
         </> : null}
       </DialogContent>
     </Dialog>

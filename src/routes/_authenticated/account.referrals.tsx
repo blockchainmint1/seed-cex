@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { copyOrThrow } from "@/lib/clipboard";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -47,7 +48,7 @@ function ReferralsTab() {
             <div className="min-w-0 flex-1 space-y-3">
               <p className="break-all rounded-sm border border-border bg-background px-3 py-2 font-mono text-sm">{url}</p>
               <div className="flex flex-wrap gap-2">
-                <Button onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ } }}>
+                <Button onClick={async () => { try { await copyOrThrow(url); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ } }}>
                   {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy link"}
                 </Button>
                 {canShare ? <Button variant="outline" onClick={() => navigator.share({ title: "Join me on Seeds", url }).catch(() => {})}><Share2 /> Share</Button> : null}

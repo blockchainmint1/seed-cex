@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { toast } from "sonner";
+import { COPY_FAILED, copyText } from "@/lib/clipboard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ScanQr } from "@/components/site/ScanQr";
@@ -130,7 +132,7 @@ export function TwoFactorCard() {
                 <p className="text-xs text-muted-foreground">Setup key</p>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <code data-qa-mask className="min-w-0 break-all rounded-sm bg-muted/50 px-2 py-1 font-mono text-xs">{setup.secret}</code>
-                  <Button type="button" size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(setup.secret); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+                  <Button type="button" size="sm" variant="outline" onClick={() => { void copyText(setup.secret).then((ok) => { if (!ok) { toast.error(COPY_FAILED); return; } setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}>
                     <Copy /> {copied ? "Copied" : "Copy"}
                   </Button>
                 </div>

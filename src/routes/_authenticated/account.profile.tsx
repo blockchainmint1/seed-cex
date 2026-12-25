@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { copyOrThrow } from "@/lib/clipboard";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -70,7 +71,7 @@ function ProfileTab() {
               <span className="min-w-0 truncate font-mono text-sm">{p?.hm_member_id || "—"}</span>
               {p?.hm_member_id ? (
                 <button type="button" aria-label="Copy member ID" className="text-muted-foreground hover:text-primary"
-                  onClick={async () => { try { await navigator.clipboard.writeText(p.hm_member_id!); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ } }}>
+                  onClick={async () => { try { await copyOrThrow(p.hm_member_id!); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ } }}>
                   {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                 </button>
               ) : null}

@@ -23,10 +23,11 @@ suite("member plans installed database rules", () => {
     await sql!.unsafe("DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public; CREATE SCHEMA auth; CREATE TABLE auth.users (id uuid PRIMARY KEY); GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role");
     await sql!.unsafe(readFileSync("drizzle/migrations/0255_member_plans_billing.sql", "utf8"));
     await sql!.unsafe(readFileSync("drizzle/migrations/0258_plans_starter_pro_13_months.sql", "utf8"));
+    // 0285 only pins the calendar on two functions; the second one (0262) isn't part of this fixture.
+    await sql!.unsafe(readFileSync("drizzle/migrations/0285_plan_periods_utc_calendar.sql", "utf8").split("\n").filter((l) => !l.includes("claim_miner_pro_month")).join("\n"));
     await sql!.unsafe(`INSERT INTO auth.users VALUES ('${U}')`);
   });
   beforeEach(async () => { await sql!.unsafe("TRUNCATE public.member_plans, public.plan_invoices"); });
-  afterAll(async () => { await sql?.end(); });
 
   test("a month paid starts today and ends one month later", async () => {
     const id = await checkout("plus", "month", "inv_a");
@@ -121,3 +122,38 @@ suite("member plans installed database rules", () => {
     }
   });
 });
+
+// SEEDS-008: the same payments in three session time zones, one of them with daylight saving.
+suite("plan periods follow the UTC calendar in every session time zone", () => {
+  beforeEach(async () => { await sql!.unsafe("TRUNCATE public.member_plans, public.plan_invoices"); });
+  const inZone = async (zone: string, id: string, invoice: string, at: string) =>
+    sql!.begin(async (tx) => {
+      await tx.unsafe(`SET LOCAL TIME ZONE '${zone}'`);
+      const r = await tx.unsafe(`SELECT result, to_char(paid_until AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS".000Z"') AS until FROM public.confirm_plan_payment('${id}', '${invoice}', 'base', 'USDC', '${at}')`);
+      return `${String(r[0]!.result)} ${String(r[0]!.until)}`;
+    });
+  const cases: [string, string, string, string, string][] = [
+    ["renewal after it ran out", "plus", "month", "2027-03-01T00:00:00Z", "2027-04-01T00:00:00.000Z"],
+    ["end of month", "plus", "month", "2027-01-31T00:00:00Z", "2027-02-28T00:00:00.000Z"],
+    ["leap year", "plus", "month", "2028-01-31T12:30:00Z", "2028-02-29T12:30:00.000Z"],
+    ["across the spring clock change", "plus", "month", "2027-03-10T03:00:00Z", "2027-04-10T03:00:00.000Z"],
+    ["a year, counted as 13 months", "pro", "year", "2027-03-01T00:00:00Z", "2028-04-01T00:00:00.000Z"],
+  ];
+  for (const zone of ["UTC", "America/Montevideo", "America/New_York"]) {
+    for (const [name, plan, term, at, want] of cases) {
+      test(`${zone}: ${name}`, async () => {
+        const inv = `inv_tz_${zone.length}_${name.length}_${at.length}`;
+        const r = await sql!.unsafe(`INSERT INTO public.plan_invoices (user_id, plan, term, amount_usd, invoice_id${term === "year" ? ", months" : ""}) VALUES ('${U}', '${plan}', '${term}', 9, '${inv}'${term === "year" ? ", 13" : ""}) RETURNING id`);
+        expect(await inZone(zone, r[0]!.id as string, inv, at)).toBe(`confirmed ${want}`);
+      });
+    }
+    test(`${zone}: an early renewal adds a month to the end it already had`, async () => {
+      const a = await checkout("plus", "month", "inv_tz_a");
+      expect(await inZone(zone, a, "inv_tz_a", "2027-01-31T00:00:00Z")).toBe("confirmed 2027-02-28T00:00:00.000Z");
+      const b = await checkout("plus", "month", "inv_tz_b");
+      expect(await inZone(zone, b, "inv_tz_b", "2027-02-05T00:00:00Z")).toBe("confirmed 2027-03-28T00:00:00.000Z");
+    });
+  }
+});
+
+afterAll(async () => { await sql?.end(); });

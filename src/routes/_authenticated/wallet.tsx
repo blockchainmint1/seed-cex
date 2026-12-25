@@ -1,4 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { COPY_FAILED, copyText } from "@/lib/clipboard";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
@@ -845,9 +847,11 @@ function DepositModal({ row, onClose }: { row: SpotRow; onClose: () => void }) {
       <div className="mt-4 flex gap-3">
         <button
           onClick={() => {
-            void navigator.clipboard.writeText(address);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
+            void copyText(address).then((ok) => {
+              if (!ok) { toast.error(COPY_FAILED); return; }
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            });
           }}
           className="flex-1 rounded-md bg-action px-4 py-2.5 text-sm text-action-foreground font-semibold"
         >

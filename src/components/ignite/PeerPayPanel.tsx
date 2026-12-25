@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { copyOrThrow } from "@/lib/clipboard";
 import { useServerFn } from "@tanstack/react-start";
 import { cancelPeerLink, createPeerLink, emailPeerLink } from "@/lib/ignite-peer.functions";
 import type { Details } from "@/lib/ignite-registration";
@@ -55,7 +56,7 @@ export function PeerPayPanel({ details, peer, cryptoOpen, onChanged, classId, am
         <label htmlFor="peer-url" className="sr-only">Peer Pay link</label>
         <input id="peer-url" readOnly value={url} className="seed-field min-w-0 flex-1 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
         <button type="button" className="seed-btn shrink-0 !w-auto px-4"
-          onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setError("Couldn't copy. Select the link and copy it yourself."); } }}>
+          onClick={async () => { try { await copyOrThrow(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setError("Couldn't copy. Select the link and copy it yourself."); } }}>
           {copied ? "Copied ✓" : "Copy"}
         </button>
       </div>

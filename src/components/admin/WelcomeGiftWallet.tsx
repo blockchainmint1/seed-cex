@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { copyOrThrow } from "@/lib/clipboard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Copy, ExternalLink, Save } from "lucide-react";
@@ -50,7 +51,7 @@ export function WelcomeGiftWalletView({ data, onSave, onResolve }: { data: GiftW
   }
   async function copyAddress() {
     if (!data.address) return;
-    try { await navigator.clipboard.writeText(data.address); setCopied(true); setTimeout(() => setCopied(false), 1500); }
+    try { await copyOrThrow(data.address); setCopied(true); setTimeout(() => setCopied(false), 1500); }
     catch { setNotice({ error: true, text: "Couldn't copy. Select the address to copy it." }); }
   }
   return (

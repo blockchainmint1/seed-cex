@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { copyOrThrow } from "@/lib/clipboard";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -146,7 +147,7 @@ function SecretRow({ label, value }: { label: string; value: string }) {
     <div className="flex items-center gap-2 font-mono text-xs">
       <span className="w-14 shrink-0 text-muted-foreground">{label}</span>
       <code className="min-w-0 flex-1 truncate rounded-sm border border-border bg-background px-2 py-1.5">{value}</code>
-      <Button size="icon" variant="ghost" aria-label={`Copy ${label}`} onClick={async () => { try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ } }}>
+      <Button size="icon" variant="ghost" aria-label={`Copy ${label}`} onClick={async () => { try { await copyOrThrow(value); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ } }}>
         {copied ? <Check /> : <Copy />}
       </Button>
     </div>

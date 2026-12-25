@@ -20,3 +20,6 @@ ALTER TABLE public.swap_payment_evidence ADD PRIMARY KEY(swap_id,step);
 ALTER TABLE public.swap_sends ALTER COLUMN id SET DEFAULT gen_random_uuid();
 ALTER TABLE public.swap_sends ALTER COLUMN status SET DEFAULT 'signing';
 ALTER TABLE public.swap_sends ALTER COLUMN created_at SET DEFAULT now();
+-- Since migration 0263 the TSD consent functions also ask public.p2p_mirror_consent, which reads
+-- the P2P trade a mirrored route belongs to. Only the columns those helpers read are needed here.
+CREATE TABLE public.p2p_trades (id uuid PRIMARY KEY, status text, released_at timestamptz, cancelled_at timestamptz, release_txid text, seller_id uuid, asset text, crypto_amount numeric, buyer_address text, reserve_asset text, reserve_amount numeric, conversion_route_id uuid);

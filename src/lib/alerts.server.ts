@@ -13,7 +13,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { CHAINS, getChain, isEvmChain, type ChainId } from "@/lib/chains";
 import { notifyUser } from "@/lib/telegram.server";
-import { quietDepositDust } from "@/lib/activity/deposit-rules";
+import { balanceRise, quietDepositDust } from "@/lib/activity/deposit-rules";
 
 const SITE = "https://seeds.honest.money";
 
@@ -347,12 +347,13 @@ export async function sweepWalletAlerts(userId: string): Promise<SweepResult> {
       if (s.amount > prior + DUST) {
         await remember(userId, s);
         // Remember even a quiet rise so repeated dust cannot accumulate into an alert.
-        if (quietDepositDust(s.asset.split("@")[0] ?? s.asset, s.amount - prior)) continue;
+        const rise = balanceRise(prior, s.amount);
+        if (quietDepositDust(s.asset.split("@")[0] ?? s.asset, rise)) continue;
         out.deposits += 1;
         await notifyUser(
           userId,
           "notify_deposit",
-          `🌱 <b>Seeds</b>\n<b>+${fmtNum(s.amount - prior)} ${esc(s.label)}</b> landed in your trading branch.\n\n<a href="${SITE}/wallet">Open your wallet</a>`,
+          `🌱 <b>Seeds</b>\n<b>+${fmtNum(rise)} ${esc(s.label)}</b> landed in your trading branch.\n\n<a href="${SITE}/wallet">Open your wallet</a>`,
         );
       } else if (s.amount < prior - DUST) {
         // Funds left (a trade settled out). Not an alert, but don't stale the row.

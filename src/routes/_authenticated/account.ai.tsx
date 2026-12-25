@@ -7,6 +7,7 @@ import { decideAiTrades, editMyAiPlan, getMyAiPlans, getRealStartPreview, retryA
 import { aiCoinsQuery } from "@/lib/ai/market";
 import { basketTargets } from "@/lib/ai/plan";
 import { LOCK_LIMITS } from "@/lib/ai/lock-rules";
+import { buyingTileText } from "@/lib/ai/access";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -92,7 +93,7 @@ function AiTab() {
       <div className="grid gap-4 sm:grid-cols-3">
         <Mini label="Live plans" value={tester ? String(live.length) : `${live.length} of ${LOCK_LIMITS.maxActivePlans}`} />
         <Mini label="TSD committed (live)" value={live.reduce((s, p) => s + p.commitTsd, 0).toLocaleString("en-US")} />
-        <Mini label="Buying" value={canReal ? `Real on ${live.filter((p) => p.execute).length} of ${live.length}` : q.data?.executionEnabled ? "On" : "Paper only"} />
+        <Mini label="Buying" value={buyingTileText({ available: canReal, livePlans: live.length, realPlans: live.filter((p) => p.execute).length })} />
       </div>
 
       {q.data && canReal ? (
@@ -102,8 +103,8 @@ function AiTab() {
           your own trading pocket, one at a time{tester ? ", with no Seeds size limit" : ", within your account’s swap limits"}. When a plan goes to cash, the TSD stays in your pocket and isn't set aside;
           if it's gone when the plan buys back in, Seeds tells you to deposit more TSD.
         </Note>
-      ) : q.data && !q.data.executionEnabled ? (
-        <Note tone="info"><b>Plans run on paper for now.</b> Seeds sends the daily check but doesn't buy or sell. Real buying is switched off right now.</Note>
+      ) : q.data && !canReal ? (
+        <Note tone="info"><b>Plans run on paper for now.</b> Seeds sends the daily check but doesn't buy or sell. Real buying is switched off for your account right now.</Note>
       ) : null}
       {real.error ? <Note tone="error">{(real.error as Error).message}</Note> : null}
       {answer.error ? <Note tone="error">{(answer.error as Error).message}</Note> : null}

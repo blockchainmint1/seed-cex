@@ -7,7 +7,7 @@ import { cleanSettings, lockBlocker } from "./lock-rules";
 import type { PlanSettings } from "./plan";
 import { buyNowTsd, canBuyNow, coinsWaiting, planWaitingInTsd } from "./start-now";
 import { canRequestDayRetry } from "./start-recovery";
-import { competitionQualified, realBuyingAvailable } from "./access";
+import { buyingSwitchPatch, competitionQualified, realBuyingAvailable } from "./access";
 
 const db = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 
@@ -432,9 +432,9 @@ export const adminAiRefresh = createServerFn({ method: "POST" })
     return { queued: Number(n ?? 0) };
   });
 
-const settingsInput = z.object({ oneTapLimitUsd: z.number().min(0).max(100000), oneTapMemberMaxUsd: z.number().min(0).max(100000).optional(), maxCommitTsd: z.number().min(10).max(100000), testerExecution: z.boolean().optional(), memberExecution: z.boolean().optional() });
+const settingsInput = z.object({ oneTapLimitUsd: z.number().min(0).max(100000), oneTapMemberMaxUsd: z.number().min(0).max(100000).optional(), maxCommitTsd: z.number().min(10).max(100000), stopAll: z.boolean().optional(), testerExecution: z.boolean().optional(), memberExecution: z.boolean().optional() });
 
-/** Admin: one-tap limits and independent member/tester real-buying switches. Activation requires independent audit. */
+/** Admin: one-tap limits, independent member/tester real-buying switches, and one stop that turns both off. Activation requires independent audit. */
 export const adminAiSaveSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => settingsInput.parse(input))
@@ -442,14 +442,14 @@ export const adminAiSaveSettings = createServerFn({ method: "POST" })
     await requireAdmin(context as never);
     if (data.oneTapMemberMaxUsd != null && data.oneTapLimitUsd > data.oneTapMemberMaxUsd) throw new Error("The default one-tap limit can't be above the highest a member can set.");
     const admin = await db();
-    const { error } = await admin.from("ai_settings").update({
+    const { data: saved, error } = await admin.from("ai_settings").update({
       one_tap_limit_usd: data.oneTapLimitUsd, max_commit_tsd: data.maxCommitTsd, updated_at: new Date().toISOString(),
       ...(data.oneTapMemberMaxUsd == null ? {} : { one_tap_member_max_usd: data.oneTapMemberMaxUsd }),
-      ...(data.testerExecution === undefined ? {} : { admin_execution_enabled: data.testerExecution }),
-      ...(data.memberExecution === undefined ? {} : { execution_enabled: data.memberExecution }),
-    }).eq("id", 1);
+      ...buyingSwitchPatch(data),
+    }).eq("id", 1).select("execution_enabled, admin_execution_enabled").single();
     if (error) throw new Error(error.message);
-    return { ok: true };
+    // The saved state, read back, so the page shows what is stored rather than what was asked for.
+    return { ok: true, membersOn: saved.execution_enabled === true, testersOn: saved.admin_execution_enabled === true };
   });
 
 /** Admin: run today's plan checks now (normally a daily schedule). */

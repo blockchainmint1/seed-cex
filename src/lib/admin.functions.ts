@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { adminGate, adminUnlockedUntil, hasAdminRole, requireAdmin, type AdminGate } from "./admin-guard";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { countsAsTraded } from "./admin-accounts";
+import { OPEN_TRADE_STATUSES, overviewReadProblem, tradeTotals, type TradeTotalRow } from "./admin-accounts";
+import { collectWindow } from "./market-stats";
 
 export type AdminAccountRow = {
   userId: string;
@@ -103,14 +104,6 @@ export const getAdminGate = createServerFn({ method: "GET" })
     return { gate: adminGate({ isAdmin: true, twoFactorOn: await hasTwoFactor(context.userId), claims, nowSec }), unlockedUntil: null };
   });
 
-const OPEN_TRADE_STATUSES = [
-  "matched",
-  "maker_funded",
-  "taker_funded",
-  "both_funded",
-  "disputed",
-];
-
 export const getAdminOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<AdminOverview> => {
@@ -119,34 +112,47 @@ export const getAdminOverview = createServerFn({ method: "GET" })
 
     const since = new Date(Date.now() - 86_400_000).toISOString();
 
-    const [profiles, wallets, delegations, orders, trades, escrows, apiKeys, withdrawals] =
+    // SEEDS-007: totals are read on their own, from every row, page by page. The lists below
+    // ("recent", "open") are only lists and never feed a total.
+    const page = <T,>(read: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) =>
+      collectWindow<T>(async (from, to) => { const r = await read(from, to); return r.error ? null : (r.data ?? []); });
+    const [allTrades, openTradeList, openOrderList, delegationList, escrowList] = await Promise.all([
+      page<TradeTotalRow>((from, to) => supabaseAdmin.from("trades").select("status, price, amount, created_at").order("created_at", { ascending: false }).order("id").range(from, to)),
+      page((from, to) => supabaseAdmin.from("trades").select("id, pair, side, price, amount, status, maker_id, taker_id, created_at, expires_at")
+        .in("status", [...OPEN_TRADE_STATUSES]).order("created_at", { ascending: false }).order("id").range(from, to)),
+      page((from, to) => supabaseAdmin.from("orders").select("id, user_id, pair, side, price, amount, filled, status, created_at")
+        .in("status", ["open", "partial"]).order("created_at", { ascending: false }).order("id").range(from, to)),
+      page((from, to) => supabaseAdmin.from("wallet_delegations").select("user_id, asset, chain, max_amount, expires_at, revoked_at").is("revoked_at", null).order("id").range(from, to)),
+      page((from, to) => supabaseAdmin.from("escrows").select("trade_id, leg, status, release_txid").order("id").range(from, to)),
+    ]);
+
+    const [profiles, wallets, trades, apiKeys, withdrawals] =
       await Promise.all([
         // Counts only: the Accounts tab pages members in the database (getAdminAccounts).
         supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
         supabaseAdmin.from("wallets").select("id", { count: "exact", head: true }),
-        supabaseAdmin
-          .from("wallet_delegations")
-          .select("user_id, asset, chain, max_amount, expires_at, revoked_at"),
-        supabaseAdmin
-          .from("orders")
-          .select("id, user_id, pair, side, price, amount, filled, status, created_at")
-          .order("created_at", { ascending: false }),
         supabaseAdmin
           .from("trades")
           .select(
             "id, pair, side, price, amount, status, maker_id, taker_id, created_at, expires_at",
           )
           .order("created_at", { ascending: false })
-          .limit(500),
-        supabaseAdmin.from("escrows").select("trade_id, leg, status, release_txid"),
+          .limit(50),
         supabaseAdmin.from("api_keys").select("id", { count: "exact", head: true }),
         supabaseAdmin.from("withdrawals").select("id", { count: "exact", head: true }),
       ]);
 
-    const delegationRows = delegations.data ?? [];
-    const orderRows = orders.data ?? [];
+    const problem = overviewReadProblem({
+      trades: allTrades ? { error: null } : null, "open trades": openTradeList ? { error: null } : null, "open orders": openOrderList ? { error: null } : null,
+      authorizations: delegationList ? { error: null } : null, "trade legs": escrowList ? { error: null } : null,
+      accounts: profiles, wallets, "recent trades": trades, "API keys": apiKeys, withdrawals,
+    });
+    if (problem) { console.error("[admin] overview", problem); throw new Error(problem); }
+    const delegationRows = delegationList!;
+    const orderRows = openOrderList!;
     const tradeRows = trades.data ?? [];
-    const escrowRows = escrows.data ?? [];
+    const escrowRows = escrowList!;
+    const totals = tradeTotals(allTrades!, since);
 
     const now = Date.now();
     const liveDelegations = delegationRows.filter(
@@ -174,13 +180,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
       legs: legsByTrade.get(t.id) ?? [],
     });
 
-    const quoteValue = (t: (typeof tradeRows)[number]) => Number(t.price) * Number(t.amount);
-
-    const openTradeRows = tradeRows.filter((t) => OPEN_TRADE_STATUSES.includes(t.status));
-    // Called-off matches (timed out / refunded) never traded: leave them out of the
-    // counts and value so the admin figures match the public market page.
-    const tradedRows = tradeRows.filter((t) => countsAsTraded(t.status));
-    const trades24hRows = tradedRows.filter((t) => t.created_at >= since);
+    const openTradeRows = openTradeList!;
 
     return {
       generatedAt: new Date().toISOString(),
@@ -189,12 +189,8 @@ export const getAdminOverview = createServerFn({ method: "GET" })
         vaults: wallets.count ?? 0,
         activeAuthorizations: liveDelegations.length,
         authorizedCapTotal: liveDelegations.reduce((a, d) => a + Number(d.max_amount ?? 0), 0),
-        openOrders: orderRows.filter((o) => o.status === "open" || o.status === "partial").length,
-        openTrades: openTradeRows.length,
-        trades24h: trades24hRows.length,
-        tradesAll: tradedRows.length,
-        tradedQuoteValue24h: trades24hRows.reduce((a, t) => a + quoteValue(t), 0),
-        tradedQuoteValueAll: tradedRows.reduce((a, t) => a + quoteValue(t), 0),
+        openOrders: orderRows.length,
+        ...totals,
         failedLegs: escrowRows.filter((e) => /fail/.test(e.status)).length,
         pendingLegs: escrowRows.filter((e) => /awaiting|funding|confirmed/.test(e.status)).length,
         apiKeys: apiKeys.count ?? 0,
@@ -203,7 +199,6 @@ export const getAdminOverview = createServerFn({ method: "GET" })
       openTrades: openTradeRows.slice(0, 100).map(mapTrade),
       recentTrades: tradeRows.slice(0, 50).map(mapTrade),
       openOrders: orderRows
-        .filter((o) => o.status === "open" || o.status === "partial")
         .slice(0, 100)
         .map((o) => ({
           id: o.id,

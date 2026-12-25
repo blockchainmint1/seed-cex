@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { getAdminIgnite, getAdminOverview } from "@/lib/admin.functions";
-import { fmtAgo, fmtAmount, fmtPrice } from "@/lib/format";
+import { fmtAgo, fmtAmount } from "@/lib/format";
+import { fmtPairPrice } from "@/lib/chains";
 
 export const short = (v: string | null) => (v ? `${v.slice(0, 6)}…${v.slice(-4)}` : "—");
 
@@ -112,7 +113,7 @@ export function TradeTable({ rows, empty }: { rows: TradeRow[]; empty: string })
           <tr key={t.id} className="border-b border-border/50">
             <td className="px-4 py-2 text-foreground">{t.pair.replace("_", " / ")}</td>
             <td className={`px-4 py-2 uppercase ${t.side === "buy" ? "text-primary" : "text-destructive"}`}>{t.side}</td>
-            <td className="px-4 py-2 text-right">{fmtPrice(t.price)}</td>
+            <td className="px-4 py-2 text-right">{fmtPairPrice(t.price, t.pair)}</td>
             <td className="px-4 py-2 text-right">{fmtAmount(t.amount)}</td>
             <td className="px-4 py-2">{t.status}</td>
             <td className="px-4 py-2">{t.legs.length ? t.legs.map((l) => `${l.leg}:${l.status}`).join(" · ") : "—"}</td>

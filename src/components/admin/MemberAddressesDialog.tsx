@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { copyOrThrow } from "@/lib/clipboard";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Copy, Search, Mail, MessageCircle } from "lucide-react";
@@ -39,7 +40,7 @@ export function MemberAddressesDialog({ member, onClose }: { member: { userId: s
             <code className="min-w-0 break-all">{member?.userId}</code>
             <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Copy member ID" title="Copy member ID" onClick={async () => {
               if (!member) return;
-              try { await navigator.clipboard.writeText(member.userId); setIdCopied(true); } catch { setIdCopied(false); }
+              try { await copyOrThrow(member.userId); setIdCopied(true); } catch { setIdCopied(false); }
             }}>{idCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}</Button>
           </div>
         </DialogHeader>
@@ -107,7 +108,7 @@ function AddressRow({ label, sub, address }: { label: string; sub: string; addre
       {copyError ? <p role="alert" className="text-xs text-destructive">Couldn't copy. Select the address to copy it.</p> : null}
       </div>
       <Button type="button" variant="ghost" size="icon" aria-label={`Copy ${label} address`} title={`Copy ${label} address`}
-        onClick={async () => { try { await navigator.clipboard.writeText(address); setCopied(true); setCopyError(false); setTimeout(() => setCopied(false), 1500); } catch { setCopyError(true); } }}
+        onClick={async () => { try { await copyOrThrow(address); setCopied(true); setCopyError(false); setTimeout(() => setCopied(false), 1500); } catch { setCopyError(true); } }}
         className="h-8 w-8 shrink-0 text-muted-foreground">
         {copied ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
       </Button>

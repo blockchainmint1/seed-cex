@@ -212,10 +212,20 @@ export const DEPOSIT_ALERT_MAX_AGE_MS = 24 * 3600_000;
  * Bobby (Dec 24, 2026): silence stablecoin deposits below ten cents.
  */
 export const STABLE_DEPOSIT_ALERT_MIN = 0.1;
+/** Amounts are compared in whole 1e-8 units, never as floating-point dollars (SEEDS-001). */
+const UNITS = 1e8;
+const toUnits = (n: number) => Math.round(n * UNITS);
+/**
+ * How much a balance rose, exact to 8 decimals. 10.10 - 10.00 is 0.09999999999999964 in floating
+ * point; in units it is exactly ten cents.
+ */
+export function balanceRise(prior: number, now: number): number {
+  return (toUnits(now) - toUnits(prior)) / UNITS;
+}
 export function quietDepositDust(coin: string, amount: number | string): boolean {
   if (!["USDC", "USDT", "TSD"].includes(coin.toUpperCase())) return false;
   const n = Number(amount);
-  return Number.isFinite(n) && n >= 0 && n < STABLE_DEPOSIT_ALERT_MIN;
+  return Number.isFinite(n) && n >= 0 && toUnits(n) < toUnits(STABLE_DEPOSIT_ALERT_MIN);
 }
 
 export function depositsToAlert<T extends { network: string; coin: string; amount: number | string; from_seeds: string | null; block_time: string | null; source: string }>(

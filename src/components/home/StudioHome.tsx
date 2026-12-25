@@ -3,10 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { getMarketStats } from "@/lib/market.functions";
 import { getPlatformBalanceTotal } from "@/lib/balance-snapshot/balance-snapshot.functions";
-import { fmtPrice } from "@/lib/format";
 import { fmtTsd, fmtTsdCompact, THOR_MARKETS, thorMarketForBookBase } from "@/lib/markets/thor-markets";
 import { thorMarketsQuery, marketsErrorText } from "@/components/markets/ThorMarketBits";
-import { PAIRS } from "@/lib/chains";
+import { HOME_PRICE_PAIR, PAIRS, fmtPairPrice, priceUnitLabel } from "@/lib/chains";
 import { HomeSpotlight } from "@/components/ads/AdSpots";
 import { liveAdsQuery } from "@/components/ads/live-ads";
 import { adsForSpot } from "@/lib/ads/ad-rules";
@@ -90,8 +89,8 @@ export function StudioHome({ ads }: { ads: LiveAds | null }) {
   const paidSpotlight = spotlight.some((a) => !a.house);
 
   const stats = useQuery({
-    queryKey: ["market-stats", "TSD_TXC"],
-    queryFn: () => getMarketStats({ data: { pair: "TSD_TXC" } }),
+    queryKey: ["market-stats", HOME_PRICE_PAIR],
+    queryFn: () => getMarketStats({ data: { pair: HOME_PRICE_PAIR } }),
     refetchInterval: 30_000,
   });
   const thor = useQuery(thorMarketsQuery);
@@ -142,7 +141,7 @@ export function StudioHome({ ads }: { ads: LiveAds | null }) {
             <div className="fact"><b>0</b><span>member coins held by Seeds</span></div>
             <div className="fact"><b>{ACTIVE_MARKETS}</b><span>active markets across THORChain and Seeds</span></div>
             <div className="fact"><b>{platformUsd > 0 ? `$${Math.round(platformUsd).toLocaleString("en-US")}` : "—"}</b><span>available to trade, in members' own wallets.</span></div>
-            <div className="fact"><b>{stats.data?.last != null ? fmtPrice(stats.data.last) : "—"}</b><span>last USDC/TXC price on the live order book.</span></div>
+            <div className="fact"><b>{stats.data?.last != null ? fmtPairPrice(stats.data.last, HOME_PRICE_PAIR) : "—"}</b><span>last price, {priceUnitLabel(HOME_PRICE_PAIR)}, on the live order book.</span></div>
           </div>
         </div>
       </section>

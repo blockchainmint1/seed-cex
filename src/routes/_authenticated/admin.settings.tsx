@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { COPY_FAILED, copyText } from "@/lib/clipboard";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -462,7 +464,7 @@ function GasWallet() {
             <span className="font-mono text-xs break-all">{d.address}</span>
             <Button
               type="button" size="sm" variant="outline"
-              onClick={() => { void navigator.clipboard.writeText(d.address!); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+              onClick={() => { void copyText(d.address!).then((ok) => { if (!ok) { toast.error(COPY_FAILED); return; } setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}
             >
               {copied ? "Copied" : "Copy address"}
             </Button>

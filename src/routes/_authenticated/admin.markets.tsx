@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { TabTitle } from "@/components/account/ui";
 import { Loading, Panel, TradeTable, short, useAdminOverview } from "@/components/admin/ui";
-import { fmtAgo, fmtAmount, fmtPrice } from "@/lib/format";
+import { fmtAgo, fmtAmount } from "@/lib/format";
+import { fmtPairPrice } from "@/lib/chains";
 
 export const Route = createFileRoute("/_authenticated/admin/markets")({
   staticData: { sitemap: false },
@@ -42,7 +43,7 @@ function MarketsPage() {
                   <tr key={o.id} className="border-b border-border/50">
                     <td className="px-4 py-2 text-foreground">{o.pair.replace("_", " / ")}</td>
                     <td className={`px-4 py-2 uppercase ${o.side === "buy" ? "text-primary" : "text-destructive"}`}>{o.side}</td>
-                    <td className="px-4 py-2 text-right">{fmtPrice(o.price)}</td>
+                    <td className="px-4 py-2 text-right">{fmtPairPrice(o.price, o.pair)}</td>
                     <td className="px-4 py-2 text-right">{fmtAmount(o.amount)}</td>
                     <td className="px-4 py-2 text-right">{fmtAmount(o.filled)}</td>
                     <td className="px-4 py-2">{o.status}</td>

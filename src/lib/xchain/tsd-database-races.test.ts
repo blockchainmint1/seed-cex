@@ -85,6 +85,8 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
     await control!.unsafe("ALTER TABLE public.swap_sends ADD COLUMN signing_token uuid, ADD COLUMN signing_until timestamptz, ADD COLUMN parent_working_until timestamptz");
     await control!.unsafe("DROP FUNCTION IF EXISTS public.assign_swap_signer(uuid)");
     await control!.unsafe("ALTER TABLE public.tsd_routes ADD COLUMN input_final_at timestamptz, ADD COLUMN usdc_final_at timestamptz, ADD COLUMN child_final_at timestamptz, ADD COLUMN fee_eth_hold numeric DEFAULT 0, ADD COLUMN fee_txc_hold numeric DEFAULT 0, ADD COLUMN fee_hold_initialized_at timestamptz");
+    // Dependencies first: the consent functions below call the P2P mirror helpers (migration 0263).
+    for (const name of ["p2p_mirror_approval_matches", "p2p_mirror_consent"]) await control!.unsafe(productionFunction(name));
     for (const name of ["tsd_approval_terms","tsd_approval_matches","tsd_revision_terms","tsd_revision_matches","tsd_initial_consent","tsd_payment_consent","tsd_route_authorized","tsd_route_payment_allowed","tsd_route_approval_guard","tsd_approval_meta_guard","send_approvals_guard","authorize_tsd_route","tsd_signed_evidence_guard","record_tsd_signed_payment","swap_send_parent_live","reserve_swap_send","reserve_approved_swap","swap_payment_evidence_guard","record_swap_payment_core","record_swap_payment","record_swap_payment_owned","assign_swap_signer","reserve_approved_swap_owned","reserve_swap_send_owned","swap_signing_owner_guard","admin_close_unsigned_swap","admin_close_unsigned_route"]) {
       await control!.unsafe(productionFunction(name));
     }
@@ -110,7 +112,6 @@ suite("TP1 real two-connection PostgreSQL races (isolated schema, exact producti
       CREATE TABLE public.gas_topups(route_id uuid,status text,txid text);`);
     await control!.unsafe(readFileSync("drizzle/migrations/0209_asset_capacity_reservations.sql","utf8"));
     await control!.unsafe(readFileSync("drizzle/migrations/0210_asset_capacity_reservation_rpcs.sql","utf8"));
-    await control!.unsafe("CREATE TABLE public.p2p_trades(id uuid PRIMARY KEY,status text,released_at timestamptz,cancelled_at timestamptz,release_txid text)");
     await control!.unsafe(readFileSync("drizzle/migrations/0215_capacity_identity_fee_reconciliation.sql","utf8"));
     await control!.unsafe(readFileSync("scripts/unsigned-trade-cancellation-capacity.sql","utf8"));
     await control!.unsafe("CREATE TABLE public.evm_sign_locks(lock_key text PRIMARY KEY,token uuid NOT NULL,expires_at timestamptz NOT NULL)");

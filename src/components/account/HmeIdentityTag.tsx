@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { copyOrThrow } from "@/lib/clipboard";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
@@ -39,7 +40,7 @@ export function HmeIdentityTag({ memberId }: { memberId: string }) {
               className="shrink-0 text-muted-foreground hover:text-primary"
               onClick={async () => {
                 try {
-                  await navigator.clipboard.writeText(shown.uuid!);
+                  await copyOrThrow(shown.uuid!);
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1500);
                 } catch { /* clipboard blocked: nothing to do */ }

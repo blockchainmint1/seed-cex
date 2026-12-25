@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { COPY_FAILED, copyText } from "@/lib/clipboard";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
@@ -173,7 +174,7 @@ function TradeRoom() {
             <pre className="mt-3 whitespace-pre-wrap rounded-sm border border-border bg-background p-3 font-mono text-sm">{t.instructions}</pre>
             <div className="mt-2 flex items-center gap-2 font-mono text-xs text-muted-foreground">
               Memo / reference: <b className="text-foreground">{t.id.slice(0, 8).toUpperCase()}</b>
-              <button onClick={() => { navigator.clipboard.writeText(t.id.slice(0, 8).toUpperCase()); toast.success("Copied"); }}><Copy className="h-3 w-3" /></button>
+              <button type="button" aria-label="Copy the payment reference" title="Copy the payment reference" className="rounded-sm p-1 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={() => { void copyText(t.id.slice(0, 8).toUpperCase()).then((ok) => (ok ? toast.success("Copied") : toast.error(COPY_FAILED))); }}><Copy className="h-3 w-3" aria-hidden /></button>
             </div>
             <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
               <li>Send exactly <b className="text-foreground">${t.fiat.toFixed(2)}</b> by {t.method} from an account in your own name.</li>

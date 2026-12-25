@@ -1,4 +1,4 @@
-import { statsFromTape } from "./market-stats";
+import { bookSide, collectWindow, dayStats, type DayStats } from "./market-stats";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -36,6 +36,8 @@ export type OrderBook = {
 
 /** Most price levels per side sent to the page (the depth picker shows 12/25/50). */
 export const BOOK_MAX_LEVELS = 50;
+/** Most price levels per side the public depth API returns (its documented maximum). */
+export const API_DEPTH_MAX_LEVELS = 1000;
 
 function aggregate(rows: Array<{ price: string | number; amount: string | number; filled: string | number }>) {
   const byPrice = new Map<number, number>();
@@ -48,7 +50,7 @@ function aggregate(rows: Array<{ price: string | number; amount: string | number
   return byPrice;
 }
 
-export async function fetchOrderBook(pair: string): Promise<OrderBook> {
+export async function fetchOrderBook(pair: string, maxLevels = BOOK_MAX_LEVELS): Promise<OrderBook> {
   const supabase = publicClient();
   let query = supabase
     .from("orders")
@@ -67,17 +69,9 @@ export async function fetchOrderBook(pair: string): Promise<OrderBook> {
   const bidMap = aggregate(rows.filter((r) => r.side === "buy"));
   const askMap = aggregate(rows.filter((r) => r.side === "sell"));
 
-  const build = (map: Map<number, number>, desc: boolean): BookLevel[] => {
-    const levels = [...map.entries()].sort((a, b) => (desc ? b[0] - a[0] : a[0] - b[0]));
-    let running = 0;
-    return levels.slice(0, BOOK_MAX_LEVELS).map(([price, amount]) => {
-      running += amount;
-      return { price, amount, total: running };
-    });
-  };
-
-  const bids = build(bidMap, true);
-  const asks = build(askMap, false);
+  const levels = Math.min(Math.max(1, Math.floor(maxLevels)), API_DEPTH_MAX_LEVELS);
+  const bids = bookSide(rows.filter((r) => r.side === "buy"), true, levels);
+  const asks = bookSide(rows.filter((r) => r.side === "sell"), false, levels);
   const sum = (m: Map<number, number>) => [...m.entries()].reduce((t, [p, a]) => ({ size: t.size + a, value: t.value + p * a }), { size: 0, value: 0 });
   const b = sum(bidMap), a = sum(askMap);
   const totals = { bidSize: b.size, bidValue: b.value, bidLevels: bidMap.size, askSize: a.size, askValue: a.value, askLevels: askMap.size };
@@ -165,9 +159,30 @@ export type MarketStats = {
   volume24h: number;
 };
 
+/**
+ * SEEDS-004: the whole last 24 hours of printed trades (read page by page) plus the last printed
+ * price before it, taken with one cutoff. Every 24-hour number is derived from this one read.
+ */
+export async function fetchDayStats(pair: string, now = Date.now()): Promise<DayStats & { openTime: number; closeTime: number }> {
+  const supabase = publicClient();
+  const cutoff = now - 86_400_000;
+  const since = new Date(cutoff).toISOString();
+  const [window, prior] = await Promise.all([
+    collectWindow(async (from, to) => {
+      const { data, error } = await supabase.from("trades").select("price, amount, created_at").eq("pair", pair).or(PRINTED_TRADE_FILTER)
+        .gte("created_at", since).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, to);
+      if (error) { console.error("[market] day window read failed", error); return null; }
+      return (data ?? []).map((t) => ({ price: Number(t.price), amount: Number(t.amount), createdAt: t.created_at }));
+    }),
+    supabase.from("trades").select("price").eq("pair", pair).or(PRINTED_TRADE_FILTER).lt("created_at", since)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  if (window == null || prior.error) throw new Error("Market numbers are unavailable right now.");
+  return { ...dayStats(window, prior.data ? Number(prior.data.price) : null), openTime: cutoff, closeTime: now };
+}
+
 export async function fetchStats(pair: string): Promise<MarketStats> {
-  const tape = await fetchTape(pair, 200);
-  const { quoteVolume24h: _q, ...stats } = statsFromTape(tape);
+  const { quoteVolume24h: _q, count: _c, openTime: _o, closeTime: _t, ...stats } = await fetchDayStats(pair);
   return stats;
 }
 

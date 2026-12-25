@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { copyOrThrow } from "@/lib/clipboard";
 import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -92,7 +93,7 @@ function Deposit() {
                       <p className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">{asset!.symbol} address · {net.label}</p>
                       <p data-qa-mask className="mt-1 break-all rounded-sm border border-border bg-background px-3 py-2 font-mono text-sm">{state.address}</p>
                     </div>
-                    <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(state.address); setCopied(true); } catch { setCopied(false); } }}>
+                    <Button variant="outline" onClick={async () => { try { await copyOrThrow(state.address); setCopied(true); } catch { setCopied(false); } }}>
                       {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy address"}
                     </Button>
                     <p className="text-xs text-muted-foreground">In your pocket now: <span data-qa-mask className="num text-foreground">{fmtCoin(balance)} {asset!.symbol}</span></p>

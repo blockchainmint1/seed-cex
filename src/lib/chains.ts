@@ -512,3 +512,24 @@ export function getPair(id: string): PairDef {
   if (!pair) throw new Error(`Unknown pair: ${id}`);
   return pair;
 }
+
+/** Decimals a pair's prices are shown with wherever a price appears (terminal, activity, admin, home). */
+export const DEFAULT_PRICE_DIGITS = 5;
+export function priceDigitsFor(pairId: string): number {
+  return PAIRS.find((p) => p.id === pairId)?.priceDigits ?? DEFAULT_PRICE_DIGITS;
+}
+/** SEEDS-006: a price in its own pair's precision, so two order prices that differ never render the same. */
+export function fmtPairPrice(value: number | string, pairId: string): string {
+  const n = typeof value === "string" ? Number(value) : value;
+  if (!Number.isFinite(n)) return "—";
+  // Orders are stored to 8 decimals. Show the pair's precision, and more when this price needs it.
+  const needed = (n.toFixed(8).replace(/0+$/, "").split(".")[1] ?? "").length;
+  return n.toFixed(Math.max(priceDigitsFor(pairId), needed));
+}
+/** SEEDS-011: what a pair's price is quoted in, read from the pair itself: "TSD per TXC". */
+export function priceUnitLabel(pairId: string): string {
+  const p = PAIRS.find((x) => x.id === pairId);
+  return p ? `${p.quote} per ${p.base}` : "";
+}
+/** The market whose last price the home pages show. */
+export const HOME_PRICE_PAIR: PairId = "TSD_TXC";

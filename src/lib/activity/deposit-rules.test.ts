@@ -147,3 +147,24 @@ describe("ZCU deposit history (QA-0147)", () => {
     expect(supersededWatchRow({ network: "btc", txid: "watch:BTC:btc:2026-12-22T00:03:52.716Z" })).toBe(false);
   });
 });
+
+// SEEDS-001: the balance watcher subtracts two balances; ten cents must not fall under the line.
+import { balanceRise, quietDepositDust as quiet, STABLE_DEPOSIT_ALERT_MIN as MIN } from "./deposit-rules";
+describe("ten-cent balance rise (SEEDS-001)", () => {
+  test("floating-point subtraction alone would silence an exact ten-cent deposit", () => {
+    expect(10.1 - 10 < MIN).toBe(true);
+  });
+  for (const coin of ["USDC", "USDT", "TSD"]) {
+    test(`${coin}: exactly ten cents alerts, one step below stays quiet, one step above alerts`, () => {
+      for (const prior of [0, 10, 0.3, 1234.56, 99999.9]) {
+        expect(quiet(coin, balanceRise(prior, prior + 0.1))).toBe(false);
+        expect(quiet(coin, balanceRise(prior, prior + 0.09999999))).toBe(true);
+        expect(quiet(coin, balanceRise(prior, prior + 0.10000001))).toBe(false);
+      }
+      expect(balanceRise(10, 10.1)).toBe(0.1);
+    });
+  }
+  test("other coins are never silenced by the stablecoin line", () => {
+    expect(quiet("BTC", balanceRise(1, 1.00001))).toBe(false);
+  });
+});
