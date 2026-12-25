@@ -1,5 +1,10 @@
+## Test-lock refund (Bobby, Dec 25)
+- [x] Read the live operator test lock: 0.25 TSD, 0.04894540 TXC, one mature input, no other token balances. Matched the stored zero-user test descriptor; returned only this lock to the original operator test wallet via the member-only refund path.
+- [x] Broadcast a7f02a78e0c2f83cfbba55f436f95ae2da846f3a7eeaec8c6c562f7fc8ae5e68 at 15:26 UTC: 0.25 TSD + 0.04794540 TXC returned, 0.001 TXC fee. Verified node receipt, Omni property/amount, original input unavailable including mempool, and immutable signed-payment evidence. Existing lock tests: 44 passed. No app publication or member-pocket send.
+- [ ] Blockchain confirmation: zero confirmations at 15:26:16 UTC. Do not retry with a replacement transaction. Keep SEEDS_LOCK_MASTER: the original test wallet receiving the refund still depends on it.
+
 ## Secret cleanup and legacy lock check (Bobby, Dec 25)
-- [x] Confirmed November 17 history records a test lock made before AWS lock signing was connected. Live records still contain one lock and two spend attempts (one broadcast, one refused); no refund spend is recorded. Keep SEEDS_LOCK_MASTER unchanged; current on-chain funds were not checked.
+- [x] Confirmed November 17 history records a test lock made before AWS lock signing was connected. At initial cleanup, live records contained one lock and two spend attempts (one broadcast, one refused), with no refund spend recorded. Kept SEEDS_LOCK_MASTER unchanged; subsequently checked and broadcast the owner-approved refund above.
 - [x] Removed ten settings with no active environment readers: SWAPKIT_API_KEY, SWAPKIT_SECRET, SWAPKIT_WIDGET_ID, TXC_EXPLORER, TXC_MEMPOOL, ISK_EXPLORER, ISK_MEMPOOL, ZCU_EXPLORER, ZCU_MEMPOOL, ZCU_CHAIN_ID. ZCU history uses a local constant, not the deleted setting. Verified 51 saved secrets remain, including SEEDS_LOCK_MASTER. No app code, member data or provider credentials were changed; nothing published.
 
 ## Quiet likely spam deposit alerts (Bobby, Dec 24)
