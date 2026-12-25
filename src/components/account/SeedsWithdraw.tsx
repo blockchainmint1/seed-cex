@@ -9,7 +9,7 @@ import { CodeField } from "@/components/account/CodeField";
 import { proveTwoFactor } from "@/components/account/two-factor";
 import { fmtCoin } from "@/components/account/use-pocket";
 import { cancelWithdrawalFn, getWithdrawals, requestWithdrawalFn, sendWithdrawalCodeFn } from "@/lib/withdraw/withdraw.functions";
-import { WITHDRAW_STATUS } from "@/lib/withdraw/rules";
+import { WITHDRAW_STATUS, withdrawNote, withdrawPollMs } from "@/lib/withdraw/rules";
 import type { WithdrawCoin } from "@/lib/withdraw/catalog";
 import { isKeyKind, keyThing } from "@/lib/account/sign-in-kind";
 import { parseTonPaymentLink } from "@/lib/withdraw/ton-payment-link";
@@ -17,7 +17,13 @@ import { parseTonPaymentLink } from "@/lib/withdraw/ton-payment-link";
 /** Shared cache: whether Seeds can send this coin for the member, the rules, and their withdrawals. */
 export function useWithdrawals(key: string | null, enabled: boolean) {
   const read = useServerFn(getWithdrawals);
-  return useQuery({ queryKey: ["withdrawals", key], queryFn: () => read({ data: { key } }), enabled, refetchInterval: 20_000 });
+  return useQuery({
+    queryKey: ["withdrawals", key],
+    queryFn: () => read({ data: { key } }),
+    enabled,
+    // Follow a withdrawal closely while it waits for the member's tap or is being sent.
+    refetchInterval: (q) => withdrawPollMs((q.state.data?.withdrawals ?? []).map((w) => w.status)),
+  });
 }
 
 /**
@@ -39,14 +45,15 @@ export function SeedsWithdraw({ coin, from, balance }: { coin: WithdrawCoin; fro
   const [sent, setSent] = useState<{ sentTo: string; amountUsd: number } | null>(null);
   const [emailCode, setEmailCode] = useState("");
   const [authCode, setAuthCode] = useState("");
-  const [done, setDone] = useState<string | null>(null);
+  // The withdrawal just asked for: its first notice, replaced as its status moves on.
+  const [asked, setAsked] = useState<{ id: string; text: string } | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["withdrawals"] });
   const details = { symbol: coin.symbol, network: coin.network, amount: amount.trim(), to: to.trim(), tag: coin.kind === "xrp" ? tag.trim() : undefined, ...(coin.kind === "ton_usdt" ? { comment } : {}) };
   // The emailed code is for these exact details; any edit needs a new code.
-  const edit = (f: (v: string) => void) => (v: string) => { f(v); setSent(null); setEmailCode(""); setDone(null); };
+  const edit = (f: (v: string) => void) => (v: string) => { f(v); setSent(null); setEmailCode(""); setAsked(null); };
   const editDestination = (value: string) => {
     setPaymentError(null);
-    setSent(null); setEmailCode(""); setAuthCode(""); setDone(null); setChecked(false);
+    setSent(null); setEmailCode(""); setAuthCode(""); setAsked(null); setChecked(false);
     try {
       const payment = parseTonPaymentLink(value);
       if (!payment) { setTo(value); return; }
@@ -64,7 +71,7 @@ export function SeedsWithdraw({ coin, from, balance }: { coin: WithdrawCoin; fro
 
   const codeStep = useMutation({
     mutationFn: () => sendCode({ data: details }),
-    onSuccess: (r) => { setSent({ sentTo: r.sentTo, amountUsd: r.amountUsd }); setDone(null); },
+    onSuccess: (r) => { setSent({ sentTo: r.sentTo, amountUsd: r.amountUsd }); setAsked(null); },
   });
   const submit = useMutation({
     mutationFn: async () => {
@@ -72,7 +79,7 @@ export function SeedsWithdraw({ coin, from, balance }: { coin: WithdrawCoin; fro
       return request({ data: { ...details, emailCode } });
     },
     onSuccess: (r) => {
-      setDone(`${r.needsPin && !r.needsTap ? "Enter your Seeds PIN in the box that just opened, within 15 minutes," : r.needsPin ? "Enter your Seeds PIN in the box that just opened, then tap Approve in Telegram, within 15 minutes," : "Check Telegram now: tap Approve within 15 minutes"} for ${r.amount} ${coin.symbol} (about $${r.amountUsd}). ${r.holdHours > 0 ? `Then Seeds waits ${r.holdHours} hours before sending — you can cancel until then.` : "Beta tester, so no wait: it goes out a few minutes after you approve."}`);
+      setAsked({ id: r.id, text: `${r.needsPin && !r.needsTap ? "Enter your Seeds PIN in the box that just opened, within 15 minutes," : r.needsPin ? "Enter your Seeds PIN in the box that just opened, then tap Approve in Telegram, within 15 minutes," : "Check Telegram now: tap Approve within 15 minutes"} for ${r.amount} ${coin.symbol} (about $${r.amountUsd}). ${r.holdHours > 0 ? `Then Seeds waits ${r.holdHours} hours before sending — you can cancel until then.` : "Beta tester, so no wait: it goes out a few minutes after you approve."}` });
       setAmount(""); setTo(""); setTag(""); setComment(""); setPaymentError(null); setChecked(false); setSent(null); setEmailCode(""); refresh();
     },
     onSettled: () => setAuthCode(""),
@@ -166,7 +173,17 @@ export function SeedsWithdraw({ coin, from, balance }: { coin: WithdrawCoin; fro
           ) : null}
           {codeStep.error ? <Note tone="error">{codeStep.error.message}</Note> : null}
           {submit.error ? <Note tone="error">{submit.error.message}</Note> : null}
-          {done ? <Note tone="ok">{done}</Note> : null}
+          {asked ? (() => {
+            const row = d.withdrawals.find((w) => w.id === asked.id);
+            const note = withdrawNote(row?.status);
+            if (note === "ask") return <Note tone="ok">{asked.text}</Note>;
+            if (note === "held") return <Note tone="ok">Approved. It sends {row?.release_at ? new Date(row.release_at).toLocaleString() : "after the wait"} — you can cancel it below until then.</Note>;
+            if (note === "sending") return <Note tone="ok">Approved. Seeds is sending it now.</Note>;
+            if (note === "sent") return <Note tone="ok">Approved and sent. It's listed below.</Note>;
+            if (note === "checking") return <Note tone="warn">Approved. Seeds couldn't confirm the send and is checking it by hand. Don't ask for it again.</Note>;
+            if (note === "failed") return <Note tone="warn">Approved, but it wasn't sent{row?.error ? `: ${row.error}` : "."}</Note>;
+            return <Note tone="warn">That request ended without sending{row?.error ? `: ${row.error}` : " (cancelled, or the 15 minutes ran out)."} Nothing left your pocket.</Note>;
+          })() : null}
           {sent ? (
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit" disabled={!ready || submit.isPending || emailCode.length !== 6 || authCode.length !== 6}>

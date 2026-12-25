@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   amountProblem, amountTextProblem, cleanAmountText, codeDigest, detailsDigest, detailsText, emailCodeProblem, maskEmail, newEmailCode, parseDestinationTag,
-  parseUnits, readinessProblem, sendBlocker, unitsToText, withdrawReadiness, EMAIL_CODE_TTL_MS, EMAIL_CODE_MAX_TRIES, interruptedSendRecovery,
-} from "./rules";
+  parseUnits, readinessProblem, sendBlocker, unitsToText, withdrawReadiness, EMAIL_CODE_TTL_MS, EMAIL_CODE_MAX_TRIES, interruptedSendRecovery, withdrawNote, withdrawPollMs } from "./rules";
 import { WITHDRAW_COINS, withdrawCoin } from "./catalog";
 import { getChain } from "@/lib/chains";
 import { DEPOSIT_ASSETS } from "@/lib/account/deposit-options";
@@ -168,5 +167,29 @@ describe("typed withdrawal amounts (QA 726a284d)", () => {
     expect(amountTextProblem("1,000.5", 8)).toContain("plain number");
     expect(amountTextProblem("0.000000001", 8)).toContain("you typed 9");
     expect(amountTextProblem("0", 8)).toBe("Enter an amount above zero.");
+  });
+});
+
+describe("the notice after asking for a withdrawal follows its status", () => {
+  test("it asks for the tap only while the tap is still wanted", () => {
+    expect(withdrawNote("approving")).toBe("ask");
+    expect(withdrawNote(undefined)).toBe("ask"); // the new row hasn't been read yet
+  });
+  test("once approved it says so instead of looking stuck", () => {
+    expect(withdrawNote("held")).toBe("held");
+    expect(withdrawNote("signing")).toBe("sending");
+    expect(withdrawNote("sent")).toBe("sent");
+    expect(withdrawNote("confirmed")).toBe("sent");
+  });
+  test("a request that ended without sending never keeps saying 'check Telegram'", () => {
+    expect(withdrawNote("cancelled")).toBe("stopped");
+    expect(withdrawNote("failed")).toBe("failed");
+    expect(withdrawNote("unknown")).toBe("checking");
+  });
+  test("the list is read quickly only while something is waiting on the member or being sent", () => {
+    expect(withdrawPollMs(["approving", "confirmed"])).toBe(4_000);
+    expect(withdrawPollMs(["signing"])).toBe(4_000);
+    expect(withdrawPollMs(["held", "sent", "cancelled"])).toBe(20_000);
+    expect(withdrawPollMs([])).toBe(20_000);
   });
 });

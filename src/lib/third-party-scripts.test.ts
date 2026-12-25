@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { thirdPartyScriptsAllowed } from "./third-party-scripts";
+import { HELP_WIDGET_SRC, scriptsToLoad, thirdPartyScriptsAllowed } from "./third-party-scripts";
 
 describe("Honest.Money scripts: public pages only", () => {
   test("homepage, Ignite and info pages get them", () => {
@@ -12,5 +12,15 @@ describe("Honest.Money scripts: public pages only", () => {
   test("look-alike paths don't sneak in", () => {
     expect(thirdPartyScriptsAllowed("/ignite-admin")).toBe(false);
     expect(thirdPartyScriptsAllowed("/aboutx")).toBe(false);
+  });
+});
+
+describe("the help bubble can be closed", () => {
+  const all = [{ src: "https://honest.money/hm.js" }, { src: HELP_WIDGET_SRC }];
+  test("until it is closed, both scripts load", () => {
+    expect(scriptsToLoad(all, false)).toEqual(all);
+  });
+  test("after it is closed, only the help widget is left out", () => {
+    expect(scriptsToLoad(all, true)).toEqual([{ src: "https://honest.money/hm.js" }]);
   });
 });

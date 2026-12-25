@@ -220,6 +220,33 @@ export const WITHDRAW_STATUS: Record<string, string> = {
   unknown: "Checking by hand",
 };
 
+/**
+ * What the form says about the withdrawal just asked for, as its status moves on. The first
+ * notice ("Check Telegram now…") must not stay up after the tap: it looked stuck.
+ *  - ask: still waiting for the tap/PIN (or the row hasn't been read yet)
+ *  - held: approved, in the cancellable wait
+ *  - sending / sent: approved and on its way
+ *  - stopped: cancelled or ran out before approval; failed / checking: approved but not confirmed sent
+ */
+export type WithdrawNote = "ask" | "held" | "sending" | "sent" | "stopped" | "failed" | "checking";
+export function withdrawNote(status: string | null | undefined): WithdrawNote {
+  switch (status) {
+    case "held": return "held";
+    case "signing": return "sending";
+    case "sent":
+    case "confirmed": return "sent";
+    case "cancelled": return "stopped";
+    case "failed": return "failed";
+    case "unknown": return "checking";
+    default: return "ask";
+  }
+}
+
+/** Read the list quickly while a withdrawal waits for its tap or is being sent; otherwise every 20 s. */
+export function withdrawPollMs(statuses: ReadonlyArray<string>): number {
+  return statuses.some((s) => s === "approving" || s === "signing") ? 4_000 : 20_000;
+}
+
 /** A broadcast error that may still have reached the network (never re-send; check by hand). */
 export { maybeBroadcast } from "@/lib/broadcast-rules";
 

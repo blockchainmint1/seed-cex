@@ -15,3 +15,14 @@ export function thirdPartyScriptsAllowed(pathname: string): boolean {
   const p = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   return PUBLIC_EXACT.has(p) || PUBLIC_PREFIXES.some((pre) => p.startsWith(pre));
 }
+
+/** The help bubble was closed with its × : kept for this browser session only. */
+export const HELP_WIDGET_CLOSED_KEY = "seeds-help-closed";
+
+/** Honest.Money's help widget script; it is skipped once the member closed the bubble. */
+export const HELP_WIDGET_SRC = "https://help.honest.money/api/public/widget.js";
+
+/** Which third-party scripts to add: the help widget is left out after it was closed. */
+export function scriptsToLoad<T extends { src: string }>(all: ReadonlyArray<T>, helpClosed: boolean): T[] {
+  return all.filter((s) => !(helpClosed && s.src === HELP_WIDGET_SRC));
+}
