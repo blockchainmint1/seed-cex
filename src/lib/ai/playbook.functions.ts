@@ -58,23 +58,19 @@ export const explainPlaybooks = createServerFn({ method: "POST" })
       ...(data.mine ? [line("The member's current settings", data.mine, data.total)] : []),
     ].join("\n");
 
-    const { generateResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
+    const { aiText, AiError } = await import("@/lib/ai-provider.server");
     try {
-      const res = await generateResponse({
+      const text = await aiText({
         model: "openai/gpt-6.1-sol",
         instructions: INSTRUCTIONS,
         input: prompt,
         max_output_tokens: 1200,
         reasoning: { effort: "low" },
       });
-      const text = (res.output ?? [])
-        .flatMap((item) => (item.type === "message" ? item.content : []))
-        .map((c) => (c.type === "output_text" ? c.text : ""))
-        .join("").trim();
       if (!text) return { ok: false as const, error: "The AI didn't send back a write-up. The ranking above is unaffected — try again in a minute." };
       return { ok: true as const, text };
     } catch (e) {
-      if (e instanceof GatewayError) {
+      if (e instanceof AiError) {
         console.error("playbook note failed", e.code, e.httpStatus);
         return { ok: false as const, error: "The AI write-up isn't available right now. The ranking above is unaffected — try again in a minute." };
       }

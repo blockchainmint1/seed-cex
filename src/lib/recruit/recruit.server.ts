@@ -185,18 +185,14 @@ export async function writeDraft(f: DraftFacts, channel: Channel, sender: string
     `Sender name for the sign-off: ${sender}`,
   ].filter(Boolean).join("\n");
 
-  const { generateResponse } = await import("@lovable.dev/ai-gateway");
-  const res = await generateResponse({
+  const { aiText } = await import("@/lib/ai-provider.server");
+  let text = await aiText({
     model: "openai/gpt-6.1-sol",
     instructions: `${RULES}\n\n${pitch(await (await import("@/lib/listing-pay.server")).livePrices())}\n\n${FORMAT[channel]}`,
     input: facts,
     max_output_tokens: 900,
     reasoning: { effort: "low" },
   });
-  let text = (res.output ?? [])
-    .flatMap((item) => (item.type === "message" ? item.content : []))
-    .map((c) => (c.type === "output_text" ? c.text : ""))
-    .join("").trim();
   if (!text) throw new Error("The AI didn't send back a message. Try again in a minute.");
   let subject: string | null = null;
   const m = /^subject:\s*(.+)\n+/i.exec(text);

@@ -1,34 +1,57 @@
-/** Telegram alert delivery through the Lovable connector gateway. Server-only. */
+/**
+ * Telegram alert delivery. Server-only.
+ * With TELEGRAM_BOT_TOKEN set (the bot's own token from BotFather) Telegram is called directly;
+ * otherwise calls go through the Lovable connector gateway, so one build runs in both places.
+ */
 
 import { friendlyTelegramError } from "./telegram-bot";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/telegram";
+const DIRECT_URL = "https://api.telegram.org";
 
-export function telegramConfigured(): boolean {
-  return Boolean(process.env["LOVABLE_API_KEY"] && process.env["TELEGRAM_API_KEY"]);
+/** The bot's own token. When set, no gateway is involved. */
+function botToken(): string | undefined {
+  return process.env["TELEGRAM_BOT_TOKEN"] || undefined;
 }
 
-/** Calls one Telegram Bot API method through the gateway. Throws member-readable errors. */
+/** The value the webhook secret and the signed-button key are derived from: whichever credential this deployment uses. */
+function telegramRootKey(): string | undefined {
+  return botToken() ?? (process.env["TELEGRAM_API_KEY"] || undefined);
+}
+
+export function telegramConfigured(): boolean {
+  return Boolean(botToken() || (process.env["LOVABLE_API_KEY"] && process.env["TELEGRAM_API_KEY"]));
+}
+
+/** Calls one Telegram Bot API method. Throws member-readable errors. */
 export async function telegramCall(method: string, body: Record<string, unknown>): Promise<unknown> {
+  const token = botToken();
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const telegramKey = process.env["TELEGRAM_API_KEY"];
-  if (!lovableKey || !telegramKey) {
+  if (!token && (!lovableKey || !telegramKey)) {
     throw new Error("Telegram alerts are not configured yet on this deployment.");
   }
 
-  const res = await fetch(`${GATEWAY_URL}/${method}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${lovableKey}`,
-      "X-Connection-Api-Key": telegramKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
+  // Never log the request address: in direct mode it contains the bot token.
+  const res = token
+    ? await fetch(`${DIRECT_URL}/bot${token}/${method}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+    : await fetch(`${GATEWAY_URL}/${method}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${lovableKey}`,
+          "X-Connection-Api-Key": telegramKey!,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
 
   if (!res.ok) {
     const text = await res.text();
-    console.error(`Telegram gateway ${method} failed [${res.status}]: ${text}`);
+    console.error(`Telegram ${method} failed [${res.status}]: ${text}`);
     throw new Error(friendlyTelegramError(res.status, text));
   }
 
@@ -40,18 +63,19 @@ export async function telegramCall(method: string, body: Record<string, unknown>
   return json.result;
 }
 
-/** Downloads one file a member sent to the bot (through the gateway). Null when it is missing or over the limit. */
+/** Downloads one file a member sent to the bot. Null when it is missing or over the limit. */
 export async function telegramFile(fileId: string, maxBytes: number): Promise<Uint8Array | null> {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const telegramKey = process.env["TELEGRAM_API_KEY"];
-  if (!lovableKey || !telegramKey) return null;
+  if (!telegramConfigured()) return null;
+  const token = botToken();
   const info = (await telegramCall("getFile", { file_id: fileId })) as { file_path?: string; file_size?: number } | undefined;
   if (!info?.file_path || !/^[\w./-]+$/.test(info.file_path) || info.file_path.includes("..") || (info.file_size ?? 0) > maxBytes) return null;
-  const res = await fetch(`${GATEWAY_URL}/file/${info.file_path}`, {
-    headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": telegramKey },
-  });
+  const res = token
+    ? await fetch(`${DIRECT_URL}/file/bot${token}/${info.file_path}`)
+    : await fetch(`${GATEWAY_URL}/file/${info.file_path}`, {
+        headers: { Authorization: `Bearer ${process.env["LOVABLE_API_KEY"]}`, "X-Connection-Api-Key": process.env["TELEGRAM_API_KEY"]! },
+      });
   if (!res.ok) {
-    console.error(`Telegram gateway file download failed [${res.status}]`);
+    console.error(`Telegram file download failed [${res.status}]`);
     return null;
   }
   const bytes = new Uint8Array(await res.arrayBuffer());
@@ -105,14 +129,14 @@ export const newStartCode = () => b64url(crypto.getRandomValues(new Uint8Array(1
 
 /** Secret Telegram echoes back in X-Telegram-Bot-Api-Secret-Token; derived so nothing extra is stored. */
 export async function telegramWebhookSecret() {
-  const key = process.env["TELEGRAM_API_KEY"] ?? "";
+  const key = telegramRootKey() ?? "";
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`telegram-webhook:${key}`)));
   return b64url(d);
 }
 
 /** Key for the signed one-tap buttons; derived (separately labelled) so nothing extra is stored. Empty when unset. */
 export async function telegramActionKey(): Promise<string> {
-  const key = process.env["TELEGRAM_API_KEY"];
+  const key = telegramRootKey();
   if (!key) return "";
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`telegram-action:${key}`)));
   return b64url(d);
