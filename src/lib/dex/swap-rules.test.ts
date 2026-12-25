@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
-  DEX_SWAP_TESTERS_ONLY, afterBridgeFeeUnits, approvalSteps, buildSwapCall, dexStepIndex, dexSwapBlocker, feeProblem, isDexTerminal, minOutUnits, receivedFromLogs, recordedPermissionAction, shouldFollowRecordedSwap,
+  dexSwapOpenTo, afterBridgeFeeUnits, approvalSteps, buildSwapCall, dexStepIndex, dexSwapBlocker, feeProblem, isDexTerminal, minOutUnits, receivedFromLogs, recordedPermissionAction, shouldFollowRecordedSwap,
   requoteUnitsOk, scaledReference, sendMinOut, settleFees, sendFeeWei, upfrontGasUnits, TRANSFER_TOPIC, TSD_DEX, tsdPairProblem, WITHDRAWAL_TOPIC, BRIDGE_USDC_ETH,
 } from "./swap-rules";
 import { DEX_NETWORKS, NATIVE } from "./venues";
 import { SEL } from "./abi";
+import { usePathStates } from "@/lib/paths/use-states.test";
+usePathStates("open");
 
 const ME = "0x1111111111111111111111111111111111111111";
 const PEPE = "0x6982508145454Ce325dDbE47a25d4ec3d2311933";
@@ -132,7 +134,7 @@ describe("fees", () => {
 describe("who can swap", () => {
   const link = { mode: "access", hasKey: true, pockets: ["EVM", "TXC"] };
   test("launch (Dec 25 2026): open to every member, with Telegram connected", () => {
-    expect(DEX_SWAP_TESTERS_ONLY).toBe(false);
+    expect(dexSwapOpenTo(false)).toBe(true);
     expect(dexSwapBlocker({ tester: false, link, tsdSide: null, telegramVerified: true })).toBeNull();
     expect(dexSwapBlocker({ tester: false, link, tsdSide: null, telegramVerified: false })).toMatch(/Telegram/);
     expect(dexSwapBlocker({ tester: true, link, tsdSide: null, telegramVerified: false })).toMatch(/Telegram/);

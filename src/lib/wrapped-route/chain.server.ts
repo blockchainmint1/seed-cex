@@ -20,7 +20,7 @@ import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
 import { BRIDGE_USDC_ETH, TSD_DEX, afterBridgeFeeUnits, feeNeedWei, feeProblem } from "@/lib/dex/swap-rules";
 import { agreedMinimum } from "@/lib/swap/plan";
 import { bridgeRef } from "./bridge-sign";
-import { WRAPPED_CHAIN_TESTERS_ONLY, WRAPPED_NATIVES, amountToUnits, bridgeOrderProblem, isWrappedNative, isWrappedTerminal, tokenUnitsFor, unitsToAmount, unwrapBridgeUnits, wrappedBuyGasUnits, wrappedMinimumProblem, wrappedChainLabel, wrappedCoinClosed, type WrappedChainStatus, type WrappedNative } from "./chain-rules";
+import { wrappedChainOpenTo, WRAPPED_NATIVES, amountToUnits, bridgeOrderProblem, isWrappedNative, isWrappedTerminal, tokenUnitsFor, unitsToAmount, unwrapBridgeUnits, wrappedBuyGasUnits, wrappedMinimumProblem, wrappedChainLabel, wrappedCoinClosed, type WrappedChainStatus, type WrappedNative } from "./chain-rules";
 import { BRIDGES } from "./bridge-sign";
 import { SWAP_COINS } from "@/lib/xchain/assets";
 import { floorAmount } from "@/lib/swap/plan";
@@ -133,8 +133,9 @@ async function quoteFromCoin(amount: string, coin: WrappedNative, preCoin: strin
 export type WrappedBuyRequest = { amount: string; shownOut: number; slippageBps: number; coin?: WrappedNative; tokenIn?: string; preCoin?: string };
 
 export async function requestWrappedBuy(userId: string, tester: boolean, input: WrappedBuyRequest) {
-  const { TSD_ROUTE_APPROVAL_PAUSE } = await import("@/lib/xchain/tsd-route");
-  if (TSD_ROUTE_APPROVAL_PAUSE && isTsdIn(input.tokenIn?.toLowerCase())) throw new Error(TSD_ROUTE_APPROVAL_PAUSE);
+  const { tsdCompoundPause } = await import("@/lib/xchain/tsd-route");
+  const tsdPause = tsdCompoundPause(tester);
+  if (tsdPause && isTsdIn(input.tokenIn?.toLowerCase())) throw new Error(tsdPause);
   const { withPocketSpendLock } = await import("@/lib/set-asides.server");
   return withPocketSpendLock(userId, () => requestUnlocked(userId, tester, input));
 }
@@ -144,7 +145,7 @@ async function requestUnlocked(userId: string, tester: boolean, input: WrappedBu
   const C = WRAPPED_NATIVES[coin];
   const closed = wrappedCoinClosed(coin);
   if (closed) throw new Error(closed);
-  if (WRAPPED_CHAIN_TESTERS_ONLY && !tester) throw new Error(`TSD → ${coin} through Uniswap isn't open to all members right now.`);
+  if (!wrappedChainOpenTo(tester)) throw new Error(`TSD → ${coin} through Uniswap isn't open to all members right now.`);
   if (!Number.isInteger(input.slippageBps) || input.slippageBps < 10 || input.slippageBps > 1000) throw new Error("Pick a price protection between 0.1% and 10%.");
   if (!process.env[BRIDGES[coin].secretEnv]) throw new Error(`The ${C.wrapped} bridge isn't connected right now.`);
   const { loadLink } = await import("@/lib/xchain/send.server");

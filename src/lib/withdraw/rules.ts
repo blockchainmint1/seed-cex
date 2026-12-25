@@ -11,6 +11,7 @@
  */
 
 import { isKeyKind, keyThing, relinkStep, type KeyKind, type SignInKind } from "@/lib/account/sign-in-kind";
+import { pathOpen, pathOpenTo } from "@/lib/paths/state";
 import { edSendBlocker, edSigningRecovery } from "@/lib/pockets/ed-send-rules";
 import { tronUsdtBlocker } from "@/lib/pockets/tron-usdt";
 import { moneroBlocker } from "@/lib/monero/rules";
@@ -23,7 +24,9 @@ export const EMAIL_CODES_PER_HOUR = 5;
 /** How many withdrawals may wait (for a tap, on hold or sending) at once. */
 export const MAX_WAITING = 3;
 /** Bobby (Nov 20 2026): open to every member who follows the rules. Set true to limit to the early-access group again. */
-export const WITHDRAW_PILOT_TESTERS_ONLY = false;
+export const withdrawOpenTo = (tester: boolean): boolean => pathOpenTo("withdraw", tester);
+/** True while withdrawals are not open to every member. */
+export const withdrawLimited = (): boolean => !pathOpen("withdraw");
 
 export type WithdrawReadiness = "ready" | "needs_2fa" | "needs_telegram" | "needs_relink";
 
@@ -94,7 +97,7 @@ export function sendBlocker(p: { link: LinkLike; tester: boolean; frozen: boolea
   // Gate by the pocket too, so a token on a new chain (USD₮ on TON) follows that chain's stage.
   const newChain = edSendBlocker(p.pocket ?? p.symbol, p.tester) ?? edSendBlocker(p.symbol, p.tester);
   if (newChain) return newChain;
-  if (WITHDRAW_PILOT_TESTERS_ONLY && !p.tester) return "Withdrawals from Seeds aren't open to all members right now.";
+  if (!withdrawOpenTo(p.tester)) return "Withdrawals from Seeds aren't open to all members right now.";
   if (p.frozen) return "Withdrawals are paused on your account while the Seeds team takes a look. Contact support@honest.money if you didn't expect this.";
   if (!p.link) {
     return p.kind && isKeyKind(p.kind)

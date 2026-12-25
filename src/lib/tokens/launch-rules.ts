@@ -1,3 +1,4 @@
+import { pathOpenTo } from "@/lib/paths/state";
 /**
  * Pure lifecycle rules for a token launch that is already signed and broadcast.
  * Nothing here touches the database, the node or a key.
@@ -38,7 +39,6 @@ export function launchLostTxDecision(input: {
 }
 
 /** Launch switch for Omni token launches. Opened to all members Dec 25 2026 (Bobby: the beta is over). Set to true to close them to everyone but admins and the early-access group. */
-export const TOKEN_LAUNCH_TESTERS_ONLY = false;
 export const TOKEN_LAUNCH_CLOSED = "Token launching isn't open to all members right now.";
 /** May this account start a launch (and upload a token image)? */
-export const tokenLaunchOpenTo = (tester: boolean): boolean => tester || !TOKEN_LAUNCH_TESTERS_ONLY;
+export const tokenLaunchOpenTo = (tester: boolean): boolean => pathOpenTo("token_launch", tester);

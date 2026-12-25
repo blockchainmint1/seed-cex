@@ -1,3 +1,4 @@
+import { pathOpenTo } from "@/lib/paths/state";
 /**
  * One-tap HYPE swaps (pure, client-safe, tested): any coin <-> ETH (Ethereum) <-> HYPE (HyperEVM).
  *
@@ -25,7 +26,8 @@ export type HypeChainStatus =
 export const HYPE_CHAIN_TERMINAL: readonly HypeChainStatus[] = ["done", "failed", "kept_mid", "declined", "expired", "cancelled"];
 export const isHypeChainTerminal = (s: string) => (HYPE_CHAIN_TERMINAL as readonly string[]).includes(s);
 /** Launch switch for chained HYPE and TON swaps. Opened to all members Dec 25 2026 (Bobby: the beta is over). Set back to true to close this family to everyone but admins and the early-access group. */
-export const HYPE_CHAIN_TESTERS_ONLY = false;
+export const hypeChainOpenTo = (tester: boolean): boolean => pathOpenTo("hype_chain", tester);
+export const HYPE_CHAIN_CLOSED = "HYPE swaps aren't open to all members right now. Nothing was sent.";
 /** A hop still waiting after this long gets a note for the team; nothing is re-sent. */
 export const HOP_STUCK_MINUTES = 120;
 

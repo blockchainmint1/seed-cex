@@ -1,3 +1,4 @@
+import { pathStage } from "@/lib/paths/state";
 /**
  * Real Bitcoin on P2P (pure, tested). A P2P Bitcoin sale sends BTC on the Bitcoin
  * network from the seller's own BTC pocket; the retired wBTC token is never used.
@@ -16,9 +17,9 @@ export function btcFeeProblem(feeSats: number): string | null {
 }
 
 /** Real-Bitcoin P2P opened in stages, like Monero. Bobby, Dec 25 2026: open to all members. */
-export type P2pBtcStage = "testers" | "open";
-export function p2pBtcStage(): P2pBtcStage { return "open"; }
+export type P2pBtcStage = "review" | "testers" | "open";
+export function p2pBtcStage(): P2pBtcStage { return pathStage("p2p_btc"); }
 export function p2pBtcBlocker(tester = false, stage: P2pBtcStage = p2pBtcStage()): string | null {
-  if (stage === "open" || tester) return null;
+  if (stage === "open" || (stage === "testers" && tester)) return null;
   return "Bitcoin on P2P isn't open to all members right now.";
 }

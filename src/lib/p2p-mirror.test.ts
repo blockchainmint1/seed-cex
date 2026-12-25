@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
-  ERC20_TRANSFER_TOPIC, P2P_MIRROR_CUSHION_BPS, P2P_MIRROR_KIND, P2P_MIRROR_OPEN,
+  ERC20_TRANSFER_TOPIC, P2P_MIRROR_CUSHION_BPS, P2P_MIRROR_KIND, p2pMirrorOpen,
   mirrorApprovalProblem, mirrorAvailableUsdc, mirrorBridgePayoutUnits, mirrorDeliveryAllowed,
   mirrorHoldsTerminal, mirrorMemberActionProblem, mirrorOfferProblem, mirrorPayoutProblem, mirrorReserveAmount, mirrorTsdInput, mirrorWaitError,
 } from "./p2p-mirror";
 import { BRIDGE_USDC_CONTRACT } from "./xchain/tsd-route";
+import { usePathStates } from "@/lib/paths/use-states.test";
+usePathStates("open");
 
 const seller = `0x${"12".repeat(20)}`;
 const txc = "Tseller";
@@ -14,7 +16,7 @@ describe("P2P USDC mirror terms", () => {
     expect(mirrorOfferProblem({ side: "sell", asset: "TSD", mirrorUsdc: true })).toBeNull();
     expect(mirrorOfferProblem({ side: "buy", asset: "TSD", mirrorUsdc: true })).toMatch(/Only a TSD sell/);
     expect(mirrorOfferProblem({ side: "sell", asset: "USDC", mirrorUsdc: true })).toMatch(/Only a TSD sell/);
-    expect(P2P_MIRROR_OPEN).toBe(true);
+    expect(p2pMirrorOpen()).toBe(true);
     expect(mirrorDeliveryAllowed({ side: "sell", offerAsset: "TSD", deliveryAsset: "USDC", mirrorUsdc: true })).toBe(true);
     expect(mirrorDeliveryAllowed({ side: "sell", offerAsset: "TSD", deliveryAsset: "TSD", mirrorUsdc: true })).toBe(true);
   });

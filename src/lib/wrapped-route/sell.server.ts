@@ -6,7 +6,7 @@ import { requireEthereumMinimum } from "@/lib/swap/minimum";
 import { agreedMinimum, floorAmount } from "@/lib/swap/plan";
 import { amountToUnits, tokenUnitsFor, unitsToAmount, WRAPPED_NATIVES, type WrappedNative } from "./chain-rules";
 import { bridgeRef } from "./bridge-sign";
-import { confirmedWrappedReceipt, rebroadcastDue, sameWrapOrder, sellSendGaveUp, wrapOrderProblem, WRAPPED_SELL_ENABLED } from "./sell-rules";
+import { confirmedWrappedReceipt, rebroadcastDue, sameWrapOrder, sellSendGaveUp, wrapOrderProblem, wrappedSellOpen, wrappedSellOpenTo } from "./sell-rules";
 
 type Row = Database["public"]["Tables"]["wrapped_chains"]["Row"];
 function token(coin: WrappedNative) {
@@ -31,13 +31,14 @@ export async function quoteWrappedSell(amount: string, coin: WrappedNative) {
   const out = Math.floor(usdc * (1 - bridge.mintFeeBps / 10000) * 1e8) / 1e8;
   return { amountIn: Number(amount), out, usdc, amountUsd: market?.priceUsd != null ? Number(amount) * market.priceUsd : null,
     venueName: best.venueName, gasUnits: swapGasUnits(best.kind, best.path.length - 1, true) + 140000n, bridgeFeeBps: bridge.mintFeeBps,
-    symbolIn: coin, ready: WRAPPED_SELL_ENABLED };
+    symbolIn: coin, ready: wrappedSellOpen() };
 }
 
 export async function requestWrappedSell(userId: string, tester: boolean, input: { coin: WrappedNative; amount: string; shownOut: number; slippageBps: number }) {
-  const { TSD_ROUTE_APPROVAL_PAUSE } = await import("@/lib/xchain/tsd-route");
-  if (TSD_ROUTE_APPROVAL_PAUSE) throw new Error(TSD_ROUTE_APPROVAL_PAUSE);
-  if (!WRAPPED_SELL_ENABLED) throw new Error("Native coin sell-back is prepared but awaiting its security review. Nothing was sent; the order book remains available.");
+  const { tsdCompoundPause } = await import("@/lib/xchain/tsd-route");
+  const tsdPause = tsdCompoundPause(tester);
+  if (tsdPause) throw new Error(tsdPause);
+  if (!wrappedSellOpenTo(tester)) throw new Error("Native coin sell-back is prepared but awaiting its security review. Nothing was sent; the order book remains available.");
   const { withPocketSpendLock } = await import("@/lib/set-asides.server");
   return withPocketSpendLock(userId, async () => {
     if (!Number.isInteger(input.slippageBps) || input.slippageBps < 10 || input.slippageBps > 1000) throw new Error("Choose price protection from 0.1% to 10%.");

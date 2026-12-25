@@ -7,6 +7,7 @@
  */
 
 import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
+import { pathOpen } from "@/lib/paths/state";
 
 export type ChainId = "txc" | "ethereum" | "base" | "bsc" | "ltc" | "isk" | "zcu" | "btc" | "pulsechain" | "hyperevm" | "avalanche";
 
@@ -309,7 +310,7 @@ export function retiredLegProblem(leg: string): string | null {
  * BTC / TSD order book with real Bitcoin settlement. Bobby, Dec 25 2026 ("open every path we can possibly offer"): open. It had
  * no independent audit and no funded trade when it was opened. Return "review" to pause the book again.
  */
-export function nativeBtcMarketStage(): "review" | "open" { return "open"; }
+export function nativeBtcMarketStage(): "review" | "open" { return pathOpen("btc_market") ? "open" : "review"; }
 export function nativeBtcMarketProblem(stage: "review" | "open" = nativeBtcMarketStage()): string | null {
   return stage === "open" ? null : "The BTC / TSD order book is paused while real Bitcoin settlement is reviewed and tested. Bitcoin will be sent on the Bitcoin network, not TEXITcoin. Nothing was placed.";
 }

@@ -1,3 +1,4 @@
+import { pathState } from "@/lib/paths/state";
 // Pure rules for paid member plans, their reminders and the P2P buy link (tested in plans.test.ts).
 // Prices, periods and access all come from here; payment state never comes from the browser.
 
@@ -78,8 +79,17 @@ export function planPrice(id: PlanId, term: Term): number {
 }
 
 /** Who can buy each plan today. Pro is open to everyone; Starter waits until its benefits work (Bobby, Dec 17 2026). Not opened at the Dec 25 launch: Starter has no live benefit yet, so selling it would charge members for nothing. */
-export type SaleStage = "testers" | "everyone";
-export const planSaleStage = (id: PlanId): SaleStage => (id === "pro" ? "everyone" : "testers");
+export type SaleStage = "closed" | "testers" | "everyone";
+export const planSaleStage = (id: PlanId): SaleStage => {
+  if (id === "pro") return "everyone";
+  const s = pathState("plan_starter");
+  return s === "open" ? "everyone" : s === "testers" ? "testers" : "closed";
+};
+/** May this caller buy the plan? */
+export const planOpenTo = (id: PlanId, tester: boolean): boolean => {
+  const s = planSaleStage(id);
+  return s === "everyone" || (s === "testers" && tester);
+};
 
 /** Posting a P2P sell or buy offer needs this plan (Bobby, Dec 17 2026: nobody sells without Pro). Taking an offer stays free. */
 export const P2P_LISTING_PLAN: PlanId = "pro";

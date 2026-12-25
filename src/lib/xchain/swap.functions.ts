@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { SEND_PILOT_ADMIN_ONLY, swapLimitsFor } from "./send-rules";
+import { sendPilotLimited, swapLimitsFor } from "./send-rules";
 import { SWAP_COIN_IDS, swapCoin } from "./assets";
 import { destinationValid, toBaseUnits } from "./safety";
 
@@ -54,7 +54,7 @@ export const getSwapSendContext = createServerFn({ method: "GET" })
     const { swapSendContext, refreshSwapSends, listSwapSends } = await import("./send.server");
     await refreshSwapSends(context.userId).catch((e) => console.error("swap refresh failed", e));
     const [ctx, sends] = await Promise.all([swapSendContext(context.userId), listSwapSends(context.userId)]);
-    return { isAdmin, pilotAdminOnly: SEND_PILOT_ADMIN_ONLY, limits: swapLimitsFor(isAdmin), link: ctx.link, sends };
+    return { isAdmin, pilotAdminOnly: sendPilotLimited(), limits: swapLimitsFor(isAdmin), link: ctx.link, sends };
   });
 
 const sendInput = z.object({

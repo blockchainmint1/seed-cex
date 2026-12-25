@@ -191,9 +191,9 @@ export async function releaseTrade(tradeId: string, actorId: string, resolution?
     const frozen = await tradingFrozenReason(t.seller_id);
     if (frozen) throw new Error(actorId === t.seller_id ? frozen : "The seller's account is on hold for a team review. Open a dispute so the team can sort out this trade.");
   }
-  const { isMirrorTrade, mirrorApprovalMeta, P2P_MIRROR_OPEN, P2P_MIRROR_PAUSED } = await import("./p2p-mirror");
+  const { isMirrorTrade, mirrorApprovalMeta, p2pMirrorOpen, P2P_MIRROR_PAUSED } = await import("./p2p-mirror");
   const mirrored = isMirrorTrade(t);
-  if (mirrored && !P2P_MIRROR_OPEN) throw new Error(P2P_MIRROR_PAUSED);
+  if (mirrored && !p2pMirrorOpen()) throw new Error(P2P_MIRROR_PAUSED);
   const leg = legFor(t.asset as P2pAsset);
   const { pocketSender, pocketLegBalance, coverProblem, validDestination } = await import("@/lib/pocket-send/pocket.server");
   const s = await pocketSender(t.seller_id, leg);

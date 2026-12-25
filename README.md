@@ -66,12 +66,12 @@ The full picture, including the trade-offs, is in [/how-it-works](https://seeds.
 
 ## Status
 
-Seeds is **live and in pilot**. Please read this before trusting it with real money:
+Seeds is **live**. Please read this before trusting it with real money:
 
-- ✅ Live: HME sign-in, markets, linking trading pockets, deposits, P2P, Telegram/email alerts, the bot API, AI strategy testing, Ignite registration.
-- 🧪 Admin-only pilot: THORChain swap sending and TSD → any-coin routes.
-- 📝 Paper only: AI plans make recommendations; they don't buy anything yet.
-- 🔒 In review: locked trading balances need HME Wallet co-signing, legal review and auditor sign-off.
+- ✅ Live for every member: HME sign-in, the order book markets, linking trading pockets, deposits, withdrawals, P2P, Telegram and email alerts, the bot API, AI strategy testing.
+- 🔀 Switched by the owner, one path at a time: cross-network swaps (THORChain, Maya, Relay), pool and two-step swaps, HYPE, wrapped-coin routes, Circle and LI.FI bridging, Monero, USDT on TRON, Bitcoin on P2P, the BTC / TSD book, PIN approvals and token launches. Each is off, open to an early-access group, or open to everyone. The setting is a database switch (`src/lib/paths/`), so **this repository cannot tell you which paths are open today**; the code only fixes the starting state. A path is opened after a funded test.
+- 🤖 AI plans: testing is open to everyone. Real buying has its own two switches (early access, other members) and is off unless the owner turned it on.
+- 🔒 Closed: Seeds Lend, the welcome gift, and locked trading balances (these need HME Wallet co-signing, legal review and auditor sign-off).
 
 Every major change ships with an audit packet for an independent security reviewer.
 
@@ -92,10 +92,10 @@ This repository is the code behind [seeds.honest.money](https://seeds.honest.mon
 
 ```sh
 bun install
-bun test        # 272 tests across 25 files
+bun test        # the current counts, with skipped tests listed separately, are in the latest file under docs/handoffs/
 ```
 
-Design notes and specs live in [`docs/`](docs); architecture rules live in [`AGENTS.md`](AGENTS.md).
+Tests marked as skipped need a disposable local PostgreSQL and are run separately; each handoff says which were run. Design notes and specs live in [`docs/`](docs); architecture rules live in [`AGENTS.md`](AGENTS.md).
 
 ## Tech
 

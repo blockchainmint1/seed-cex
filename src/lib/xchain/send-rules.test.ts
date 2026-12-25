@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { swapCoin } from "./assets";
 import { getChain } from "@/lib/chains";
 import { approveData, depositWithExpiryData, roundTo1e8Units, selector, tokenContract, toTokenUnits } from "./evm-router";
-import { landsOutsideHmeWallet, receivePocket, requoteOk, SEND_PILOT_ADMIN_ONLY, sendBlocker, sendSource, swapEvmNetwork, swapProgress, SWAP_LIMITS, swapLimitsFor, thorTxId, trackerUrl } from "./send-rules";
+import { landsOutsideHmeWallet, receivePocket, requoteOk, sendPilotLimited, sendBlocker, sendSource, swapEvmNetwork, swapProgress, SWAP_LIMITS, swapLimitsFor, thorTxId, trackerUrl } from "./send-rules";
+import { usePathStates } from "@/lib/paths/use-states.test";
+usePathStates("open");
 
 const c = (id: string) => swapCoin(id)!;
 const link = { mode: "access", hasKey: true, pockets: ["BTC", "LTC", "EVM"] };
@@ -48,7 +50,7 @@ describe("which coins Seeds can send", () => {
 
 describe("who can send", () => {
   test("launch (Dec 25 2026): every member can send, inside the member swap limit", () => {
-    expect(SEND_PILOT_ADMIN_ONLY).toBe(false);
+    expect(sendPilotLimited()).toBe(false);
     expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: 50 })).toBeNull();
     expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: SWAP_LIMITS.perSwapUsd + 1 })).toMatch(/limited to \$250 each/);
     expect(sendBlocker({ from: c("BTC"), link, isAdmin: false, amountUsd: null })).toMatch(/limit can't be checked/);

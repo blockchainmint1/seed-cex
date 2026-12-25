@@ -13,12 +13,14 @@ import { buildStellarTransfer } from "./stellar-tx";
 import { buildTonTransfer, tonDestination } from "./ton-tx";
 import { buildSuiTransfer, signSuiTransfer, suiGasBudget } from "./sui-tx";
 import { edAddress, TON_W5_WALLET_ID } from "./ed25519-chains";
-import { ED_SENDS_ENABLED, edSendBlocker, edSendStage, edStageAllows, checkNativeSpend, stellarUnits, stellarReserve, stellarFeeBid, stellarMemoProblem, spendableAfterFee, edSigningRecovery } from "./ed-send-rules";
+import { edSendBlocker, edSendStage, edStageAllows, checkNativeSpend, stellarUnits, stellarReserve, stellarFeeBid, stellarMemoProblem, spendableAfterFee, edSigningRecovery } from "./ed-send-rules";
 import { sendBlocker } from "@/lib/withdraw/rules";
 import { depositState, findAsset, findNetwork } from "@/lib/account/deposit-options";
 import { withdrawCoin } from "@/lib/withdraw/catalog";
 import { maybeBroadcast } from "@/lib/broadcast-rules";
 import { suiPaid, tonTraceStatus, stellarExpired, tonExpired, suiExpired, type TonTrace } from "./ed-confirm-rules";
+import { usePathStates } from "@/lib/paths/use-states.test";
+usePathStates("open");
 
 const key = new Uint8Array(32).fill(7);
 const other = new Uint8Array(32).fill(8);
@@ -28,7 +30,7 @@ const from = (c: "XLM" | "TON" | "SUI") => edAddress(c, pub);
 const to = (c: "XLM" | "TON" | "SUI") => edAddress(c, otherPub);
 
 describe("one gate for audited deposits and withdrawals", () => {
-  test("Bobby approved public activation after live tests", () => expect(ED_SENDS_ENABLED).toBe(true));
+  test("Bobby approved public activation after live tests", () => expect(edSendStage()).toBe("open"));
   test("the approved activation is open", () => expect(edSendStage()).toBe("open"));
   test("review stage allows nobody, including testers", () => {
     expect(edStageAllows("review", false)).toBe(false); expect(edStageAllows("review", true)).toBe(false);

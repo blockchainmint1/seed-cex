@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { PIN_TESTERS_ONLY, methodAfterFirstPin, methodChangeNeedsPin, PIN_RESET_HOLD_HOURS, approvalComplete, approvalFactors, canApprove, effectiveMethod, methodChangeProblem, pinLinkFresh, PIN_MAX_TRIES, PIN_LOCK_MINUTES } from "./rules";
+import { pinOpenTo, methodAfterFirstPin, methodChangeNeedsPin, PIN_RESET_HOLD_HOURS, approvalComplete, approvalFactors, canApprove, effectiveMethod, methodChangeProblem, pinLinkFresh, PIN_MAX_TRIES, PIN_LOCK_MINUTES } from "./rules";
+import { usePathStates } from "@/lib/paths/use-states.test";
+usePathStates("open");
 
 describe("Trade approval choice (Bobby, Dec 1: PIN, Telegram tap, or both)", () => {
   test("each choice asks for exactly its checks on trades and swaps", () => {
@@ -13,7 +15,7 @@ describe("Trade approval choice (Bobby, Dec 1: PIN, Telegram tap, or both)", () 
     expect(approvalFactors("both", "withdrawal")).toEqual({ pin: true, tap: true });
   });
   test("launch (Dec 25 2026): any member with a PIN can use it; members without a PIN stay on Telegram", () => {
-    expect(PIN_TESTERS_ONLY).toBe(false);
+    expect(pinOpenTo(false)).toBe(true);
     expect(effectiveMethod({ chosen: "pin", tester: false, pinSet: true })).toBe("pin");
     expect(effectiveMethod({ chosen: "both", tester: false, pinSet: false })).toBe("telegram");
     expect(effectiveMethod({ chosen: "both", tester: true, pinSet: false })).toBe("telegram");

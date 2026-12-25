@@ -154,6 +154,7 @@ import { Route as AuthenticatedAdminMarketingIndexRouteImport } from './routes/_
 import { Route as AuthenticatedAdminMarketingAdsRouteImport } from './routes/_authenticated/admin.marketing.ads'
 import { Route as AuthenticatedAdminMarketingSubmissionsRouteImport } from './routes/_authenticated/admin.marketing.submissions'
 import { Route as AuthenticatedAdminMarketingVideosRouteImport } from './routes/_authenticated/admin.marketing.videos'
+import { Route as AuthenticatedAdminMarketsPathsRouteImport } from './routes/_authenticated/admin.markets_.paths'
 import { Route as AuthenticatedAdminPlanBrainRouteImport } from './routes/_authenticated/admin.plan_.brain'
 import { Route as AuthenticatedAdminPlanLbtcRouteImport } from './routes/_authenticated/admin.plan_.lbtc'
 import { Route as AuthenticatedP2pTradeIdRouteImport } from './routes/_authenticated/p2p.trade.$id'
@@ -988,6 +989,12 @@ const AuthenticatedAdminMarketingVideosRoute =
     path: '/videos',
     getParentRoute: () => AuthenticatedAdminMarketingRoute,
   } as any)
+const AuthenticatedAdminMarketsPathsRoute =
+  AuthenticatedAdminMarketsPathsRouteImport.update({
+    id: '/markets_/paths',
+    path: '/markets/paths',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminPlanBrainRoute =
   AuthenticatedAdminPlanBrainRouteImport.update({
     id: '/plan_/brain',
@@ -1472,6 +1479,7 @@ export interface FileRoutesByFullPath {
   '/admin/marketing/ads': typeof AuthenticatedAdminMarketingAdsRoute
   '/admin/marketing/submissions': typeof AuthenticatedAdminMarketingSubmissionsRoute
   '/admin/marketing/videos': typeof AuthenticatedAdminMarketingVideosRoute
+  '/admin/markets/paths': typeof AuthenticatedAdminMarketsPathsRoute
   '/admin/plan/brain': typeof AuthenticatedAdminPlanBrainRoute
   '/admin/plan/lbtc': typeof AuthenticatedAdminPlanLbtcRoute
   '/p2p/trade/$id': typeof AuthenticatedP2pTradeIdRoute
@@ -1677,6 +1685,7 @@ export interface FileRoutesByTo {
   '/admin/marketing/ads': typeof AuthenticatedAdminMarketingAdsRoute
   '/admin/marketing/submissions': typeof AuthenticatedAdminMarketingSubmissionsRoute
   '/admin/marketing/videos': typeof AuthenticatedAdminMarketingVideosRoute
+  '/admin/markets/paths': typeof AuthenticatedAdminMarketsPathsRoute
   '/admin/plan/brain': typeof AuthenticatedAdminPlanBrainRoute
   '/admin/plan/lbtc': typeof AuthenticatedAdminPlanLbtcRoute
   '/p2p/trade/$id': typeof AuthenticatedP2pTradeIdRoute
@@ -1889,6 +1898,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/marketing/ads': typeof AuthenticatedAdminMarketingAdsRoute
   '/_authenticated/admin/marketing/submissions': typeof AuthenticatedAdminMarketingSubmissionsRoute
   '/_authenticated/admin/marketing/videos': typeof AuthenticatedAdminMarketingVideosRoute
+  '/_authenticated/admin/markets_/paths': typeof AuthenticatedAdminMarketsPathsRoute
   '/_authenticated/admin/plan_/brain': typeof AuthenticatedAdminPlanBrainRoute
   '/_authenticated/admin/plan_/lbtc': typeof AuthenticatedAdminPlanLbtcRoute
   '/_authenticated/p2p/trade/$id': typeof AuthenticatedP2pTradeIdRoute
@@ -2101,6 +2111,7 @@ export interface FileRouteTypes {
     | '/admin/marketing/ads'
     | '/admin/marketing/submissions'
     | '/admin/marketing/videos'
+    | '/admin/markets/paths'
     | '/admin/plan/brain'
     | '/admin/plan/lbtc'
     | '/p2p/trade/$id'
@@ -2306,6 +2317,7 @@ export interface FileRouteTypes {
     | '/admin/marketing/ads'
     | '/admin/marketing/submissions'
     | '/admin/marketing/videos'
+    | '/admin/markets/paths'
     | '/admin/plan/brain'
     | '/admin/plan/lbtc'
     | '/p2p/trade/$id'
@@ -2517,6 +2529,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/marketing/ads'
     | '/_authenticated/admin/marketing/submissions'
     | '/_authenticated/admin/marketing/videos'
+    | '/_authenticated/admin/markets_/paths'
     | '/_authenticated/admin/plan_/brain'
     | '/_authenticated/admin/plan_/lbtc'
     | '/_authenticated/p2p/trade/$id'
@@ -3752,6 +3765,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminMarketingVideosRouteImport
       parentRoute: typeof AuthenticatedAdminMarketingRoute
     }
+    '/_authenticated/admin/markets_/paths': {
+      id: '/_authenticated/admin/markets_/paths'
+      path: '/markets/paths'
+      fullPath: '/admin/markets/paths'
+      preLoaderRoute: typeof AuthenticatedAdminMarketsPathsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/plan_/brain': {
       id: '/_authenticated/admin/plan_/brain'
       path: '/plan/brain'
@@ -4321,6 +4341,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminBugsRefRoute: typeof AuthenticatedAdminBugsRefRoute
   AuthenticatedAdminBugsErrorsRoute: typeof AuthenticatedAdminBugsErrorsRoute
   AuthenticatedAdminCommunicationEmailRoute: typeof AuthenticatedAdminCommunicationEmailRoute
+  AuthenticatedAdminMarketsPathsRoute: typeof AuthenticatedAdminMarketsPathsRoute
   AuthenticatedAdminPlanBrainRoute: typeof AuthenticatedAdminPlanBrainRoute
   AuthenticatedAdminPlanLbtcRoute: typeof AuthenticatedAdminPlanLbtcRoute
   AuthenticatedAdminBugsIndexRoute: typeof AuthenticatedAdminBugsIndexRoute
@@ -4356,6 +4377,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminBugsErrorsRoute: AuthenticatedAdminBugsErrorsRoute,
   AuthenticatedAdminCommunicationEmailRoute:
     AuthenticatedAdminCommunicationEmailRoute,
+  AuthenticatedAdminMarketsPathsRoute: AuthenticatedAdminMarketsPathsRoute,
   AuthenticatedAdminPlanBrainRoute: AuthenticatedAdminPlanBrainRoute,
   AuthenticatedAdminPlanLbtcRoute: AuthenticatedAdminPlanLbtcRoute,
   AuthenticatedAdminBugsIndexRoute: AuthenticatedAdminBugsIndexRoute,

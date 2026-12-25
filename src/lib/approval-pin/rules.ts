@@ -1,10 +1,10 @@
+import { pathOpenTo } from "@/lib/paths/state";
 export const PIN_DIGITS = 6;
 /** Master switch for PIN approvals. Off = every approval is a Telegram tap. */
 export const PIN_EXECUTION_ENABLED = true;
 /** Bobby, Dec 25 2026: PIN approvals are open to all members. Set to true to limit them to admins and the early-access group again. */
-export const PIN_TESTERS_ONLY = false;
 /** May this account approve with a PIN? */
-export const pinOpenTo = (tester: boolean): boolean => tester || !PIN_TESTERS_ONLY;
+export const pinOpenTo = (tester: boolean): boolean => pathOpenTo("pin", tester);
 export const PIN_MAX_TRIES = 5;
 export const PIN_LOCK_MINUTES = 60;
 /** A PIN may be set or changed only this long after the member's wallet link was made. */

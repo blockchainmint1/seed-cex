@@ -10,11 +10,12 @@
 import {
   encApprove, encV2Swap, encV3ExactInput, encV3ExactInputSingle, encV3Multicall, encV3UnwrapWeth, v3Path, V3_ADDRESS_THIS,
 } from "./abi";
+import { pathOpenTo } from "@/lib/paths/state";
 import { DEX_NETWORKS, isNative, sameAddr, type DexNetwork, type Venue } from "./venues";
 import { noKeyMessage } from "@/lib/spend-expiry";
 
 /** Launch switch for token swaps on pools. Opened to all members Dec 25 2026 (Bobby: the beta is over). Set back to true to close this family to everyone but admins and the early-access group. */
-export const DEX_SWAP_TESTERS_ONLY = false;
+export const dexSwapOpenTo = (tester: boolean): boolean => pathOpenTo("dex_swap", tester);
 
 /** How far below the shown price a member will accept, in basis points (100 = 1%). */
 export const SLIPPAGE_CHOICES_BPS = [50, 100, 300, 1000] as const;
@@ -297,7 +298,7 @@ export function dexSwapBlocker(i: {
   tsdSide: "buy" | "sell" | null;
   telegramVerified: boolean;
 }): string | null {
-  if (DEX_SWAP_TESTERS_ONLY && !i.tester) return "Token swaps aren't open to all members right now.";
+  if (!dexSwapOpenTo(i.tester)) return "Token swaps aren't open to all members right now.";
   if (!i.link) return "Link your HME Wallet trading pocket first (Account → Security).";
   if (i.link.mode !== "access" || !i.link.hasKey) return noKeyMessage(i.link, "Your pocket is linked in approve-every-trade mode. Swaps need instant access for now.");
   if (!i.link.pockets.includes("EVM")) return "Your linked pocket doesn't include an Ethereum-type pocket. Use \"Add new coins\" on Account → Security.";

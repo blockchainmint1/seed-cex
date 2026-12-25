@@ -5,6 +5,8 @@ import { LEGS, OMNI_LEG_IDS, PAIRS, getPair, retiredMarketProblem } from "@/lib/
 import { pocketForLeg } from "@/lib/pocket-send/rules";
 import { legForCoin, legForSwapAsset } from "@/lib/set-asides";
 import { feeReserveFor } from "@/lib/order-readiness";
+import { usePathStates } from "@/lib/paths/use-states.test";
+usePathStates("open");
 
 test("P2P Bitcoin is real Bitcoin from the BTC pocket, never the wrapped token", () => {
   expect(P2P_ASSETS.BTC.leg).toBe("btc");

@@ -5,10 +5,11 @@
  * paying real TXC to the member's own TXC pocket.
  */
 import { GAS, swapGasUnits } from "@/lib/dex/swap-rules";
+import { pathOpenTo } from "@/lib/paths/state";
 import { NODE_DUST_FLOOR_UNITS } from "@/lib/utxo/dust";
 
 /** Opened to all members Dec 25 2026 (Bobby: the beta is over). Set back to true to close this family to everyone but admins and the early-access group. */
-export const WRAPPED_CHAIN_TESTERS_ONLY = false;
+export const wrappedChainOpenTo = (tester: boolean): boolean => pathOpenTo("wrapped_chain", tester);
 
 export type WrappedNative = "TXC" | "ISK" | "ZCU";
 /**

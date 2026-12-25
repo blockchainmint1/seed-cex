@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { moneroBlocker, moneroStage } from "./rules";
 import { sendBlocker } from "@/lib/withdraw/rules";
 import { DEPOSIT_ASSETS, depositState } from "@/lib/account/deposit-options";
+import { usePathStates } from "@/lib/paths/use-states.test";
+usePathStates("open");
 
 const link = { mode: "access", hasKey: true, address: "x" };
 const xmr = DEPOSIT_ASSETS.find((a) => a.symbol === "XMR")!.networks[0]!;

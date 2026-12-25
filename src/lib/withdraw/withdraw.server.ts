@@ -24,7 +24,7 @@ import { WITHDRAW_COINS, withdrawCoin, withdrawCoinByKey, type WithdrawCoin } fr
 import {
   amountProblem, codeDigest, detailsDigest, detailsText, EMAIL_CODE_TTL_MS, EMAIL_CODES_PER_HOUR, emailCodeProblem, maskEmail,
   MAX_WAITING, maybeBroadcast, newEmailCode, NEEDS_EMAIL_TO_WITHDRAW, parseDestinationTag, parseUnits, amountTextProblem, readinessProblem, sendBlocker,
-  unitsToNumber, unitsToText, withdrawReadiness, WITHDRAW_PILOT_TESTERS_ONLY, interruptedSendRecovery,
+  unitsToNumber, unitsToText, withdrawReadiness, withdrawLimited, interruptedSendRecovery,
 } from "./rules";
 import { isKeyKind, pocketSource, type PocketSource, type SignInKind } from "@/lib/account/sign-in-kind";
 import { approvalPaymentCommentMatches, normalizeTonPaymentInput, paymentComment } from "./ton-payment-link";
@@ -156,7 +156,7 @@ export async function withdrawContext(userId: string, tester: boolean, key: stri
     signIn: who.kind,
     pocket: who.pocket,
     needsEmail: !who.hasEmail,
-    pilotTestersOnly: WITHDRAW_PILOT_TESTERS_ONLY,
+    pilotTestersOnly: withdrawLimited(),
     limits: { perWithdrawalUsd: lim.perWithdrawalUsd, dailyUsd: lim.dailyUsd, maxWaiting: MAX_WAITING },
     level: { name: lim.tier.name, number: lim.tier.level, setByAdmin: lim.source === "admin", next: nextLevelText(lim) },
     holdHours: lim.holdHours,

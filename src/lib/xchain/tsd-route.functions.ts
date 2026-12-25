@@ -43,7 +43,6 @@ export const startTsdSwap = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => startInput.parse(input))
   .handler(async ({ data, context }) => {
     const { pilotTesterAccess } = await import("@/lib/admin-guard");
-    const { SEND_PILOT_ADMIN_ONLY } = await import("./send-rules");
     const isAdmin = await pilotTesterAccess(context as never);
     const { startTsdRoute } = await import("./tsd-route.server");
     return startTsdRoute(context.userId, isAdmin, data);

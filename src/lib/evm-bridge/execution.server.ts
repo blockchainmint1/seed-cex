@@ -7,7 +7,7 @@ import { isNativeUsdcPair, type EvmBridgeNetwork, type EvmBridgePair } from "@/l
 import { approvalSteps } from "@/lib/dex/swap-rules";
 import type { CapacityItem } from "@/lib/capacity";
 import { messageFromLogs, usdcPaidFromLogs, type BridgeLog } from "@/lib/circle/execution-rules";
-import { bridgeAdmissionProblem, bridgeRoleLossProblem, bridgeSigningProblem, shortTermsHash, EVM_BRIDGE_FINAL_CONFIRMATIONS, EVM_BRIDGE_NATIVE_ASSET, EVM_BRIDGE_OPEN_STATUSES, EVM_BRIDGE_USDC_ASSET, LIFI_EXECUTION_OPEN, LIFI_EXECUTION_PAUSED, LIFI_TESTER_OPEN, isEvmBridgeTerminal, nextBridgeAttemptDelayMs, requoteAllowed, type EvmBridgeTransactionKind } from "./rules";
+import { bridgeAdmissionProblem, bridgeRoleLossProblem, bridgeSigningProblem, shortTermsHash, EVM_BRIDGE_FINAL_CONFIRMATIONS, EVM_BRIDGE_NATIVE_ASSET, EVM_BRIDGE_OPEN_STATUSES, EVM_BRIDGE_USDC_ASSET, lifiPaused, LIFI_EXECUTION_PAUSED, isEvmBridgeTerminal, nextBridgeAttemptDelayMs, requoteAllowed, type EvmBridgeTransactionKind } from "./rules";
 import { BridgeReadUnavailable, bridgeClaimError, bridgeDestinationRecovery, bridgeDisplayError, bridgeEvidenceState, bridgeRead, loadBridgeReviewStates, resumeBridgeReview, type BridgeResumeStage } from "./recovery";
 import { evmBridgeJson, type EvmBridgeCall, type EvmBridgePlan, type EvmBridgeProvider } from "./plan";
 
@@ -52,7 +52,7 @@ async function sameLink(r: Row) {
 
 async function planFor(provider: EvmBridgeProvider, pair: EvmBridgePair, amount: string, pocket: string): Promise<EvmBridgePlan> {
   if (provider === "circle") return (await import("@/lib/circle/execution.server")).circleExecutionPlan(pair, amount, pocket);
-  if (!LIFI_EXECUTION_OPEN && !LIFI_TESTER_OPEN) throw new Error(LIFI_EXECUTION_PAUSED);
+  if (lifiPaused()) throw new Error(LIFI_EXECUTION_PAUSED);
   return (await import("@/lib/lifi/execution.server")).lifiExecutionPlan(pair, amount, pocket);
 }
 

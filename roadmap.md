@@ -1,3 +1,12 @@
+## Launch paths, audit fixes, PIN reset, no caps (Bobby, Dec 25)
+- [x] Paths: every money path is an owner switch (Off / early access / open) in Admin → Trading → Paths, with the funded test steps, notes and a history. Supersedes the two Dec 25 "opened" lines further down: nothing is opened by the code any more, and a deploy leaves every path as production ran it.
+- [ ] Bobby: test each path on the Paths page and open it when it works (21 paths; 4 are off, 13 early access, 4 already open).
+- [x] Audit fixes SEEDS-001, 002, 004-012 with the named regression cases. SEEDS-003 (lending stays closed) and SEEDS-013 (lint baseline) not done.
+- [x] Seeds PIN reset: logged team reset (migration 0284), member notice, send kept under Sent emails.
+- [x] Member swap caps and withdrawal dollar limits off for everyone; each level's wait and two-factor rule stay. Limits return per paid plan.
+- [ ] Limits by paid plan.
+- [ ] Parked: report paying subscriptions back to mineTXC (what and how still to be decided).
+
 ## Test-lock refund (Bobby, Dec 25)
 - [x] Read the live operator test lock: 0.25 TSD, 0.04894540 TXC, one mature input, no other token balances. Matched the stored zero-user test descriptor; returned only this lock to the original operator test wallet via the member-only refund path.
 - [x] Broadcast a7f02a78e0c2f83cfbba55f436f95ae2da846f3a7eeaec8c6c562f7fc8ae5e68 at 15:26 UTC: 0.25 TSD + 0.04794540 TXC returned, 0.001 TXC fee. Verified node receipt, Omni property/amount, original input unavailable including mempool, and immutable signed-payment evidence. Existing lock tests: 44 passed. No app publication or member-pocket send.

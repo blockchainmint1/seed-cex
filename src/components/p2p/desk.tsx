@@ -15,7 +15,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { COUNTRIES, timeZones } from "@/lib/countries";
 import { fmtAgo } from "@/lib/format";
 import { p2pErrorDetails, type P2pErrorAction, type P2pErrorDetails } from "@/lib/p2p-errors";
-import { P2P_MIRROR_OPEN } from "@/lib/p2p-mirror";
+import { p2pMirrorOpen } from "@/lib/p2p-mirror";
 import { P2pErrorAlert } from "@/components/p2p/P2pErrorAlert";
 
 function toastP2pError(error: unknown, action: P2pErrorAction): P2pErrorDetails {
@@ -136,7 +136,7 @@ export function OfferList({ data: d }: { data: Data }) {
                     <div className="text-xs text-destructive">Hidden from buyers: your pocket can't cover your ${o.minFiat.toLocaleString()} minimum. Add {o.asset} or lower the minimum.</div>
                   )
                 ) : null}
-                {o.mirrorUsdc ? <div className="mt-1 text-xs text-primary">Also offers USDC from the same TSD pot{P2P_MIRROR_OPEN ? "" : " · waiting for independent review"}</div> : null}
+                {o.mirrorUsdc ? <div className="mt-1 text-xs text-primary">Also offers USDC from the same TSD pot{p2pMirrorOpen() ? "" : " · waiting for independent review"}</div> : null}
                 <div className="text-xs text-muted-foreground">{o.methods.join(", ")} · {o.active ? "Live" : "Paused"}</div>
               </div>
               <Button size="sm" variant="outline" onClick={() => setEditing(o)}>Edit</Button>
@@ -389,7 +389,7 @@ function OfferForm({ offer, onDone }: { offer: OfferRow | null; onDone: () => vo
           {f.side === "sell" && f.asset === "TSD" ? (
             <label className="flex items-start gap-2 rounded-sm border border-primary/40 bg-primary/5 p-3 text-xs" data-testid="mirror-offer-choice">
               <input type="checkbox" className="mt-0.5" checked={f.mirrorUsdc} onChange={(e) => setF({ ...f, mirrorUsdc: e.target.checked })} />
-              <span><b>Also offer this listing as USDC</b><span className="mt-1 block text-muted-foreground">One listing, one TSD pot. Buyers get exact USDC after conversion at release; a 3% TSD cushion covers the bridge fee. Ordinary swap limits do not apply. If conversion stalls, the buyer waits for USDC.{P2P_MIRROR_OPEN ? "" : " Preview setup only: buyers cannot open mirror trades until independent review and a funded test."}</span></span>
+              <span><b>Also offer this listing as USDC</b><span className="mt-1 block text-muted-foreground">One listing, one TSD pot. Buyers get exact USDC after conversion at release; a 3% TSD cushion covers the bridge fee. Ordinary swap limits do not apply. If conversion stalls, the buyer waits for USDC.{p2pMirrorOpen() ? "" : " Preview setup only: buyers cannot open mirror trades until independent review and a funded test."}</span></span>
             </label>
           ) : null}
           <div className="grid grid-cols-2 gap-2">

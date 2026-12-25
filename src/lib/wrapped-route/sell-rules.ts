@@ -1,10 +1,13 @@
 import { amountToUnits, WRAPPED_NATIVES, type WrappedNative } from "./chain-rules";
+import { pathOpen, pathOpenTo } from "@/lib/paths/state";
 
 /**
  * Native TXC / ISK / ZCU sell-back to TSD. Bobby, Dec 25 2026 ("open every path we can possibly offer"): enabled.
  * It had no independent review and no funded round trip when it was enabled. Set to false to close it again.
  */
-export const WRAPPED_SELL_ENABLED = true;
+export const wrappedSellOpenTo = (tester: boolean): boolean => pathOpenTo("wrapped_sell", tester);
+/** Open to every member (used where the caller is unknown, e.g. a suggested swap link). */
+export const wrappedSellOpen = (): boolean => pathOpen("wrapped_sell");
 
 export function wrapOrderProblem(coin: WrappedNative, o: { depositAddress?: string; depositChain?: string; expectedOut?: string; status?: string; expiresAt?: string }, units: bigint, now: number): string | null {
   const address = o.depositAddress ?? "";

@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { withPathStates } from "@/lib/paths/state";
 import { swapCoin } from "./assets";
 import {
   afterBridgeFee, BRIDGE_USDC_CONTRACT, bridgeProgress, firstSendDone, formatEth, gasNeedWei, gasPreflight, gasTopUpWei,
   GAS_LIMITS, GAS_SWAP_LEG, GAS_USDC_TRANSFER, legPriceOk, legProtocols, mintOrderProblem, pickLeg,
-  redeemOrderProblem, routeBlocker, routeCoinProblem, routeGasUnits, routePockets, routeSteps, stepIndex, TSD_DIRECT_OPEN, TSD_ROUTE, TSD_ROUTE_APPROVAL_PAUSE, TSD_ROUTE_PAUSED_MESSAGE, tsdRouteStartPause,
+  redeemOrderProblem, routeBlocker, routeCoinProblem, routeGasUnits, routePockets, routeSteps, stepIndex, TSD_ROUTE, TSD_ROUTE_PAUSED_MESSAGE, tsdRouteStartPause,
 } from "./tsd-route";
 import { SWAP_LIMITS } from "./send-rules";
 
@@ -59,10 +60,10 @@ describe("who can start a TSD swap", () => {
   test("approve-every-trade links can't", () => {
     expect(routeBlocker({ ...base, link: { ...all, mode: "approve" } })).toMatch(/instant access/);
   });
-  test("direct non-testers keep pocket, minimum and ordinary amount checks", () => {
+  test("direct non-testers keep the pocket and minimum checks; Seeds sets no size limit (Dec 25 2026)", () => {
     expect(routeBlocker({ ...base, isAdmin: false, link: { ...all, hasKey: false } })).not.toBeNull();
     expect(routeBlocker({ ...base, isAdmin: false, tsdAmount: 9.99 })).not.toBeNull();
-    expect(routeBlocker({ ...base, isAdmin: false, amountUsd: SWAP_LIMITS.perSwapUsd + 1 })).not.toBeNull();
+    expect(routeBlocker({ ...base, isAdmin: false, amountUsd: SWAP_LIMITS.perSwapUsd + 1 })).toBeNull();
   });
   test("a pocket missing the EVM key can't", () => {
     expect(routeBlocker({ ...base, link: { ...all, pockets: ["TXC", "BTC"] } })).toMatch(/missing EVM/);
@@ -74,17 +75,26 @@ describe("who can start a TSD swap", () => {
   test(`beta testers have no per-swap cap (others: $${SWAP_LIMITS.perSwapUsd})`, () => {
     expect(routeBlocker({ ...base, amountUsd: 25_000 })).toBeNull();
   });
-  test("the QA-0118 pause is lifted (Dec 25 2026): direct and internal routes may both start", () => {
-    expect(TSD_DIRECT_OPEN).toBe(true);
-    expect(TSD_ROUTE_APPROVAL_PAUSE).toBeNull();
-    for (const tester of [true, false]) for (const internal of [true, false]) expect(tsdRouteStartPause(tester, internal)).toBeNull();
-  });
-  test("with the pause message set, direct routes stay open and every internal route is refused", () => {
+  test("as shipped, direct routes are open to everyone and every internal route is refused (QA-0118 containment)", () => {
     expect(TSD_ROUTE_PAUSED_MESSAGE).toMatch(/temporarily paused/);
-    expect(tsdRouteStartPause(true, false, TSD_ROUTE_PAUSED_MESSAGE)).toBeNull();
-    expect(tsdRouteStartPause(false, false, TSD_ROUTE_PAUSED_MESSAGE)).toBeNull();
-    expect(tsdRouteStartPause(true, true, TSD_ROUTE_PAUSED_MESSAGE)).toBe(TSD_ROUTE_PAUSED_MESSAGE);
-    expect(tsdRouteStartPause(false, true, TSD_ROUTE_PAUSED_MESSAGE)).toBe(TSD_ROUTE_PAUSED_MESSAGE);
+    for (const tester of [true, false]) {
+      expect(tsdRouteStartPause(tester, false)).toBeNull();
+      expect(tsdRouteStartPause(tester, true)).toBe(TSD_ROUTE_PAUSED_MESSAGE);
+    }
+  });
+  test("the owner's switches decide who may start: early access first, then everyone", () => {
+    withPathStates({ tsd_compound: "testers" }, () => {
+      expect(tsdRouteStartPause(true, true)).toBeNull();
+      expect(tsdRouteStartPause(false, true)).toBe(TSD_ROUTE_PAUSED_MESSAGE);
+    });
+    withPathStates({ tsd_compound: "open", tsd_direct: "open" }, () => {
+      for (const tester of [true, false]) for (const internal of [true, false]) expect(tsdRouteStartPause(tester, internal)).toBeNull();
+    });
+    withPathStates({ tsd_direct: "testers" }, () => {
+      expect(tsdRouteStartPause(true, false)).toBeNull();
+      expect(tsdRouteStartPause(false, false)).toBe(TSD_ROUTE_PAUSED_MESSAGE);
+    });
+    withPathStates({ tsd_direct: "off" }, () => expect(tsdRouteStartPause(true, false)).toBe(TSD_ROUTE_PAUSED_MESSAGE));
   });
 });
 

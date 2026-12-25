@@ -8,6 +8,7 @@
  * enforced again inside the database (reserve_swap_send).
  */
 import type { PocketCoin } from "@/lib/pockets/coins";
+import { pathOpen, pathOpenTo } from "@/lib/paths/state";
 import { hmeWalletCanHold } from "@/lib/pockets/hme-support";
 import type { Protocol, SwapCoin } from "./assets";
 import { USDT_TRON_ASSET, tronUsdtBlocker } from "@/lib/pockets/tron-usdt";
@@ -29,7 +30,9 @@ export const MAYA_SEND_ASSETS = new Set<string>([
   "DASH.DASH",
 ]);
 /** Launch switch for THORChain and Maya sends. Opened to all members Dec 25 2026 (Bobby: the beta is over). Set back to true to close this family to everyone but admins and the early-access group. */
-export const SEND_PILOT_ADMIN_ONLY = false;
+export const sendPilotOpenTo = (tester: boolean): boolean => pathOpenTo("thor_send", tester);
+/** True while cross-network sends are not open to every member. */
+export const sendPilotLimited = (): boolean => !pathOpen("thor_send");
 export const SWAP_LIMITS = { perSwapUsd: 250, dailyUsd: 1000 } as const;
 /** Stand-in for "no limit" where the database wants a number. */
 export const NO_LIMIT_USD = 1e12;
@@ -114,7 +117,7 @@ export function sendBlocker(p: {
   const protocol = p.protocol ?? SEND_PROTOCOL;
   const src = sendSource(p.from, protocol);
   if (!src) return protocol === "maya" && sendSource(p.from) ? `Seeds sends ${p.from.symbol} through THORChain only for now.` : `Seeds can't send ${p.from.symbol} on ${p.from.network} yet.`;
-  if (SEND_PILOT_ADMIN_ONLY && !p.isAdmin) return "Swaps that send from your pocket aren't open to all members right now.";
+  if (!sendPilotOpenTo(p.isAdmin)) return "Swaps that send from your pocket aren't open to all members right now.";
   if (!p.link) return "Link your HME Wallet trading pocket first (Profile).";
   if (p.link.mode !== "access" || !p.link.hasKey) return noKeyMessage(p.link, "Your pocket is linked in approve-every-trade mode. Swaps need instant access for now.");
   if (!p.link.pockets.includes(src.pocket)) return `Your linked pocket doesn't include ${p.from.network}.`;

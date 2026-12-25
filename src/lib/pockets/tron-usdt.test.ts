@@ -15,6 +15,8 @@ import { routeBlocker, routePockets } from "@/lib/xchain/tsd-route";
 import { planSwap } from "@/lib/swap/plan";
 import { swapPairForRow } from "@/lib/account/swap-link";
 import { revokeCheck } from "./hme-support";
+import { usePathStates } from "@/lib/paths/use-states.test";
+usePathStates("open");
 
 // Public, un-funded test key, never a member credential.
 const key = hexToBytes("01".padStart(64, "0"));

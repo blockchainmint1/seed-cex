@@ -146,8 +146,9 @@ export type DexSwapRequest = {
 
 /** Audit C2: the free-coins check and the hold it leads to run one at a time per member. */
 export async function requestDexSwap(userId: string, tester: boolean, input: DexSwapRequest, opts: { wrappedChainId?: string } = {}) {
-  const { TSD_ROUTE_APPROVAL_PAUSE } = await import("@/lib/xchain/tsd-route");
-  if (TSD_ROUTE_APPROVAL_PAUSE && (isTsdDex(input.tokenIn) || isTsdDex(input.tokenOut))) throw new Error(TSD_ROUTE_APPROVAL_PAUSE);
+  const { tsdCompoundPause } = await import("@/lib/xchain/tsd-route");
+  const tsdPause = tsdCompoundPause(tester);
+  if (tsdPause && (isTsdDex(input.tokenIn) || isTsdDex(input.tokenOut))) throw new Error(tsdPause);
   const { withPocketSpendLock } = await import("@/lib/set-asides.server");
   return withPocketSpendLock(userId, () => requestDexSwapUnlocked(userId, tester, input, opts));
 }

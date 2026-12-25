@@ -1,3 +1,4 @@
+import { pathOpenTo } from "@/lib/paths/state";
 /**
  * Two-step swaps (pure, client-safe, tested): one Telegram tap, two hops.
  *
@@ -82,7 +83,7 @@ export function midToHandOn(reported: number | null, pocketBalance: number | nul
  * Known limit (audit T2): that reservation counts two-step swaps only, so a member's two-step total
  * and their other swaps each have their own daily cap instead of sharing one.
  */
-export const TWO_STEP_TESTERS_ONLY = false;
+export const twoStepOpenTo = (tester: boolean): boolean => pathOpenTo("two_step", tester);
 
 /**
  * Step 1 paid out but nothing showed above the starting balance (the member may have spent the

@@ -5,6 +5,7 @@
  * unsigned set, Seeds reads it back (describe_transfer), and a separate RAM-only signer signs it.
  */
 import { sha256 } from "@noble/hashes/sha2.js";
+import { pathStage } from "@/lib/paths/state";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { base58xmr } from "@scure/base";
 import { keccak_256 } from "@noble/hashes/sha3.js";
@@ -150,7 +151,7 @@ export function samePreview(a: TransferPreview, b: TransferPreview): boolean {
  * Bobby, Nov 28 2026: testers only until his funded test passes. Bobby, Dec 25 2026: open to all members.
  */
 export type MoneroStage = "review" | "testers" | "open";
-export function moneroStage(): MoneroStage { return "open"; }
+export function moneroStage(): MoneroStage { return pathStage("monero"); }
 export function moneroBlocker(tester = false, stage: MoneroStage = moneroStage()): string | null {
   if (stage === "open" || (stage === "testers" && tester)) return null;
   return stage === "review"

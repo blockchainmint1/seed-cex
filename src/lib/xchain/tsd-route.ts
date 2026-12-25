@@ -8,6 +8,7 @@
  *   sell (coin -> TSD): coin pocket -> THORChain -> USDC in EVM pocket -> TSD Bridge mint -> TSD in TXC pocket
  */
 import type { PocketCoin } from "@/lib/pockets/coins";
+import { pathOpenTo } from "@/lib/paths/state";
 import { SWAP_COINS, type Protocol, type SwapCoin } from "./assets";
 import { receivePocket, sendSource, SWAP_LIMITS, swapLimitsFor, type LinkLike } from "./send-rules";
 import { USDT_TRON_ASSET, tronUsdtBlocker } from "@/lib/pockets/tron-usdt";
@@ -21,20 +22,20 @@ export const BRIDGE_USDC_CONTRACT = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
 export const BRIDGE_CHAIN = "ethereum";
 
 /**
- * QA-0118 containment: a non-null message here refuses every new compound TSD route (wrapped, pool, HYPE, AI)
- * before any lock or key. Bobby, Dec 25 2026 ("open every path we can possibly offer"): lifted. The TP1 repair (owner approval proved in
- * reserve_tsd_route) is code-complete but had no independent audit and no funded test when this was lifted.
- * To pause again, set this back to the message below.
+ * TSD routes are two owner switches (Admin → Trading → Paths):
+ *   tsd_direct   — a coin ↔ TSD in one approval;
+ *   tsd_compound — the TSD step inside a longer swap (wrapped, pool, HYPE, AI). QA-0118 containment:
+ *                  while this is off, every compound route is refused before any lock or key.
+ * off = nobody, testers = admins and early access, open = every member.
  */
 export const TSD_ROUTE_PAUSED_MESSAGE = "New TSD swaps are temporarily paused while owner approval is restored. Nothing was sent.";
-export const TSD_ROUTE_APPROVAL_PAUSE: string | null = null;
+export const tsdDirectOpenTo = (tester: boolean): boolean => pathOpenTo("tsd_direct", tester);
+/** The refusal for a compound route, or null when this caller may run one. */
+export const tsdCompoundPause = (tester: boolean): string | null => (pathOpenTo("tsd_compound", tester) ? null : TSD_ROUTE_PAUSED_MESSAGE);
 
-/** RO1: direct TSD routes are open to members; ordinary cross-chain sends keep their own pilot switch. */
-export const TSD_DIRECT_OPEN = true;
-
-/** Direct routes are open to everyone. While a pause message is set, every compound/AI route is refused before locks or keys. */
-export function tsdRouteStartPause(tester: boolean, internal: boolean, pause: string | null = TSD_ROUTE_APPROVAL_PAUSE): string | null {
-  return internal || (!TSD_DIRECT_OPEN && !tester) ? pause : null;
+/** Why a new route can't start for this caller, or null. `internal` = the TSD step of a longer swap. */
+export function tsdRouteStartPause(tester: boolean, internal: boolean): string | null {
+  return internal ? tsdCompoundPause(tester) : tsdDirectOpenTo(tester) ? null : TSD_ROUTE_PAUSED_MESSAGE;
 }
 
 export const TSD_ROUTE = {
@@ -170,7 +171,7 @@ export function routeBlocker(p: {
   if (p.coin.asset === USDT_TRON_ASSET) { const gate = tronUsdtBlocker(p.isAdmin); if (gate) return gate; }
   const coinProblem = routeCoinProblem(p.direction, p.coin);
   if (coinProblem) return coinProblem;
-  if (!TSD_DIRECT_OPEN && !p.isAdmin && !p.approvedAi) return TSD_ROUTE_APPROVAL_PAUSE ?? "Direct TSD swaps are temporarily paused.";
+  if (!tsdDirectOpenTo(p.isAdmin) && !p.approvedAi) return TSD_ROUTE_PAUSED_MESSAGE;
   if (!p.link) return "Link your HME Wallet trading pocket first (Profile).";
   if (p.link.mode !== "access" || !p.link.hasKey) return noKeyMessage(p.link, "Your pocket is linked in approve-every-trade mode. TSD swaps need instant access for now.");
   const missing = routePockets(p.direction, p.coin).filter((x) => !p.link!.pockets.includes(x));

@@ -878,6 +878,71 @@ export type Database = {
         }
         Relationships: []
       }
+      launch_path_events: {
+        Row: {
+          actor_id: string
+          created_at: string
+          from_state: string | null
+          id: number
+          key: string
+          note: string
+          tested: boolean
+          to_state: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          from_state?: string | null
+          id?: number
+          key: string
+          note?: string
+          tested?: boolean
+          to_state: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          from_state?: string | null
+          id?: number
+          key?: string
+          note?: string
+          tested?: boolean
+          to_state?: string
+        }
+        Relationships: []
+      }
+      launch_paths: {
+        Row: {
+          key: string
+          notes: string
+          state: string
+          tested_at: string | null
+          tested_by: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          notes?: string
+          state: string
+          tested_at?: string | null
+          tested_by?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          key?: string
+          notes?: string
+          state?: string
+          tested_at?: string | null
+          tested_by?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       approval_pin_holds: {
         Row: {
           apply_after: string
@@ -9576,6 +9641,10 @@ export type Database = {
       }
       set_admin_role: {
         Args: { _actor: string; _grant: boolean; _target: string }
+        Returns: string
+      }
+      set_launch_path: {
+        Args: { _actor: string; _key: string; _state: string; _notes: string; _tested: boolean }
         Returns: string
       }
       team_reset_approval_pins: {

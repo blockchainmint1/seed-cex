@@ -13,7 +13,8 @@
  * The every-minute job (/api/public/jobs/tsd-routes), the Telegram tap and My swaps call advanceHypeChain.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
+import { tsdCompoundPause } from "@/lib/xchain/tsd-route";
+import { HYPE_CHAIN_CLOSED, hypeChainOpenTo } from "./rules";
 import { requireEthereumMinimum } from "@/lib/swap/minimum";
 import type { Database } from "@/integrations/supabase/types";
 import { swapCoin, type Protocol, type SwapCoin } from "@/lib/xchain/assets";
@@ -114,7 +115,9 @@ export type HypeChainRequest = HypeChainQuoteInput & { shownOut: number; slippag
 
 export async function requestHypeChain(userId: string, tester: boolean, input: HypeChainRequest) {
   // HC2: reject before a reverse route can move HYPE into ETH and hit the TSD stop later.
-  if (input.via === "tsd" && TSD_ROUTE_APPROVAL_PAUSE) throw new Error(TSD_ROUTE_APPROVAL_PAUSE);
+  if (!hypeChainOpenTo(tester)) throw new Error(HYPE_CHAIN_CLOSED);
+  const tsdPause = tsdCompoundPause(tester);
+  if (input.via === "tsd" && tsdPause) throw new Error(tsdPause);
   const { withPocketSpendLock } = await import("@/lib/set-asides.server");
   return withPocketSpendLock(userId, () => requestUnlocked(userId, tester, input));
 }

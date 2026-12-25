@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { HOP_WAIT_MINUTES, TWO_STEP_TESTERS_ONLY, stopForMissingMid, firstHopOk, isTwoStepTerminal, midToHandOn, secondHopOk, twoStepIndex } from "./rules";
+import { HOP_WAIT_MINUTES, twoStepOpenTo, stopForMissingMid, firstHopOk, isTwoStepTerminal, midToHandOn, secondHopOk, twoStepIndex } from "./rules";
+import { usePathStates } from "@/lib/paths/use-states.test";
+usePathStates("open");
 
 describe("two-step swap rules", () => {
   test("first hop goes ahead within 2% of the shown price, not past it", () => {
@@ -45,7 +47,7 @@ describe("audit T4: step 2 only hands on what step 1 brought in", () => {
 describe("two-step swaps are open to members (launch, Dec 25 2026)", () => {
   test("the switch is off; the member's caps are held once by the reservation (audit T2 notes the separate daily total)", () => {
     // Inner steps skip per-swap caps because reserve_two_step_swap holds them once for the whole swap.
-    expect(TWO_STEP_TESTERS_ONLY).toBe(false);
+    expect(twoStepOpenTo(false)).toBe(true);
   });
 });
 

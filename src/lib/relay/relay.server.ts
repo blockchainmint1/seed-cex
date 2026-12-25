@@ -14,6 +14,7 @@
  *     the destination network. Nothing else is ever sent for the swap.
  */
 import { bytesToHex } from "@noble/hashes/utils.js";
+import { pathOpenTo } from "@/lib/paths/state";
 import { requireEthereumMinimum } from "@/lib/swap/minimum";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
@@ -103,10 +104,9 @@ async function sameLink(userId: string, evm: string, tonRecipient: string | null
 
 /** First reason this member can't Relay-swap now, or null. */
 /** Launch switch for Relay swaps (and the HYPE / TON chains that use them). Opened to all members Dec 25 2026 (Bobby: the beta is over). Set to true to close them to everyone but admins and the early-access group. */
-export const RELAY_TESTERS_ONLY = false;
 
 export function relayBlocker(i: { tester: boolean; link: { mode: string; hasKey: boolean; pockets: string[] } | null; telegramVerified: boolean; needsTon?: boolean }): string | null {
-  if (RELAY_TESTERS_ONLY && !i.tester) return "Relay swaps aren't open to all members right now.";
+  if (!pathOpenTo("relay", i.tester)) return "Relay swaps aren't open to all members right now.";
   if (!i.link) return "Link your HME Wallet trading pocket first (Account → Security).";
   if (i.link.mode !== "access" || !i.link.hasKey) return noKeyMessage(i.link, "Your pocket is linked in approve-every-trade mode. Swaps need instant access for now.");
   if (!i.link.pockets.includes("EVM")) return "Your linked pocket doesn't include an Ethereum-type pocket.";

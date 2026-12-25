@@ -131,8 +131,8 @@ export const getSellerProfile = createServerFn({ method: "GET" })
           ];
         }).map(async ({ verified_balance, min_fiat, max_fiat, mirrored, ...o }) => {
           const price = await effectivePrice(o);
-          const { mirrorAvailableUsdc, P2P_MIRROR_OPEN, P2P_MIRROR_CUSHION_BPS } = await import("./p2p-mirror");
-          if (mirrored && !P2P_MIRROR_OPEN) return null;
+          const { mirrorAvailableUsdc, p2pMirrorOpen, P2P_MIRROR_CUSHION_BPS } = await import("./p2p-mirror");
+          if (mirrored && !p2pMirrorOpen()) return null;
           // Only the covered range leaves the server, never the pocket balance itself.
           const available = mirrored ? mirrorAvailableUsdc(Number(verified_balance)) : Number(verified_balance);
           const r = offerRange({ side: "sell", minFiat: Number(min_fiat), maxFiat: Number(max_fiat), available, price });

@@ -22,7 +22,7 @@ import { receivePocket, sendBlocker, sendSource } from "@/lib/xchain/send-rules"
 import { DEX_NETWORKS, NATIVE, isNative, sameAddr, tokenRisk, venueById, type DexNetwork, type TokenRisk } from "@/lib/dex/venues";
 import { MAX_SLIPPAGE_BPS, dexSwapBlocker, feeNeedWei, feeProblem, swapGasUnits } from "@/lib/dex/swap-rules";
 import { agreedMinimum, dexTwin, floorAmount, planSwap, twoStepMids, twoStepProtocols, type TwoStepDirection } from "@/lib/swap/plan";
-import { FIRST_HOP_TOLERANCE, HOP_WAIT_MINUTES, TWO_STEP_TESTERS_ONLY, isTwoStepTerminal, midToHandOn, stopForMissingMid, type TwoStepStatus } from "./rules";
+import { FIRST_HOP_TOLERANCE, HOP_WAIT_MINUTES, twoStepOpenTo, isTwoStepTerminal, midToHandOn, stopForMissingMid, type TwoStepStatus } from "./rules";
 
 type Row = Database["public"]["Tables"]["two_step_swaps"]["Row"];
 
@@ -167,7 +167,7 @@ async function requestTwoStepUnlocked(userId: string, tester: boolean, input: Tw
   const link = await loadLink(userId);
   const { data: prof } = await supabaseAdmin.from("profiles").select("telegram_verified").eq("id", userId).maybeSingle();
   const linkLike = link ? { mode: link.mode, hasKey: link.hasKey, pockets: link.pockets as string[] } : null;
-  if (TWO_STEP_TESTERS_ONLY && !tester) throw new Error("Two-step swaps aren't open to all members right now.");
+  if (!twoStepOpenTo(tester)) throw new Error("Two-step swaps aren't open to all members right now.");
   const gate = dexSwapBlocker({ tester, tsdSide: null, telegramVerified: prof?.telegram_verified === true || await (await import("@/lib/approval-pin/method.server")).canApproveSends(userId), link: linkLike });
   if (gate) throw new Error(gate);
 

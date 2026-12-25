@@ -1,14 +1,10 @@
 import type { EvmBridgeNetwork } from "@/lib/bridge";
+import { pathState } from "@/lib/paths/state";
 
-/** Circle member admission and signing. Bobby, Dec 25 2026: open to all members. Set both to false to fall back to the tester-only opening below. */
-export const EVM_BRIDGE_EXECUTION_OPEN = true;
-export const EVM_BRIDGE_SIGNING_OPEN = true;
-/** All-member LI.FI candidate: requires independent clearance and funded tests before publication. */
-export const LIFI_EXECUTION_OPEN = true;
-/** Tester-only Circle opening. Flip to true only after the auditor clears this exact candidate. */
-export const CIRCLE_TESTER_OPEN = true;
-/** Retain the independently cleared tester opening if the member opening is paused. */
-export const LIFI_TESTER_OPEN = true;
+/**
+ * Circle and LI.FI openings are owner switches (Admin → Trading → Paths: bridge_circle, bridge_lifi).
+ * off = paused for everyone, testers = admins and early access, open = every member.
+ */
 export const LIFI_TESTER_ONLY = "LI.FI transfers aren't open to all members right now. No coins were sent.";
 export const CIRCLE_TESTER_ONLY = "Circle transfers aren't open to all members right now. No coins were sent.";
 export const LIFI_EXECUTION_PAUSED = "LI.FI transfers are built but remain paused for independent review and small funded tests. Price previews remain available.";
@@ -61,10 +57,15 @@ export const EVM_BRIDGE_STATUS_LABEL: Record<EvmBridgeStatus, string> = {
 };
 
 type Gates = { memberOpen: boolean; signingOpen: boolean; testerOpen: boolean; lifiOpen: boolean; lifiTesterOpen?: boolean };
-const LIVE_GATES: Gates = { memberOpen: EVM_BRIDGE_EXECUTION_OPEN, signingOpen: EVM_BRIDGE_SIGNING_OPEN, testerOpen: CIRCLE_TESTER_OPEN, lifiOpen: LIFI_EXECUTION_OPEN, lifiTesterOpen: LIFI_TESTER_OPEN };
+export function liveGates(): Gates {
+  const circle = pathState("bridge_circle"), lifi = pathState("bridge_lifi");
+  return { memberOpen: circle === "open", signingOpen: circle === "open", testerOpen: circle !== "off", lifiOpen: lifi === "open", lifiTesterOpen: lifi !== "off" };
+}
+/** LI.FI is switched off for everyone. */
+export const lifiPaused = (): boolean => pathState("bridge_lifi") === "off";
 
 /** Who may start a bridge: LI.FI only when its own switch is on; Circle for everyone, or testers only under the tester opening. */
-export function bridgeAdmissionProblem(provider: "circle" | "lifi", tester: boolean, g: Gates = LIVE_GATES): string | null {
+export function bridgeAdmissionProblem(provider: "circle" | "lifi", tester: boolean, g: Gates = liveGates()): string | null {
   if (provider === "lifi") {
     if (g.lifiOpen) return null;
     if (!g.lifiTesterOpen) return LIFI_EXECUTION_PAUSED;
@@ -76,7 +77,7 @@ export function bridgeAdmissionProblem(provider: "circle" | "lifi", tester: bool
 }
 
 /** Who may sign: reset/approve/burn need a current tester under the tester opening; the destination mint of an admitted Circle row is never refused for a later role change, so a burned coin is never stranded. */
-export function bridgeSigningProblem(provider: string, kind: EvmBridgeTransactionKind, tester: boolean, g: Gates = LIVE_GATES): string | null {
+export function bridgeSigningProblem(provider: string, kind: EvmBridgeTransactionKind, tester: boolean, g: Gates = liveGates()): string | null {
   const paused = "Bridge signing is paused. Existing payments will still be tracked; no new transaction was signed.";
   if (provider !== "circle") {
     if (g.lifiOpen) return null;
@@ -90,7 +91,7 @@ export function bridgeSigningProblem(provider: string, kind: EvmBridgeTransactio
 }
 
 /** CO1: a member who lost the tester role before any burn can never sign it, so the row ends instead of waiting at ready with holds. A paused switch is not role loss and returns null. */
-export function bridgeRoleLossProblem(provider: string, tester: boolean, g: Gates = LIVE_GATES): string | null {
+export function bridgeRoleLossProblem(provider: string, tester: boolean, g: Gates = liveGates()): string | null {
   const problem = bridgeSigningProblem(provider, "origin", tester, g);
   return problem === CIRCLE_TESTER_ONLY || problem === LIFI_TESTER_ONLY ? problem : null;
 }

@@ -1,11 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { EVM_BRIDGE_EXECUTION_OPEN, EVM_BRIDGE_SIGNING_OPEN, LIFI_EXECUTION_OPEN, isEvmBridgeTerminal, nextBridgeAttemptDelayMs, requoteAllowed } from "./rules";
+import { liveGates, lifiPaused, isEvmBridgeTerminal, nextBridgeAttemptDelayMs, requoteAllowed } from "./rules";
 
 describe("EVM bridge gates", () => {
   test("launch (Dec 25 2026): Circle member admission and signing are open, and so is LI.FI", () => {
-    expect(EVM_BRIDGE_EXECUTION_OPEN).toBe(true);
-    expect(EVM_BRIDGE_SIGNING_OPEN).toBe(true);
-    expect(LIFI_EXECUTION_OPEN).toBe(true);
+    expect(liveGates()).toEqual({ memberOpen: true, signingOpen: true, testerOpen: true, lifiOpen: true, lifiTesterOpen: true });
+    // The owner's switches decide the gates: early access keeps only the tester opening, off closes it too.
+    withPathStates({ bridge_circle: "testers", bridge_lifi: "testers" }, () =>
+      expect(liveGates()).toEqual({ memberOpen: false, signingOpen: false, testerOpen: true, lifiOpen: false, lifiTesterOpen: true }));
+    withPathStates({ bridge_circle: "off", bridge_lifi: "off" }, () => {
+      expect(liveGates()).toEqual({ memberOpen: false, signingOpen: false, testerOpen: false, lifiOpen: false, lifiTesterOpen: false });
+      expect(lifiPaused()).toBe(true);
+    });
   });
   test("fresh minimum can be at most one percent below shown", () => {
     expect(requoteAllowed(1_000_000n, 990_000n)).toBe(true);
@@ -20,11 +25,14 @@ describe("EVM bridge gates", () => {
   });
 });
 
-import { CIRCLE_TESTER_ONLY, LIFI_TESTER_ONLY, CIRCLE_TESTER_OPEN, bridgeAdmissionProblem, bridgeSigningProblem } from "./rules";
+import { CIRCLE_TESTER_ONLY, LIFI_TESTER_ONLY, bridgeAdmissionProblem, bridgeSigningProblem } from "./rules";
+import { usePathStates } from "@/lib/paths/use-states.test";
+import { withPathStates } from "@/lib/paths/state";
+usePathStates("open");
 const testerOpening = { memberOpen: false, signingOpen: false, testerOpen: true, lifiOpen: false };
 describe("tester-only Circle opening", () => {
   test("on the live gates Circle admits members and testers; the tester opening stays as the fallback", () => {
-    expect(CIRCLE_TESTER_OPEN).toBe(true);
+    expect(liveGates().testerOpen).toBe(true);
     expect(bridgeAdmissionProblem("circle", true)).toBeNull();
     expect(bridgeAdmissionProblem("circle", false)).toBeNull();
     expect(bridgeAdmissionProblem("circle", false, testerOpening)).toBe(CIRCLE_TESTER_ONLY);
@@ -49,8 +57,7 @@ describe("tester-only Circle opening", () => {
 describe("tester-only LI.FI opening", () => {
   const lifiTesters = { memberOpen: false, signingOpen: false, testerOpen: true, lifiOpen: false, lifiTesterOpen: true };
   test("keeps the previously cleared tester opening", async () => {
-    const { LIFI_TESTER_OPEN } = await import("./rules");
-    expect(LIFI_TESTER_OPEN).toBe(true);
+    expect(liveGates().lifiTesterOpen).toBe(true);
   });
   test("when opened, only current testers may start or sign LI.FI", () => {
     expect(bridgeAdmissionProblem("lifi", true, lifiTesters)).toBeNull();

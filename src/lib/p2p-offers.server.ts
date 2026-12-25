@@ -5,7 +5,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { onlineNow, type P2pAsset } from "@/lib/p2p-config";
 import { offerRange } from "@/lib/p2p-range";
-import { mirrorAvailableUsdc, P2P_MIRROR_CUSHION_BPS, P2P_MIRROR_OPEN } from "./p2p-mirror";
+import { mirrorAvailableUsdc, P2P_MIRROR_CUSHION_BPS, p2pMirrorOpen } from "./p2p-mirror";
 import { effectivePrice, rankOf, refreshOffer, statsFor } from "./p2p.server";
 import { minerFromStatus } from "./ignite-classes";
 import { shared } from "./cache/shared-cache.server";
@@ -102,7 +102,7 @@ export async function marketOffers(data: MarketOffersInput) {
     .eq("active", true)
     .eq("side", data.side)
     .limit(200);
-  if (data.asset === "USDC" && P2P_MIRROR_OPEN) q = q.in("asset", ["USDC", "TSD"]);
+  if (data.asset === "USDC" && p2pMirrorOpen()) q = q.in("asset", ["USDC", "TSD"]);
   else if (data.asset) q = q.eq("asset", data.asset);
   if (data.method) q = q.contains("payment_methods", [data.method]);
   const { data: offers } = await q;
@@ -193,7 +193,7 @@ export async function marketOffers(data: MarketOffersInput) {
       };
     };
     const out = [make(o.asset as P2pAsset, verified, false)];
-    if (P2P_MIRROR_OPEN && o.side === "sell" && o.asset === "TSD" && o.mirror_usdc && (!data.asset || data.asset === "USDC")) {
+    if (p2pMirrorOpen() && o.side === "sell" && o.asset === "TSD" && o.mirror_usdc && (!data.asset || data.asset === "USDC")) {
       out.push(make("USDC", mirrorAvailableUsdc(verified), true));
     }
     return out;

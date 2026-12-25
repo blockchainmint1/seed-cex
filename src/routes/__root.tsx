@@ -1,4 +1,6 @@
 import { ReferralCapture } from "@/components/site/ReferralCapture";
+import { getPathStates } from "@/lib/paths/paths.functions";
+import { applyPathStates } from "@/lib/paths/state";
 import { HonestMoneyScripts } from "@/components/site/HonestMoneyScripts";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -146,6 +148,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
   }),
   shellComponent: RootShell,
+  // Launch paths: the owner's switches come with every page, so the forms show what the server will allow.
+  loader: async () => {
+    try { return { paths: await getPathStates() }; } catch { return { paths: null }; }
+  },
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
@@ -166,6 +172,8 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
+  // Applied before anything below renders. Without it the built-in defaults apply (never wider than production had).
+  applyPathStates(Route.useLoaderData()?.paths);
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
 

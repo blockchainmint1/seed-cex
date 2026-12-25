@@ -1,5 +1,6 @@
 /** Pinned TRC-20 USDt, locally built calls, fees and exact finalized receipt checks. */
 import { secp256k1 } from "@noble/curves/secp256k1.js";
+import { pathStage } from "@/lib/paths/state";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
@@ -13,7 +14,7 @@ export const TRON_USDT_MAX_FEE_SUN = 100_000_000n;
 export const TRON_USDT_MAX_BYTES = 1500n;
 export type TronUsdtStage = "review" | "testers" | "open";
 /** Bobby, Dec 25 2026: open to all members. */
-export function tronUsdtStage(): TronUsdtStage { return "open"; }
+export function tronUsdtStage(): TronUsdtStage { return pathStage("tron_usdt"); }
 export function tronUsdtBlocker(tester = false, stage = tronUsdtStage()): string | null {
   if (stage === "open" || (stage === "testers" && tester)) return null;
   return stage === "review"

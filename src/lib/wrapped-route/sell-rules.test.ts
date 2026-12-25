@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { confirmedWrappedReceipt, wrapOrderProblem, WRAPPED_SELL_ENABLED } from "./sell-rules";
+import { confirmedWrappedReceipt, wrapOrderProblem, wrappedSellOpen, wrappedSellOpenTo } from "./sell-rules";
 
-test("native sell-back is enabled (Dec 25 2026, owner instruction)", () => expect(WRAPPED_SELL_ENABLED).toBe(true));
+test("native sell-back follows its path switch: off by default, early access when the owner tests it, everyone once opened", () => {
+  expect(wrappedSellOpen()).toBe(true);
+  withPathStates({ wrapped_sell: "off" }, () => { expect(wrappedSellOpenTo(true)).toBe(false); expect(wrappedSellOpen()).toBe(false); });
+  withPathStates({ wrapped_sell: "testers" }, () => { expect(wrappedSellOpenTo(true)).toBe(true); expect(wrappedSellOpenTo(false)).toBe(false); expect(wrappedSellOpen()).toBe(false); });
+});
 test("a native wrap must have the exact zero-fee amount and native network", () => {
   const o = { depositAddress: "T" + "a".repeat(33), depositChain: "txc", expectedOut: "100.00000000", status: "awaiting_deposit", expiresAt: new Date(200000).toISOString() };
   expect(wrapOrderProblem("TXC", o, 10000000000n, 0)).toBeNull();
@@ -17,6 +21,9 @@ test("only an exact successful wrapped-token receipt after two blocks can start 
   expect(confirmedWrappedReceipt({ ...p, amountsToPocket: [99n] })).toBe(false);
 });
 import { sameWrapOrder, rebroadcastDue } from "./sell-rules";
+import { usePathStates } from "@/lib/paths/use-states.test";
+import { withPathStates } from "@/lib/paths/state";
+usePathStates("open");
 describe("NS1 second read", () => {
   const o = { id: "a", depositAddress: "T111", depositChain: "TXC", expectedOut: "1.0" };
   test("same order passes", () => expect(sameWrapOrder(o, { ...o, depositChain: "txc" })).toBeNull());

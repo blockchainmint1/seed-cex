@@ -1,10 +1,9 @@
 import { expect, mock, test } from "bun:test";
 import { NATIVE } from "@/lib/dex/venues";
 import { TSD_DEX } from "@/lib/dex/swap-rules";
-import { TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
 
-// These containment tests run only while the pause is on; it was lifted on Dec 25 2026.
-const whilePaused = test.skipIf(!TSD_ROUTE_APPROVAL_PAUSE);
+// The tsd_compound path is off as shipped, so these containment tests run against the default switches.
+const whilePaused = test;
 
 let lockCalls = 0;
 mock.module("@/lib/set-asides.server", () => ({

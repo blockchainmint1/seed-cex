@@ -1,13 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { EVM_BRIDGE_EXECUTION_OPEN } from "./rules";
+import { liveGates } from "./rules";
+import { usePathStates } from "@/lib/paths/use-states.test";
+usePathStates("open");
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("EVM bridge execution wiring", () => {
   test("the Swap page never starts a transfer itself: only the start card does, and the server re-checks admission", () => {
-    expect(EVM_BRIDGE_EXECUTION_OPEN).toBe(true);
+    expect(liveGates().memberOpen).toBe(true);
     const swap = read("../../routes/swap.tsx");
     expect(swap).not.toContain("requestMyEvmBridge");
     expect(swap).toContain("out: null");
@@ -29,7 +31,7 @@ describe("EVM bridge execution wiring", () => {
 
   test("the LI.FI planning step follows the tester switch, and admission is checked before any plan is made", () => {
     const source = read("./execution.server.ts");
-    expect(source).toContain("if (!LIFI_EXECUTION_OPEN && !LIFI_TESTER_OPEN) throw new Error(LIFI_EXECUTION_PAUSED);");
+    expect(source).toContain("if (lifiPaused()) throw new Error(LIFI_EXECUTION_PAUSED);");
     const request = source.slice(source.indexOf("export async function requestEvmBridge("));
     expect(request.indexOf("bridgeAdmissionProblem(provider, tester)")).toBeGreaterThan(-1);
     expect(request.indexOf("bridgeAdmissionProblem(provider, tester)")).toBeLessThan(request.indexOf("planFor("));
@@ -148,11 +150,8 @@ describe("BX7/BX8 progress and recovery integration", () => {
     walk(root);
     // Lines that read each switch, outside its declaration. Change this list only together with the switch logic and its review.
     const expected: Record<string, string[]> = {
-      EVM_BRIDGE_EXECUTION_OPEN: ["lib/evm-bridge/rules.ts: memberOpen: EVM_BRIDGE_EXECUTION_OPEN"],
-      EVM_BRIDGE_SIGNING_OPEN: ["lib/evm-bridge/rules.ts: signingOpen: EVM_BRIDGE_SIGNING_OPEN"],
-      CIRCLE_TESTER_OPEN: ["lib/evm-bridge/rules.ts: testerOpen: CIRCLE_TESTER_OPEN"],
-      LIFI_EXECUTION_OPEN: ["lib/evm-bridge/execution.server.ts: if (!LIFI_EXECUTION_OPEN && !LIFI_TESTER_OPEN) throw new Error(LIFI_EXECUTION_PAUSED);", "lib/evm-bridge/rules.ts: lifiOpen: LIFI_EXECUTION_OPEN"],
-      LIFI_TESTER_OPEN: ["lib/evm-bridge/execution.server.ts: if (!LIFI_EXECUTION_OPEN && !LIFI_TESTER_OPEN) throw new Error(LIFI_EXECUTION_PAUSED);", "lib/evm-bridge/rules.ts: lifiTesterOpen: LIFI_TESTER_OPEN"],
+      liveGates: ["lib/evm-bridge/rules.ts: export function liveGates(): Gates {", "lib/evm-bridge/rules.ts: export function bridgeAdmissionProblem(provider: \"circle\" | \"lifi\", tester: boolean, g: Gates = liveGates()): string | null {", "lib/evm-bridge/rules.ts: export function bridgeRoleLossProblem(provider: string, tester: boolean, g: Gates = liveGates()): string | null {", "lib/evm-bridge/rules.ts: export function bridgeSigningProblem(provider: string, kind: EvmBridgeTransactionKind, tester: boolean, g: Gates = liveGates()): string | null {"],
+      lifiPaused: ["lib/evm-bridge/execution.server.ts: if (lifiPaused()) throw new Error(LIFI_EXECUTION_PAUSED);"],
     };
     for (const [name, want] of Object.entries(expected)) {
       const word = new RegExp(`\\b${name}\\b`);

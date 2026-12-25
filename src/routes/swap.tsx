@@ -10,7 +10,7 @@ import { PROTOCOL_LABEL, SWAP_COINS, swapCoin, type Protocol, type SwapCoinId } 
 import { getSwapQuotes, getSwapSendContext, getSwapStatus } from "@/lib/xchain/swap.functions";
 import { landsOutsideHmeWallet, receivePocket } from "@/lib/xchain/send-rules";
 import { getTsdRouteQuote } from "@/lib/xchain/tsd-route.functions";
-import { TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
+import { TSD_ROUTE_PAUSED_MESSAGE } from "@/lib/xchain/tsd-route";
 import { quoteDexSwap } from "@/lib/dex/dex.functions";
 import { DEX_NETWORKS } from "@/lib/dex/venues";
 import { displaySymbol } from "@/lib/dex/starters";
@@ -234,7 +234,7 @@ function SwapPage() {
 
   const plan = planSwap(from, to);
   const routeOptions = availableSwapOptions(plan.options, { tsdTester: Boolean(sendCtx?.isAdmin) });
-  const tsdOnlyPause = routeOptions.length === 0 && plan.options.length > 0 ? TSD_ROUTE_APPROVAL_PAUSE : null;
+  const tsdOnlyPause = routeOptions.length === 0 && plan.options.length > 0 ? TSD_ROUTE_PAUSED_MESSAGE : null;
   // QA-0148: a paused one-tap route still has a way through as two ordinary swaps.
   const detour = tsdOnlyPause ? pauseDetour(from, to, { tsdTester: Boolean(sendCtx?.isAdmin) }) : null;
   const toCoin = to.kind === "coin" ? swapCoin(to.id)! : null;

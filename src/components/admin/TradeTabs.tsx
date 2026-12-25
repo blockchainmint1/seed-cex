@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
 
-export const TRADE_ADMIN_PATHS = ["/admin/markets", "/admin/issues", "/admin/resolved-issues", "/admin/lessons", "/admin/tsd-swaps"] as const;
+export const TRADE_ADMIN_PATHS = ["/admin/markets", "/admin/markets/paths", "/admin/issues", "/admin/resolved-issues", "/admin/lessons", "/admin/tsd-swaps"] as const;
 
 const TABS = [
   { to: "/admin/markets", label: "Orders & trades" },
+  { to: "/admin/markets/paths", label: "Paths" },
   { to: "/admin/issues", label: "Team issues" },
   { to: "/admin/resolved-issues", label: "Resolved issues" },
   { to: "/admin/lessons", label: "Lessons" },

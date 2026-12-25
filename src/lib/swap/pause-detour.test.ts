@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
 import { pauseDetour } from "./pause-detour";
-import { TSD_ROUTE_APPROVAL_PAUSE } from "@/lib/xchain/tsd-route";
+import { tsdCompoundPause } from "@/lib/xchain/tsd-route";
 import type { SwapSide } from "./plan";
 
 const NEAR: SwapSide = { kind: "token", network: "ethereum", address: "0x85F17Cf997934a597031b2E18a9aB6ebD4B9f6a4", symbol: "NEAR" };
 const XAUT: SwapSide = { kind: "token", network: "ethereum", address: "0x68749665FF8D2d112Fa859AA293F07A622782F38", symbol: "XAUt" };
 const TSD: SwapSide = { kind: "tsd" };
-const paused = Boolean(TSD_ROUTE_APPROVAL_PAUSE);
+// Off as shipped: the detour is offered until the owner opens the tsd_compound path.
+const paused = tsdCompoundPause(false) !== null;
 
 test("QA-0148: a bought Ethereum coin is offered USDC first, then TSD, while its one-tap route is paused", () => {
   for (const coin of [NEAR, XAUT]) {

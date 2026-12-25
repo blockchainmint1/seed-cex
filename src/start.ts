@@ -38,7 +38,15 @@ const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
+// Launch paths: every gate reads an in-memory copy of the owner's switches. Refresh it before
+// the request runs, so a change in Admin → Trading → Paths reaches every gate within seconds.
+const pathsMiddleware = createMiddleware().server(async ({ next }) => {
+  const { refreshPaths } = await import("@/lib/paths/paths.server");
+  await refreshPaths();
+  return next();
+});
+
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth, closedSessionMiddleware],
-  requestMiddleware: [errorMiddleware, bodyCapMiddleware, csrfMiddleware],
+  requestMiddleware: [errorMiddleware, bodyCapMiddleware, csrfMiddleware, pathsMiddleware],
 }));

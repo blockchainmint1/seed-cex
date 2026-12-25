@@ -3,6 +3,8 @@ import { confirmationsNeeded, nextSettleStep, sentLegState } from "@/lib/settle/
 import { CHAINS, getPair, retiredLegProblem, retiredMarketProblem, nativeBtcMarketProblem } from "@/lib/chains";
 import { POCKET_SPECS } from "@/lib/pockets/coins";
 import { WRAP_ASSETS, getWrapAsset } from "@/lib/wrap-config";
+import { usePathStates } from "@/lib/paths/use-states.test";
+usePathStates("open");
 
 test("all three TEXITcoin wraps are unavailable, without retiring unrelated Ethereum assets", () => {
   for (const id of ["wbtc", "weth", "wltc"]) expect(retiredLegProblem(id)).not.toBeNull();

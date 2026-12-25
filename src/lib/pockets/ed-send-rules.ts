@@ -1,11 +1,11 @@
 /** Native XLM / TON / SUI transfers only. One activation gate for deposits and sends. */
 import type { EdChain } from "./ed25519-chains";
+import { pathStage } from "@/lib/paths/state";
 
 export type EdSendStage = "review" | "testers" | "open";
 // Review first; after clearance use "testers" for funded tests, then "open" after those pass.
 // Bobby confirmed live tests and approved release to all members on Nov 26, 2026.
-export function edSendStage(): EdSendStage { return "open"; }
-export const ED_SENDS_ENABLED = edSendStage() === "open";
+export function edSendStage(): EdSendStage { return pathStage("ed_sends"); }
 export function edStageAllows(stage: EdSendStage, tester: boolean): boolean {
   return stage === "open" || (stage === "testers" && tester);
 }
