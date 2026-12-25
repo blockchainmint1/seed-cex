@@ -13,6 +13,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { CHAINS, getChain, isEvmChain, type ChainId } from "@/lib/chains";
 import { notifyUser } from "@/lib/telegram.server";
+import { quietDepositDust } from "@/lib/activity/deposit-rules";
 
 const SITE = "https://seeds.honest.money";
 
@@ -345,6 +346,8 @@ export async function sweepWalletAlerts(userId: string): Promise<SweepResult> {
       }
       if (s.amount > prior + DUST) {
         await remember(userId, s);
+        // Remember even a quiet rise so repeated dust cannot accumulate into an alert.
+        if (quietDepositDust(s.asset.split("@")[0] ?? s.asset, s.amount - prior)) continue;
         out.deposits += 1;
         await notifyUser(
           userId,

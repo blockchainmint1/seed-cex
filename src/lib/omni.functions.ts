@@ -18,14 +18,15 @@ export const getTsdBalance = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await (await import("./ip-rate.server")).requireIpAllowance("balance", (await import("./ip-rate")).IP_LIMITS.balance);
     const { fetchOmniBalance, fetchOmniArriving } = await import("./omni.server");
-    const { shared } = await import("./cache/shared-cache.server");
-    const { CACHE_TIMES, balanceKey } = await import("./cache/shared-cache-rules");
+    const { sharedStamped } = await import("./cache/shared-cache.server");
+    const { CACHE_TIMES, balanceKey, staleStamp } = await import("./cache/shared-cache-rules");
     // Display only; sends and P2P set-asides read the chain live. `arriving` = TSD still
     // waiting for a block, shown as a note and never added to the balance.
-    return shared(balanceKey("tsd", data.address), { ...CACHE_TIMES.balance, force: data.fresh, good: (b) => b.online }, async () => {
+    const r = await sharedStamped(balanceKey("tsd", data.address), { ...CACHE_TIMES.balance, force: data.fresh, good: (b) => b.online }, async () => {
       const [b, arriving] = await Promise.all([fetchOmniBalance(data.address), fetchOmniArriving(data.address)]);
       return { ...b, arriving };
     });
+    return { ...r.value, asOf: staleStamp(Date.now(), r.at, CACHE_TIMES.balance.freshMs) };
   });
 
 /** Wrapped-asset balances (wBTC/wLTC/wETH) for a TEXITcoin address. */

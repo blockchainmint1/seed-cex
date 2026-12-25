@@ -2,10 +2,14 @@
 import { shared } from "@/lib/cache/shared-cache.server";
 import { parseProfile, type CoinProfile } from "./coin-research";
 import type { CoinEntry } from "./coin-search";
+import { requireIpAllowance } from "@/lib/ip-rate.server";
+import { IP_LIMITS } from "@/lib/ip-rate";
 
 async function cmc<T>(path: string): Promise<T> {
   const key = process.env.CMC_API;
   if (!key) throw new Error("CoinMarketCap isn't set up.");
+  // Inside the cache loader: each paid call counts, cached reads remain public and free.
+  await requireIpAllowance("quote", IP_LIMITS.quote, true);
   const r = await fetch("https://pro-api.coinmarketcap.com" + path, { headers: { "X-CMC_PRO_API_KEY": key, Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
   if (!r.ok) { console.error("[coin-search] CoinMarketCap", path.split("?")[0], r.status); throw new Error("CoinMarketCap didn't answer."); }
   return (await r.json()) as T;

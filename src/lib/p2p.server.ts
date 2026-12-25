@@ -12,6 +12,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { LegId } from "@/lib/chains";
 import { P2P_ASSETS, type P2pAsset } from "@/lib/p2p-config";
+import { releasedForSeller, sellerLostDispute } from "@/lib/p2p-score";
 import { isP2pEmergencyApproval, P2P_RELEASE_ATTEMPT_COLS, p2pEmergencyState, p2pExecutionProblem, p2pStatusAttempt } from "@/lib/p2p-emergency";
 import type { ApprovalRow } from "@/lib/pocket-send/approvals.server";
 
@@ -249,7 +250,7 @@ export async function releaseTrade(tradeId: string, actorId: string, resolution?
 }
 
 /** Bobby's emergency exception: a recorded Seeds fault, a dispute and a fresh admin code. */
-export async function forceP2pRelease(tradeId: string, actorId: string, codeVerifiedAt: string) {
+export async function forceP2pRelease(tradeId: string, actorId: string, codeVerifiedAt: string, forSeller: boolean) {
   const { data: t } = await supabaseAdmin.from("p2p_trades").select("*").eq("id", tradeId).maybeSingle();
   if (!t) throw new Error("Trade not found");
   if (t.status !== "disputed") throw new Error("Only an open P2P dispute can use emergency release.");
@@ -274,6 +275,7 @@ export async function forceP2pRelease(tradeId: string, actorId: string, codeVeri
     _link: s.link.id,
     _leg: leg,
     _from: s.address,
+    _for_seller: forSeller,
   });
   if (error || !approvalId) throw new Error(error?.message ?? "Couldn't record the emergency ruling. Nothing was sent.");
   const { data: ruling, error: rulingError } = await supabaseAdmin.from("p2p_forced_releases").select("admin_id").eq("approval_id", approvalId).maybeSingle();
@@ -448,18 +450,18 @@ export async function statsFor(userIds: string[]): Promise<Record<string, Seller
   const [{ data: trades }, { data: fb }] = await Promise.all([
     supabaseAdmin
       .from("p2p_trades")
-      .select("seller_id, status, fiat_amount, created_at, seller_seen_at, paid_at, released_at, flagged_reason, resolution")
+      .select("id, seller_id, status, fiat_amount, created_at, seller_seen_at, paid_at, released_at, flagged_reason, resolution, disputed_by, release_for_seller")
       .in("seller_id", userIds),
     supabaseAdmin.from("p2p_feedback").select("to_id, positive").in("to_id", userIds),
   ]);
   for (const id of userIds) {
     const mine = (trades ?? []).filter((t) => t.seller_id === id);
     const done = mine.filter((t) => t.status === "released");
-    const lost = mine.filter((t) => t.resolution === "release_by_arbitration").length;
+    const lost = mine.filter((t) => sellerLostDispute(t)).length;
     const sellerFault = mine.filter((t) => t.resolution === "seller_cancelled").length + lost;
     const finished = done.length + sellerFault;
     const rel = done
-      .filter((t) => t.paid_at && t.released_at)
+      .filter((t) => t.paid_at && t.released_at && !releasedForSeller(t)) // Seeds' wait, not the seller's
       .map((t) => (new Date(t.released_at!).getTime() - new Date(t.paid_at!).getTime()) / 60000);
     const resp = mine
       .filter((t) => t.seller_seen_at)

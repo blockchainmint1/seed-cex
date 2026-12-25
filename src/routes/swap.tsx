@@ -45,6 +45,7 @@ import { availableAfterSetAsides } from "@/lib/set-asides";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { quoteFailures } from "@/lib/swap/quote-failures";
+import { pauseDetour } from "@/lib/swap/pause-detour";
 import { quoteAcrossPreview } from "@/lib/across/across.functions";
 import { quoteCirclePreview } from "@/lib/circle/circle.functions";
 import { quoteLifiPreview } from "@/lib/lifi/lifi.functions";
@@ -234,6 +235,8 @@ function SwapPage() {
   const plan = planSwap(from, to);
   const routeOptions = availableSwapOptions(plan.options, { tsdTester: Boolean(sendCtx?.isAdmin) });
   const tsdOnlyPause = routeOptions.length === 0 && plan.options.length > 0 ? TSD_ROUTE_APPROVAL_PAUSE : null;
+  // QA-0148: a paused one-tap route still has a way through as two ordinary swaps.
+  const detour = tsdOnlyPause ? pauseDetour(from, to, { tsdTester: Boolean(sendCtx?.isAdmin) }) : null;
   const toCoin = to.kind === "coin" ? swapCoin(to.id)! : null;
   const hasXchain = plan.options.some((o) => o.kind === "xchain");
   const ownPocket = toCoin ? receivePocket(toCoin) : null;
@@ -568,7 +571,21 @@ function SwapPage() {
             ) : null}
 
             {overAvailable ? <p role="alert" className="rounded-sm border border-warn bg-warn/10 p-3 text-sm text-foreground">You have {fmtCoin(fromAvailable ?? 0)} {fromL.symbol} available to swap. Lower the amount to get a quote.</p> : null}
-            {tsdOnlyPause ? <p role="alert" className="rounded-sm border border-warn bg-warn/10 p-3 text-sm text-foreground">{tsdOnlyPause}</p> : null}
+            {tsdOnlyPause && !detour ? <p role="alert" className="rounded-sm border border-warn bg-warn/10 p-3 text-sm text-foreground">{tsdOnlyPause}</p> : null}
+            {detour ? (
+              <div role="alert" className="space-y-2 rounded-sm border border-warn bg-warn/10 p-3 text-sm text-foreground">
+                <p>
+                  The one-tap {sideLabel(from).symbol} → {sideLabel(to).symbol} swap is paused for now. You can still make it as two swaps: first {sideLabel(detour.first.from).symbol} → USDC on Ethereum, then {sideLabel(detour.then.from).symbol} → {sideLabel(detour.then.to).symbol}. Each one gets its own price and your approval.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPair(detour.first.from, detour.first.to)}
+                  className="inline-flex items-center gap-1.5 rounded-sm border border-border px-2.5 py-1 font-mono text-[11px] text-foreground transition-colors hover:border-primary hover:text-primary"
+                >
+                  Start with {sideLabel(detour.first.from).symbol} → {sideLabel(detour.first.to).symbol}
+                </button>
+              </div>
+            ) : null}
           </form>
 
           {(() => {

@@ -1,3 +1,29 @@
+## Quiet likely spam deposit alerts (Bobby, Dec 24)
+- [x] Filter USDC/USDT/TSD receipts below ten cents from both deposit-alert paths; preserve history, balances and native-coin/mining alerts.
+- [x] Targeted regression checks: 21 passed, including the six 0.000012 USDC receipts, the ten-cent boundary, mixed batches and unchanged mining alerts. Build clean; auditor handoff prepared.
+- [x] Cutoff confirmed by Bobby: below $0.10.
+- [ ] Independent auditor review and publication approval.
+
+## Report 28 follow-ups (Bobby, Dec 24)
+- [x] RL1: the ordinary "release for / against the seller" buttons now say the seller still has to approve in Telegram and nothing is sent yet, instead of "Release the coins to the buyer".
+- [x] TS1: the real-database emergency-release suite now installs every migration that redefines `force_p2p_release` (found by scanning `drizzle/migrations`, so it cannot fall behind again), builds the fixture trade with the mirrored-sale columns, and asserts the admin's ruling lands on the trade and the evidence row, that a missing ruling is refused, and that a retry cannot flip it.
+- [x] `scripts/p2p-release-local-db.sh` starts the disposable local PostgreSQL and runs that suite: 12 pass, 0 fail. Full suite 2,882 pass / 0 fail.
+- [ ] Independent auditor review of this batch before publication.
+
+## Admin-page front door (Bobby, Dec 24)
+- [x] Auditor AT1: Cloudflare rate limit, challenge or Access rule on `/admin/*`. Bobby decided Dec 24 to leave it alone. No data leaked — an anonymous visitor gets only the public page shell, and the issue data needs a signed-in admin session plus a fresh authenticator code. Also not reachable from here: honest.money's DNS is on AWS Route 53 pointing straight at our hosting, so there is no Cloudflare account of ours in front of the site. Closed; do not re-propose unless Bobby asks or the domain's DNS moves.
+
+## Unlisted HIVE order book (Bobby, Dec 24)
+- [x] Prepare `/trade/hive-tsd` as an unlisted, noindex preview matching the Seeds order-book layout. No sample prices, property number, active orders, wallet access or payment calls; do not add to PAIRS, navigation or market feeds.
+- [ ] Independent auditor review before publication.
+- [ ] Activate only after HIVE is created and its property number, precision and market settlement are verified. Waits on token creation and separate approval.
+
+## Paid lookup protections (Bobby, Dec 23)
+- [x] Require a verified member and an owned pocket address for the single-network EVM balance lookup; preserve existing portfolio/token protections.
+- [x] Keep coin research public; count each paid CoinMarketCap call against the existing quote 40/min connection allowance, only inside cache loaders; refuse on unavailable/unreadable counters or missing connection identity (Bobby approved custom-counter trade-off Dec 23). Test denial before provider access and cached-read availability.
+- [x] Wallet lookup checks: anonymous/foreign-address refusals, linked/saved/legacy own-address acceptance, unavailable evidence refusal and unchanged portfolio/token boundaries. Public Bitcoin research and actual anonymous wallet RPC denial verified in preview.
+- [ ] Independent auditor review before publishing the wallet + research protection candidate. No publication or finding dismissal during preparation.
+
 ## Member-started miner month (Bobby, Dec 18)
 - [x] Replace batch miner awards with member-requested activation in Billing; preserve the original 232 gifts.
 - [x] Test eligibility, repeat clicks and access preservation.
@@ -640,7 +666,8 @@
 - [ ] HME Wallet extra pocket keys: built and audited on HME's side, not published; members must re-link from Seeds to share them (blocked: HME publish)
 - [ ] HME Wallet revoke: sweeps TXC before TSD/tokens, leaving TSD with no TXC for fees — ask HME to move tokens first (blocked: HME team)
 - [x] DASH/ATOM/RUNE/ADA/XMR accepted in HME links (Nov 18, at HME's request): keys checked, addresses + balances (not XMR), deposits stay closed; ADA = Icarus, XMR = Trezor method, both pinned to outside vectors + HME's own code
-- [ ] DASH/ATOM/RUNE/ADA signers, then open deposits/swaps (ATOM on THORChain; DASH/ADA/RUNE need a 2nd independent Maya server) (blocked: not built)
+- [ ] ATOM/RUNE signers, then open deposits/swaps (ATOM on THORChain) (blocked: not built); DASH and ADA signers, deposits, withdrawals and Maya swaps are built
+- [ ] DASH status (checked Dec 23): addresses, balances, deposits, arriving note, Seeds withdrawals and Maya swaps built and test-covered; no real DASH swap or withdrawal has run yet. Maya itself has DASH trading and DASH payouts halted (pool suspended, last DASH swap there Dec 18), so no DASH swap can start until Maya reopens. Not built: DASH/TSD order-book market, DASH on P2P, DASH in Seeds AI plans, DASH in the signed-payment record (SI5). Bobby approved DASH/TSD after the payment fix (Dec 23); waits on payment repair clearance before changing settlement.
 - [ ] Monero: no THORChain or Maya pool exists, and reading a balance needs a view-key scan server — keys are stored only (blocked: no swap route anywhere Seeds uses)
 - [x] HME Wallet: re-link on the same pocket replaces the old record; revoking a stale record leaves the live pocket alone (HME confirmed + tested, Nov 18)
 - [ ] Joint HME Wallet test: 5→16 coins on same pocket, one active link, old 5-coin build refused, wallet revoke hits the active link (blocked: HME publishes their update)
@@ -701,7 +728,7 @@
 - [x] /account rebuilt as exchange-style profile: tabs for overview, balances (spot/deposit/withdraw for every supported coin + network), profile, security, alerts, API keys, AI strategies (view/edit/pause/end), referrals; /api quick start, signing examples, recipes, troubleshooting
 - [ ] Seeds-signed withdrawals to outside addresses for other coins — PulseChain only so far (Bobby chose it Nov 18); others still swap to TSD first (blocked: Bobby's decision + auditor review)
 - [x] /ai: shares start even, editable in a popup (blank coins split what's left); THOR added (10 coins)
-- [ ] /ai more coins: BNB, AVAX (needs BNB Chain/Avalanche sending), ATOM (Cosmos signer), ZEC (v5 signer), Maya coins ADA/DASH/RUNE (needs a 2nd independent Maya server) (blocked: Bobby picks which to build)
+- [ ] /ai more coins: BNB, AVAX (needs BNB Chain/Avalanche sending), ATOM (Cosmos signer), ZEC (v5 signer), Maya coins ADA/DASH/RUNE (2nd Maya server = Liquify's public node; DASH halted on Maya Dec 23) (blocked: Bobby picks which to build)
 - [ ] AI basket builder: AI writes a member-approved rulebook, fixed engine executes it (concept in docs/ai-basket-strategy-concept.md; blocked: Bobby's detailed spec + linked-pocket settlement)
 - [x] /register Peer Pay: 7-day copy/email link, payer signs in with Honest.Money, registrant can cancel, no discount
 - [ ] Peer Pay: full friend-pays test with a second Honest.Money account (blocked: Bobby picks a test account)
@@ -1322,7 +1349,10 @@
 - [x] SI2 (Bobby yes Dec 18): the signed-coin sweep treats "unknown to the node" as proof only when the node's transaction index is synced.
 - [x] SI3 (Bobby yes Dec 18): supervised release of coins held by a payment no node will accept (non-party admin, fresh code, node proof, permanent-reason list; never automatic, never rebroadcasts).
 - [x] SI4 load (Bobby approved Dec 20): ran `bun run scripts/si4-load-older-payments.ts --apply` at 20:34 UTC. 746 saved, 664 buried, 79 already recorded, exactly 3 loaded; no unreadable evidence or refusals. Read-back confirmed records for 04eb40aa (TSD), 406b9c91 (TXC) and 996912dd (TXC). Nothing sent or closed.
-- [ ] SI4 final-outcome check: new records start their own 30-minute age floor at 20:34:39 UTC, even though their signed bytes are old. Earliest dead eligibility 21:04:39 UTC; next scheduled sweep 21:07 UTC. Recheck all three after that sweep; do not bypass the wait or manually mark payments dead. Thomas's Close unpayable trade still needs a non-party admin's fresh code and chain proof after the recorded dead outcome.
+- [x] SI4 final-outcome check (re-read Dec 24 01:50 UTC for auditor report 25): the 21:07 UTC Dec 20 sweep marked all three loaded payments dead by confirmed conflict (adee1bcb… 21:07:13, c7e22bfb… 21:07:18, e29351d0… 21:07:23; none confirmed). Trades now: 406b9c91 arbitrated (Close unpayable trade, 21:23 UTC), 996912dd settled (21:26 UTC), 04eb40aa still disputed and waiting for Replace dead payment. Note filed: Seeds-SI4-Final-Outcome-2026-12-24.md.
+- [x] Auditor BL1 (Low, report 25; Bobby Dec 24: all three parts) BUILT, not published, waits for the auditor: balance copies never shown past 15 minutes (CACHE_TIMES.balance); TXC/TSD/LTC/ISK/BTC/EVM balance reads return `asOf` only for an older copy and Balances + the pocket table say "as of hh:mm"; TXC falls back to the node coin list when the explorer fails (txc-balance.server.ts, one read at a time per instance). Not covered: the extra coins (DOGE, SOL, …) and ERC-20 token rows carry no "as of"; Overview, Swap and /mobile show no note; signed-in page not seen in a browser; node-scan path not exercised (explorer was up). Tester note on QA-0141 held until live.
+- [x] Auditor HY1 (Info, report 25; Bobby Dec 24: yes) BUILT, not published: error reports now carry the browser language and a "translated" marker inside the existing viewport line (errorContextLabel; no schema change).
+- [ ] HY1 follow-up: after publish, re-read new #418 entries in Admin → Bugs → Errors; close if they cluster on translated pages, otherwise follow the component stack. Old entries cannot be re-read for this (they never recorded it).
 - [x] SI6 (Bobby yes Dec 18): the supervised release refuses when a held coin's address is neither a member pocket nor a known Seeds-operated address.
 - [ ] SI3 not yet exercised against a real refused payment or in a signed-in admin session with a code.
 - [x] 04eb40aa (Bobby yes Dec 18): prepare the one-time re-send under the auditor's five conditions, including a trade-level guard that refuses another release while a non-dead release exists; auditor review before any re-send.
@@ -1376,6 +1406,8 @@
 - [ ] Cannabis Coins: its /get-tsd page still prints "Offline" whenever seller.online is false (read-only snapshot ad113db5). Change it in that project's chat to show ✓ Online only when true and no status otherwise; do not mark every seller online.
 
 ## Bug sweep (Bobby, Dec 19)
+- [x] Dec 23 payment prevention: preserve an unsigned trade approval only on the capacity writer's explicit contention refusal; existing minute watcher retries until finality clears the competing hold. Never release pending coins or revive errored approvals. Regression tests cover contention, other assets, signed evidence, uncertainty and retry cutoff.
+- [ ] Independent auditor review/publication of Dec 23 payment prevention. Conservative double-counting during pending withdrawals remains until finality; removing it safely needs separate accounting design, not early release. Trade 446053be remains disputed and needs guarded recovery with fresh approval; no recovery was attempted.
 - [x] Pass 1 (Dec 19): QA-0139 fixed (every resting order always listed; my-orders.ts, tested) → ready for retest. QA-0124 message corrected (Call off puts limit orders back on the book) → investigating.
 - [x] Crossed-book close-reason fix (Bobby approved live application Dec 20): migration 0280 allows `below_minimum` alongside all prior reasons. Live rule read back validated. Real disposable PostgreSQL regression reproduces the old rejection and exercises maker, taker and old-crumb writes after the exact migration; 8 focused tests pass. QA-0124/0125 ready for retest with visible notes; QA-0113 noted but older held trade remains open. Auditor review after application still required; no existing order or trade repaired.
 - [ ] QA-0124/0125 crossed book: orders put back by Call off (restoreFills) or left resting are never re-matched (live example Dec 19: ISK_TSD bid c356fa1d 0.05 x 1 vs ask 1101fae9 0.05 x 5000). Trading-engine change: needs Bobby's decision + auditor.
@@ -1385,3 +1417,8 @@
 - [x] Auditor CB4 + CB2 (built Dec 20, Bobby approved; migration 0281 comment-only, order-close-reason-drift.test.ts, orderStatusLabel, taker final-update error log): constraint comment listing all seven close reasons; file-reading drift test (every `cancel_reason` literal under src/ must be in the latest `orders_cancel_reason_known`); activity label for `below_minimum`; read + log the error on the matcher's final taker-order update.
 - [x] CB2 stale-taker query run read-only Dec 20: auditor's status filter ('cancelled','failed') names values trades never hold; with called-off trades (timed_out/refunded) excluded on both maker and taker sides, no order under-records its fills. Its three hits (7cda1fe3, 1202c327, 851e4a0d) are called-off trades whose size went back to the book. Nothing to repair.
 - [x] Separate, older oddity found by that check (Bobby Dec 20: leave it alone — 200 stays on sale, member can cancel and re-place): ZCU_TSD sell 4d99ad70 (Nov 23, 1,000 at 0.19) shows 800 filled but its only trade e2ee1717 was called off Nov 30 — 200 rests where 1,000 arguably should. Not CB2; untouched.
+- [x] Pass 2 (Dec 24, prepared, not published): QA-0148 Swap offers the two open swaps through USDC when a one-tap TSD pool route is paused (swap/pause-detour.ts, tested); QA-0147 ZCU deposits read from the ZeroChill explorer's address history (zcuDeposits/readZcu; older ZCU balance-watch rows hidden at read time); QA-0144 seller score: a team release the seller asked for, or one forced after a recorded Seeds error, is not a lost dispute and its wait is not the seller's speed (p2p-score.ts, tested).
+- [ ] Auditor review + publication of pass 2; after it is live, add the tester notes on QA-0144/0147/0148 and move them to ready for retest.
+- [ ] Left open by pass 2: "nothing sent" stalled starts (auto cause worker_cut_off; Dec 23 trades 0815496c, 6bdd7bbb, b9755a4b; QA-0146's four TXC trades Dec 19–21 are the same pattern) — the one restart ran, nothing was sent and no error was recorded, so the cause needs live server logs from the moment it happens; QA-0142 restored crossed orders (Bobby's decision + auditor, see QA-0124/0125 line); held trade 446053be supervised recovery; recurring page error "can't access property component" (34 times, cause unconfirmed).
+- [x] Auditor report 27 follow-ups (Dec 24, Bobby approved all four, prepared, not published): SC1 the seller score is now decided by the admin's recorded ruling — `p2p_trades.release_for_seller` (migration 0283) is set when the team closes a case, by the emergency-release function (migration 0282 adds the same statement to its evidence row) and by the dispute ruling, and p2p-score.ts reads it (tested); cases closed before the field fall back to the evidence on the trade, so QA-0144's seller is still not penalised. TF1 the TXC display balance claims one shared `shared_cache_claim` lease before scanning the node, so the whole deployment runs one scan at a time instead of one per instance (nodeScanAllowed, tested). ZD1 readZcu pages to the explorer's oldest deposit (40 pages / 30 s cap) and reports the backfill incomplete when it stops early, like the TXC and Alchemy readers. BL2 the balance note says "last read at hh:mm".
+- [ ] Auditor review + publication of the report-27 follow-ups; after they are live, add the tester notes on QA-0144/0147/0148 and move them to ready for retest.

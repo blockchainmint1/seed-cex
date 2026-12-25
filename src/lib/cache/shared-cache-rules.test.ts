@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { balanceKey, CACHE_TIMES, forceAllowed, leaseMs, memoryMs, planRead } from "./shared-cache-rules";
+import { balanceKey, CACHE_TIMES, forceAllowed, leaseMs, memoryMs, planRead, staleStamp } from "./shared-cache-rules";
 
 const T = { freshMs: 60_000, maxStaleMs: 3_600_000 };
 const now = 1_800_000_000_000;
@@ -42,5 +42,23 @@ describe("shared display cache", () => {
     expect(balanceKey("evm-base", "0xABCDEF0000000000000000000000000000000001")).toBe(balanceKey("evm-base", "0xabcdef0000000000000000000000000000000001"));
     expect(balanceKey("btc", "bc1qAbC")).toBe("bal:btc:bc1qAbC");
     expect(balanceKey("tsd", "T1")).not.toBe(balanceKey("txc", "T1"));
+  });
+});
+
+describe("balance copies (audit BL1)", () => {
+  const B = CACHE_TIMES.balance;
+  test("a balance copy is never shown past 15 minutes", () => {
+    expect(B.maxStaleMs).toBe(15 * 60_000);
+    expect(planRead(now, now - 15 * 60_000, B)).toBe("refresh");
+    expect(planRead(now, now - 15 * 60_000 - 1, B)).toBe("load");
+  });
+  test("a copy within its fresh minute carries no \"as of\" time", () => {
+    expect(staleStamp(now, now - 60_000, B.freshMs)).toBeNull();
+    expect(staleStamp(now, now, B.freshMs)).toBeNull();
+    expect(staleStamp(now, null, B.freshMs)).toBeNull();
+  });
+  test("an older copy carries the time it was read", () => {
+    expect(staleStamp(now, now - 60_001, B.freshMs)).toBe(now - 60_001);
+    expect(staleStamp(now, now - 14 * 60_000, B.freshMs)).toBe(now - 14 * 60_000);
   });
 });

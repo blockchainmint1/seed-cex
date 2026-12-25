@@ -3,7 +3,7 @@
  *
  * syncDeposits reads one member's pocket history at most every 2 minutes (claimed in
  * pocket_deposit_sync, so two tabs never read twice): full history for TXC (+ TSD on
- * Omni), ISK, Ethereum, Base and BNB Chain; a balance watch for every other coin.
+ * Omni), ISK, ZeroChill, Ethereum, Base and BNB Chain; a balance watch for every other coin.
  * Rows are permanent; a repeat sees the same transaction and adds nothing.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -12,8 +12,8 @@ import { nodeEndpoints, type NodeNetwork } from "@/lib/nodes.server";
 import { EXPLORER_BASE } from "@/lib/utxo/explorer-rules";
 import { EVM_NATIVE, WITHDRAW_COINS, type WithdrawCoin } from "@/lib/withdraw/catalog";
 import {
-  FIRST_PAGES, HISTORY_NETWORKS, depositsToAlert, SYNC_EVERY_MS, alchemyDeposits, esploraDeposit, isOmniCarrier, omniDepositBatch, seedsLabel, watchedDeposit,
-  type AlchemyTransfer, type EsploraTx, type FoundDeposit, type OmniTx, type SeedsTx,
+  CHAIN_HISTORY_NETWORKS, FIRST_PAGES, ZCU_FIRST_PAGES, depositsToAlert, SYNC_EVERY_MS, alchemyDeposits, esploraDeposit, isOmniCarrier, omniDepositBatch, seedsLabel, watchedDeposit, zcuDeposits,
+  type AlchemyTransfer, type EsploraTx, type FoundDeposit, type OmniTx, type SeedsTx, type ZcuExplorerTx,
 } from "./deposit-rules";
 
 const TSD_PROPERTY = 39;
@@ -142,6 +142,43 @@ async function readAlchemy(net: "ethereum" | "base" | "bsc", address: string, kn
   return { rows, complete: !firstTime };
 }
 
+/* ------------------------------ ZeroChill explorer ------------------------------ */
+
+const ZCU_EXPLORER = "https://explorer.zerochill.com";
+
+/**
+ * QA-0147: ZCU history from the ZeroChill explorer (25 per page, newest first). A balance
+ * watch missed every deposit that was spent again before the next look.
+ */
+async function readZcu(address: string, known: Set<string>, firstTime: boolean): Promise<{ rows: Row[]; complete: boolean }> {
+  const rows: Row[] = [];
+  // Audit ZD1: a first read must reach the oldest deposit instead of stopping at eight
+  // pages and calling itself complete. The explorer answers in well under a second per
+  // page, so the backfill keeps paging until it says nothing older exists, under a hard
+  // page and time cap so one pocket can never hold the sync open.
+  const maxPages = firstTime ? ZCU_FIRST_PAGES : 2;
+  const deadline = Date.now() + (firstTime ? 30_000 : 10_000);
+  for (let page = 1; page <= maxPages; page++) {
+    type Page = { history?: { available?: boolean; totalPages?: number; transactions?: ZcuExplorerTx[] } };
+    const body: Page | null = await fetch(`${ZCU_EXPLORER}/api/v1/address/${encodeURIComponent(address)}?page=${page}`, { headers: UA, signal: AbortSignal.timeout(8_000) })
+      .then((res) => (res.ok ? (res.json() as Promise<Page>) : null))
+      .catch(() => null);
+    const list = body?.history?.transactions;
+    // An explorer that doesn't answer, or says its history isn't ready, never records anything.
+    if (!body?.history?.available || !Array.isArray(list)) return { rows, complete: false };
+    let hitKnown = false;
+    for (const d of zcuDeposits(list, address)) {
+      if (known.has(d.txid)) { hitKnown = true; continue; }
+      rows.push({ network: "zcu", address, d, source: "chain" });
+    }
+    const totalPages = Number(body.history.totalPages);
+    if ((hitKnown && !firstTime) || list.length < 25 || !(totalPages > page)) return { rows, complete: true };
+    if (Date.now() > deadline) return { rows, complete: !firstTime };
+  }
+  // Stopped at the cap with pages still unread: say so, like the TXC and Alchemy readers.
+  return { rows, complete: !firstTime };
+}
+
 /* ------------------------------ balance watch ------------------------------ */
 
 /** What Seeds' own swaps finished delivering of this coin into the pocket since `since`. */
@@ -163,7 +200,7 @@ async function deliveredSince(userId: string, c: WithdrawCoin, since: string): P
 }
 
 async function watchCoins(userId: string, addresses: Partial<Record<string, string>>): Promise<Row[]> {
-  const coins = WITHDRAW_COINS.filter((c) => !["txc-omni", "txc", "isk", ...HISTORY_NETWORKS].includes(c.network) && addresses[c.pocket]);
+  const coins = WITHDRAW_COINS.filter((c) => !CHAIN_HISTORY_NETWORKS.includes(c.network) && addresses[c.pocket]);
   if (!coins.length) return [];
   const { readBalance } = await import("@/lib/withdraw/send.server");
   const { data: prev } = await supabaseAdmin.from("pocket_deposit_watch").select("coin_key, address, amount, seen_at").eq("user_id", userId);
@@ -216,6 +253,7 @@ export async function syncDeposits(userId: string): Promise<{ added: number; ski
       return { key: "txc", ...(await readEsplora("txc", a.TXC!, k, !backfilled.txc || !backfilled["txc_omni_wallet"])) };
     })().catch(() => ({ key: "txc", rows: [] as Row[], complete: false })));
     if (a.ISK) jobs.push((async () => ({ key: "isk", ...(await readEsplora("isk", a.ISK!, await known("isk"), !backfilled.isk)) }))());
+    if (a.EVM) jobs.push((async () => ({ key: "zcu", ...(await readZcu(a.EVM!, await known("zcu"), !backfilled["zcu"])) }))());
     if (a.EVM) for (const net of ["ethereum", "base", "bsc"] as const) {
       jobs.push((async () => ({ key: net, ...(await readAlchemy(net, a.EVM!, await known(net), !backfilled[net])) }))());
     }

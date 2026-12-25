@@ -49,8 +49,8 @@ export function leaseMs(freshMs: number): number {
 
 /**
  * Cache times for each kind of display data. Order books and trade lists move
- * fastest; balances are kept a minute; ISK balances five minutes because each one
- * is a slow full scan on the single ISK node.
+ * fastest; balances are kept a minute. A balance copy is never shown past 15 minutes
+ * (audit BL1): after that a failed read shows as "unavailable", not as an old number.
  */
 export const CACHE_TIMES = {
   book: { freshMs: 3_000, maxStaleMs: 60_000 },
@@ -60,7 +60,7 @@ export const CACHE_TIMES = {
   series: { freshMs: 30_000, maxStaleMs: 600_000 },
   nodeStatus: { freshMs: 30_000, maxStaleMs: 600_000 },
   referencePrices: { freshMs: 60_000, maxStaleMs: 900_000 },
-  balance: { freshMs: 60_000, maxStaleMs: 24 * 3_600_000 },
+  balance: { freshMs: 60_000, maxStaleMs: 15 * 60_000 },
   /** Coin research pages: THORChain pool trades, cost-by-size quotes, CoinMarketCap facts, exchanges, news. */
   poolTrades: { freshMs: 30_000, maxStaleMs: 15 * 60_000 },
   costQuotes: { freshMs: 60_000, maxStaleMs: 15 * 60_000 },
@@ -75,4 +75,14 @@ export const CACHE_TIMES = {
 export function balanceKey(kind: string, address: string): string {
   const a = address.trim();
   return `bal:${kind}:${/^0x[0-9a-fA-F]{40}$/.test(a) ? a.toLowerCase() : a}`;
+}
+
+/**
+ * Audit BL1: when the copy being shown is older than its fresh time (the live read
+ * failed, or someone else is still refreshing it), the time it was read — so the
+ * page can say "as of". Null for a fresh copy or an unknown time.
+ */
+export function staleStamp(nowMs: number, refreshedAtMs: number | null, freshMs: number): number | null {
+  if (refreshedAtMs == null || !Number.isFinite(refreshedAtMs)) return null;
+  return nowMs - refreshedAtMs > freshMs ? refreshedAtMs : null;
 }

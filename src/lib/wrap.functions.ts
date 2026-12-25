@@ -73,14 +73,15 @@ export const getBtcBalance = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await (await import("./ip-rate.server")).requireIpAllowance("balance", (await import("./ip-rate")).IP_LIMITS.balance);
     const { fetchBtcBalance, fetchBtcArriving } = await import("./btc/io.server");
-    const { shared } = await import("./cache/shared-cache.server");
-    const { CACHE_TIMES, balanceKey } = await import("./cache/shared-cache-rules");
+    const { sharedStamped } = await import("./cache/shared-cache.server");
+    const { CACHE_TIMES, balanceKey, staleStamp } = await import("./cache/shared-cache-rules");
     // `arriving` = BTC still waiting for a block, only for the grey note (never the balance).
-    return shared(balanceKey("btc", data.address), { ...CACHE_TIMES.balance, force: data.fresh, good: (b) => b.online }, async () => {
+    const r = await sharedStamped(balanceKey("btc", data.address), { ...CACHE_TIMES.balance, force: data.fresh, good: (b) => b.online }, async () => {
       const b = await fetchBtcBalance(data.address);
       const arriving = b.online && (b.waitingTxs ?? 0) > 0 ? await fetchBtcArriving(data.address) : 0;
       return { ...b, arriving };
     });
+    return { ...r.value, asOf: staleStamp(Date.now(), r.at, CACHE_TIMES.balance.freshMs) };
   });
 
 /** Re-poll a single order against the issuer. */

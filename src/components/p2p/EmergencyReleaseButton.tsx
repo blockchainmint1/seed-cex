@@ -25,12 +25,14 @@ export function EmergencyReleaseButton({
 }) {
   const [open, setOpen] = useState(false);
   const [checked, setChecked] = useState(false);
+  const [forSeller, setForSeller] = useState<boolean | null>(null);
   const [code, setCode] = useState("");
   const force = useServerFn(forceReleaseDispute);
   const m = useMutation({
     mutationFn: async () => {
+      if (forSeller == null) throw new Error("Record whether this release was for the seller or against them.");
       await proveTwoFactor(code);
-      return force({ data: { id: tradeId } });
+      return force({ data: { id: tradeId, forSeller } });
     },
     onSuccess: (r) => {
       toast.success("Emergency release sent", {
@@ -39,6 +41,7 @@ export function EmergencyReleaseButton({
       setOpen(false);
       setCode("");
       setChecked(false);
+      setForSeller(null);
       onDone();
     },
     onError: (e) => {
@@ -70,6 +73,29 @@ export function EmergencyReleaseButton({
       <p className="break-all rounded-sm border border-border bg-background p-2 font-mono text-xs">
         {buyerAddress}
       </p>
+      <fieldset className="space-y-1.5">
+        <legend className="text-sm font-semibold">Whom was this release for?</legend>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="radio"
+            name={`release-for-seller-${tradeId}`}
+            className="mt-1"
+            checked={forSeller === true}
+            onChange={() => setForSeller(true)}
+          />
+          <span>For the seller — they asked the team for help, or Seeds' own fault caused this.</span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="radio"
+            name={`release-for-seller-${tradeId}`}
+            className="mt-1"
+            checked={forSeller === false}
+            onChange={() => setForSeller(false)}
+          />
+          <span>Against the seller — the team released the coins despite the seller's objection.</span>
+        </label>
+      </fieldset>
       <p className="text-xs text-muted-foreground">
         This cannot be recalled. A recorded transaction or another release already in progress stops
         a second send.
@@ -88,7 +114,7 @@ export function EmergencyReleaseButton({
         <Button
           size="sm"
           variant="destructive"
-          disabled={!checked || code.length !== 6 || m.isPending}
+          disabled={!checked || forSeller == null || code.length !== 6 || m.isPending}
           onClick={() => m.mutate()}
         >
           {m.isPending ? "Checking and sending…" : `Send ${crypto} ${asset} now`}
@@ -101,6 +127,7 @@ export function EmergencyReleaseButton({
             setOpen(false);
             setCode("");
             setChecked(false);
+            setForSeller(null);
           }}
         >
           Back

@@ -7,7 +7,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getPair } from "@/lib/chains";
 import { PROTOCOL_LABEL, SWAP_COINS, swapCoin } from "@/lib/xchain/assets";
 import { AI_CATALOG } from "@/lib/ai/catalog";
-import { NETWORK_LABEL, lookalikeOf, shortAddr } from "./deposit-rules";
+import { NETWORK_LABEL, lookalikeOf, shortAddr, supersededWatchRow } from "./deposit-rules";
 import { trackerUrl } from "@/lib/xchain/send-rules";
 import { DEX_NETWORKS, type DexNetwork } from "@/lib/dex/venues";
 import { withdrawCoin } from "@/lib/withdraw/catalog";
@@ -205,6 +205,7 @@ export async function loadActivity(userId: string) {
     ...(twos.data ?? []).map((x) => x.to_address),
   ].filter((a): a is string => !!a))];
   for (const d of deposits.data ?? []) {
+    if (supersededWatchRow(d)) continue; // QA-0147: the real transactions are listed instead
     const fake = d.from_seeds ? null : lookalikeOf(d.from_address, sentTo);
     if (fake) {
       rows.push({

@@ -2,8 +2,8 @@
  * Deposit history rules (pure, tested). Pockets belong to members, so a deposit is
  * simply coins arriving at a pocket address from somewhere else.
  *
- * - Chain history (TXC + its Omni tokens, ISK, Ethereum, Base, BNB Chain): every
- *   incoming transaction, past and new, with its transaction id.
+ * - Chain history (TXC + its Omni tokens, ISK, ZeroChill, Ethereum, Base, BNB Chain):
+ *   every incoming transaction, past and new, with its transaction id.
  * - Every other coin: Seeds records a rise in the pocket balance from now on
  *   ("watch"), less what Seeds' own swaps delivered in the same window.
  * A transaction that is a Seeds swap, trade or P2P delivery is labelled, not hidden.
@@ -12,6 +12,18 @@
 /** Networks whose full history Seeds reads (cheap: own indexer, Esplora, Alchemy). */
 export const HISTORY_NETWORKS = ["txc", "isk", "ethereum", "base", "bsc"] as const;
 export type HistoryNetwork = (typeof HISTORY_NETWORKS)[number];
+
+/** Every network read from chain history rather than a balance watch (QA-0147 added ZeroChill). */
+export const CHAIN_HISTORY_NETWORKS: readonly string[] = ["txc-omni", "zcu", ...HISTORY_NETWORKS];
+
+/**
+ * A balance-watch row on a network Seeds now reads transaction by transaction is
+ * hidden when history is shown: the real transactions replace it, so nothing lists twice.
+ * The stored row is never changed.
+ */
+export function supersededWatchRow(row: { network: string; txid: string }): boolean {
+  return row.txid.startsWith("watch:") && CHAIN_HISTORY_NETWORKS.includes(row.network);
+}
 
 export const NETWORK_LABEL: Record<string, string> = {
   txc: "TEXITcoin", "txc-omni": "TEXITcoin · Omni", isk: "Iskandercoin", ethereum: "Ethereum", base: "Base", bsc: "BNB Chain",
@@ -113,6 +125,30 @@ export function alchemyDeposits(list: AlchemyTransfer[], address: string, known:
   return out;
 }
 
+/* ------------------------------ ZeroChill explorer ------------------------------ */
+
+/** One row of the ZeroChill explorer's address history (/api/v1/address/{address}). */
+export type ZcuExplorerTx = { hash?: string; from?: string | null; to?: string | null; value?: string | null; status?: number | null; timestamp?: number | null };
+
+/**
+ * QA-0147: ZCU paid INTO `address` by someone else in a successful transaction. The pocket's
+ * own sends, failed transactions and zero-value calls are never deposits.
+ */
+export function zcuDeposits(list: readonly ZcuExplorerTx[], address: string): FoundDeposit[] {
+  const me = address.toLowerCase();
+  const out: FoundDeposit[] = [];
+  for (const t of list) {
+    if (!t.hash || !/^0x[0-9a-f]{64}$/i.test(t.hash) || t.status !== 1) continue;
+    if ((t.to ?? "").toLowerCase() !== me || (t.from ?? "").toLowerCase() === me) continue;
+    if (typeof t.value !== "string" || !/^\d{1,60}$/.test(t.value)) continue;
+    const amount = Number(BigInt(t.value)) / 1e18;
+    if (!(amount > 0) || !Number.isFinite(amount)) continue;
+    const ts = Number(t.timestamp);
+    out.push({ txid: t.hash.toLowerCase(), coin: "ZCU", amount, blockTime: ts > 0 ? new Date(ts * 1000).toISOString() : null, from: t.from ?? null });
+  }
+  return out;
+}
+
 /* ------------------------------ balance watch ------------------------------ */
 
 /**
@@ -142,6 +178,8 @@ export function seedsLabel(txid: string, known: SeedsTx): string | null {
 export const SYNC_EVERY_MS = 2 * 60_000;
 /** Most history pages read on the first look (25 transactions each on Esplora, 100 on Alchemy). */
 export const FIRST_PAGES = 8;
+/** Audit ZD1: a ZCU pocket's first read keeps paging to its oldest deposit (40 pages = 1,000 transactions). */
+export const ZCU_FIRST_PAGES = 40;
 
 /**
  * QA-0012 address poisoning: a deposit whose sender looks like an address the member sent to
@@ -169,11 +207,23 @@ export function shortAddr(a: string): string {
 
 /** Deposits worth a Telegram note: not Seeds' own deliveries, not first-time history backfill, and seen in the last day (QA 4650402c). */
 export const DEPOSIT_ALERT_MAX_AGE_MS = 24 * 3600_000;
-export function depositsToAlert<T extends { network: string; from_seeds: string | null; block_time: string | null; source: string }>(
+/** Alert-only dust filter. Never use this to hide history or decide spendable balances.
+ * Stablecoins have a known unit scale; native coins must not share this cutoff.
+ * Bobby (Dec 24, 2026): silence stablecoin deposits below ten cents.
+ */
+export const STABLE_DEPOSIT_ALERT_MIN = 0.1;
+export function quietDepositDust(coin: string, amount: number | string): boolean {
+  if (!["USDC", "USDT", "TSD"].includes(coin.toUpperCase())) return false;
+  const n = Number(amount);
+  return Number.isFinite(n) && n >= 0 && n < STABLE_DEPOSIT_ALERT_MIN;
+}
+
+export function depositsToAlert<T extends { network: string; coin: string; amount: number | string; from_seeds: string | null; block_time: string | null; source: string }>(
   rows: T[], backfilledBefore: Record<string, boolean>, nowMs: number,
 ): T[] {
   return rows.filter((r) => {
     if (r.from_seeds) return false;
+    if (quietDepositDust(r.coin, r.amount)) return false;
     const key = r.network === "txc-omni" ? "txc" : r.network;
     if (r.source === "chain" && !backfilledBefore[key]) return false;
     if (r.block_time && nowMs - Date.parse(r.block_time) > DEPOSIT_ALERT_MAX_AGE_MS) return false;
