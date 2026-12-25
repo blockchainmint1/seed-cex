@@ -217,11 +217,7 @@ export async function startStepUp(userId: string, purpose: StepUpPurpose, method
   });
   if (error) throw new Error("Couldn't start the check. Try again.");
   const { deliver } = await import("../email/send.server");
-  await deliver(email, "account-change", {
-    name: "there", thing: "Security check", at: new Date().toISOString(), timezone: "UTC",
-    changes: [`Your Seeds code is ${code}`, `It lets someone signed in to your account ${PURPOSE_TEXT[purpose]}`, "It works once, for 10 minutes"],
-    ifNotYou: "don't share the code. Sign out of Honest.Money everywhere and contact support@honest.money.",
-  });
+  await deliver(email, "security-code", { name: "there", code, purpose: PURPOSE_TEXT[purpose], minutes: Math.round(STEP_UP_TTL_MS / 60_000) });
   const [name, host] = email.split("@");
   return { id, secret, sentTo: `${(name ?? "").slice(0, 2)}…@${host ?? ""}` };
 }
@@ -362,10 +358,11 @@ export async function confirmFactor(userId: string, claims: unknown, subject: { 
     else await supabaseAdmin.from("second_factor_trust").update({ trusted_at: now, trusted_how: how })
       .eq("user_id", userId).eq("kind", "totp").eq("ref", f.id).is("trusted_at", null);
   }
-  const { emailAccountChange } = await import("@/lib/email/send.server");
-  await emailAccountChange(userId, subject.kind === "telegram" ? "Telegram chat" : "Two-factor app",
-    [subject.kind === "telegram" ? "Your Telegram chat is now confirmed and can approve sends" : "One of your 2FA apps is now confirmed"],
-    "sign out of Honest.Money everywhere and contact support@honest.money.").catch(() => undefined);
+  const { emailAccountNotice } = await import("@/lib/email/send.server");
+  const { securityNotice } = await import("@/lib/email/notices");
+  await emailAccountNotice(userId, subject.kind === "telegram"
+    ? securityNotice("Your Telegram chat is now confirmed", "This Telegram chat can now approve sends from your trading pocket.", "sign out of Honest.Money everywhere and contact support@honest.money.")
+    : securityNotice("One of your 2FA apps is now confirmed", "This authenticator app now counts for withdrawals and other protected actions.", "sign out of Honest.Money everywhere and contact support@honest.money.")).catch(() => undefined);
 }
 
 /**
@@ -379,9 +376,10 @@ export async function removeUnconfirmedFactor(userId: string, factorId: string):
   const { error } = await supabaseAdmin.auth.admin.mfa.deleteFactor({ id: factorId, userId });
   if (error) throw new Error("Couldn't remove that 2FA app. Try again.");
   await supabaseAdmin.from("second_factor_trust").delete().eq("user_id", userId).eq("kind", "totp").eq("ref", factorId);
-  const { emailAccountChange } = await import("@/lib/email/send.server");
-  await emailAccountChange(userId, "Two-factor app", ["Removed a 2FA app that wasn't confirmed yet"],
-    "sign out of Honest.Money everywhere and contact support@honest.money.").catch(() => undefined);
+  const { emailAccountNotice } = await import("@/lib/email/send.server");
+  const { securityNotice } = await import("@/lib/email/notices");
+  await emailAccountNotice(userId, securityNotice("An unconfirmed 2FA app was removed from your account", "A 2FA app that had not been confirmed yet was removed. Your confirmed apps still work.",
+    "sign out of Honest.Money everywhere and contact support@honest.money.")).catch(() => undefined);
 }
 
 /** What Security shows: each 2FA app (when added, its name) and the chat, confirmed or not, and when it counts. */

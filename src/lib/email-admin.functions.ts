@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAdmin } from "./admin-guard";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { addSubscribers, campaignDetail, createCampaign, emailHistory, emailOverview, listSubscribers, previewDraft, sendCampaignBatch, sendTest, setSubscriber } from "./email-admin.server";
+import { addSubscribers, campaignDetail, createCampaign, emailHistory, emailOverview, emailTemplates, listSubscribers, previewDraft, previewTemplate, sendCampaignBatch, sendTest, setSubscriber } from "./email-admin.server";
 
 const draft = z.object({ subject: z.string().max(400), body: z.string().max(20_000), eyebrow: z.string().max(200), buttonLabel: z.string().max(200), buttonUrl: z.string().max(2000) });
 const kind = z.enum(["class", "news"]);
@@ -63,3 +63,14 @@ export const setEmailSubscriber = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ email: z.string().max(254), subscribed: z.boolean(), reason: z.string().max(2000).optional() }).parse(d))
   .handler(async ({ data, context }) => { await requireAdmin(context as never); await setSubscriber(data.email, data.subscribed, context.userId, data.reason); return { ok: true }; });
+
+/** Admin → Communication → Email → Templates: the list of every email Seeds can send. */
+export const getEmailTemplates = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => { await requireAdmin(context as never); return { templates: emailTemplates() }; });
+
+/** One template rendered with sample data. Sends nothing. */
+export const previewEmailTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ name: z.string().min(1).max(60) }).parse(d))
+  .handler(async ({ data, context }) => { await requireAdmin(context as never); return previewTemplate(data.name); });

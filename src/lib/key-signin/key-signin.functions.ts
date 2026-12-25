@@ -270,9 +270,8 @@ export const requestAccountEmail = createServerFn({ method: "POST" })
       user_id: context.userId, email, code_hash: sha256Hex(codeDigest(secret, context.userId, email, code)), expires_at: expiresAt,
     });
     if (error) throw new Error("Couldn't send the code. Try again.");
-    await deliver(email, "account-change", {
-      name: "there", thing: "Email confirmation", at: new Date().toISOString(), timezone: "UTC",
-      changes: [`Your Seeds confirmation code is ${code}`, "It works once, for 10 minutes."],
+    await deliver(email, "security-code", {
+      name: "there", code, purpose: "confirm this email address for your Seeds account", minutes: Math.round(EMAIL_CODE_TTL_MS / 60_000),
       ifNotYou: "ignore this email. Nothing changes unless the code is entered on Seeds.",
     });
     return { sentTo: email, expiresAt };
@@ -303,7 +302,7 @@ export const confirmAccountEmail = createServerFn({ method: "POST" })
     const changed = await supabaseAdmin.auth.admin.updateUserById(context.userId, { email: row.email, email_confirm: true });
     if (changed.error) throw new Error("That email already belongs to another Seeds account.");
     const { emailAccountChange } = await import("../email/send.server");
-    await emailAccountChange(context.userId, "Account email", [`Seeds will now email ${row.email} for withdrawals and account notices`]);
+    await emailAccountChange(context.userId, "account email", [`Seeds will now email ${row.email} for withdrawals and account notices`]);
     // Also tell the member's Telegram: the new inbox can't be the only place that hears about it (auditor K3).
     const { alertAccountEmailAdded } = await import("../alerts.server");
     await alertAccountEmailAdded({ userId: context.userId, email: row.email }).catch(() => undefined);

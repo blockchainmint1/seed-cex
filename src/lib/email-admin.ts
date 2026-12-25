@@ -98,3 +98,26 @@ export const STATUS_LABEL: Record<string, string> = {
 };
 
 export const TEMPLATE_LABEL_FALLBACK = "Email from Seeds";
+
+/** Who gets each kind of email and whether a member can turn it off (Admin → Communication → Email → Templates). Keys are the registry's categories. */
+export const TEMPLATE_AUDIENCE: Record<string, { group: string; who: string }> = {
+  security: { group: "Security and account", who: "Always sent. Members can't turn these off." },
+  trades: { group: "Trading", who: "Sent unless the member turned off trade emails in Account → Alerts." },
+  weekly: { group: "Weekly update", who: "Sent unless the member unsubscribed from the weekly update." },
+  welcome: { group: "Welcome", who: "Sent once per account." },
+  receipt: { group: "Payments and messages", who: "Always sent: receipts, plan reminders and messages from the team." },
+  invite: { group: "To someone outside Seeds", who: "Sent to an address a person typed in. It may not belong to a member." },
+  ignite: { group: "To the Moon classes", who: "Sent by an admin to class registrants or the interest list." },
+  announcement: { group: "Announcements", who: "Sent by an admin to a class or the news list. News always carries an unsubscribe link." },
+};
+/** Fixed order of the groups on the Templates page. */
+export const TEMPLATE_GROUP_ORDER = ["security", "trades", "receipt", "welcome", "weekly", "announcement", "ignite", "invite"] as const;
+
+export type TemplateRow = { name: string; label: string; sentWhen: string; category: string; group: string; who: string; subject: string };
+/** The Templates list: every template once, grouped in a fixed order, then by label. */
+export function templateRows(defs: Array<{ name: string; label: string; sentWhen: string; category: string; subject: string }>): TemplateRow[] {
+  const rank = (c: string) => { const i = (TEMPLATE_GROUP_ORDER as readonly string[]).indexOf(c); return i < 0 ? TEMPLATE_GROUP_ORDER.length : i; };
+  return defs
+    .map((d) => ({ ...d, group: TEMPLATE_AUDIENCE[d.category]?.group ?? "Other", who: TEMPLATE_AUDIENCE[d.category]?.who ?? "" }))
+    .sort((a, b) => rank(a.category) - rank(b.category) || a.label.localeCompare(b.label));
+}

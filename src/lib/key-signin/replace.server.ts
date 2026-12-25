@@ -39,11 +39,12 @@ export async function warnKeyLinkHeld(i: { userId: string; kind: string; activeL
     `⚠️ <b>Seeds security</b>\nSomeone signed in to your Seeds account is about to link a <b>${what}</b> as your trading pocket. It only goes through after they confirm it's you (signing in again, a tap here, or a code).\nIf this wasn't you: don't approve any "Is this you?" tap, sign out of Honest.Money everywhere and contact support@honest.money.\n\n<a href="${SITE}/account/security">Open Security</a>`,
     i.activeLinkId ?? undefined,
   ).catch((e) => console.error("[key-link] telegram warn failed", e));
-  const { emailAccountChange } = await import("@/lib/email/send.server");
-  await emailAccountChange(i.userId, "Trading pocket", [
-    `Someone signed in to your Seeds account is about to link a ${what} as your trading pocket`,
-    "It only goes through after they confirm it's you",
-  ], "don't approve any \"Is this you?\" request, sign out of Honest.Money everywhere and contact support@honest.money.").catch(() => undefined);
+  const { emailAccountNotice } = await import("@/lib/email/send.server");
+  await emailAccountNotice(i.userId, {
+    eyebrow: "Security alert", headline: "A new trading pocket is about to be linked to your account", intro: "Nothing has changed yet. This only goes through after the person confirms it's you.",
+    rows: [["What is happening", `Someone signed in to your Seeds account is about to link a ${what} as your trading pocket`]],
+    ifNotYou: "don't approve any \"Is this you?\" request, sign out of Honest.Money everywhere and contact support@honest.money.",
+  }).catch(() => undefined);
 }
 
 /** Tell the member BEFORE anything changes (Telegram whatever their alert settings, plus email when they have one). */
@@ -59,11 +60,13 @@ export async function warnKeyReplaceHeld(i: { userId: string; linkId: string; ki
     `⚠️ <b>Seeds security</b>\nSomeone just signed in with your ${what} and is asking Seeds to <b>replace your trading-pocket keys</b> with different ones. Your own coin or wallet always brings the same keys, so this is not a normal sign-in.\n${gate}\nIf this wasn't you, tap Revoke below right now and contact support@honest.money. Your signature may have been taken by a fake site; only ever sign on key.seeds.honest.money.`,
     i.linkId,
   ).catch((e) => console.error("[key-replace] telegram warn failed", e));
-  const { emailAccountChange } = await import("@/lib/email/send.server");
-  await emailAccountChange(i.userId, "Trading pocket keys", [
-    `Someone signed in with your ${what} and asked Seeds to replace your trading-pocket keys with different ones`,
-    twoFactor ? "It only goes through with a code from your authenticator app" : "It goes through as soon as they confirm on their screen",
-  ], "revoke Seeds' access in Account → Security (or from Telegram) right away and contact support@honest.money.").catch(() => undefined);
+  const { emailAccountNotice } = await import("@/lib/email/send.server");
+  await emailAccountNotice(i.userId, {
+    eyebrow: "Security alert", headline: "Someone asked to replace your trading-pocket keys", intro: "Nothing has changed yet. Your own coin or wallet always brings the same keys, so this is not a normal sign-in.",
+    rows: [["What is happening", `Someone signed in with your ${what} and asked Seeds to replace your trading-pocket keys with different ones`],
+      ["What stops it", twoFactor ? "It only goes through with a code from your authenticator app" : "Nothing: it goes through as soon as they confirm on their screen"]],
+    ifNotYou: "revoke Seeds' access in Account → Security (or from Telegram) right away and contact support@honest.money.",
+  }).catch(() => undefined);
 }
 
 /** Publishable-key client for a throwaway session (used only to check an authenticator code). */
@@ -176,15 +179,17 @@ export async function confirmHeldReplace(i: { challengeId: string; code: string 
   if (linkMode) {
     const what = (IDENTITY_LABEL[p.kind ?? ""] ?? "key").toLowerCase();
     await telegramTo(r.user_id, `🔑 <b>Seeds security</b>\nYour trading pocket is now linked to your ${what}, after a "confirm it's you" check. Seeds never saw your recovery phrase. If this wasn't you, revoke Seeds' access in Security now and contact support@honest.money.\n\n<a href="${SITE}/account/security">Open Security</a>`, p.link_id).catch(() => undefined);
-    const { emailAccountChange } = await import("@/lib/email/send.server");
-    await emailAccountChange(r.user_id, "Trading pocket", [`Your trading pocket is now linked to your ${what} (pocket #${p.account})`],
-      "revoke Seeds' access in Account → Security right away and contact support@honest.money.").catch(() => undefined);
+    const { emailAccountNotice } = await import("@/lib/email/send.server");
+    const { securityNotice } = await import("@/lib/email/notices");
+    await emailAccountNotice(r.user_id, securityNotice(`Your trading pocket is now linked to your ${what}`, `Pocket #${p.account} was linked after a "confirm it's you" check. Seeds never saw your recovery phrase.`,
+      "revoke Seeds' access in Account → Security right away and contact support@honest.money.")).catch(() => undefined);
     return;
   }
   await telegramTo(r.user_id, `🔑 <b>Seeds security</b>\nYour trading-pocket keys were just replaced after a sign-in on another screen${twoFactorOn ? " with your authenticator code" : ""}. If this wasn't you, revoke Seeds' access in Security now and contact support@honest.money.\n\n<a href="${SITE}/account/security">Open Security</a>`).catch(() => undefined);
-  const { emailAccountChange } = await import("@/lib/email/send.server");
-  await emailAccountChange(r.user_id, "Trading pocket keys", ["Your trading-pocket keys were replaced after a sign-in on another screen"],
-    "revoke Seeds' access in Account → Security right away and contact support@honest.money.").catch(() => undefined);
+  const { emailAccountNotice } = await import("@/lib/email/send.server");
+  const { securityNotice } = await import("@/lib/email/notices");
+  await emailAccountNotice(r.user_id, securityNotice("Your trading-pocket keys were replaced", `They were replaced after a sign-in on another screen${twoFactorOn ? ", confirmed with your authenticator code" : ""}.`,
+    "revoke Seeds' access in Account → Security right away and contact support@honest.money.")).catch(() => undefined);
 }
 
 /** The screen said "not mine" (or ran out of tries): throw the held keys away. */

@@ -53,11 +53,15 @@ export async function syncTwoFactor(userId: string): Promise<boolean> {
   if (prof && prof.two_factor_on !== on) {
     await supabaseAdmin.from("profiles").update({ two_factor_on: on }).eq("id", userId);
     try {
-      const { emailAccountChange } = await import("@/lib/email/send.server");
-      void emailAccountChange(userId, "Two-factor sign-in",
-        on ? ["Two-factor sign-in is now on for your Seeds account", "Re-link your HME Wallet in Account → Security to allow withdrawals", "Every withdrawal asks for a code from your authenticator app"]
-           : ["Two-factor sign-in was turned off for your Seeds account", "Withdrawals are off until you turn it back on and re-link your HME Wallet"],
-        "sign out of Honest.Money everywhere, revoke your trading pocket in HME Wallet, then contact support@honest.money.");
+      const { emailAccountNotice } = await import("@/lib/email/send.server");
+      void emailAccountNotice(userId, {
+        eyebrow: "Two-factor sign-in", headline: on ? "Two-factor sign-in is now on" : "Two-factor sign-in was turned off",
+        intro: on ? "Your Seeds account now asks for a code from your authenticator app." : "Your Seeds account no longer asks for a code from an authenticator app.",
+        rows: on
+          ? [["Withdrawals", "Re-link your HME Wallet in Account → Security to allow withdrawals"], ["", "Every withdrawal asks for a code from your authenticator app"]]
+          : [["Withdrawals", "Off until you turn two-factor sign-in back on and re-link your HME Wallet"]],
+        ifNotYou: "sign out of Honest.Money everywhere, revoke your trading pocket in HME Wallet, then contact support@honest.money.",
+      });
     } catch (e) {
       console.error("two-factor email failed", e);
     }

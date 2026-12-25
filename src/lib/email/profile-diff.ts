@@ -1,5 +1,6 @@
 /** Turns a profile before/after into plain lines for the "You changed X" email. Pure. */
 import { PAIRS } from "@/lib/chains";
+import type { ChangeThing } from "./notices";
 const LABELS: Record<string, string> = {
   display_name: "Display name",
   timezone: "Time zone",
@@ -22,7 +23,7 @@ const LABELS: Record<string, string> = {
 const pairLabel = (v: unknown) => PAIRS.find((p) => p.id === v)?.label;
 const show = (v: unknown) => (v === true ? "on" : v === false ? "off" : v === null || v === undefined || v === "" ? "none" : String(v));
 
-export function describeProfileChanges(before: Record<string, unknown> | null, after: Record<string, unknown>): { thing: string; lines: string[] } | null {
+export function describeProfileChanges(before: Record<string, unknown> | null, after: Record<string, unknown>): { thing: ChangeThing; lines: string[] } | null {
   if (!before) return null; // first save of a brand-new profile isn't a "change"
   const lines: string[] = [];
   const keys: string[] = [];

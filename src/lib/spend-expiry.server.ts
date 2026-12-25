@@ -17,7 +17,7 @@ export async function setSpendExpiry(userId: string, days: number): Promise<{ ex
   if (error) throw new Error("Could not save that. Nothing was changed. Try again.");
   if (!data?.length) throw new Error("There's no pocket Seeds can currently spend from. Link your wallet first.");
   const { warnOwner } = await import("@/lib/approval-pin/method.server");
-  await warnOwner(userId, "Trading pocket spending access",
+  await warnOwner(userId, expiresAt ? "Seeds' spending access to your trading pocket now has an end date" : "Seeds' spending access to your trading pocket no longer has an end date",
     expiresAt
       ? `Seeds' spending access to your trading pocket is now set to end on ${utcStamp(expiresAt)}. After that you can still sign in and see balances, and trade again by linking your wallet.`
       : "Seeds' spending access to your trading pocket no longer has an end date. It lasts until you revoke it.").catch(() => undefined);
@@ -92,8 +92,12 @@ async function remind(l: DueLink, which: "first" | "last"): Promise<boolean> {
       return true;
     } catch { /* fall through to email */ }
   }
-  const { emailAccountChange } = await import("@/lib/email/send.server");
-  await emailAccountChange(l.user_id, "Trading pocket spending access", [what, after, "To keep trading, open Account → Security on Seeds and choose a later end date."]).catch(() => undefined);
+  const { emailAccountNotice } = await import("@/lib/email/send.server");
+  await emailAccountNotice(l.user_id, {
+    eyebrow: "Trading pocket", headline: "Seeds' spending access to your trading pocket ends soon", intro: "You set an end date for Seeds' access to your trading pocket, and it is close.",
+    rows: [["What ends", what], ["After that", after]], closing: "To keep trading, open Account → Security on Seeds and choose a later end date.",
+    ifNotYouLead: "If you don't recognise this: ", ifNotYou: "revoke Seeds' access in Account → Security, sign out of Honest.Money everywhere and contact support@honest.money.",
+  }).catch(() => undefined);
   return true;
 }
 
@@ -130,7 +134,7 @@ async function endOne(l: DueLink): Promise<"ended" | "waiting" | "skipped"> {
   const { pauseAiBuying } = await import("./move-link.server");
   await pauseAiBuying(l.user_id).catch(() => undefined);
   const { warnOwner } = await import("@/lib/approval-pin/method.server");
-  await warnOwner(l.user_id, "Trading pocket spending access ended",
+  await warnOwner(l.user_id, "Seeds' spending access to your trading pocket has ended",
     `Seeds' spending access to pocket #${l.account} ended on the date you chose, and Seeds erased its key. Open orders were cancelled, P2P listings were taken off the marketplace and Seeds AI real buying was switched off. Your coins did not move. You can still sign in and see balances and history; to trade again, link your wallet in Account → Security.`).catch(() => undefined);
   return "ended";
 }
@@ -220,7 +224,7 @@ export async function handleSpendExpiryTap(cq: CallbackQuery): Promise<string | 
   await edit(`✅ <b>Seeds</b>\nExtended ${days} days. Spending access to pocket #${link.account} now ends ${utcStamp(next)}. Your orders and listings stay up.`);
   await answer(`Extended ${days} days.`);
   const { emailAccountChange } = await import("@/lib/email/send.server");
-  await emailAccountChange(link.user_id, "Trading pocket spending access",
+  await emailAccountChange(link.user_id, "trading pocket spending access",
     [`Extended ${days} days from Telegram. Seeds' spending access to your trading pocket now ends on ${utcStamp(next)}.`],
     "revoke Seeds' access in Account → Security, sign out of Honest.Money everywhere and contact support@honest.money.").catch(() => undefined);
   return "spend_extended";

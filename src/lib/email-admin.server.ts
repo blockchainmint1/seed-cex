@@ -17,7 +17,7 @@ import { EMAIL_FROM, EMAIL_REPLY_TO } from "./email/send.server";
 import { sesConfigured, sesSend } from "./email/ses.server";
 import { isPlaceholderEmail } from "./key-signin/rules";
 import { isCoinAudience, coinEmailStatus } from "./coin-waitlist";
-import { audienceKind, BATCH_SIZE, cleanEmail, cleanSearch, draftProblem, MAX_RECIPIENTS, parseSubscriberLines, resubscribeReasonProblem, uniquePeople, type Draft, type Person } from "./email-admin";
+import { audienceKind, BATCH_SIZE, cleanEmail, cleanSearch, draftProblem, MAX_RECIPIENTS, parseSubscriberLines, resubscribeReasonProblem, templateRows, uniquePeople, type Draft, type Person } from "./email-admin";
 
 async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -302,4 +302,19 @@ export async function setSubscriber(emailRaw: string, subscribed: boolean, admin
   // The database refuses the switch-back if the person unsubscribed between the read above and this call.
   if (error) throw new Error(error.message.includes("RESUBSCRIBE_NEEDS_REASON") ? resubscribeReasonProblem("") ?? "A reason is needed." : "Couldn't save that change.");
   console.info("[email-admin] subscription set", { by: adminId, subscribed });
+}
+
+/** Every email Seeds can send, with its sample subject. Reads the registry only; sends nothing. */
+export function emailTemplates() {
+  return templateRows((Object.keys(TEMPLATES) as TemplateName[]).map((name) => {
+    const t = TEMPLATES[name] as { label: string; sentWhen: string; category: string; subject: (p: unknown) => string; sample: unknown };
+    return { name, label: t.label, sentWhen: t.sentWhen, category: t.category, subject: t.subject(t.sample) };
+  }));
+}
+
+/** One template rendered with its built-in sample data, for the on-page preview. Sends nothing. */
+export async function previewTemplate(name: string): Promise<{ html: string; subject: string }> {
+  if (!(name in TEMPLATES)) throw new Error("That email template doesn't exist.");
+  const r = await renderTemplate(name as TemplateName, TEMPLATES[name as TemplateName].sample as never);
+  return { html: r.html, subject: r.subject };
 }

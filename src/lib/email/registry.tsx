@@ -7,6 +7,8 @@ import { WelcomeEmail, type WelcomeProps } from "./templates/welcome";
 import { TradeConfirmationEmail, type TradeConfirmationProps } from "./templates/trade-confirmation";
 import { P2pOrderEmail, type P2pOrderProps } from "./templates/p2p-order";
 import { AccountChangeEmail, type AccountChangeProps } from "./templates/account-change";
+import { AccountNoticeEmail, type AccountNoticeProps } from "./templates/account-notice";
+import { SecurityCodeEmail, type SecurityCodeProps } from "./templates/security-code";
 import { WeeklyUpdateEmail, type WeeklyUpdateProps } from "./templates/weekly-update";
 import { PeerPayRequestEmail, type PeerPayRequestProps } from "./templates/peer-pay-request";
 import { PeerPayPaidEmail, type PeerPayPaidProps } from "./templates/peer-pay-paid";
@@ -35,6 +37,8 @@ export type TemplateProps = {
   "trade-confirmation": TradeConfirmationProps;
   "p2p-order": P2pOrderProps;
   "account-change": AccountChangeProps;
+  "account-notice": AccountNoticeProps;
+  "security-code": SecurityCodeProps;
   "weekly-update": WeeklyUpdateProps;
   "peer-pay-request": PeerPayRequestProps;
   "peer-pay-paid": PeerPayPaidProps;
@@ -53,6 +57,8 @@ export type Category = "welcome" | "trades" | "security" | "weekly" | "receipt" 
 
 type Def<K extends TemplateName> = {
   label: string;
+  /** When Seeds sends it, in one plain sentence (shown on Admin → Communication → Email → Templates). */
+  sentWhen: string;
   category: Category;
   subject: (p: TemplateProps[K]) => string;
   render: (p: TemplateProps[K]) => React.ReactElement;
@@ -62,6 +68,7 @@ type Def<K extends TemplateName> = {
 export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   "plan-receipt": {
     label: "Plan payment receipt",
+    sentWhen: "A member's plan payment is confirmed.",
     category: "receipt",
     subject: (p) => `Your Seeds ${p.planName} plan is active`,
     render: (p) => <PlanReceiptEmail {...p} />,
@@ -69,6 +76,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "plan-reminder": {
     label: "Plan renewal reminder",
+    sentWhen: "A member's paid plan is about to end, or has just ended.",
     category: "receipt",
     subject: (p) => planReminderSubject(p),
     render: (p) => <PlanReminderEmail {...p} />,
@@ -76,6 +84,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "coin-confirmation": {
     label: "Confirm SEEDS coin email",
+    sentWhen: "Someone joins the SEEDS coin waitlist and needs to confirm their address.",
     category: "invite",
     subject: () => "Confirm your SEEDS coin waitlist email",
     render: (p) => <CoinConfirmationEmail {...p} />,
@@ -83,6 +92,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   announcement: {
     label: "Announcement from Seeds",
+    sentWhen: "An admin sends news to a class or to the news list from Admin → Communication → Email.",
     category: "announcement",
     subject: (p) => p.subject,
     render: (p) => <AnnouncementEmail {...p} />,
@@ -90,6 +100,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "member-message": {
     label: "Message from Seeds",
+    sentWhen: "An admin writes to one member from the admin console.",
     category: "receipt",
     subject: (p) => p.subject,
     render: (p) => <MemberMessageEmail {...p} />,
@@ -97,6 +108,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "withdrawal-code": {
     label: "Withdrawal code",
+    sentWhen: "A member asks for a withdrawal that needs an email code.",
     category: "security",
     subject: (p) => `Seeds withdrawal code ${p.code} for ${p.amount} ${p.symbol}`,
     render: (p) => <WithdrawalCodeEmail {...p} />,
@@ -104,6 +116,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "close-account-code": {
     label: "Close account code",
+    sentWhen: "A member asks to close their account.",
     category: "security",
     subject: (p) => `Seeds code ${p.code} to close your account`,
     render: (p) => <CloseAccountCodeEmail {...p} />,
@@ -111,6 +124,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   welcome: {
     label: "Welcome to Seeds",
+    sentWhen: "Once, when a member first has a real email address on their account.",
     category: "welcome",
     subject: () => "Welcome to Seeds",
     render: (p) => <WelcomeEmail {...p} />,
@@ -118,6 +132,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "trade-confirmation": {
     label: "Trade confirmation",
+    sentWhen: "An exchange trade settles (members can turn this off).",
     category: "trades",
     subject: (p) => `Trade settled: ${p.side === "buy" ? "bought" : "sold"} ${fmt(p.amount)} ${p.baseSymbol} at ${fmt(p.price)} ${p.quoteSymbol}`,
     render: (p) => <TradeConfirmationEmail {...p} />,
@@ -132,6 +147,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "p2p-order": {
     label: "P2P order confirmation",
+    sentWhen: "A P2P order opens, to the buyer and to the seller (members can turn this off).",
     category: "trades",
     subject: (p) => p.role === "buyer" ? `P2P order open: ${fmt(p.cryptoAmount)} ${p.asset} for ${usd(p.fiatAmount)}` : `New P2P buyer: ${fmt(p.cryptoAmount)} ${p.asset} for ${usd(p.fiatAmount)}`,
     render: (p) => <P2pOrderEmail {...p} />,
@@ -141,7 +157,8 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
     },
   },
   "account-change": {
-    label: "You changed X",
+    label: "You changed a setting",
+    sentWhen: "A member changes one of their own settings: preferences, alerts, API keys, wallet link, sign-in or approval method.",
     category: "security",
     subject: (p) => p.headline ?? `You changed your ${p.thing}`,
     render: (p) => <AccountChangeEmail {...p} />,
@@ -150,8 +167,31 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
       at: "2026-11-17T15:50:00Z", timezone: "America/Chicago",
     },
   },
+  "account-notice": {
+    label: "Something happened on your account",
+    sentWhen: "A withdrawal is asked for, approved, sent, cancelled or fails; Seeds cancels orders it can't cover; spending access is ending; a PIN or trading-pocket security event; or the Seeds team changes something on the account.",
+    category: "security",
+    subject: (p) => p.headline,
+    render: (p) => <AccountNoticeEmail {...p} />,
+    sample: {
+      name: "Alex", eyebrow: "Withdrawal", headline: "Your withdrawal was sent", intro: "Seeds sent this withdrawal from your trading pocket.",
+      rows: [["Amount", "250 TSD"], ["To", "TKx8sample3Fh9zQyW2m7cR1vB4nD6pLaEo"], ["Network", "TEXITcoin · Omni #39"], ["Transaction", "9a4c1f0e7b2d3c4e5f60718293a4b5c6d7e8f90112233445566778899aabbccd"]],
+      at: "2026-11-17T15:50:00Z", timezone: "America/Chicago", closing: "It shows at the destination once the network confirms it.",
+      ifNotYou: "revoke your trading pocket in HME Wallet right away, then contact support@honest.money.",
+      cta: { href: "https://seeds.honest.money/account/balances", label: "View your withdrawals" },
+    },
+  },
+  "security-code": {
+    label: "Security code",
+    sentWhen: "A member needs a one-time code: to pass a security check before a sensitive change, or to confirm a new account email.",
+    category: "security",
+    subject: (p) => `Your Seeds code is ${p.code}`,
+    render: (p) => <SecurityCodeEmail {...p} />,
+    sample: { name: "Alex", code: "482913", purpose: "confirm this email address", minutes: 10 },
+  },
   "weekly-update": {
     label: "Weekly account update",
+    sentWhen: "Once a week, to members who keep the weekly update on.",
     category: "weekly",
     subject: (p) => `Your week on Seeds · ${p.weekLabel}`,
     render: (p) => <WeeklyUpdateEmail {...p} />,
@@ -168,6 +208,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "peer-pay-request": {
     label: "Peer Pay request (to a friend)",
+    sentWhen: "A registrant asks a friend to pay for their To the Moon seat.",
     category: "invite",
     subject: (p) => `${p.registrantName} asked you to pay their To the Moon seat`,
     render: (p) => <PeerPayRequestEmail {...p} />,
@@ -175,6 +216,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "peer-pay-paid": {
     label: "Peer Pay received",
+    sentWhen: "A friend pays for a registrant's To the Moon seat.",
     category: "receipt",
     subject: (p) => `${p.payerName} paid your To the Moon seat`,
     render: (p) => <PeerPayPaidEmail {...p} />,
@@ -182,6 +224,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "ignite-seat-confirmed": {
     label: "To the Moon seat confirmed",
+    sentWhen: "A To the Moon seat is paid for.",
     category: "receipt",
     subject: () => "Your To the Moon seat is reserved",
     render: (p) => <IgniteSeatConfirmedEmail {...p} />,
@@ -189,6 +232,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "account-reminder": {
     label: "Which account your wallet belongs to",
+    sentWhen: "Someone tries to link an HME Wallet that already belongs to another Seeds account.",
     category: "security",
     subject: () => "Your HME Wallet already has a Seeds account",
     render: (p) => <AccountReminderEmail {...p} />,
@@ -196,6 +240,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "legacy-link": {
     label: "Link your older account",
+    sentWhen: "A member asks to join an older Seeds account to their Honest.Money membership.",
     category: "security",
     subject: () => "Confirm your older Seeds account",
     render: (p) => <LegacyLinkEmail {...p} />,
@@ -203,6 +248,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "ignite-reminder": {
     label: "To the Moon: finish your registration",
+    sentWhen: "An admin reminds a registrant to finish reserving a To the Moon seat.",
     category: "ignite",
     subject: () => "Finish reserving your To the Moon seat",
     render: (p) => <IgniteReminderEmail {...p} />,
@@ -210,6 +256,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "ignite-message": {
     label: "To the Moon: message from Seeds",
+    sentWhen: "An admin writes to a To the Moon registrant.",
     category: "ignite",
     subject: (p) => p.subject,
     render: (p) => <IgniteMessageEmail {...p} />,
@@ -217,6 +264,7 @@ export const TEMPLATES: { [K in TemplateName]: Def<K> } = {
   },
   "ignite-interest": {
     label: "To the Moon: new class news (interest list)",
+    sentWhen: "An admin tells the interest list about a new To the Moon class.",
     category: "ignite",
     subject: (p) => p.subject,
     render: (p) => <IgniteInterestEmail {...p} />,

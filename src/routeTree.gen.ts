@@ -201,6 +201,7 @@ import { Route as ApiPublicV1PingRouteImport } from './routes/api/public/v1/ping
 import { Route as ApiPublicV1StreamRouteImport } from './routes/api/public/v1/stream'
 import { Route as ApiPublicV1TimeRouteImport } from './routes/api/public/v1/time'
 import { Route as ApiPublicV1TradesRouteImport } from './routes/api/public/v1/trades'
+import { Route as AuthenticatedAdminCommunicationEmailTemplatesRouteImport } from './routes/_authenticated/admin.communication.email_.templates'
 import { Route as ApiPublicCmcOrderbookPairRouteImport } from './routes/api/public/cmc/orderbook.$pair'
 import { Route as ApiPublicCmcTradesPairRouteImport } from './routes/api/public/cmc/trades.$pair'
 import { Route as ApiPublicCmcV1IndexRouteImport } from './routes/api/public/cmc/v1/index'
@@ -1238,6 +1239,12 @@ const ApiPublicV1TradesRoute = ApiPublicV1TradesRouteImport.update({
   path: '/api/public/v1/trades',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminCommunicationEmailTemplatesRoute =
+  AuthenticatedAdminCommunicationEmailTemplatesRouteImport.update({
+    id: '/communication/email_/templates',
+    path: '/communication/email/templates',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const ApiPublicCmcOrderbookPairRoute =
   ApiPublicCmcOrderbookPairRouteImport.update({
     id: '/api/public/cmc/orderbook/$pair',
@@ -1517,6 +1524,7 @@ export interface FileRoutesByFullPath {
   '/admin/marketing/': typeof AuthenticatedAdminMarketingIndexRoute
   '/api/public/cmc/': typeof ApiPublicCmcIndexRoute
   '/api/public/v1/': typeof ApiPublicV1IndexRoute
+  '/admin/communication/email/templates': typeof AuthenticatedAdminCommunicationEmailTemplatesRoute
   '/api/public/cmc/orderbook/$pair': typeof ApiPublicCmcOrderbookPairRoute
   '/api/public/cmc/trades/$pair': typeof ApiPublicCmcTradesPairRoute
   '/api/public/cmc/v1/assets': typeof ApiPublicCmcV1AssetsRoute
@@ -1721,6 +1729,7 @@ export interface FileRoutesByTo {
   '/admin/marketing': typeof AuthenticatedAdminMarketingIndexRoute
   '/api/public/cmc': typeof ApiPublicCmcIndexRoute
   '/api/public/v1': typeof ApiPublicV1IndexRoute
+  '/admin/communication/email/templates': typeof AuthenticatedAdminCommunicationEmailTemplatesRoute
   '/api/public/cmc/orderbook/$pair': typeof ApiPublicCmcOrderbookPairRoute
   '/api/public/cmc/trades/$pair': typeof ApiPublicCmcTradesPairRoute
   '/api/public/cmc/v1/assets': typeof ApiPublicCmcV1AssetsRoute
@@ -1932,6 +1941,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/marketing/': typeof AuthenticatedAdminMarketingIndexRoute
   '/api/public/cmc/': typeof ApiPublicCmcIndexRoute
   '/api/public/v1/': typeof ApiPublicV1IndexRoute
+  '/_authenticated/admin/communication/email_/templates': typeof AuthenticatedAdminCommunicationEmailTemplatesRoute
   '/api/public/cmc/orderbook/$pair': typeof ApiPublicCmcOrderbookPairRoute
   '/api/public/cmc/trades/$pair': typeof ApiPublicCmcTradesPairRoute
   '/api/public/cmc/v1/assets': typeof ApiPublicCmcV1AssetsRoute
@@ -2143,6 +2153,7 @@ export interface FileRouteTypes {
     | '/admin/marketing/'
     | '/api/public/cmc/'
     | '/api/public/v1/'
+    | '/admin/communication/email/templates'
     | '/api/public/cmc/orderbook/$pair'
     | '/api/public/cmc/trades/$pair'
     | '/api/public/cmc/v1/assets'
@@ -2347,6 +2358,7 @@ export interface FileRouteTypes {
     | '/admin/marketing'
     | '/api/public/cmc'
     | '/api/public/v1'
+    | '/admin/communication/email/templates'
     | '/api/public/cmc/orderbook/$pair'
     | '/api/public/cmc/trades/$pair'
     | '/api/public/cmc/v1/assets'
@@ -2557,6 +2569,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/marketing/'
     | '/api/public/cmc/'
     | '/api/public/v1/'
+    | '/_authenticated/admin/communication/email_/templates'
     | '/api/public/cmc/orderbook/$pair'
     | '/api/public/cmc/trades/$pair'
     | '/api/public/cmc/v1/assets'
@@ -4068,6 +4081,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1TradesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin/communication/email_/templates': {
+      id: '/_authenticated/admin/communication/email_/templates'
+      path: '/communication/email/templates'
+      fullPath: '/admin/communication/email/templates'
+      preLoaderRoute: typeof AuthenticatedAdminCommunicationEmailTemplatesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/api/public/cmc/orderbook/$pair': {
       id: '/api/public/cmc/orderbook/$pair'
       path: '/api/public/cmc/orderbook/$pair'
@@ -4305,6 +4325,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminPlanLbtcRoute: typeof AuthenticatedAdminPlanLbtcRoute
   AuthenticatedAdminBugsIndexRoute: typeof AuthenticatedAdminBugsIndexRoute
   AuthenticatedAdminCommunicationIndexRoute: typeof AuthenticatedAdminCommunicationIndexRoute
+  AuthenticatedAdminCommunicationEmailTemplatesRoute: typeof AuthenticatedAdminCommunicationEmailTemplatesRoute
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
@@ -4340,6 +4361,8 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminBugsIndexRoute: AuthenticatedAdminBugsIndexRoute,
   AuthenticatedAdminCommunicationIndexRoute:
     AuthenticatedAdminCommunicationIndexRoute,
+  AuthenticatedAdminCommunicationEmailTemplatesRoute:
+    AuthenticatedAdminCommunicationEmailTemplatesRoute,
 }
 
 const AuthenticatedAdminRouteWithChildren =

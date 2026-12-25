@@ -126,14 +126,20 @@ export const setWithdrawalOverride = createServerFn({ method: "POST" })
     if (code !== "ok") throw new Error(overrideMessage(String(code)));
     try {
       const { limitsFor } = await import("./withdraw-limits.server");
-      const { emailAccountChange } = await import("./email/send.server");
+      const { emailAccountNotice } = await import("./email/send.server");
       const l = await limitsFor(data.userId);
       const lines = l.frozen
         ? ["The Seeds team paused withdrawals on your account", "Anything already waiting won't be sent while paused"]
         : l.tester
           ? [`Your withdrawal level is now ${l.tier.name}`, "As a beta tester you have no Seeds withdrawal limit and no wait"]
           : [`Your withdrawal level is now ${l.tier.name}`, `Up to $${l.perWithdrawalUsd.toLocaleString("en-US")} per withdrawal and $${l.dailyUsd.toLocaleString("en-US")} a day`, `Seeds waits ${l.holdHours} hours before sending`];
-      void emailAccountChange(data.userId, "Withdrawal limits", lines, "contact support@honest.money.");
+      void emailAccountNotice(data.userId, {
+        eyebrow: "Withdrawal limits", headline: l.frozen ? "The Seeds team paused withdrawals on your account" : "The Seeds team changed your withdrawal limits",
+        intro: "The Seeds team made this change. You did not need to do anything.",
+        rows: lines.map((x, i): [string, string] => [i === 0 ? "What changed" : "", x]),
+        ifNotYouLead: "If you didn't expect this: ", ifNotYou: "contact support@honest.money.",
+        cta: { href: "https://seeds.honest.money/account/balances", label: "Open your balances" },
+      });
     } catch (e) {
       console.error("withdrawal limit email failed", e);
     }
@@ -168,10 +174,12 @@ export const resetMemberTwoFactor = createServerFn({ method: "POST" })
       actor_id: context.userId, target_id: data.userId, action: "reset_2fa", detail: { note: data.note.trim(), removed },
     });
     try {
-      const { emailAccountChange } = await import("./email/send.server");
-      void emailAccountChange(data.userId, "Two-factor sign-in",
-        ["The Seeds team removed the authenticator from your account, as you asked", "Set it up again in Account → Security to get your withdrawal level back"],
-        "contact support@honest.money right away.");
+      const { emailAccountNotice } = await import("./email/send.server");
+      void emailAccountNotice(data.userId, {
+        eyebrow: "Two-factor sign-in", headline: "The Seeds team removed the authenticator from your account", intro: "This was done by the Seeds team after a request to reset two-factor sign-in.",
+        rows: [["What changed", "Your authenticator app no longer works for this account"], ["Next step", "Set it up again in Account → Security to get your withdrawal level back"]],
+        ifNotYouLead: "If you didn't ask for this: ", ifNotYou: "contact support@honest.money right away.",
+      });
     } catch (e) {
       console.error("two-factor reset email failed", e);
     }

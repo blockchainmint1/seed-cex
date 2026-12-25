@@ -85,8 +85,8 @@ export async function accountLabelFor(userId: string): Promise<string> {
 
 export async function warnMoveBoth(oldUserId: string, newUserId: string) {
   const { warnOwner } = await import("@/lib/approval-pin/method.server");
-  await warnOwner(oldUserId, "HME Wallet link moved",
+  await warnOwner(oldUserId, "Your HME Wallet link moved to another Seeds account",
     "Your HME Wallet's link moved to a different Seeds account. This account can no longer trade from that pocket, and its open orders were cancelled and any Seeds AI real buying was switched off. The coins stay in the wallet.");
-  await warnOwner(newUserId, "HME Wallet link moved",
+  await warnOwner(newUserId, "An HME Wallet link moved to this Seeds account",
     "Your HME Wallet's link moved to this Seeds account from another one. It counts as a new link, so the usual wait before withdrawals applies.");
 }

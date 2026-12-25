@@ -3,7 +3,7 @@ import { Cta, Details, Layout, Note, P, SITE, when } from "../components";
 
 export type AccountChangeProps = {
   name: string;
-  /** Short noun phrase, e.g. "trading preferences", "Telegram alerts", "API key". */
+  /** What follows "You changed your …": a settings noun from CHANGE_THINGS (notices.ts). Callers that pass a headline use it as the row label only. */
   thing: string;
   /** What happened, plain sentence fragments, e.g. ["Default market: TXC/TSD → BTC/TSD"]. */
   changes: string[];

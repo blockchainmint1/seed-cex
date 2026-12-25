@@ -13,6 +13,7 @@ import { makeUnsubToken } from "./links";
 import { TEMPLATES, renderTemplate, type TemplateName, type TemplateProps } from "./registry";
 import { sesConfigured, sesSend } from "./ses.server";
 import { isPlaceholderEmail } from "../key-signin/rules";
+import type { AccountNotice, ChangeThing } from "./notices";
 
 /** honest.money is a verified SES identity; seeds.honest.money is a subdomain of it. */
 export const EMAIL_FROM = "Seeds <no-reply@seeds.honest.money>";
@@ -124,9 +125,14 @@ export async function emailUser<K extends TemplateName>(
   }
 }
 
-/** Security confirmation helper used by settings, wallet-link and API-key changes. */
-export async function emailAccountChange(userId: string, thing: string, changes: string[], ifNotYou?: string) {
+/** Security confirmation for a setting the member changed themselves. The subject reads "You changed your {thing}", so `thing` must be one of CHANGE_THINGS; anything else is an account notice. */
+export async function emailAccountChange(userId: string, thing: ChangeThing, changes: string[], ifNotYou?: string) {
   return emailUser(userId, "account-change", (r) => ({ name: r.name, thing, changes, at: new Date().toISOString(), timezone: r.timezone, ifNotYou }));
+}
+
+/** Security notice that something happened on the account (a withdrawal, a cancelled order, a security event, a change by the Seeds team). The headline is the subject. */
+export async function emailAccountNotice(userId: string, n: AccountNotice) {
+  return emailUser(userId, "account-notice", (r) => ({ name: r.name, at: new Date().toISOString(), timezone: r.timezone, ...n }));
 }
 
 /** Uses the existing security delivery policy, but describes a sent payment accurately. */

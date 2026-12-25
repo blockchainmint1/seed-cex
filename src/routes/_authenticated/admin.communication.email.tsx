@@ -1,9 +1,9 @@
 import { coinEmailStatus } from "@/lib/coin-waitlist";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Eye, MousePointerClick, Plus, Search, Send } from "lucide-react";
+import { Eye, LayoutTemplate, MousePointerClick, Plus, Search, Send } from "lucide-react";
 import { toast } from "sonner";
 import {
   addEmailSubscribers, getEmailCampaign, getEmailHistory, getEmailOverview, getEmailSubscribers,
@@ -55,6 +55,9 @@ function EmailPage() {
   return (
     <div className="space-y-5">
       <TabTitle title="Email" desc="Write to a class or to your subscribers, and see every email Seeds has sent to a person, what they clicked, and whether they're subscribed." />
+      <Link to="/admin/communication/email/templates" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:underline">
+        <LayoutTemplate aria-hidden className="size-4" /> See every email template
+      </Link>
       <div role="tablist" aria-label="Email sections" className="flex gap-1 overflow-x-auto border-b border-border">
         {TABS.map(([k, label]) => (
           <button key={k} role="tab" type="button" aria-selected={tab === k}

@@ -104,3 +104,21 @@ describe("tracked links", () => {
     expect(readUnsubToken("s3cret", makeUnsubToken("s3cret", "news", ID))).toEqual({ list: "news", userId: ID });
   });
 });
+
+describe("the Templates list", () => {
+  test("lists every template once, security first, in a fixed order", async () => {
+    const { TEMPLATES, TEMPLATE_NAMES } = await import("./email/registry");
+    const { templateRows, TEMPLATE_AUDIENCE } = await import("./email-admin");
+    const rows = templateRows(TEMPLATE_NAMES.map((name) => {
+      const t = TEMPLATES[name] as { label: string; sentWhen: string; category: string; subject: (p: unknown) => string; sample: unknown };
+      return { name, label: t.label, sentWhen: t.sentWhen, category: t.category, subject: t.subject(t.sample) };
+    }));
+    expect(rows.length).toBe(TEMPLATE_NAMES.length);
+    expect(new Set(rows.map((r) => r.name)).size).toBe(rows.length);
+    expect(rows[0]!.category).toBe("security");
+    // Every category the registry uses has a plain "who gets it" line, so no row shows a blank group.
+    for (const r of rows) { expect(TEMPLATE_AUDIENCE[r.category]).toBeDefined(); expect(r.who.length).toBeGreaterThan(10); }
+    // A withdrawal email is listed as its own notice, not as a settings change.
+    expect(rows.find((r) => r.name === "account-notice")!.subject).toBe("Your withdrawal was sent");
+  });
+});

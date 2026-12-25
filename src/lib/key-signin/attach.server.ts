@@ -25,7 +25,10 @@ export async function attachMembership(p: { accessToken: string; minerId: string
   if (ae || !attached?.length) throw new Error("Couldn't join your Honest.Money membership. Contact support@honest.money.");
   const link = await supabaseAdmin.auth.admin.generateLink({ type: "magiclink", email: p.email });
   if (link.error || !link.data.properties?.hashed_token || link.data.user?.id !== userId) throw new Error("Couldn't refresh your session. Sign in again.");
-  const { emailAccountChange } = await import("../email/send.server");
-  await emailAccountChange(userId, "Honest.Money membership", ["Joined your Honest.Money membership to this Seeds account", `Account email is now ${p.email}`]);
+  const { emailAccountNotice } = await import("../email/send.server");
+  await emailAccountNotice(userId, {
+    eyebrow: "Account", headline: "Your Honest.Money membership is now joined to this Seeds account", intro: "You joined your membership to this account while signed in.",
+    rows: [["Account email", `Seeds now emails ${p.email}`]], ifNotYou: "sign out of Honest.Money everywhere and contact support@honest.money.",
+  });
   return link.data.properties.hashed_token;
 }

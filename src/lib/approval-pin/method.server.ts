@@ -28,7 +28,7 @@ export async function canApproveSends(userId: string): Promise<boolean> {
 /** Apply a "forgot PIN" reset whose 24-hour wait is over (stale if the PIN changed since). */
 export async function applyDueHold(userId: string) {
   const { data } = await supabaseAdmin.rpc("apply_due_pin_hold", { _user_id: userId });
-  if (data === "applied") await warnOwner(userId, "Seeds PIN", "Your new Seeds PIN from the 24-hour reset is now active.");
+  if (data === "applied") await warnOwner(userId, "Your new Seeds PIN is now active", "Your new Seeds PIN from the 24-hour reset is now active.");
 }
 
 export type PinCheck = "ok" | "wrong" | "locked" | "no_pin";
@@ -52,7 +52,7 @@ export async function checkPin(userId: string, pin: string, pepper: string): Pro
   if (ok) return { result: "ok" };
   const { data: after } = await supabaseAdmin.from("approval_pins").select("locked_until").eq("user_id", userId).maybeSingle();
   const lockedUntil = after?.locked_until && Date.parse(after.locked_until) > Date.now() ? after.locked_until : null;
-  if (lockedUntil) await warnOwner(userId, "Seeds PIN locked", "Your Seeds PIN was entered wrong 5 times, so PIN approvals are locked for 1 hour.");
+  if (lockedUntil) await warnOwner(userId, "Your Seeds PIN is locked for 1 hour", "Your Seeds PIN was entered wrong 5 times, so PIN approvals are locked for 1 hour.");
   return { result: lockedUntil ? "locked" : "wrong", lockedUntil };
 }
 
@@ -63,10 +63,11 @@ function timingSafeEqual(a: string, b: string): boolean {
   return d === 0;
 }
 
-/** Email + Telegram note about a PIN or approval change, so the owner notices someone else doing it. */
-export async function warnOwner(userId: string, subject: string, line: string) {
-  const { emailAccountChange } = await import("@/lib/email/send.server");
-  await emailAccountChange(userId, subject, [line], "sign out of Honest.Money everywhere and contact support@honest.money.").catch(() => undefined);
+/** Email + Telegram note about a PIN or approval change, so the owner notices someone else doing it. `headline` is a full sentence without a full stop. */
+export async function warnOwner(userId: string, headline: string, line: string) {
+  const { emailAccountNotice } = await import("@/lib/email/send.server");
+  const { securityNotice } = await import("@/lib/email/notices");
+  await emailAccountNotice(userId, securityNotice(headline, line, "sign out of Honest.Money everywhere and contact support@honest.money.")).catch(() => undefined);
   // Security notes go out whatever the member's alert preferences are.
   const { data } = await supabaseAdmin.from("profiles").select("telegram_chat_id, telegram_verified").eq("id", userId).maybeSingle();
   if (data?.telegram_verified && data.telegram_chat_id) {
@@ -94,6 +95,6 @@ export async function saveMethod(userId: string, method: TradeApprovalMethod, cu
   const { data: pin } = await supabaseAdmin.from("approval_pins").select("revision").eq("user_id", userId).maybeSingle();
   await supabaseAdmin.from("approval_pin_events").insert({ user_id: userId, action: "method_changed", revision: pin?.revision ?? 1, detail: `${s.chosen}->${method}` });
   const label = method === "pin" ? "Seeds PIN" : method === "both" ? "Seeds PIN and Telegram tap" : "Telegram tap";
-  await warnOwner(userId, "Trade approval changed", `Your Seeds trades are now approved with: ${label}.`);
+  await warnOwner(userId, "The way your Seeds trades are approved was changed", `Your Seeds trades are now approved with: ${label}.`);
   return approvalSetup(userId);
 }

@@ -15,6 +15,7 @@
  */
 import { btcWithdrawalEvidence, shouldReplayBtcWithdrawal } from "@/lib/btc/withdraw-recovery.server";
 import { XMR_CONFIRMATIONS } from "@/lib/monero/rules";
+import { withdrawalNotice, type AccountNotice } from "@/lib/email/notices";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { limitsFor } from "@/lib/withdraw-limits.server";
 import { nextLevelText } from "@/lib/withdraw-limits";
@@ -108,13 +109,13 @@ async function usdPrice(symbol: string): Promise<number | null> {
 }
 
 /** Security email (always) + Telegram notice (if they opted in). Never throws. */
-async function tell(userId: string, telegram: string, thing: string, lines: string[]) {
+async function tell(userId: string, telegram: string, notice: AccountNotice) {
   try {
     const { notifyUser } = await import("@/lib/telegram.server");
-    const { emailAccountChange } = await import("@/lib/email/send.server");
+    const { emailAccountNotice } = await import("@/lib/email/send.server");
     await Promise.allSettled([
       notifyUser(userId, "notify_settlement", telegram),
-      emailAccountChange(userId, thing, lines, "cancel it on Seeds right away, revoke your trading pocket in HME Wallet, then contact support@honest.money."),
+      emailAccountNotice(userId, notice),
     ]);
   } catch (e) {
     console.error("withdrawal alert failed", e);
@@ -291,11 +292,10 @@ async function requestWithdrawalUnlocked(userId: string, tester: boolean, input:
       meta: { withdrawal: rowId, network: p.coin.network, payment_comment: p.comment },
     });
     await supabaseAdmin.from("pocket_withdrawals").update({ approval_id: ap.id }).eq("id", rowId);
-    void tell(userId, "", "Withdrawal request", [
-      `Withdraw ${p.amountText} ${p.coin.symbol} (about $${p.amountUsd}) from your trading pocket`,
-      `To ${p.to}${p.tag != null ? ` (tag ${p.tag})` : ""} on ${p.coin.networkLabel}${p.comment ? ` · note: ${p.comment}` : ""}`,
-      `${ap.needs_pin && !ap.needs_tap ? "Waiting for your Seeds PIN on Seeds" : ap.needs_pin ? "Waiting for your Seeds PIN and your Approve tap in Telegram" : "Waiting for your Approve tap in Telegram"}, ${hold}. Cancel: ${withdrawUrl(p.coin)}`,
-    ]);
+    void tell(userId, "", withdrawalNotice("asked", {
+      amount: p.amountText, symbol: p.coin.symbol, usd: p.amountUsd, to: p.to, tag: p.tag, network: p.coin.networkLabel, note: p.comment, url: withdrawUrl(p.coin), holdHours: p.lim.holdHours,
+      waitingFor: ap.needs_pin && !ap.needs_tap ? "your Seeds PIN on Seeds" : ap.needs_pin ? "your Seeds PIN and your Approve tap in Telegram" : "your Approve tap in Telegram",
+    }));
     return { needsPin: ap.needs_pin, needsTap: ap.needs_tap, id: rowId, amount: p.amountText, amountUsd: p.amountUsd, holdHours: p.lim.holdHours, approvalExpiresAt: ap.expires_at };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -326,7 +326,7 @@ export async function continueWithdrawal(a: ApprovalLike) {
     if (row.hold_hours > 0) {
       const at = new Date(Date.now() + row.hold_hours * 3_600_000);
       void tell(row.user_id, `⏳ <b>Withdrawal approved</b>\n${row.amount} ${row.coin} to ${row.to_address}\nSeeds sends it ${at.toUTCString()}. Not you? <a href="${coin ? withdrawUrl(coin) : SITE}">Cancel it now</a>.`,
-        "Withdrawal approved", [`${row.amount} ${row.coin} to ${row.to_address}`, `Seeds sends it after the ${row.hold_hours}-hour wait unless you cancel`]);
+        withdrawalNotice("approved", { amount: row.amount, symbol: row.coin, to: row.to_address, network: coin?.networkLabel, url: coin ? withdrawUrl(coin) : SITE, holdHours: row.hold_hours, sendsAt: `after the ${row.hold_hours}-hour wait, around ${at.toUTCString()}` }));
     } else {
       await advanceWithdrawals(row.id);
     }
@@ -352,7 +352,7 @@ export async function cancelWithdrawal(userId: string, id: string) {
   await cancelApprovals({ purpose: "withdrawal", refId: id }, "You cancelled this withdrawal on Seeds.").catch(() => 0);
   const { data: row } = await supabaseAdmin.from("pocket_withdrawals").select("coin, amount, to_address").eq("id", id).maybeSingle();
   if (row) void tell(userId, `❌ Withdrawal cancelled: ${row.amount} ${row.coin} to ${row.to_address}. Nothing was sent.`,
-    "Withdrawal cancelled", [`Cancelled: ${row.amount} ${row.coin} to ${row.to_address}`, "Nothing was sent"]);
+    withdrawalNotice("cancelled", { amount: row.amount, symbol: row.coin, to: row.to_address, url: `${SITE}/account/balances` }));
   return { ok: true };
 }
 
@@ -403,8 +403,7 @@ async function sendOne(r: Row): Promise<"sent" | "failed" | "unknown"> {
     }, r.destination_tag, tester, comment, { kind: "withdrawal", id: r.id });
     txid = sent;
     await update({ status: "sent", txid: sent, sent_at: new Date().toISOString(), confirmations: 0 });
-    void tell(r.user_id, `✅ <b>Withdrawal sent</b>\n${r.amount} ${coin.symbol} on ${coin.networkLabel} to ${r.to_address}\nTx ${sent}`, "Withdrawal sent",
-      [`Sent ${r.amount} ${coin.symbol} from your trading pocket to ${r.to_address} on ${coin.networkLabel}`, `Transaction ${sent}`]);
+    void tell(r.user_id, `✅ <b>Withdrawal sent</b>\n${r.amount} ${coin.symbol} on ${coin.networkLabel} to ${r.to_address}\nTx ${sent}`, withdrawalNotice("sent", { amount: r.amount, symbol: coin.symbol, to: r.to_address, tag: r.destination_tag, network: coin.networkLabel, txid: sent, url: withdrawUrl(coin) }));
     return "sent";
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -415,7 +414,7 @@ async function sendOne(r: Row): Promise<"sent" | "failed" | "unknown"> {
     void tell(r.user_id, unsure
       ? `⚠ The network didn't confirm it received your ${r.amount} ${r.coin} withdrawal. We're checking — don't ask again yet.`
       : `⚠ Your ${r.amount} ${r.coin} withdrawal was not sent: ${msg}`,
-      "Withdrawal problem", [unsure ? "The network didn't confirm the send; Seeds is checking" : `Not sent: ${msg}`]);
+      withdrawalNotice(unsure ? "checking" : "not_sent", { amount: r.amount, symbol: r.coin, to: r.to_address, network: coin?.networkLabel, reason: msg, url: coin ? withdrawUrl(coin) : SITE }));
     return unsure ? "unknown" : "failed";
   }
 }
@@ -474,7 +473,7 @@ export async function advanceWithdrawals(onlyId?: string) {
       const expired = 'expired' in st && st.expired === true;
       const reason = expired ? `${coin.networkLabel} transaction expired before inclusion. Nothing left your pocket.` : `${coin.networkLabel} rejected the transaction`;
       const { data: changed } = await supabaseAdmin.from("pocket_withdrawals").update({ status: "failed", error: reason, confirmations: st.confirmations, updated_at: new Date().toISOString() }).eq("id", s.id).in("status", ["sent", "unknown"]).select("id");
-      if (changed?.length) void tell(s.user_id, `⚠ ${s.amount} ${s.coin}: ${reason}`, expired ? "Withdrawal expired" : "Withdrawal rejected", [reason]);
+      if (changed?.length) void tell(s.user_id, `⚠ ${s.amount} ${s.coin}: ${reason}`, withdrawalNotice("not_sent", { amount: s.amount, symbol: s.coin, to: s.to_address, network: coin.networkLabel, reason, url: withdrawUrl(coin) }));
     } else if (st.success === true) {
       const done = st.confirmations >= (coin.kind === "evm" ? EVM_CONFIRMATIONS : coin.kind === "xmr" ? XMR_CONFIRMATIONS : 1);
       await supabaseAdmin.from("pocket_withdrawals").update({ status: done ? "confirmed" : "sent", confirmations: st.confirmations, updated_at: new Date().toISOString() }).eq("id", s.id);

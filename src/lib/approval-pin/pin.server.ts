@@ -52,7 +52,7 @@ export async function savePin(p: {
       });
       if (error || !at) throw new Error(error?.message.includes("already waiting") ? "A PIN reset is already waiting. Cancel it first." : "Couldn't start the reset. Refresh and try again.");
       const { SITE } = await import("@/lib/email/components");
-      await warnOwner(p.userId, "Seeds PIN reset requested",
+      await warnOwner(p.userId, "A reset of your Seeds PIN was requested",
         `Someone asked to reset your Seeds PIN. The new PIN starts ${new Date(at).toUTCString()}. If this wasn't you, cancel it now: ${SITE}/pin-reset-cancel?token=${token}`);
       const s = await myPinStatus(p.userId);
       return s;
@@ -66,7 +66,7 @@ export async function savePin(p: {
     _user_id: p.userId, _expected_revision: p.revision, _salt: result.salt, _hash: result.hash, _scheme: result.scheme,
   });
   if (error || data == null) throw new Error("Couldn't save your PIN. Refresh and confirm it's you again.");
-  await warnOwner(p.userId, "Seeds PIN", p.revision === 0 ? "Your Seeds PIN was created." : "Your Seeds PIN was changed.");
+  await warnOwner(p.userId, p.revision === 0 ? "Your Seeds PIN was created" : "Your Seeds PIN was changed", p.revision === 0 ? "A Seeds PIN now approves trades and sends from your account." : "Your old Seeds PIN no longer works.");
   if (p.revision === 0) {
     // Audit PA3: a first PIN defaults to "both" (PIN + tap) when Telegram is ready.
     const setup = await approvalSetup(p.userId);
@@ -91,7 +91,7 @@ export async function cancelMyHold(userId: string) {
   const { data } = await supabaseAdmin.rpc("cancel_my_pin_hold", { _user_id: userId });
   if (data === true) {
     const { warnOwner } = await import("./method.server");
-    await warnOwner(userId, "Seeds PIN reset cancelled", "The waiting Seeds PIN reset was cancelled. Your old PIN still works.");
+    await warnOwner(userId, "The reset of your Seeds PIN was cancelled", "The waiting Seeds PIN reset was cancelled. Your old PIN still works.");
   }
   return myPinStatus(userId);
 }

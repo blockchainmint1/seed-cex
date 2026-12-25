@@ -128,11 +128,16 @@ async function tell(userId: string, leg: LegId, n: number, balance: number, need
   const line = `Your trading pocket now has ${f(balance)} ${sym} available after unfinished swap reservations, but your open orders and trades needed ${f(needed)} ${sym}. Coins moved or were promised to another payment, so Seeds cancelled the newest ${what} it could no longer cover. Nothing was sent.`;
   try {
     const { notifyUser } = await import("@/lib/telegram.server");
-    const { emailAccountChange } = await import("@/lib/email/send.server");
+    const { emailAccountNotice } = await import("@/lib/email/send.server");
     await Promise.allSettled([
       notifyUser(userId, "notify_settlement_failed", `⚠ Seeds cancelled ${what}\n${line}\nSee them on https://seeds.honest.money/activity`),
-      emailAccountChange(userId, "Orders cancelled", [line, "Orders it can still cover stay open. See everything on your Activity page."],
-        "revoke Seeds' access in HME Wallet right away, then contact support@honest.money."),
+      emailAccountNotice(userId, {
+        eyebrow: "Orders", headline: `Seeds cancelled ${what}`, intro: "Your trading pocket no longer had enough coins to cover every open order, so Seeds cancelled the newest ones. Nothing was sent.",
+        rows: [["Cancelled", what], [`${sym} available now`, f(balance)], [`${sym} your orders needed`, f(needed)]],
+        closing: "Orders your pocket can still cover stay open. See everything on your Activity page.",
+        ifNotYouLead: "If you didn't move those coins: ", ifNotYou: "revoke Seeds' access in HME Wallet right away, then contact support@honest.money.",
+        cta: { href: "https://seeds.honest.money/activity", label: "Open Activity" },
+      }),
     ]);
   } catch (e) {
     console.error("order cover alert failed", e instanceof Error ? e.message : e);
