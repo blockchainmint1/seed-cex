@@ -58,7 +58,7 @@ export function savedMessage(name: string, state: PathState, serverHasIt: boolea
     : `${saved} But the server could not confirm it is deciding by the new state yet. Reload this page and read the server check line before relying on it.`;
 }
 /** True for every path: the gate is asked again at each later step, not only at the start. */
-export const PATH_OFF_EFFECT = "Switching a path off (or back to early access) refuses new starts, and also the next step of anything already running that needs this path. A swap or withdrawal stopped that way ends at that step: nothing more is sent, and the coins stay in the member's own pocket, possibly as the in-between coin (for example USDC or TSD). A step that was already sent to the network is not undone. Before switching a path off, check Trading → Orders & trades and Team issues for work in progress.";
+export const PATH_OFF_EFFECT = "Switching a path off (or back to early access) refuses new starts, and also the next step of anything already running that needs this path. A swap or withdrawal stopped that way ends at that step: nothing more is sent, and the coins stay in the member's own pocket, possibly as the in-between coin (for example USDC or TSD). A step that was already sent to the network is not undone. Before switching a path off, check Trading → Orders & trades and Team issues for work in progress. Two-sided trades are the exception: once one side has paid, the other side's payment still goes out (BTC / TSD book, P2P USDC payout).";
 
 const SMALL = "Use the smallest amount the form accepts.";
 const ARRIVES = "The coins arrive in the pocket the quote named, and the amount is at or above the minimum the quote showed.";
@@ -180,9 +180,10 @@ const defs = [
     key: "btc_market", group: "Order book", name: "BTC / TSD order book (real Bitcoin)",
     what: "Trade real Bitcoin against TSD on the order book; Bitcoin moves on the Bitcoin network.",
     where: "/trade — BTC / TSD.",
-    test: ["With two accounts, place a small sell and a matching buy.", "The Bitcoin arrives in the buyer's Bitcoin pocket and the TSD in the seller's TXC pocket.", "Activity shows the trade as settled on both accounts, with both transactions.", "Place an order and cancel it: nothing moves.", "Let one matched trade time out without paying: both sides keep their coins."],
-    defaultState: "off", testerStage: false,
-    caution: "Never audited and never run with real Bitcoin. This switch has no early-access stage: opening it opens the book to every member at once. Don't open it only to test. Test it on a staging copy, or ask for an early-access stage to be built first.",
+    test: ["Set this to early access first. You need two early-access accounts: only they can place orders, so they can only match each other.", "Place a small sell from one account and a matching buy from the other.", "The Bitcoin arrives in the buyer's Bitcoin pocket and the TSD in the seller's TXC pocket.", "Activity shows the trade as settled on both accounts, with both transactions.", "Place an order and cancel it: nothing moves.", "Let one matched trade time out without paying: both sides keep their coins.", REFUSED],
+    defaultState: "off", testerStage: true,
+    caution: "Never audited and never run with real Bitcoin. Run the test in early access before opening it to every member.",
+    whenOff: "No new orders and no new matches. A matched trade that has sent nothing is refused and both sides keep their coins. A trade whose first payment has already left still sends its second payment, so nobody is left paid on one side only. Orders already on the book stay there and can be cancelled.",
   },
   {
     key: "p2p_btc", group: "P2P", name: "Bitcoin on P2P",
@@ -195,10 +196,10 @@ const defs = [
     key: "p2p_mirror", group: "P2P", name: "P2P listings that also pay out in USDC",
     what: "A TSD sell listing can also be bought as USDC: Seeds converts the seller's TSD at release.",
     where: "/p2p — post a TSD sell listing with “Also offer this listing as USDC” on, then take it as USDC from a second account.",
-    test: ["The buyer receives exactly the USDC amount shown.", "The seller's TSD pot goes down by the trade plus no more than the 3% cushion; the unused cushion comes back.", "Cancel a second trade before paying: the seller's whole pot is free again."],
-    defaultState: "off", testerStage: false,
-    caution: "Never audited and never run with real coins. No early-access stage: opening it opens it to every member at once. Don't open it only to test. Test it on a staging copy, or ask for an early-access stage to be built first.",
-    whenOff: "Switching this off also refuses the release of USDC-payout trades that are already open. A buyer who has paid then waits until it is switched on again or the team rules on a dispute. A conversion that has already started carries on.",
+    test: ["Set this to early access first. You need two early-access accounts: the USDC version is shown only to early-access buyers, and only on early-access sellers' listings.", "The buyer receives exactly the USDC amount shown.", "The seller's TSD pot goes down by the trade plus no more than the 3% cushion; the unused cushion comes back.", "Cancel a second trade before paying: the seller's whole pot is free again.", "Open a third trade, mark it paid, switch this path off, then release: the buyer still receives the USDC.", REFUSED],
+    defaultState: "off", testerStage: true,
+    caution: "Never audited and never run with real coins. Run the test in early access before opening it to every member.",
+    whenOff: "No new USDC-payout trades, and the USDC version of listings is hidden. Trades already open finish as normal: the buyer can pay, the seller can release, the team can rule on a dispute, and the conversion runs. To stop the conversions themselves, pause TSD Bridge: a buyer who has paid then waits for it to resume, or opens a dispute for the team to rule on.",
   },
   {
     key: "pin", group: "Account", name: "Seeds PIN approvals",

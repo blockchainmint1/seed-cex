@@ -191,9 +191,10 @@ export async function releaseTrade(tradeId: string, actorId: string, resolution?
     const frozen = await tradingFrozenReason(t.seller_id);
     if (frozen) throw new Error(actorId === t.seller_id ? frozen : "The seller's account is on hold for a team review. Open a dispute so the team can sort out this trade.");
   }
-  const { isMirrorTrade, mirrorApprovalMeta, p2pMirrorOpen, P2P_MIRROR_PAUSED } = await import("./p2p-mirror");
+  // The path switch is not asked here: it decides who may open a USDC-payout trade, never whether an open one
+  // may finish (the buyer may already have paid). TSD Bridge's own pause still stops the conversion.
+  const { isMirrorTrade, mirrorApprovalMeta } = await import("./p2p-mirror");
   const mirrored = isMirrorTrade(t);
-  if (mirrored && !p2pMirrorOpen()) throw new Error(P2P_MIRROR_PAUSED);
   const leg = legFor(t.asset as P2pAsset);
   const { pocketSender, pocketLegBalance, coverProblem, validDestination } = await import("@/lib/pocket-send/pocket.server");
   const s = await pocketSender(t.seller_id, leg);

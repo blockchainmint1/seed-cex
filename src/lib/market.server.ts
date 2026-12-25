@@ -32,6 +32,8 @@ export type OrderBook = {
   mid: number | null;
   /** Whole-book totals per side (every open level, not just the ones returned). */
   totals?: { bidSize: number; bidValue: number; bidLevels: number; askSize: number; askValue: number; askLevels: number };
+  /** True when the book couldn't be read in full. The lists are then empty because nothing is known, not because nobody is trading. */
+  unavailable?: true;
 };
 
 /** Most price levels per side sent to the page (the depth picker shows 12/25/50). */
@@ -84,12 +86,12 @@ export async function readOrderBook(pair: string, maxLevels = BOOK_MAX_LEVELS): 
   return bookFrom(pair, read.rows, maxLevels);
 }
 
-/** The book for pages that show "no orders" when it can't be read (logged). Never a partial book. */
+/** The book for pages. When it can't be read in full it comes back empty and marked unavailable (logged), never partial. */
 export async function fetchOrderBook(pair: string, maxLevels = BOOK_MAX_LEVELS): Promise<OrderBook> {
   const read = await readOpenOrderRows(pair);
   if (!read.ok) {
     console.error("[market] order book unavailable", read.reason);
-    return { pair, bids: [], asks: [], spread: null, mid: null };
+    return { pair, bids: [], asks: [], spread: null, mid: null, unavailable: true };
   }
   return bookFrom(pair, read.rows, maxLevels);
 }

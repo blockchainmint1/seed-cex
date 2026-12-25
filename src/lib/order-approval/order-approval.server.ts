@@ -33,7 +33,9 @@ export async function requestOrder(userId: string, pair: string, input: PlaceOrd
   const { orderGateProblem } = await import("@/lib/trading.server");
   const gate = await orderGateProblem(userId);
   if (gate) throw new Error(gate);
-  const marketProblem = retiredMarketProblem(getPair(pair));
+  // The Bitcoin book may be in its early-access stage: then only early-access accounts may place orders.
+  const earlyAccess = pair === "BTC_TSD" ? await (await import("@/lib/paths/access.server")).isEarlyAccess(userId) : false;
+  const marketProblem = retiredMarketProblem(getPair(pair), earlyAccess);
   if (marketProblem) throw new Error(marketProblem);
   const { baseLeg, quoteLeg } = getPair(pair);
   const isMarket = input.type === "market";

@@ -44,23 +44,29 @@ describe("launch paths: the switch", () => {
     applyPathStates(null);
     expect(pathState("relay")).toBe(PATH_BY_KEY.relay.defaultState);
   });
-  test("a path with no early-access stage treats a saved 'testers' as off", () => {
+  test("every path has an early-access stage, including the Bitcoin book and P2P USDC payout (second audit round)", () => {
+    expect(PATHS.filter((p) => !p.testerStage).map((p) => p.key)).toEqual([]);
     applyPathStates({ btc_market: "testers", p2p_mirror: "testers" });
+    expect(pathState("btc_market")).toBe("testers");
+    expect(pathState("p2p_mirror")).toBe("testers");
+    expect(pathOpenTo("btc_market", true)).toBe(true);
+    expect(pathOpenTo("btc_market", false)).toBe(false);
+    applyPathStates({});
+    // Their starting state is still off.
     expect(pathState("btc_market")).toBe("off");
     expect(pathState("p2p_mirror")).toBe("off");
-    applyPathStates({});
-    expect(everyPath("testers").btc_market).toBe("off");
   });
   test("the three-stage rule files read off as 'review'", () => {
     withPathStates({ monero: "off" }, () => expect(pathStage("monero")).toBe("review"));
     withPathStates({ monero: "testers" }, () => expect(pathStage("monero")).toBe("testers"));
     withPathStates({ monero: "open" }, () => expect(pathStage("monero")).toBe("open"));
   });
-  test("a save is refused for an unknown path, an unknown state, or early access where there is no such stage", () => {
+  test("a save is refused for an unknown path or an unknown state; early access can be saved for the two newest stages", () => {
     expect(pathChangeProblem({ key: "relay", state: "testers", notes: "" })).toBeNull();
     expect(pathChangeProblem({ key: "nope", state: "open", notes: "" })).toMatch(/isn't on the list/);
     expect(pathChangeProblem({ key: "relay", state: "everyone", notes: "" })).toMatch(/Pick/);
-    expect(pathChangeProblem({ key: "btc_market", state: "testers", notes: "" })).toMatch(/no early-access stage/);
+    expect(pathChangeProblem({ key: "btc_market", state: "testers", notes: "" })).toBeNull();
+    expect(pathChangeProblem({ key: "p2p_mirror", state: "testers", notes: "" })).toBeNull();
     expect(pathChangeProblem({ key: "relay", state: "open", notes: "x".repeat(4001) })).toMatch(/4,000/);
   });
 });
@@ -115,13 +121,19 @@ describe("launch paths: what a saved change does and when (SEEDS-016)", () => {
     expect(PATH_OFF_EFFECT).toMatch(/next step of anything already running/);
     expect(PATH_OFF_EFFECT).toMatch(/coins stay in the member's own pocket/);
     expect(PATH_OFF_EFFECT).toMatch(/already sent to the network is not undone/);
-    for (const key of ["tsd_compound", "thor_send", "withdraw", "p2p_mirror"] as PathKey[]) expect((PATH_BY_KEY[key] as { whenOff?: string }).whenOff).toBeTruthy();
-    expect((PATH_BY_KEY.p2p_mirror as { whenOff?: string }).whenOff).toMatch(/buyer who has paid then waits/);
+    for (const key of ["tsd_compound", "thor_send", "withdraw", "p2p_mirror", "btc_market"] as PathKey[]) expect((PATH_BY_KEY[key] as { whenOff?: string }).whenOff).toBeTruthy();
+    // A two-sided trade is never stranded by a switch: the page says how each one finishes.
+    expect((PATH_BY_KEY.p2p_mirror as { whenOff?: string }).whenOff).toMatch(/Trades already open finish as normal/);
+    expect((PATH_BY_KEY.p2p_mirror as { whenOff?: string }).whenOff).toMatch(/pause TSD Bridge/);
+    expect((PATH_BY_KEY.btc_market as { whenOff?: string }).whenOff).toMatch(/first payment has already left still sends its second payment/);
+    expect(PATH_OFF_EFFECT).toMatch(/once one side has paid, the other side's payment still goes out/);
   });
-  test("a path with no early-access stage is never described as something to open for a test", () => {
-    for (const p of PATHS.filter((x) => !x.testerStage)) {
-      expect((p as { caution?: string }).caution).toMatch(/Don't open it only to test/);
-      expect((p as { caution?: string }).caution).not.toMatch(/close it again/);
+  test("the two never-run paths tell the owner to test in early access first, never to open them to test", () => {
+    for (const key of ["btc_market", "p2p_mirror"] as PathKey[]) {
+      const p = PATH_BY_KEY[key] as { caution?: string; test: readonly string[] };
+      expect(p.caution).toMatch(/Run the test in early access before opening it to every member/);
+      expect(p.caution).not.toMatch(/close it again/);
+      expect(p.test[0]).toMatch(/Set this to early access first\. You need two early-access accounts/);
     }
     expect(page).not.toMatch(/To test it, open it/);
   });
@@ -139,8 +151,8 @@ describe("launch paths: what a saved change does and when (SEEDS-016)", () => {
       expect(pathStatesDiffer({ relay: "off" })).toBe(true);
       expect(pathStatesDiffer(null)).toBe(false);
       expect(pathStatesDiffer({ relay: "testers", nonsense: "open" })).toBe(false);
-      // A path with no early-access stage reads a saved "testers" as off, so it is not a change from off.
-      expect(pathStatesDiffer({ relay: "testers", btc_market: "testers" })).toBe(false);
+      expect(pathStatesDiffer({ relay: "testers", btc_market: "testers" })).toBe(true);
+      expect(pathStatesDiffer({ relay: "testers", btc_market: "off" })).toBe(false);
       expect(currentPathStates()).toEqual(before);
       applyPathStates({});
     });

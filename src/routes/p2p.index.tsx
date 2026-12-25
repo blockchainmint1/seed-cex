@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { parseSpend } from "@/lib/billing/plans";
 import { BadgeCheck, Lock, Users } from "lucide-react";
-import { listOffers, openTrade } from "@/lib/p2p.functions";
+import { listOffers, listOffersForMe, openTrade } from "@/lib/p2p.functions";
 import { fmtCoinPrice, P2P_ASSET_IDS, P2P_ASSETS, PAYMENT_METHODS, type P2pAsset } from "@/lib/p2p-config";
 import { PresenceBadge, SellerBadge } from "@/components/p2p/SellerBadge";
 import { useSession } from "@/hooks/use-session";
@@ -61,9 +61,13 @@ function Market() {
   const spend = parseSpend((search as Record<string, unknown>)["spend"]);
   const [amount, setAmount] = useState(spend ? String(spend) : "");
   const [buying, setBuying] = useState<Offer | null>(null);
-  const fetchOffers = useServerFn(listOffers);
+  const fetchPublicOffers = useServerFn(listOffers);
+  const fetchMyOffers = useServerFn(listOffersForMe);
+  // Signed in, the list is asked for as this member, so an early-access path can show its rows to its group.
+  const { user: viewer } = useSession();
+  const fetchOffers = viewer ? fetchMyOffers : fetchPublicOffers;
   const offers = useQuery({
-    queryKey: ["p2p-offers", side, onlineOnly, asset, method, region, amount],
+    queryKey: ["p2p-offers", Boolean(viewer), side, onlineOnly, asset, method, region, amount],
     queryFn: () =>
       fetchOffers({ data: { side, onlineOnly, asset, method: method || undefined, region: region.trim() || undefined, amount: Number(amount) || undefined } }),
     refetchInterval: 60_000,

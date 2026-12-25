@@ -42,7 +42,7 @@ test("real campaign selection and delivery reject unconfirmed and unsubscribed c
             return {data,error:null,count:data.length};
           }
           if(table==='email_campaigns')return {data:[camp],error:null};
-          if(table==='email_messages')return {data:[],error:null,count:0};
+          if(table==='email_messages')return {data:[],error:null,count:queued};
           throw Error('unexpected table '+table);
         };
         const q={
@@ -61,7 +61,7 @@ test("real campaign selection and delivery reject unconfirmed and unsubscribed c
     if(!refused || queued)throw Error('unconfirmed address was queued');
     const first=await sendCampaignBatch('camp');if(first.skipped!==1 || sent)throw Error('unconfirmed address received mail');
     confirmed=true;
-    await createCampaign(draft,'admin');if(queued!==1)throw Error('confirmed address missing');
+    queued=0;await createCampaign(draft,'admin');if(queued!==1)throw Error('confirmed address missing');
     await sendCampaignBatch('camp');if(sent!==1)throw Error('confirmed address not sent');
     unsubscribed=true;
     const last=await sendCampaignBatch('camp');if(last.skipped!==1 || sent!==1)throw Error('opt-out was ignored');

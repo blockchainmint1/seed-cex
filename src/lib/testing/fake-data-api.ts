@@ -15,9 +15,15 @@ export type FakeDb = {
   beforeRead?: (table: string, readNumber: number) => void;
   /** Return true to make this request fail. */
   failRead?: (table: string, readNumber: number) => boolean;
+  /** Accounts by id, for auth.admin.getUserById. A missing id answers 404, like a deleted account. */
+  users?: Record<string, { email: string | null }>;
+  /** Rows written through insert(), per table, in order. */
+  inserts: Record<string, Row[]>;
+  /** Return true to make a count request answer a wrong number (one fewer), to act out a list that doesn't reconcile. */
+  miscount?: (table: string) => boolean;
 };
 export function fakeDb(tables: Record<string, Row[]>, cap = 1000): FakeDb {
-  return { tables, cap, reads: {} };
+  return { tables, cap, reads: {}, inserts: {} };
 }
 
 const asTime = (v: unknown) => (typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v) ? Date.parse(v) : null);
@@ -35,9 +41,17 @@ export function fakeClient(db: FakeDb) {
     from(table: string) {
       const filters: ((r: Row) => boolean)[] = [];
       const orders: { col: string; asc: boolean }[] = [];
-      let max = Infinity, single = false;
+      let max = Infinity, single = false, countOnly = false, inserted: Row[] | null = null, patch: Row | null = null;
       const q = {
-        select() { return q; },
+        select(_cols?: string, opts?: { count?: string; head?: boolean }) { if (opts?.head) countOnly = true; return q; },
+        insert(rows: Row | Row[]) {
+          inserted = (Array.isArray(rows) ? rows : [rows]).map((r) => ({ id: `ins-${String((db.inserts[table]?.length ?? 0) + (db.tables[table]?.length ?? 0)).padStart(8, "0")}-${Math.random().toString(16).slice(2, 8)}`, ...r }));
+          (db.tables[table] ??= []).push(...inserted);
+          (db.inserts[table] ??= []).push(...inserted);
+          return q;
+        },
+        update(values: Row) { patch = values; return q; },
+        single() { single = true; max = 1; return q; },
         eq(col: string, v: unknown) { filters.push((r) => r[col] === v); return q; },
         in(col: string, vs: unknown[]) { filters.push((r) => vs.includes(r[col])); return q; },
         gt(col: string, v: unknown) { filters.push((r) => compare(r[col], v) > 0); return q; },
@@ -48,11 +62,15 @@ export function fakeClient(db: FakeDb) {
         order(col: string, o?: { ascending?: boolean }) { orders.push({ col, asc: o?.ascending !== false }); return q; },
         limit(n: number) { max = n; return q; },
         maybeSingle() { single = true; max = 1; return q; },
-        then(resolve: (v: { data: unknown; error: unknown }) => void) {
+        then(resolve: (v: { data: unknown; error: unknown; count?: number | null }) => void) {
+          if (inserted) return resolve({ data: single ? inserted[0] ?? null : inserted, error: null });
+          if (patch) { for (const r of db.tables[table] ?? []) if (filters.every((f) => f(r))) Object.assign(r, patch); return resolve({ data: null, error: null }); }
           const n = (db.reads[table] = (db.reads[table] ?? 0) + 1);
           db.beforeRead?.(table, n);
-          if (db.failRead?.(table, n)) return resolve({ data: null, error: { message: "read failed" } });
+          if (db.failRead?.(table, n)) return resolve({ data: null, error: { message: "read failed" }, count: null });
           let rows = (db.tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
+          // A count is worked out by the database over every row: the per-request row cap does not apply to it.
+          if (countOnly) return resolve({ data: null, error: null, count: rows.length - (db.miscount?.(table) ? 1 : 0) });
           rows = [...rows].sort((x, y) => { for (const o of orders) { const c = compare(x[o.col], y[o.col]); if (c) return o.asc ? c : -c; } return 0; });
           rows = rows.slice(0, Math.min(max, db.cap));
           resolve({ data: single ? rows[0] ?? null : rows, error: null });
@@ -60,5 +78,9 @@ export function fakeClient(db: FakeDb) {
       };
       return q;
     },
+    auth: { admin: { async getUserById(id: string) {
+      const u = db.users?.[id];
+      return u ? { data: { user: { id, email: u.email } }, error: null } : { data: { user: null }, error: { status: 404, message: "User not found" } };
+    } } },
   };
 }

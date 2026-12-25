@@ -34,6 +34,26 @@ export const listOffers = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => (await import("./p2p-offers.server")).marketOffers(data));
 
+/** The same list for a signed-in member. An early-access member also sees early-access sellers' USDC payout while that path is in its early-access stage. */
+export const listOffersForMe = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) =>
+    z
+      .object({
+        side: z.enum(["sell", "buy"]).default("sell"),
+        asset: z.enum(P2P_ASSET_IDS).optional(),
+        method: z.string().max(60).optional(),
+        amount: z.number().positive().optional(),
+        region: z.string().trim().max(80).optional(),
+        onlineOnly: z.boolean().optional(),
+      })
+      .parse(i ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { isEarlyAccess } = await import("@/lib/paths/access.server");
+    return (await import("./p2p-offers.server")).marketOffers(data, { earlyAccess: await isEarlyAccess(context.userId) });
+  });
+
 async function touchSeen(userId: string) {
   const db = await admin();
   await db.from("p2p_profiles").update({ last_seen_at: new Date().toISOString() }).eq("user_id", userId);
@@ -544,8 +564,10 @@ export const openTrade = createServerFn({ method: "POST" })
     const offerAsset = o.asset as P2pAsset;
     const asset = (data.deliveryAsset ?? offerAsset) as P2pAsset;
     const { mirrorDeliveryAllowed } = await import("./p2p-mirror");
-    if (!mirrorDeliveryAllowed({ side: buyAd ? "buy" : "sell", offerAsset, deliveryAsset: asset, mirrorUsdc: o.mirror_usdc })) {
-      throw new Error(asset === "USDC" && offerAsset === "TSD" ? "This seller's USDC mirror isn't open for trades yet. Choose TSD or another seller." : "That coin isn't offered on this listing.");
+    // USDC payout from a TSD listing: the owner's switch must allow both the buyer and the seller.
+    const mirrorOpen = asset !== offerAsset ? await (await import("@/lib/paths/access.server")).pathOpenToAll("p2p_mirror", [buyerId, sellerId]) : false;
+    if (!mirrorDeliveryAllowed({ side: buyAd ? "buy" : "sell", offerAsset, deliveryAsset: asset, mirrorUsdc: o.mirror_usdc, open: mirrorOpen })) {
+      throw new Error(asset === "USDC" && offerAsset === "TSD" ? "This seller's USDC payout isn't open for trades with your account yet. Choose TSD or another seller. Nothing was opened." : "That coin isn't offered on this listing.");
     }
     const mirrored = offerAsset === "TSD" && asset === "USDC";
     // A trader frozen after a vanished exchange payment can't start P2P trades either (audit #3 follow-up).

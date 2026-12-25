@@ -91,6 +91,20 @@ describe("reading a whole result by key (SEEDS-004, SEEDS-007)", () => {
     expect(ids).toContain(pad(5000));
     expect(ids).not.toContain(pad(1));
   });
+  test("a page shorter than asked for is not the end: the read stops only on an empty page", async () => {
+    // The data API may return fewer rows than requested. Here it returns 7 at a time while 1,000 are asked for.
+    const rows = Array.from({ length: 40 }, (_, i) => ({ id: pad(i) }));
+    let calls = 0;
+    const capped = async (after: string | null, limit: number) => { calls++; return (await keyed(rows)(after, limit)).slice(0, 7); };
+    const got = await collectByKey(capped, idOf, 1000);
+    expect(got.ok && got.rows.length).toBe(40);
+    expect(calls).toBe(7); // six pages with rows, then the empty one that proves the end
+    expect(await collectByKey(keyed([]), idOf)).toEqual({ ok: true, rows: [] });
+  });
+  test("a reader that ignores the key and returns the same short page again is stopped, not looped", async () => {
+    const page = Array.from({ length: 3 }, (_, i) => ({ id: pad(i) }));
+    expect(await collectByKey(async () => page, idOf, 10)).toEqual({ ok: false, reason: "read_failed" });
+  });
   test("a reader that returns the same full page again is stopped, not looped", async () => {
     const page = Array.from({ length: 10 }, (_, i) => ({ id: pad(i) }));
     expect(await collectByKey(async () => page, idOf, 10)).toEqual({ ok: false, reason: "read_failed" });

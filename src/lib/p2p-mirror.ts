@@ -6,19 +6,37 @@
  * Ordinary swap limits do not apply to this dedicated P2P route.
  */
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import { pathOpen } from "@/lib/paths/state";
+import { pathOpen, pathStage } from "@/lib/paths/state";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { BRIDGE_USDC_CONTRACT } from "@/lib/xchain/tsd-route";
 import type { P2pAsset } from "./p2p-config";
 
 /**
- * Bobby, Dec 25 2026 ("open every path we can possibly offer"): open. It had no independent review and no funded test when it
- * was opened. Never enabled by browser input; set to false to close it again.
+ * The owner's "p2p_mirror" switch (Admin → Trading → Paths): off, early-access accounts only, or every member.
+ * Never enabled by browser input. It had no independent review and no funded test when the early-access stage was
+ * added (Dec 25 2026, second audit round).
+ *
+ * The switch decides who may OPEN a USDC-payout trade. It never stops a trade that is already open: the buyer may
+ * already have paid, and the conversion at release is the only way that buyer gets coins. To stop conversions
+ * themselves there is the TSD Bridge pause.
  */
+export type P2pMirrorStage = "review" | "testers" | "open";
+export const p2pMirrorStage = (): P2pMirrorStage => pathStage("p2p_mirror");
+/** Open to every member: what a public list may show. */
 export const p2pMirrorOpen = (): boolean => pathOpen("p2p_mirror");
+/** May these two open a USDC-payout trade together? In the early-access stage both the buyer and the seller must be in the group. */
+export function p2pMirrorOpenTo(p: { buyerEarlyAccess: boolean; sellerEarlyAccess: boolean }, stage: P2pMirrorStage = p2pMirrorStage()): boolean {
+  return stage === "open" || (stage === "testers" && p.buyerEarlyAccess && p.sellerEarlyAccess);
+}
+/** What a seller's own page says about the USDC version of a listing. The server decides who may open such a trade. */
+export function mirrorWording(stage: P2pMirrorStage, earlyAccess: boolean): { note: string; formNote: string } {
+  if (stage === "open") return { note: "", formNote: "" };
+  if (stage === "testers" && earlyAccess) return { note: " · early access: only early-access buyers see it", formNote: " Early access: only buyers in the early-access group can see and take the USDC version for now." };
+  return { note: " · not open to buyers yet", formNote: " Preview setup only: buyers can't take the USDC version until Seeds opens it." };
+}
 export const P2P_MIRROR_CUSHION_BPS = 300;
 export const P2P_MIRROR_KIND = "usdc_from_tsd";
-export const P2P_MIRROR_PAUSED = "USDC mirror sales are waiting for independent review and a small funded test. No trade or payment was opened.";
+export const P2P_MIRROR_PAUSED = "USDC payout on this listing isn't open to your account yet. No trade or payment was opened.";
 
 const centsUp = (n: number) => Math.ceil((n - 1e-9) * 100) / 100;
 const centsDown = (n: number) => Math.floor((n + 1e-9) * 100) / 100;
@@ -46,9 +64,12 @@ export function mirrorOfferProblem(p: { side: "sell" | "buy"; asset: P2pAsset; m
   return null;
 }
 
-export function mirrorDeliveryAllowed(p: { side: "sell" | "buy"; offerAsset: P2pAsset; deliveryAsset: P2pAsset; mirrorUsdc: boolean }): boolean {
+/** `open`: the switch allows this buyer and this seller (p2pMirrorOpenTo). Left out, only "open to every member" counts. */
+export function mirrorDeliveryAllowed(p: { side: "sell" | "buy"; offerAsset: P2pAsset; deliveryAsset: P2pAsset; mirrorUsdc: boolean; open?: boolean }): boolean {
   if (p.deliveryAsset === p.offerAsset) return true;
-  return p2pMirrorOpen() && mirrorOfferProblem({ side: p.side, asset: p.offerAsset, mirrorUsdc: p.mirrorUsdc }) === null && p.deliveryAsset === "USDC";
+  // The seller must have chosen it on this very listing: a TSD sell listing with the USDC option on.
+  // (Before the second audit round a listing without the option passed this check; the path was off, so it was never reachable.)
+  return (p.open ?? p2pMirrorOpen()) && p.mirrorUsdc === true && p.side === "sell" && p.offerAsset === "TSD" && p.deliveryAsset === "USDC";
 }
 
 export function isMirrorTrade(t: { asset: string; reserve_asset?: string | null }): boolean {
@@ -108,7 +129,6 @@ export type MirrorRefundTransfer = {
  * with no buyer payment ever recorded. Everything else keeps waiting.
  */
 export function mirrorRetryProblem(p: {
-  open: boolean;
   tradeStatus: string;
   routeStage: string;
   tsdTxid: string | null;
@@ -120,7 +140,6 @@ export function mirrorRetryProblem(p: {
   sellerTxc: string;
   tsdPropertyId: number;
 }): string | null {
-  if (!p.open) return P2P_MIRROR_PAUSED;
   if (!["open", "paid", "disputed"].includes(p.tradeStatus)) return "This trade is already finished. Nothing was restarted.";
   if (p.deliveryTxid || p.approvalTxid) return "A USDC payment to the buyer is already recorded for this sale. It is never replaced; nothing was restarted.";
   if (p.routeStage !== "bridging" || !p.tsdTxid) return "This conversion is not waiting on TSD Bridge with its TSD already sent. Nothing was restarted.";

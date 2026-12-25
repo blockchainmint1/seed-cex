@@ -9,6 +9,14 @@ export const getPathStates = createServerFn({ method: "GET" }).handler(async () 
   return publicPathStates();
 });
 
+/** A signed-in member: am I in the early-access group? Pages use it for wording only; every gate is checked on the server. */
+export const getMyPathAccess = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { isEarlyAccess } = await import("./access.server");
+    return { earlyAccess: await isEarlyAccess(context.userId) };
+  });
+
 /** Admins: every path with its notes and the change history. */
 export const getAdminPaths = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

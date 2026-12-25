@@ -1,3 +1,11 @@
+## Third audit round on the launch branch (Dec 25)
+- [x] SEEDS-015: the PIN notice reads every list whole and checks the member list against a separate count; an incomplete read stops the preview and the send. Tested on the auditor's cases (1,000 unrelated holders, 1,001 members, archive past the first page, failed page, changed list).
+- [x] Early-access stage for the BTC / TSD book and for P2P USDC payout. Both still start off.
+- [x] A switch never strands a two-sided trade: a book trade whose first payment has left sends its second; an open USDC-payout trade can always be released. TSD Bridge's pause remains the stop for conversions.
+- [x] Taking a listing as USDC now requires the seller's option on that listing (found while testing; unreachable before because the path was off).
+- [x] A book that fails to load says so on the trade page instead of looking empty.
+- [ ] Still staging only: deposit alerts, an open page across a switch change, the notice in a mail sandbox, the migration runner, and both sides of a Bitcoin book trade and a USDC-payout trade in early access.
+
 ## Second audit round on the launch branch (Dec 25)
 - [x] SEEDS-014: each database fixture has one P2P trades table again; all 15 database suites pass on new databases in both orders (scripts/run-database-suites.sh).
 - [x] SEEDS-015: the PIN notice is tied to one identified reset; preview and send use the same list (send refused if it changed); affected, to send, left out and delivery are counted separately.
@@ -5,7 +13,7 @@
 - [x] SEEDS-004/005/007: whole reads by key with a fixed window; a failed or over-long read is an error; admin totals are one database statement (migration 0287); the public market addresses answer JSON 503.
 - [ ] Staging only, not possible from here: both deposit alert paths (SEEDS-001), a member page left open across a path change, the PIN notice in a mail sandbox, and the real migration runner applying 0284-0287 in order.
 - [ ] Owner decisions: confirm removing swap and withdrawal dollar limits; Terms 2.4 title and date; the "much faster" line in the PIN notice.
-- [ ] Not opened for testing: BTC / TSD book and P2P USDC payout have no early-access stage. Build one, or test on a staging copy.
+- [x] BTC / TSD book and P2P USDC payout now have an early-access stage (third round).
 
 ## Launch paths, audit fixes, PIN reset, no caps (Bobby, Dec 25)
 - [x] Paths: every money path is an owner switch (Off / early access / open) in Admin → Trading → Paths, with the funded test steps, notes and a history. Supersedes the two Dec 25 "opened" lines further down: nothing is opened by the code any more, and a deploy leaves every path as production ran it.

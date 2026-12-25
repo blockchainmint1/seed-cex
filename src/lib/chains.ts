@@ -7,7 +7,7 @@
  */
 
 import { ECOSYSTEM_TOKENS } from "@/lib/dex/ecosystem-tokens";
-import { pathOpen } from "@/lib/paths/state";
+import { pathStage } from "@/lib/paths/state";
 
 export type ChainId = "txc" | "ethereum" | "base" | "bsc" | "ltc" | "isk" | "zcu" | "btc" | "pulsechain" | "hyperevm" | "avalanche";
 
@@ -307,17 +307,32 @@ export function retiredLegProblem(leg: string): string | null {
 }
 
 /**
- * BTC / TSD order book with real Bitcoin settlement. Bobby, Dec 25 2026 ("open every path we can possibly offer"): open. It had
- * no independent audit and no funded trade when it was opened. Return "review" to pause the book again.
+ * BTC / TSD order book with real Bitcoin settlement. The owner's "btc_market" switch (Admin → Trading → Paths):
+ * off, early-access accounts only, or every member. Never audited and never run with real Bitcoin when the
+ * early-access stage was added (Dec 25 2026, second audit round).
  */
-export function nativeBtcMarketStage(): "review" | "open" { return pathOpen("btc_market") ? "open" : "review"; }
-export function nativeBtcMarketProblem(stage: "review" | "open" = nativeBtcMarketStage()): string | null {
-  return stage === "open" ? null : "The BTC / TSD order book is paused while real Bitcoin settlement is reviewed and tested. Bitcoin will be sent on the Bitcoin network, not TEXITcoin. Nothing was placed.";
+export type NativeBtcMarketStage = "review" | "testers" | "open";
+export function nativeBtcMarketStage(): NativeBtcMarketStage { return pathStage("btc_market"); }
+/** `earlyAccess`: the member placing the order is in the early-access group. */
+export function nativeBtcMarketProblem(earlyAccess = false, stage: NativeBtcMarketStage = nativeBtcMarketStage()): string | null {
+  if (stage === "open" || (stage === "testers" && earlyAccess)) return null;
+  return stage === "testers"
+    ? "The BTC / TSD order book is open to early-access accounts only while real Bitcoin settlement is tested. Nothing was placed."
+    : "The BTC / TSD order book is paused while real Bitcoin settlement is reviewed and tested. Bitcoin will be sent on the Bitcoin network, not TEXITcoin. Nothing was placed.";
 }
 
-/** Why this market can't take new orders, or null. Pure; the server refuses on it and the trade page shows it. */
-export function retiredMarketProblem(pair: { label: string; baseLeg: string; quoteLeg: string }): string | null {
-  if (pair.baseLeg === "btc" || pair.quoteLeg === "btc") return nativeBtcMarketProblem();
+/**
+ * The switch on a two-sided market, asked for one leg of a matched trade (pure). Before any payment
+ * has left, a closed market refuses the leg and both sides keep their coins. Once the first payment
+ * is on its way the switch is no longer asked: the second payment must still go out.
+ */
+export function legGateProblem(p: { firstSentAt: string | null; problem: string | null }): string | null {
+  return p.firstSentAt ? null : p.problem;
+}
+
+/** Why this market can't take this member's new orders, or null. Pure; the server refuses on it and the trade page shows it. */
+export function retiredMarketProblem(pair: { label: string; baseLeg: string; quoteLeg: string }, earlyAccess = false): string | null {
+  if (pair.baseLeg === "btc" || pair.quoteLeg === "btc") return nativeBtcMarketProblem(earlyAccess);
   const gone = [pair.baseLeg, pair.quoteLeg].find((l) => (RETIRED_LEG_IDS as readonly string[]).includes(l));
   if (!gone) return null;
   return `The ${pair.label} order book is paused. It settled in ${LEGS[gone as LegId].symbol}, which no longer exists. Nothing was placed. Use Swap for supported coins on their own networks.`;

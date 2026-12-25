@@ -73,6 +73,7 @@ function EmailPage() {
       {q.isPending ? <Loading /> : q.error ? <p role="alert" className="text-sm text-destructive">{errText(q.error)}</p> : (
         <>
           {!q.data.ready ? <Note tone="warn">Email isn't set up on this copy of Seeds right now, so nothing can be sent from here.</Note> : null}
+          {tab === "send" && q.data.accountNoticeProblem ? <p role="alert" className="mb-4 rounded-sm border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">{q.data.accountNoticeProblem}</p> : null}
           {tab === "send" ? <Compose audiences={q.data.audiences} onSent={(id) => { setOpenId(id); void navigate({ to: ".", search: { tab: "sent" } }); }} /> : null}
           {tab === "sent" ? (
             <Panel title="Sent emails">

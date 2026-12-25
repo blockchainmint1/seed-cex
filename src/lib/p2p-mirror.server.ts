@@ -1,7 +1,7 @@
 /** Server orchestration for a mirrored P2P sale. Opening/execution stays gated in p2p-mirror.ts. */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
-import { mirrorApprovalProblem, mirrorBridgePayoutUnits, mirrorPayoutProblem, mirrorRetryCeiling, mirrorRetryProblem, mirrorTsdInput, mirrorWaitError, p2pMirrorOpen, P2P_MIRROR_PAUSED } from "./p2p-mirror";
+import { mirrorApprovalProblem, mirrorBridgePayoutUnits, mirrorPayoutProblem, mirrorRetryCeiling, mirrorRetryProblem, mirrorTsdInput, mirrorWaitError } from "./p2p-mirror";
 import { mirrorReserveAmount } from "./p2p-mirror";
 import { BRIDGE_USDC_CONTRACT } from "./xchain/tsd-route";
 
@@ -48,7 +48,7 @@ export async function continueP2pMirrorRelease(tradeId: string, approvalId: stri
 
   let routeId = trade.conversion_route_id;
   if (!routeId) {
-    if (!p2pMirrorOpen()) throw new Error(P2P_MIRROR_PAUSED);
+    // No path-switch check: this trade is already open and its release is approved (see p2p-mirror.ts).
     routeId = await createMirrorRoute(trade, approval);
   }
   const { advanceRoute } = await import("./xchain/tsd-route.server");
@@ -156,7 +156,7 @@ export async function retryP2pMirrorConversion(tradeId: string, adminId: string)
   const { fetchOmniTransfer, TSD_PROPERTY_ID } = await import("@/lib/omni.server");
   const transfer = refundTxid && /^[0-9a-f]{64}$/.test(refundTxid) ? await fetchOmniTransfer(refundTxid) : null;
   const problem = mirrorRetryProblem({
-    open: p2pMirrorOpen(), tradeStatus: trade.status, routeStage: route.stage, tsdTxid: route.tsd_txid, deliveryTxid: route.usdc_txid,
+    tradeStatus: trade.status, routeStage: route.stage, tsdTxid: route.tsd_txid, deliveryTxid: route.usdc_txid,
     approvalTxid: approval.txid, bridgeRefunded: bridgeProgress(order, "buy") === "refunded", refundTxid, transfer,
     sellerTxc: route.txc_address, tsdPropertyId: TSD_PROPERTY_ID,
   });

@@ -76,7 +76,7 @@ export type CampaignRow = {
   total: number; sent: number; failed: number; waiting: number; interrupted: number; skipped: number; clicks: number; clickers: number;
 };
 
-export async function emailOverview(): Promise<{ audiences: AudienceOption[]; campaigns: CampaignRow[]; subscribed: number; unsubscribed: number; ready: boolean }> {
+export async function emailOverview(): Promise<{ audiences: AudienceOption[]; accountNoticeProblem: string | null; campaigns: CampaignRow[]; subscribed: number; unsubscribed: number; ready: boolean }> {
   const sb = await db();
   const [{ data: classes }, { data: camps }, sub, unsub] = await Promise.all([
     sb.from("ignite_classes").select("id, name, starts_at").order("starts_at", { ascending: true }),
@@ -94,15 +94,22 @@ export async function emailOverview(): Promise<{ audiences: AudienceOption[]; ca
   if (coin.error) throw new Error("Couldn't load the coin waitlist.");
   audiences.push({ key: "coin_waitlist", label: "SEEDS coin waitlist — confirmed, coin updates only", count: coin.count ?? 0, kind: "news" });
   // One entry per PIN reset that still has members to tell. `expect` pins the send to the list shown here.
-  const { pinNotices } = await import("./approval-pin/team-reset.server");
-  for (const n of await pinNotices()) {
-    if (n.plan.recipients.length) audiences.push({ key: n.audience, label: `${n.label} — account notice`, count: n.plan.recipients.length, kind: "class", expect: n.setKey });
+  // If a reset's list can't be read whole, no account notice is offered at all and the page says why.
+  let accountNoticeProblem: string | null = null;
+  try {
+    const { pinNotices } = await import("./approval-pin/team-reset.server");
+    for (const n of await pinNotices()) {
+      if (n.plan.recipients.length) audiences.push({ key: n.audience, label: `${n.label} — account notice`, count: n.plan.recipients.length, kind: "class", expect: n.setKey });
+    }
+  } catch (e) {
+    console.error("[email-admin] PIN notice unavailable", e instanceof Error ? e.message : e);
+    accountNoticeProblem = "The PIN reset notice can't be offered right now: its member list couldn't be read in full. Nothing was sent.";
   }
   const ids = (camps ?? []).map((c) => c.id);
   const { data: stats } = ids.length ? await sb.rpc("email_campaign_stats", { _ids: ids }) : { data: [] };
   const by = new Map((stats ?? []).map((s) => [s.campaign_id, s]));
   return {
-    audiences, subscribed: sub.count ?? 0, unsubscribed: unsub.count ?? 0, ready: sesConfigured(),
+    audiences, accountNoticeProblem, subscribed: sub.count ?? 0, unsubscribed: unsub.count ?? 0, ready: sesConfigured(),
     campaigns: (camps ?? []).map((c) => {
       const s = by.get(c.id);
       const n = (v: number | null | undefined) => Number(v ?? 0);
@@ -158,6 +165,16 @@ export async function createCampaign(input: Draft & { audience: string; trackLin
       subject: personalize(row.subject, p.name).slice(0, 200), status: "queued", sent_by: adminId,
     })));
     if (e) throw new Error("Couldn't line up everyone for this email. Open Sent emails to see who is waiting.");
+  }
+  // The archive must hold one line per person shown. If it doesn't, say so before anything is sent.
+  const lined = await sb.from("email_messages").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id);
+  if (lined.error || lined.count !== aud.people.length) {
+    console.error("[email-admin] campaign lines do not match its recipients", { id: camp.id, people: aud.people.length, lined: lined.count });
+    // Cancel what was lined up, so nothing can go out from a list nobody approved and nobody counts as "waiting".
+    const { error: cancelError } = await sb.from("email_messages").update({ status: "skipped", note: "Cancelled: the saved list did not match the people chosen" }).eq("campaign_id", camp.id).eq("status", "queued");
+    throw new Error(cancelError
+      ? "The list saved for this email doesn't match the people it was meant for, and it couldn't be cancelled. Don't send it; open Sent emails to see what was saved."
+      : "The list saved for this email didn't match the people it was meant for, so it was cancelled. Nothing was sent. Try again.");
   }
   console.info("[email-admin] campaign created", { id: camp.id, by: adminId, people: aud.people.length, audience: input.audience });
   return { id: camp.id, total: aud.people.length };

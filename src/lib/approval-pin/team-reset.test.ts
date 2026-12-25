@@ -184,7 +184,8 @@ describe("the send is tied to the list the admin was shown (SEEDS-015)", () => {
     expect(reset).toContain('from("approval_pin_reset_members")');
   });
   test("a failed read of the list throws instead of sending to a shorter list", () => {
-    expect(reset).toMatch(/if \(members\.error \|\| pins\.error \|\| camps\.error\) fail\(/);
+    expect(reset).toMatch(/if \(!got\.ok\) fail\(what\)/);
+    expect(reset).toMatch(/if \(counted\.count !== members\.length\)/);
     expect(reset).toMatch(/if \(e && e\.status !== 404\) fail\(/);
   });
 });

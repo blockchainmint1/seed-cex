@@ -111,12 +111,19 @@ describe("order-book depth read by the real reader (SEEDS-005)", () => {
     if (!threw) throw new Error("a failed page must fail the book");
     db.reads = {};
     const page = await market.fetchOrderBook("TXC_TSD");
-    same([page.bids.length, page.asks.length, page.mid], [0, 0, null], "no partial book");
+    same([page.bids.length, page.asks.length, page.mid, page.unavailable], [0, 0, null, true], "no partial book, and marked as not loaded");
     db.reads = {};
     const res = await api.marketData(() => api.buildDepth({ id: "TXC_TSD", base: "TXC", quote: "TSD" }, 100), 2);
     same(res.status, 503, "depth 503");
     db.reads = {};
     same(await market.fetchOpenOrders("TXC_TSD"), null, "level 3 feed");
+  `)));
+  test("an empty market is an empty book, not a loading problem; a row cap below the page size loses nothing", () => ok(run(`
+    same([(await market.fetchOrderBook("TXC_TSD")).unavailable, (await market.readOrderBook("TXC_TSD", 5)).bids], [undefined, []], "empty market");
+    db.cap = 7;
+    db.tables.orders = Array.from({ length: 40 }, (_, i) => order(i, "buy", 2));
+    db.tables.trades = Array.from({ length: 33 }, (_, i) => trade(i, i + 1));
+    same([(await market.readOrderBook("TXC_TSD", 5)).bids[0].amount, (await market.fetchDayStats("TXC_TSD", NOW)).count], [40, 33], "short pages are not the end");
   `)));
   test("the level-3 feed lists every open order, oldest first, past the row cap", () => ok(run(`
     db.tables.orders = Array.from({ length: 1300 }, (_, i) => order(i, i % 2 ? "buy" : "sell", i % 2 ? 2 : 3));

@@ -58,7 +58,9 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
   const opposite: Side = input.side === "buy" ? "sell" : "buy";
   // Which asset the quote leg delivers: TSD (Omni #39) or USDC (EVM).
   const { baseLeg, quoteLeg } = getPair(pair);
-  const retired = retiredMarketProblem(getPair(pair));
+  // Checked again when the approved order reaches the book: the switch or the member's group may have changed since the tap.
+  const earlyAccess = pair === "BTC_TSD" ? await (await import("@/lib/paths/access.server")).isEarlyAccess(userId) : false;
+  const retired = retiredMarketProblem(getPair(pair), earlyAccess);
   if (retired) throw new Error(retired);
 
   if (pair === "BTC_TSD") {

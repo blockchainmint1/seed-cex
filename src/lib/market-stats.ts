@@ -70,6 +70,8 @@ export type Collected<T> = { ok: true; rows: T[] } | { ok: false; reason: "read_
  * when key is null), in ascending key order, or null when the read failed. Because each page
  * starts after the last key seen, a row added or removed while reading can't shift the next page:
  * no row is returned twice and none is skipped by the paging itself.
+ * The read ends only on an empty page. A page shorter than asked for is not the end: the data
+ * API may return fewer rows than requested (its own row cap), so a short page proves nothing.
  * More than `maxRows` rows is "too_many", so a caller can say "unavailable" instead of
  * publishing numbers from part of the data.
  */
@@ -85,6 +87,7 @@ export async function collectByKey<T>(
   for (;;) {
     const page = await readAfter(after, pageSize);
     if (page == null) return { ok: false, reason: "read_failed" };
+    if (!page.length) return { ok: true, rows };
     let fresh = 0;
     for (const row of page) {
       const key = keyOf(row);
@@ -94,8 +97,7 @@ export async function collectByKey<T>(
       fresh++;
     }
     if (rows.length > maxRows) return { ok: false, reason: "too_many" };
-    if (page.length < pageSize) return { ok: true, rows };
-    // A full page with nothing new means the reader ignored the key: stop rather than loop.
+    // A page with nothing new means the reader ignored the key: stop rather than loop.
     if (!fresh) return { ok: false, reason: "read_failed" };
     after = keyOf(page[page.length - 1]!);
   }

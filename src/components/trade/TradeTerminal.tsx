@@ -19,7 +19,8 @@ import { getChainSnapshot } from "@/lib/txc.functions";
 import { getMyTicketFunds } from "@/lib/set-asides.functions";
 import { getReferencePrices } from "@/lib/cmc.functions";
 import { useSession } from "@/hooks/use-session";
-import { fmtPairPrice, getPair, PAIRS, retiredMarketProblem, type PairId } from "@/lib/chains";
+import { fmtPairPrice, getPair, nativeBtcMarketStage, PAIRS, retiredMarketProblem, type PairId } from "@/lib/chains";
+import { getMyPathAccess } from "@/lib/paths/paths.functions";
 import { fmtAgo, fmtAmount, fmtPrice, fmtTime } from "@/lib/format";
 import { MarketOrderConfirm } from "@/components/trade/MarketOrderConfirm";
 import { Button } from "@/components/ui/button";
@@ -93,6 +94,11 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
   const pair = getPair(pairId);
   const PAIR = pair.id;
   const { user } = useSession();
+  // Wording only: the server decides who may place an order. Asked only where an early-access stage can apply.
+  const myAccess = useServerFn(getMyPathAccess);
+  const access = useQuery({ queryKey: ["path-access", user?.id], queryFn: () => myAccess(), enabled: Boolean(user) && pairId === "BTC_TSD", staleTime: 60_000 });
+  const marketProblem = retiredMarketProblem(getPair(pairId), access.data?.earlyAccess === true);
+  const earlyAccessOnly = pairId === "BTC_TSD" && !marketProblem && nativeBtcMarketStage() === "testers";
   const here = useLocation({ select: (l) => l.href });
   const queryClient = useQueryClient();
 
@@ -404,11 +410,15 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-8">
-      {retiredMarketProblem(pair) && (
+      {marketProblem ? (
         <p role="status" className="mb-6 rounded-sm border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-foreground">
-          {retiredMarketProblem(pair)!.replace(" Nothing was placed.", "")}
+          {marketProblem.replace(" Nothing was placed.", "")}
         </p>
-      )}
+      ) : earlyAccessOnly ? (
+        <p role="status" className="mb-6 rounded-sm border border-primary/40 bg-primary/5 px-4 py-3 text-sm text-foreground">
+          Early access: this book is open to your account for testing and closed to other members. Real Bitcoin moves on the Bitcoin network. Use small amounts.
+        </p>
+      ) : null}
       {/* ticker */}
       <div className="flex flex-wrap items-end gap-x-10 gap-y-4 border-b border-border pb-6">
         <div>
@@ -684,6 +694,11 @@ export function TradeTerminal({ pairId }: { pairId: PairId }) {
               <span>Size {pair.base}</span>
             </div>
           </div>
+          {book.data?.unavailable ? (
+            <p role="status" className="mx-3 mb-2 rounded-sm border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-foreground">
+              The order book couldn't be loaded just now. This is a loading problem, not an empty market. It tries again by itself.
+            </p>
+          ) : null}
           {totals ? <BookTotal label="Sellers" size={totals.askSize} value={totals.askValue} levels={totals.askLevels} base={pair.base} quote={pair.quote} tone="text-ask" /> : null}
           <ul>
             {[...shownAsks].reverse().map((l) => {

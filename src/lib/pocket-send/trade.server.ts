@@ -3,7 +3,7 @@
  * settlement files whenever the payer has no old-style authorization.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getLeg, retiredMarketProblem, getPair, type ExchangeLegId, type LegId } from "@/lib/chains";
+import { getLeg, legGateProblem, nativeBtcMarketProblem, retiredMarketProblem, getPair, type ExchangeLegId, type LegId } from "@/lib/chains";
 import { assertDeliverer, claimLeg } from "@/lib/settle-guard.server";
 import { delivererOf, legAmount, legRole, receiverOf, type TradeShape } from "@/lib/leg-roles";
 import { coverProblem, pocketFeeProblem, pocketLegBalance, pocketSender, receiveAddress, sendFromPocket, validDestination } from "./pocket.server";
@@ -29,15 +29,15 @@ export type PocketLegPreview = {
   fault?: PreflightFault;
 };
 
-async function loadTrade(userId: string, tradeId: string): Promise<TradeShape & { id: string; status: string; settle_started_at: string | null }> {
+async function loadTrade(userId: string, tradeId: string): Promise<TradeShape & { id: string; status: string; settle_started_at: string | null; first_sent_at: string | null }> {
   const { data, error } = await supabaseAdmin
     .from("trades")
-    .select("id, status, side, amount, price, pair, maker_id, taker_id, settle_started_at")
+    .select("id, status, side, amount, price, pair, maker_id, taker_id, settle_started_at, first_sent_at")
     .eq("id", tradeId)
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("Trade not found");
-  const t = data as unknown as TradeShape & { id: string; status: string; settle_started_at: string | null };
+  const t = data as unknown as TradeShape & { id: string; status: string; settle_started_at: string | null; first_sent_at: string | null };
   if (t.maker_id !== userId && t.taker_id !== userId) throw new Error("Forbidden: you are not a party to this trade");
   return t;
 }
@@ -102,7 +102,17 @@ export type PocketLegResult = { txid: string; chain: string; amount: number; to:
 async function preparePocketLeg(userId: string, tradeId: string, leg: LegId) {
   const def = getLeg(leg);
   const t = await loadTrade(userId, tradeId);
-  const marketProblem = retiredMarketProblem(getPair(t.pair ?? "TSD_TXC"));
+  // A coin that no longer exists always refuses. The Bitcoin book's switch stops a trade before its
+  // first payment only: once one side's coins are on the way, a switch never leaves the other side unpaid.
+  const pairDef = getPair(t.pair ?? "TSD_TXC");
+  let marketProblem: string | null;
+  if (pairDef.baseLeg !== "btc" && pairDef.quoteLeg !== "btc") marketProblem = retiredMarketProblem(pairDef);
+  else {
+    // Both sides must be allowed on the book; who they are is looked up only while the answer can still matter.
+    const parties = [t.maker_id, t.taker_id].filter((id): id is string => Boolean(id));
+    const bothAllowed = !t.first_sent_at && parties.length === 2 && await (await import("@/lib/paths/access.server")).pathOpenToAll("btc_market", parties);
+    marketProblem = legGateProblem({ firstSentAt: t.first_sent_at, problem: nativeBtcMarketProblem(bothAllowed) });
+  }
   if (marketProblem) throw new Error(marketProblem);
   if (t.status === "settled" || t.status === "released") throw new Error("This trade is already settled");
   if (t.status === "disputed") throw new Error("This trade is in dispute");

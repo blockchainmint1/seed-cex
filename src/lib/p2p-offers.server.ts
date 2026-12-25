@@ -5,7 +5,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { onlineNow, type P2pAsset } from "@/lib/p2p-config";
 import { offerRange } from "@/lib/p2p-range";
-import { mirrorAvailableUsdc, P2P_MIRROR_CUSHION_BPS, p2pMirrorOpen } from "./p2p-mirror";
+import { mirrorAvailableUsdc, P2P_MIRROR_CUSHION_BPS, p2pMirrorOpenTo, p2pMirrorStage } from "./p2p-mirror";
 import { effectivePrice, rankOf, refreshOffer, statsFor } from "./p2p.server";
 import { minerFromStatus } from "./ignite-classes";
 import { shared } from "./cache/shared-cache.server";
@@ -94,21 +94,28 @@ export type MarketOffersInput = {
   onlineOnly?: boolean | undefined;
 };
 
-export async function marketOffers(data: MarketOffersInput) {
+export async function marketOffers(data: MarketOffersInput, viewer?: { earlyAccess: boolean }) {
   const db = supabaseAdmin;
+  // USDC payout rows: for everyone when the path is open; in its early-access stage only for an
+  // early-access viewer, and only on early-access sellers' listings (both sides must be allowed to trade).
+  const mirrorStage = p2pMirrorStage();
+  const showMirror = mirrorStage === "open" || (mirrorStage === "testers" && viewer?.earlyAccess === true);
   let q = db
     .from("p2p_offers")
     .select("id, seller_id, side, asset, mirror_usdc, price, price_mode, margin_pct, fee_pct, min_fiat, max_fiat, payment_methods, terms, window_minutes, verified_balance, verified_at, new_buyer_max_fiat, min_counterparty_trades")
     .eq("active", true)
     .eq("side", data.side)
     .limit(200);
-  if (data.asset === "USDC" && p2pMirrorOpen()) q = q.in("asset", ["USDC", "TSD"]);
+  if (data.asset === "USDC" && showMirror) q = q.in("asset", ["USDC", "TSD"]);
   else if (data.asset) q = q.eq("asset", data.asset);
   if (data.method) q = q.contains("payment_methods", [data.method]);
   const { data: offers } = await q;
   let rows = offers ?? [];
 
   const owners = [...new Set(rows.map((o) => o.seller_id))];
+  const mirrorSellers = showMirror && mirrorStage === "testers"
+    ? await (await import("@/lib/paths/access.server")).earlyAccessAmong(rows.filter((o) => o.mirror_usdc).map((o) => o.seller_id))
+    : null;
   const { data: profs } = owners.length
     ? await db.from("p2p_profiles").select("user_id, away, last_seen_at, handle, country, location, postal_code").in("user_id", owners)
     : { data: [] as { user_id: string; away: boolean; last_seen_at: string | null; handle: string; country: string | null; location: string; postal_code: string | null }[] };
@@ -193,7 +200,7 @@ export async function marketOffers(data: MarketOffersInput) {
       };
     };
     const out = [make(o.asset as P2pAsset, verified, false)];
-    if (p2pMirrorOpen() && o.side === "sell" && o.asset === "TSD" && o.mirror_usdc && (!data.asset || data.asset === "USDC")) {
+    if (p2pMirrorOpenTo({ buyerEarlyAccess: viewer?.earlyAccess === true, sellerEarlyAccess: mirrorSellers?.has(o.seller_id) === true }, mirrorStage) && o.side === "sell" && o.asset === "TSD" && o.mirror_usdc && (!data.asset || data.asset === "USDC")) {
       out.push(make("USDC", mirrorAvailableUsdc(verified), true));
     }
     return out;
