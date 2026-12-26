@@ -22,7 +22,9 @@ describe("a write that fails once after the mail service accepted the email (SEE
     same([failed > 0, mail.sent.length, line.status, line.ses_message_id, (await campaignDetail(made.id)).counts.sent, await eligible()], [true, 1, "sent", "ses-1", 1, 0], "one acceptance, one sent line");
     // 16 minutes later there is nothing cut off to mark, and no new send can include this person.
     line.claimed_at = new Date(Date.now() - 16 * MINUTE).toISOString();
-    same([(await campaignDetail(made.id)).recovery, (await recoverCampaign(made.id, "mark_interrupted", "admin")).changed], [{ waiting: 0, interrupted: 0, inProgress: 0 }, 0], "nothing to recover");
+    same([(await campaignDetail(made.id)).recovery, (await reviewed(made.id)).length], [{ waiting: 0, interrupted: 0, inProgress: 0 }, 0], "nothing to recover");
+    await refused(() => recoverCampaign(made.id, "mark_interrupted", "admin", shown(line)), /no longer all cut off/);
+    same(line.status, "sent", "and naming the line anyway changes nothing");
     await refused(start, /Nobody is in that group yet/);
     same(mail.sent.length, 1, "still one acceptance");
   `)), T);
@@ -43,11 +45,10 @@ describe("a write that fails once after the mail service accepted the email (SEE
     await until(() => mail.inFlight === 1);
     const line = db.tables.email_messages[0];
     line.status = "failed"; line.note = ${JSON.stringify(MARKED)};
-    let failed = 0;
-    db.failWrite = (table, patch) => { if (table === "email_messages" && patch.status === "sent" && patch.note === null && !failed) { failed++; return "error"; } return false; };
+    failRestore = (n) => n === 1;
     mail.release();
     same(await sending, { sent: 1, failed: 0, skipped: 0, left: 0, unconfirmed: [], stopped: null }, "sent");
-    same([failed, line.status, line.note, mail.sent.length, await eligible()], [1, "sent", null, 1, 0], "the fallback failed once, then saved");
+    same([restores, line.status, line.note, mail.sent.length, await eligible()], [2, "sent", null, 1, 0], "the fallback failed once, then saved");
   `)), T);
   test("a refusal by the mail service whose result can't be saved at first is still recorded as not sent", () => ok(run(`
     wipe(2); mail.failFor.add(address(1));
@@ -77,7 +78,8 @@ describe("results can't be saved at all for a while (SEEDS-020)", () => {
     // Nothing can make these people eligible again yet, and a new send finds nobody.
     same(await eligible(), 0, "nobody is offered");
     await refused(start, /Nobody is in that group yet/);
-    await refused(() => recoverCampaign(made.id, "mark_interrupted", "admin"), /picked up less than 15 minutes ago/);
+    same((await reviewed(made.id)).length, 0, "nothing is offered as cut off yet");
+    await refused(() => recoverCampaign(made.id, "mark_interrupted", "admin", stuck()), /picked up less than 15 minutes ago/);
     // Carrying on while still down sends nothing more: there is nothing waiting to pick up.
     same([(await sendCampaignBatch(made.id)).sent, mail.sent.length], [0, 8], "no further email");
   `)), T);
@@ -93,7 +95,7 @@ describe("results can't be saved at all for a while (SEEDS-020)", () => {
     same((await confirmAccepted(made.id, step.unconfirmed, "admin")).recorded, 8, "recording again changes nothing");
     // The two that were picked up but never tried: cut off after 15 minutes, marked by the admin, sent in a new send.
     for (const m of db.tables.email_messages) if (m.status === "sending") m.claimed_at = new Date(Date.now() - 16 * MINUTE).toISOString();
-    same([(await recoverCampaign(made.id, "mark_interrupted", "admin")).changed, await eligible()], [2, 2], "only the two never sent are offered again");
+    same([(await recoverCampaign(made.id, "mark_interrupted", "admin", await reviewed(made.id))).changed, await eligible()], [2, 2], "only the two never sent are offered again");
     const again = await start();
     await sendAll(again.id);
     once();
@@ -102,16 +104,17 @@ describe("results can't be saved at all for a while (SEEDS-020)", () => {
   test("if the page with the receipts is gone: each accepted line can be recorded as sent from the archive, and only then are the rest marked", () => ok(run(`
     ${outage}
     down = false; db.rpc = claim;
-    const first = acceptedLines[0];
-    await refused(() => recoverCampaign(made.id, "record_sent", "admin", first), /picked up less than 15 minutes ago, or its result is already saved/);
-    for (const m of db.tables.email_messages) m.claimed_at = new Date(Date.now() - 16 * MINUTE).toISOString();
+    const first = db.tables.email_messages.find((m) => m.id === acceptedLines[0]);
+    await refused(() => recoverCampaign(made.id, "record_sent", "admin", shown(first)), /picked up less than 15 minutes ago/);
+    for (const m of db.tables.email_messages) age(m, 16);
     const detail = await campaignDetail(made.id);
-    same([detail.recovery, detail.people.filter((p) => p.cutOff).length], [{ waiting: 0, interrupted: 10, inProgress: 0 }, 10], "all ten show as cut off, each with its own action");
-    await refused(() => recoverCampaign(made.id, "record_sent", "admin"), /Pick the email to record as sent/);
-    for (const line of acceptedLines) same((await recoverCampaign(made.id, "record_sent", "admin", line)).changed, 1, "recorded");
-    await refused(() => recoverCampaign(made.id, "record_sent", "admin", first), /already saved/);
-    same([statuses(), db.tables.email_messages.find((m) => m.id === first).note], [{ sent: 8, sending: 2 }, "Cut off while sending. Recorded as sent by an admin."], "8 sent by the admin's decision");
-    same([(await recoverCampaign(made.id, "mark_interrupted", "admin")).changed, await eligible()], [2, 2], "the rest marked as not sent");
+    same([detail.recovery, detail.people.filter((p) => p.cutOff).length], [{ waiting: 0, interrupted: 10, inProgress: 0 }, 10], "all ten show as cut off");
+    await refused(() => recoverCampaign(made.id, "record_sent", "admin"), /Pick the emails first/);
+    const offered = await reviewed(made.id);
+    same((await recoverCampaign(made.id, "record_sent", "admin", offered.filter((l) => acceptedLines.includes(l.id)))).changed, 8, "the eight chosen are recorded");
+    await refused(() => recoverCampaign(made.id, "record_sent", "admin", offered.filter((l) => l.id === first.id)), /no longer all cut off/);
+    same([statuses(), first.note], [{ sent: 8, sending: 2 }, "Cut off while sending. Recorded as sent by an admin."], "8 sent by the admin's decision");
+    same([(await recoverCampaign(made.id, "mark_interrupted", "admin", await reviewed(made.id))).changed, await eligible()], [2, 2], "the rest marked as not sent");
     const again = await start();
     await sendAll(again.id);
     once();
@@ -159,14 +162,20 @@ describe("the rule and its wiring (SEEDS-020)", () => {
   test("an email is counted as sent only after its result is saved, and the email itself is sent from one place, once per line", () => {
     const server = readFileSync("src/lib/email-admin.server.ts", "utf8");
     const batch = server.slice(server.indexOf("export async function sendCampaignBatch"), server.indexOf("const SAVE_RETRY_MS"));
-    expect(batch).toContain('if (await recordOutcome(sb, m.id, { status: "sent", ses_message_id: accepted.messageId })) { out.sent++; return; }');
+    expect(batch).toContain('const result = await recordOutcome(sb, m.id, { status: "sent", ses_message_id: accepted.messageId });\n    if (result.stored) {\n      out.sent++;');
     expect(batch.match(/out\.sent\+\+/g)?.length).toBe(1);
+    // A failure or a skip is counted only once saved, too.
+    expect(batch).toContain('if ((await recordOutcome(sb, m.id, { status: what, note })).stored) { out[what]++; return; }');
     expect(batch.match(/await sesSend\(/g)?.length).toBe(1);
     const save = server.slice(server.indexOf("async function recordOutcome"), server.indexOf("function acceptReceipt"));
     expect(save).not.toMatch(/sesSend/);
-    expect(save.match(/\.select\("id"\)/g)?.length).toBe(2);
-    // The page keeps the accepted-but-unrecorded lines in front of the admin and offers both ways to reconcile.
+    // One plain write, checked by the rows it changed. Putting a success back is the database's job, and its answer decides.
+    expect(save.match(/\.update\(/g)?.length).toBe(1);
+    expect(save.match(/\.select\("id"\)/g)?.length).toBe(1);
+    expect(save).toContain("return restoreAnswer(back.data);");
+    expect(save).not.toMatch(/return true|return "saved"/);
+    // The page keeps the accepted-but-unrecorded lines in front of the admin, and drops a receipt only for what the server still lists.
     const page = readFileSync("src/routes/_authenticated/admin.communication.email.tsx", "utf8");
-    for (const words of ["accepted by the mail service, but Seeds couldn't record that", "Record the ${accepted.length} as sent", "Record as sent", "addUnconfirmed(c.id, r.unconfirmed)", "addUnconfirmed(id, r.unconfirmed)"]) expect(page).toContain(words);
+    for (const words of ["accepted by the mail service, but Seeds couldn't record that", "Record the ${accepted.length} as sent", "writeUnconfirmed(id, r.unconfirmed)", "confirmSummary(r)", "addUnconfirmed(c.id, r.unconfirmed)", "addUnconfirmed(id, r.unconfirmed)"]) expect(page).toContain(words);
   });
 });

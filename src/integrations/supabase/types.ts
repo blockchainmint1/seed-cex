@@ -9019,6 +9019,7 @@ export type Database = {
           clickers: number
           clicks: number
           failed: number
+          in_progress: number
           interrupted: number
           sent: number
           skipped: number
@@ -9667,8 +9668,8 @@ export type Database = {
         Args: { _actor: string; _key: string; _state: string; _notes: string; _tested: boolean }
         Returns: string
       }
-      record_stale_email_sent: { Args: { _campaign: string; _line: string; _note: string }; Returns: number }
-      mark_stale_email_sends: { Args: { _campaign: string; _note: string }; Returns: number }
+      resolve_reviewed_email_sends: { Args: { _campaign: string; _lines: Json; _outcome: string; _note: string }; Returns: number }
+      restore_accepted_email: { Args: { _line: string; _reference: string; _marked_note: string; _cancel_note: string; _duplicate_note: string }; Returns: string }
       prepare_email_campaign: {
         Args: { _campaign: Json; _people: Json }
         Returns: string

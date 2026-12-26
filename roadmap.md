@@ -1,9 +1,16 @@
+## Seventh audit round on the launch branch (Dec 26)
+- [x] SEEDS-020, recovery: an action changes only the emails the admin ticked, as they were shown (migration 0291). If any changed meanwhile, nothing changes.
+- [x] SEEDS-020, late confirmation: the database reconciles the original and a newer send in one step, and the page reports what is actually stored.
+- [x] SEEDS-020, closed tab: cut-off emails show the line reference the server log prints; pasted log lines tick the matching emails.
+- [x] SEEDS-020, labels: "Didn't send" counts confirmed failures only. Emails being sent now and cut-off emails have their own column.
+- [ ] Still staging only: the archive and recovery list in a signed-in browser, and the outage rehearsal in a mail sandbox. Migrations 0288 to 0291 must be applied before this version starts.
+
 ## Sixth audit round on the launch branch (Dec 26)
 - [x] SEEDS-019: one send owns each member of a PIN notice (migration 0290). A second overlapping send is refused before it exists, so two sends can't skip everyone.
 - [x] SEEDS-020: an email counts as sent only once that is saved. A failed save is retried without resending; if it still can't be saved the page says so and offers "record as sent".
 - [x] SEEDS-021: the P2P release race tests observe competing calls from launch. Cause reproduced; 90 runs under load pass.
 - [x] The PIN notice tells a member who already set a new PIN that nothing more is needed.
-- [ ] Still staging only: everything under the earlier rounds. Migrations 0288, 0289 and 0290 must be applied before this version starts.
+- [ ] Still staging only: everything under the earlier rounds.
 - [ ] Later: convert the other database race suites to the same "observe from launch" pattern.
 
 ## Fifth audit round on the launch branch (Dec 26)

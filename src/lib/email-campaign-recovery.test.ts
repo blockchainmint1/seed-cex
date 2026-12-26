@@ -88,7 +88,8 @@ describe("a send that stops part-way can always be finished or cancelled (SEEDS-
     same(statuses(), { sent: 30, sending: 20, queued: 70 }, "after the crash");
     let detail = await campaignDetail(made.id);
     same(detail.recovery, { waiting: 70, interrupted: 0, inProgress: 20 }, "too early to call them cut off");
-    await refused(() => recoverCampaign(made.id, "mark_interrupted", "admin"), /picked up less than 15 minutes ago/);
+    same((await reviewed(made.id)).length, 0, "the archive offers none of them");
+    await refused(() => recoverCampaign(made.id, "mark_interrupted", "admin", stuck()), /picked up less than 15 minutes ago/);
     same([statuses(), await eligible()], [{ sent: 30, sending: 20, queued: 70 }, 0], "nothing changed, nobody is offered again yet");
     // Later: 16 minutes after those lines were picked up.
     for (const m of db.tables.email_messages) if (m.status === "sending") m.claimed_at = cut(16);
@@ -96,7 +97,7 @@ describe("a send that stops part-way can always be finished or cancelled (SEEDS-
     same(detail.recovery, { waiting: 70, interrupted: 20, inProgress: 0 }, "now offered as cut off");
     await sendAll(made.id);
     same(statuses(), { sent: 100, sending: 20 }, "carrying on never resends a cut-off line");
-    same((await recoverCampaign(made.id, "mark_interrupted", "admin")).changed, 20, "marked as not sent");
+    same((await recoverCampaign(made.id, "mark_interrupted", "admin", await reviewed(made.id))).changed, 20, "marked as not sent");
     same([statuses(), await eligible()], [{ sent: 100, failed: 20 }, 20], "the 20 are eligible again");
     const again = await start();
     await sendAll(again.id);
@@ -123,7 +124,7 @@ describe("an email being sent right now is never marked as not sent (SEEDS-017, 
       await until(() => mail.inFlight === 1);
       const detail = await campaignDetail(made.id);
       same([detail.counts.sending, detail.recovery], [1, { waiting: 0, interrupted: 0, inProgress: 1 }], "in progress, not cut off");
-      await refused(() => recoverCampaign(made.id, "mark_interrupted", "admin"), /picked up less than 15 minutes ago and may still be sending\\. Nothing was changed/);
+      await refused(() => recoverCampaign(made.id, "mark_interrupted", "admin", stuck()), /picked up less than 15 minutes ago\\. Nothing was changed/);
       same(statuses(), { sending: 1 }, "nothing changed");
       mail.release();
       same(await sending, { sent: 1, failed: 0, skipped: 0, left: 0, unconfirmed: [], stopped: null }, "the send reports one success");
@@ -139,12 +140,12 @@ describe("an email being sent right now is never marked as not sent (SEEDS-017, 
     for (const [minutes, wanted] of [[0, { waiting: 0, interrupted: 0, inProgress: 1 }], [14, { waiting: 0, interrupted: 0, inProgress: 1 }]]) {
       line.claimed_at = new Date(Date.now() - minutes * MINUTE).toISOString();
       same((await campaignDetail(made.id)).recovery, wanted, minutes + " minutes");
-      await refused(() => recoverCampaign(made.id, "mark_interrupted", "admin"), /picked up less than 15 minutes ago/);
+      await refused(() => recoverCampaign(made.id, "mark_interrupted", "admin", shown(line)), /picked up less than 15 minutes ago/);
       same([line.status, await eligible()], ["sending", 0], "untouched at " + minutes + " minutes");
     }
     line.claimed_at = new Date(Date.now() - 15 * MINUTE).toISOString();
     same((await campaignDetail(made.id)).recovery, { waiting: 0, interrupted: 1, inProgress: 0 }, "15 minutes");
-    same((await recoverCampaign(made.id, "mark_interrupted", "admin")).changed, 1, "marked at 15 minutes");
+    same((await recoverCampaign(made.id, "mark_interrupted", "admin", await reviewed(made.id))).changed, 1, "marked at 15 minutes");
     same([line.status, line.note, await eligible()], ["failed", "Cut off while sending. Marked as not sent by an admin; it may have gone out.", 1], "eligible again by an explicit admin decision");
   `)), T);
   test("an old cut-off line and a live batch in the same send: only the old line is marked", () => ok(run(`
@@ -157,8 +158,11 @@ describe("an email being sent right now is never marked as not sent (SEEDS-017, 
     const sending = sendCampaignBatch(made.id);                                                   // picks up the other two now
     await until(() => mail.inFlight === 2);
     same((await campaignDetail(made.id)).recovery, { waiting: 0, interrupted: 1, inProgress: 2 }, "one cut off, two live");
-    same((await recoverCampaign(made.id, "mark_interrupted", "admin")).changed, 1, "only the old line");
+    same((await recoverCampaign(made.id, "mark_interrupted", "admin", await reviewed(made.id))).changed, 1, "only the old line");
     same(statuses(), { failed: 1, sending: 2 }, "the live two are untouched");
+    // Naming the live two as well is refused whole: nothing changes.
+    await refused(() => recoverCampaign(made.id, "mark_interrupted", "admin", stuck()), /no longer all cut off/);
+    same(statuses(), { failed: 1, sending: 2 }, "still untouched");
     mail.release();
     await sending;
     same([mail.sent.length, statuses(), await eligible()], [2, { failed: 1, sent: 2 }, 1], "two sent once; only the cut-off member is offered again");
@@ -202,14 +206,17 @@ describe("recovery rules (SEEDS-017)", () => {
     expect(create).toContain('sb.rpc("prepare_email_campaign"');
     expect(create).not.toMatch(/\.insert\(/);
     const page = readFileSync("src/routes/_authenticated/admin.communication.email.tsx", "utf8");
-    for (const words of ["Send to the ${c.recovery.waiting} waiting", "Cancel the ${c.recovery.waiting} waiting", "Mark the ${c.recovery.interrupted} as not sent", "It isn't known whether"]) expect(page).toContain(words);
+    for (const words of ["Send to the ${c.recovery.waiting} waiting", "Cancel the ${c.recovery.waiting} waiting", "<CutOffRecovery rows={cutOff}"]) expect(page).toContain(words);
+    const list = readFileSync("src/components/admin/email/CutOffRecovery.tsx", "utf8");
+    for (const words of ["Mark the ${n} ticked as not sent", "Record the ${n} ticked as sent", "Seeds doesn't know whether"]) expect(list).toContain(words);
     const migration = readFileSync("drizzle/migrations/0288_prepare_email_campaign.sql", "utf8");
     expect(migration).toMatch(/REVOKE ALL ON FUNCTION public\.prepare_email_campaign\(jsonb, jsonb\) FROM PUBLIC, anon, authenticated;/);
-    expect(JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8")).entries.slice(-3).map((e: { tag: string }) => e.tag)).toEqual(["0288_prepare_email_campaign", "0289_email_claim_time", "0290_email_notice_owner"]);
+    expect(JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8")).entries.slice(-4).map((e: { tag: string }) => e.tag)).toEqual(["0288_prepare_email_campaign", "0289_email_claim_time", "0290_email_notice_owner", "0291_email_recovery_reviewed"]);
     // The age of the send is no longer part of the rule anywhere.
     const from = server.indexOf("export async function recoverCampaign");
     const recover = server.slice(from, server.indexOf("\n}\n", from));
-    expect(recover).toContain('sb.rpc("mark_stale_email_sends"');
+    expect(recover).toContain('sb.rpc("resolve_reviewed_email_sends"');
+    expect(server).not.toMatch(/mark_stale_email_sends|record_stale_email_sent/);
     expect(recover).not.toMatch(/created_at/);
     expect(readFileSync("drizzle/migrations/0289_email_claim_time.sql", "utf8")).toMatch(/claimed_at <= clock_timestamp\(\) - interval '15 minutes'/);
   });

@@ -43,8 +43,8 @@ export const sendEmailBatch = createServerFn({ method: "POST" })
 /** A send that didn't finish: cancel the lines never sent, or mark the ones cut off mid-send as not sent. */
 export const recoverEmailCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ campaignId: uuid, action: z.enum(RECOVERY_ACTIONS), lineId: uuid.optional() }).parse(d))
-  .handler(async ({ data, context }) => { await requireAdmin(context as never); return recoverCampaign(data.campaignId, data.action, context.userId, data.lineId); });
+  .inputValidator((d) => z.object({ campaignId: uuid, action: z.enum(RECOVERY_ACTIONS), lines: z.array(z.object({ id: uuid, claimedAt: z.string().min(10).max(40) })).max(2000).optional() }).parse(d))
+  .handler(async ({ data, context }) => { await requireAdmin(context as never); return recoverCampaign(data.campaignId, data.action, context.userId, data.lines ?? []); });
 
 /** Emails the mail service accepted but whose result could not be saved: record them as sent, with the receipt the send step returned. */
 export const confirmEmailsAccepted = createServerFn({ method: "POST" })

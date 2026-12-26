@@ -3,13 +3,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Eye, LayoutTemplate, MousePointerClick, Plus, Search, Send } from "lucide-react";
+import { Eye, LayoutTemplate, Plus, Search, Send } from "lucide-react";
 import { toast } from "sonner";
 import {
   addEmailSubscribers, getEmailCampaign, getEmailHistory, getEmailOverview, getEmailSubscribers,
   confirmEmailsAccepted, previewEmail, recoverEmailCampaign, sendEmailBatch, sendEmailTest, setEmailSubscriber, startEmailCampaign,
 } from "@/lib/email-admin.functions";
-import { BODY_MAX, RESUBSCRIBE_REASON_MAX, STATUS_LABEL, SUBJECT_MAX, draftProblem, resubscribeReasonProblem, type Draft } from "@/lib/email-admin";
+import { BODY_MAX, RESUBSCRIBE_REASON_MAX, SUBJECT_MAX, draftProblem, resubscribeReasonProblem, type Draft } from "@/lib/email-admin";
 import { Card, Note, TabTitle, Toggle, fieldLabel, inputCls } from "@/components/account/ui";
 import { Loading, Panel, Stat } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,10 @@ import { fmtAgo } from "@/lib/format";
 import { getCoinWaitlist, unsubscribeCoinWaitlist } from "@/lib/coin-waitlist.functions";
 import { PinResetPanel } from "@/components/admin/PinResetPanel";
 import { PIN_RESET_DRAFT } from "@/lib/approval-pin/team-reset";
-import { INTERRUPTED_AFTER_MINUTES, isAccountAudience } from "@/lib/email-admin";
+import { INTERRUPTED_AFTER_MINUTES, confirmSummary, countsLine, isAccountAudience, unsettledLabel, type ReviewedLine } from "@/lib/email-admin";
+import { MessageTable } from "@/components/admin/email/MessageTable";
+import { when } from "@/components/admin/email/format";
+import { CutOffRecovery } from "@/components/admin/email/CutOffRecovery";
 
 const TABS = [["send", "Write an email"], ["sent", "Sent emails"], ["person", "Look up a person"], ["subscribers", "Subscribers"], ["coin", "Coin waitlist"]] as const;
 type Tab = (typeof TABS)[number][0];
@@ -43,7 +46,6 @@ export const Route = createFileRoute("/_authenticated/admin/communication/email"
   component: EmailPage,
 });
 
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const th = "px-3 py-2 text-left font-normal";
 const td = "px-3 py-2";
 const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -78,7 +80,7 @@ function EmailPage() {
           {tab === "sent" ? (
             <Panel title="Sent emails">
               <table className="w-full whitespace-nowrap text-sm">
-                <thead className="label-caps text-muted-foreground"><tr className="border-b border-border">{["Subject", "To", "When", "Sent", "Didn't send", "Waiting", "Clicks", ""].map((h) => <th key={h} scope="col" className={th}>{h}</th>)}</tr></thead>
+                <thead className="label-caps text-muted-foreground"><tr className="border-b border-border">{["Subject", "To", "When", "Sent", "Didn't send", "Waiting", "Not settled", "Clicks", ""].map((h) => <th key={h} scope="col" className={th}>{h}</th>)}</tr></thead>
                 <tbody>
                   {q.data.campaigns.map((c) => (
                     <tr key={c.id} className="border-b border-border/50 last:border-0">
@@ -86,13 +88,14 @@ function EmailPage() {
                       <td className={`${td} text-xs`}>{c.audienceLabel}</td>
                       <td className={`${td} text-xs text-muted-foreground`}>{when(c.createdAt)}</td>
                       <td className={td}>{c.sent} of {c.total}</td>
-                      <td className={`${td} ${c.failed + c.interrupted ? "text-destructive" : "text-muted-foreground"}`}>{c.failed + c.interrupted}</td>
+                      <td className={`${td} ${c.failed ? "text-destructive" : "text-muted-foreground"}`}>{c.failed}</td>
                       <td className={`${td} ${c.waiting ? "text-warn" : "text-muted-foreground"}`}>{c.waiting}</td>
+                      <td className={`${td} text-xs ${c.interrupted ? "text-warn" : "text-muted-foreground"}`}>{unsettledLabel(c)}</td>
                       <td className={`${td} text-xs`}>{c.trackLinks ? `${c.clicks} from ${c.clickers} ${c.clickers === 1 ? "person" : "people"}` : "Not tracked"}</td>
                       <td className={td}><Button size="sm" variant="outline" onClick={() => setOpenId(c.id)}>Open</Button></td>
                     </tr>
                   ))}
-                  {!q.data.campaigns.length ? <tr><td colSpan={8} className="px-3 py-6 text-muted-foreground">Nothing has been sent from here yet.</td></tr> : null}
+                  {!q.data.campaigns.length ? <tr><td colSpan={9} className="px-3 py-6 text-muted-foreground">Nothing has been sent from here yet.</td></tr> : null}
                 </tbody>
               </table>
             </Panel>
@@ -247,32 +250,6 @@ function addUnconfirmed(campaignId: string, lines: Unconfirmed[]) {
   writeUnconfirmed(campaignId, [...have, ...lines.filter((l) => !have.some((h) => h.id === l.id))]);
 }
 
-type Msg = { cutOff?: boolean; id: string; toEmail: string; toName: string | null; what: string; subject: string; status: string; note: string | null; at: string; clicks: number; lastClickedAt: string | null };
-
-function MessageTable({ rows, showWhat, onRecordSent }: { rows: Msg[]; showWhat: boolean; onRecordSent?: (id: string) => void }) {
-  return (
-    <table className="w-full whitespace-nowrap text-sm">
-      <thead className="label-caps text-muted-foreground"><tr className="border-b border-border">{["To", ...(showWhat ? ["Email"] : []), "Subject", "Status", "When", "Clicks"].map((h) => <th key={h} scope="col" className={th}>{h}</th>)}</tr></thead>
-      <tbody>
-        {rows.map((m) => (
-          <tr key={m.id} className="border-b border-border/50 last:border-0">
-            <td className={td}>{m.toEmail}{m.toName ? <span className="ml-2 text-xs text-muted-foreground">{m.toName}</span> : null}</td>
-            {showWhat ? <td className={`${td} text-xs`}>{m.what}</td> : null}
-            <td className={`${td} max-w-[20rem] truncate`}>{m.subject}</td>
-            <td className={`${td} text-xs ${m.status === "sent" ? "text-primary" : m.status === "failed" || m.status === "sending" ? "text-destructive" : "text-muted-foreground"}`} title={m.note ?? undefined}>
-              {m.cutOff ? "Cut off while sending" : STATUS_LABEL[m.status] ?? m.status}
-              {m.cutOff && onRecordSent ? <button type="button" className="ml-2 underline underline-offset-2 hover:text-foreground" onClick={() => onRecordSent(m.id)}>Record as sent</button> : null}
-            </td>
-            <td className={`${td} text-xs text-muted-foreground`}>{when(m.at)}</td>
-            <td className={`${td} text-xs`}>{m.clicks ? <span className="inline-flex items-center gap-1"><MousePointerClick className="h-3 w-3" /> {m.clicks}{m.lastClickedAt ? ` · ${fmtAgo(m.lastClickedAt)}` : ""}</span> : "—"}</td>
-          </tr>
-        ))}
-        {!rows.length ? <tr><td colSpan={showWhat ? 6 : 5} className="px-3 py-6 text-muted-foreground">No emails here.</td></tr> : null}
-      </tbody>
-    </table>
-  );
-}
-
 function CampaignDetail({ id }: { id: string }) {
   const load = useServerFn(getEmailCampaign);
   const batch = useServerFn(sendEmailBatch);
@@ -306,15 +283,21 @@ function CampaignDetail({ id }: { id: string }) {
   const accepted = readUnconfirmed(id).filter((l) => c.people.some((p) => p.id === l.id && p.status !== "sent"));
   const recordAccepted = () => act("Recording…", async () => {
     const r = await confirm({ data: { campaignId: id, lines: accepted } });
+    // A receipt is dropped only for an email now stored as sent.
     writeUnconfirmed(id, r.unconfirmed);
-    if (r.unconfirmed.length) throw new Error(`${r.recorded} recorded as sent. ${r.unconfirmed.length} still couldn't be saved. Try again in a minute.`);
-    return `${r.recorded} recorded as sent.`;
+    const said = confirmSummary(r);
+    if (said.unresolved) throw new Error(said.text);
+    return said.text;
   });
-  const recordLineSent = (lineId: string) => {
-    if (!window.confirm("Record this email as sent? Do this only if you know it went out: for example the server log lists it as accepted by the mail service. The person will not be offered in a new email.")) return;
-    void act("Saving…", async () => { await recover({ data: { campaignId: id, action: "record_sent", lineId } }); return "Recorded as sent."; });
+  // Cut-off emails this tab holds no receipt for. The ones with a receipt are handled by the box above, never offered as "not sent".
+  const cutOff = c.people.filter((p) => p.cutOff && p.claimedAt && !accepted.some((l) => l.id === p.id)).map((p) => ({ id: p.id, toEmail: p.toEmail, toName: p.toName, claimedAt: p.claimedAt as string }));
+  const resolveCutOff = (action: "record_sent" | "mark_interrupted", lines: ReviewedLine[]) => {
+    const what = action === "record_sent"
+      ? `Record ${lines.length} ${lines.length === 1 ? "email" : "emails"} as sent? Do this only if you know ${lines.length === 1 ? "it" : "they"} went out.`
+      : `Mark ${lines.length} ${lines.length === 1 ? "email" : "emails"} as not sent? Anyone whose email did go out would get a second copy from a new send.`;
+    if (!window.confirm(what)) return;
+    void act("Saving…", async () => `${(await recover({ data: { campaignId: id, action, lines } })).changed} ${action === "record_sent" ? "recorded as sent" : "marked as not sent"}.`);
   };
-  const markInterrupted = () => act("Saving…", async () => `${(await recover({ data: { campaignId: id, action: "mark_interrupted" } })).changed} marked as not sent.`);
   return (
     <div className="min-w-0 space-y-4">
       <DialogHeader>
@@ -322,12 +305,12 @@ function CampaignDetail({ id }: { id: string }) {
         <DialogDescription>To {c.audienceLabel} · {when(c.createdAt)} · {c.trackLinks ? "link clicks counted" : "link clicks not counted"}</DialogDescription>
       </DialogHeader>
       <p className="text-sm text-muted-foreground" data-testid="campaign-counts">
-        {c.counts.total} on this email: {c.counts.sent} sent, {c.counts.failed} not sent, {c.counts.skipped} left out or cancelled, {c.counts.waiting} waiting{c.counts.sending ? `, ${c.counts.sending} cut off or in progress` : ""}.
+        {countsLine(c.counts, c.recovery)}
       </p>
       {accepted.length ? (
         <div role="alert" className="space-y-2 rounded-sm border border-destructive/50 bg-destructive/5 px-3 py-3 text-sm">
           <p className="font-medium">{accepted.length} {accepted.length === 1 ? "email was" : "emails were"} accepted by the mail service, but Seeds couldn't record that.</p>
-          <p>{accepted.length === 1 ? "It went out and shows" : "They went out and show"} below as still sending. Record {accepted.length === 1 ? "it" : "them"} as sent before doing anything else with this email. Do not mark {accepted.length === 1 ? "it" : "them"} as not sent: that would offer {accepted.length === 1 ? "that person" : "those people"} a second copy.</p>
+          <p>{accepted.length === 1 ? "It went out, and isn't" : "They went out, and aren't"} recorded as sent below. Record {accepted.length === 1 ? "it" : "them"} as sent before doing anything else with this email. {accepted.length === 1 ? "It is" : "They are"} left out of the cut-off list below so {accepted.length === 1 ? "it" : "they"} can't be marked as not sent from this page.</p>
           <Button size="sm" disabled={busy !== null} onClick={recordAccepted}>{busy === "Recording…" ? busy : `Record the ${accepted.length} as sent`}</Button>
         </div>
       ) : null}
@@ -344,14 +327,8 @@ function CampaignDetail({ id }: { id: string }) {
               <p className="text-xs text-muted-foreground">Sending carries on with exactly these people; nobody already sent to gets a second copy. Cancelling sends nothing and frees them for a new email.</p>
             </div>
           ) : null}
-          {c.recovery.interrupted ? (
-            <div className="space-y-2">
-              <p>{c.recovery.interrupted} {c.recovery.interrupted === 1 ? "email was" : "emails were"} cut off while sending. It isn't known whether {c.recovery.interrupted === 1 ? "it" : "they"} went out.</p>
-              <Button size="sm" variant="outline" disabled={busy !== null} onClick={markInterrupted}>{busy === "Saving…" ? busy : `Mark the ${c.recovery.interrupted} as not sent`}</Button>
-              <p className="text-xs text-muted-foreground">After that they can be included in a new email. Anyone whose email did go out would then get a second copy. If you know one did go out, use "Record as sent" on its line in the list below first.</p>
-            </div>
-          ) : null}
-          {c.recovery.inProgress ? <p className="text-xs text-muted-foreground">{c.recovery.inProgress} {c.recovery.inProgress === 1 ? "was" : "were"} picked up for sending in the last {INTERRUPTED_AFTER_MINUTES} minutes and may still be going out, so nothing is offered for {c.recovery.inProgress === 1 ? "it" : "them"} yet. If {c.recovery.inProgress === 1 ? "it is" : "they are"} still here {INTERRUPTED_AFTER_MINUTES} minutes after that, open this email again to mark {c.recovery.inProgress === 1 ? "it" : "them"} as not sent.</p> : null}
+          {cutOff.length ? <CutOffRecovery rows={cutOff} busy={busy !== null} onResolve={resolveCutOff} /> : null}
+          {c.recovery.inProgress ? <p className="text-xs text-muted-foreground">{c.recovery.inProgress} {c.recovery.inProgress === 1 ? "was" : "were"} picked up for sending in the last {INTERRUPTED_AFTER_MINUTES} minutes and may still be going out, so nothing is offered for {c.recovery.inProgress === 1 ? "it" : "them"} yet. If {c.recovery.inProgress === 1 ? "it is" : "they are"} still here {INTERRUPTED_AFTER_MINUTES} minutes after that, open this email again to say what happened to {c.recovery.inProgress === 1 ? "it" : "them"}.</p> : null}
         </div>
       ) : null}
       <details className="rounded-sm border border-border px-3 py-2 text-sm">
@@ -363,7 +340,7 @@ function CampaignDetail({ id }: { id: string }) {
           <table className="w-full text-sm"><tbody>{c.links.map((l) => <tr key={l.url} className="border-b border-border/50 last:border-0"><td className={`${td} break-all`}>{l.url}</td><td className={`${td} text-right`}>{l.clicks}</td></tr>)}</tbody></table>
         </Panel>
       ) : null}
-      <Panel title={`People (${c.people.length})`}><MessageTable rows={c.people} showWhat={false} onRecordSent={recordLineSent} /></Panel>
+      <Panel title={`People (${c.people.length})`}><MessageTable rows={c.people} showWhat={false} /></Panel>
     </div>
   );
 }

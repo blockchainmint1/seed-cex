@@ -108,6 +108,39 @@ export const RECOVERY_NOTES: Record<RecoveryAction, string> = {
   mark_interrupted: "Cut off while sending. Marked as not sent by an admin; it may have gone out.",
   record_sent: "Cut off while sending. Recorded as sent by an admin.",
 };
+/** Kept on the lines a late confirmation changes (migration 0291). */
+export const REPLACEMENT_CANCELLED_NOTE = "Cancelled: this member's email from an earlier send was confirmed as delivered.";
+export const DUPLICATE_NOTE = "Delivered. A later send also emailed this member, so they have two copies.";
+/** One cut-off line as the admin saw it: its id and the pick-up time shown. A recovery action changes exactly these (audit SEEDS-020). */
+export type ReviewedLine = { id: string; claimedAt: string };
+export const REVIEWED_CHANGED = "Those emails are no longer all cut off as this list showed: one finished, was picked up again, or was picked up less than 15 minutes ago. Nothing was changed. Check the list again.";
+/** The ids from `ids` that appear, whole, in a pasted piece of text such as server log lines. Case and surrounding text don't matter. */
+export function linesNamedIn(text: string, ids: readonly string[]): string[] {
+  const hay = text.toLowerCase();
+  const part = /[0-9a-z-]/;
+  return ids.filter((id) => {
+    const needle = id.toLowerCase();
+    for (let at = hay.indexOf(needle); needle && at !== -1; at = hay.indexOf(needle, at + 1)) {
+      // Whole references only: not the middle of a longer one.
+      if (!part.test(hay[at - 1] ?? "") && !part.test(hay[at + needle.length] ?? "")) return true;
+    }
+    return false;
+  });
+}
+/** The one-line account of a send. A confirmed failure, an email being sent now and a cut-off email are three different things. */
+export function countsLine(c: CampaignCounts, r: CampaignRecovery): string {
+  const parts = [`${c.sent} sent`, `${c.failed} didn't send`, `${c.skipped} left out or cancelled`, `${c.waiting} waiting`];
+  if (r.inProgress) parts.push(`${r.inProgress} being sent now`);
+  if (r.interrupted) parts.push(`${r.interrupted} cut off (outcome not known)`);
+  return `${c.total} on this email: ${parts.join(", ")}.`;
+}
+/** The "not settled" cell of the list of sends: emails being sent now and emails cut off, never mixed with failures. */
+export function unsettledLabel(c: { interrupted: number; inProgress: number }): string {
+  const parts: string[] = [];
+  if (c.inProgress) parts.push(`${c.inProgress} being sent now`);
+  if (c.interrupted) parts.push(`${c.interrupted} cut off`);
+  return parts.join(" · ") || "—";
+}
 /**
  * One step of a send, as the page gets it back (audits SEEDS-017, SEEDS-020).
  * `sent` counts only emails whose result is saved. An email the mail service accepted but whose result
@@ -115,6 +148,36 @@ export const RECOVERY_NOTES: Record<RecoveryAction, string> = {
  * and never sent again. `stopped` says why the step ended early, when it did.
  */
 export type BatchResult = { sent: number; failed: number; skipped: number; left: number; unconfirmed: { id: string; receipt: string }[]; stopped: string | null };
+/**
+ * What recording accepted emails did (audit SEEDS-020). `recorded` lines are stored as sent.
+ * `replacementsCancelled`: of those, how many had a newer send waiting for the same member; that waiting
+ * email was cancelled. `duplicates`: of those, how many members a newer send had already emailed, so
+ * they have two copies and both are shown as sent. `unconfirmed` are still not stored as sent.
+ */
+export type ConfirmResult = { recorded: number; replacementsCancelled: number; duplicates: number; inFlight: number; unconfirmed: { id: string; receipt: string }[] };
+/** How one result ended up. `stored: false` is never reported as sent. `inFlight`: a newer send is emailing that member right now. */
+export type SaveResult = { stored: true; how: "saved" | "replacement_cancelled" | "duplicate" } | { stored: false; why: "unavailable" | "in_flight" | "unexplained" };
+/** What the database said after putting an accepted email back (restore_accepted_email, migration 0291). Anything unknown is not a saved success. */
+export function restoreAnswer(answer: unknown): SaveResult {
+  if (answer === "recorded") return { stored: true, how: "saved" };
+  if (answer === "recorded_replacement_cancelled") return { stored: true, how: "replacement_cancelled" };
+  if (answer === "recorded_duplicate") return { stored: true, how: "duplicate" };
+  if (answer === "newer_send_in_flight") return { stored: false, why: "in_flight" };
+  return { stored: false, why: "unexplained" };
+}
+/** What the page says after recording accepted emails. Never "recorded" for an email that isn't stored as sent. */
+export function confirmSummary(r: ConfirmResult): { text: string; unresolved: boolean } {
+  const n = r.unconfirmed.length;
+  const parts = [
+    `${r.recorded} recorded as sent.`,
+    r.replacementsCancelled ? `${r.replacementsCancelled} of those ${r.replacementsCancelled === 1 ? "was" : "were"} also waiting in a newer send; that waiting email was cancelled, so nobody gets a second copy.` : "",
+    r.duplicates ? `${r.duplicates} of those had already been emailed again by a newer send, so ${r.duplicates === 1 ? "that person has" : "those people have"} two copies. Both are shown as sent.` : "",
+    n ? `${n} still ${n === 1 ? "isn't" : "aren't"} recorded as sent and ${n === 1 ? "stays" : "stay"} listed here.` : "",
+    r.inFlight ? `For ${r.inFlight} of them a newer send is emailing the same person right now; try again when it has finished.` : "",
+    n && n > r.inFlight ? "Try again in a minute." : "",
+  ];
+  return { text: parts.filter(Boolean).join(" "), unresolved: n > 0 };
+}
 export const SEND_STOPPED = "Seeds couldn't save the results of this step, so sending stopped. Nothing is sent twice by carrying on later from Sent emails.";
 export const NOTICE_OVERLAP = "Another send of this notice already covers some of these members. Nothing was saved and nothing was sent. Open that send under Sent emails, or check the list again.";
 /** What the data API reports when the one-live-line-per-member rule (migration 0290) refuses a save. */
@@ -127,6 +190,8 @@ export function outcomeStored(want: Outcome, stored: { status: string; note: str
   if (!stored) return "retry";
   if (stored.status === want.status && (want.status === "sent" ? stored.ses_message_id === want.ses_message_id : (stored.note ?? "") === (want.note ?? ""))) return "saved";
   if (stored.status === "sending") return "retry";
+  // An admin recorded this cut-off line as sent, without the mail service's reference: the reference is added.
+  if (want.status === "sent" && stored.status === "sent" && !stored.ses_message_id) return "restore";
   // Marked as not sent while the mail service was accepting it: the known success is put back.
   if (want.status === "sent" && stored.status === "failed" && stored.note === RECOVERY_NOTES.mark_interrupted) return "restore";
   return "moved_on";
@@ -167,8 +232,10 @@ export function cleanSearch(q: string): string | null {
 }
 
 export const STATUS_LABEL: Record<string, string> = {
-  sent: "Sent", failed: "Didn't send", queued: "Waiting", sending: "Interrupted — check before resending", skipped: "Skipped",
+  sent: "Sent", failed: "Didn't send", queued: "Waiting", sending: "Being sent now", skipped: "Skipped",
 };
+/** A line picked up 15 or more minutes ago that never finished. It is not a failure: nobody knows yet whether it went out. */
+export const CUT_OFF_LABEL = "Cut off: outcome not known";
 
 export const TEMPLATE_LABEL_FALLBACK = "Email from Seeds";
 
