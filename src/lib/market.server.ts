@@ -1,4 +1,4 @@
-import { bookSide, collectByKey, dayStats, newestFirst, type DayStats } from "./market-stats";
+import { bookSide, collectByKey, dayStats, newestFirst, type Collected, type DayStats } from "./market-stats";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -47,9 +47,9 @@ type OpenOrderRow = { id: string; side: "buy" | "sell"; price: string | number; 
  * SEEDS-005: every open order of a pair, read by key until there are no more. One request returns
  * at most 1,000 rows, so a single read would cut a deep book short and could drop a whole side.
  */
-async function readOpenOrderRows(pair: string) {
+async function readOpenOrderRows(pair: string): Promise<Collected<OpenOrderRow>> {
   const supabase = publicClient();
-  return collectByKey<OpenOrderRow>(async (after, limit) => {
+  const read = await collectByKey<OpenOrderRow>(async (after, limit) => {
     let query = supabase.from("orders").select("id, side, price, amount, filled, created_at").eq("pair", pair).in("status", ["open", "partial"]);
     if (pair === "BTC_TSD") query = query.eq("settlement_model", "native_btc");
     if (after) query = query.gt("id", after);
@@ -57,6 +57,17 @@ async function readOpenOrderRows(pair: string) {
     if (error) { console.error("[market] order book read failed", error); return null; }
     return data ?? [];
   }, (r) => r.id);
+  if (!read.ok || pair !== "BTC_TSD") return read;
+  // The Bitcoin book in early access: orders from members outside the group are not part of it (audit SEEDS-018).
+  // If who owns what can't be read, the book is unavailable rather than shown with orders that can't trade.
+  try {
+    const { bookOrderIds } = await import("@/lib/btc/early-book.server");
+    const ids = await bookOrderIds(pair);
+    return ids ? { ok: true, rows: read.rows.filter((r) => ids.has(r.id)) } : read;
+  } catch (e) {
+    console.error("[market] early-access book unavailable", e instanceof Error ? e.message : e);
+    return { ok: false, reason: "read_failed" };
+  }
 }
 
 /** The book from every open order: best prices, levels and whole-book totals are all from the full set. */

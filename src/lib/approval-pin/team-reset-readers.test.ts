@@ -14,6 +14,16 @@ const run = (body: string, cap = 1000) => Bun.spawnSync(["bun", "-e", `
   const db = fakeDb({ approval_pin_reset_batches: [{ id: BATCH, created_at: "2026-12-26T10:00:00.000Z" }, { id: OLD, created_at: "2026-12-20T10:00:00.000Z" }],
     approval_pin_reset_members: [], approval_pins: [], email_campaigns: [], email_messages: [], profiles: [] }, ${cap});
   db.users = {};
+  // The send is saved by one database call, all or nothing (migration 0288). The stand-in keeps what it saved in db.inserts.
+  db.rpc = (name, args) => {
+    if (name !== "prepare_email_campaign") throw new Error("unexpected rpc " + name);
+    const id = "c" + String(db.tables.email_campaigns.length + 1).padStart(4, "0");
+    const camp = { id, ...args._campaign };
+    const lines = args._people.map((p, i) => ({ id: id + "-" + String(i).padStart(6, "0"), campaign_id: id, status: "queued", ...p }));
+    db.tables.email_campaigns.push(camp); (db.inserts.email_campaigns ??= []).push(camp);
+    db.tables.email_messages.push(...lines); (db.inserts.email_messages ??= []).push(...lines);
+    return { data: id, error: null };
+  };
   mock.module("@/integrations/supabase/client.server", () => ({ supabaseAdmin: fakeClient(db) }));
   mock.module("./src/lib/email/ses.server.ts", () => ({ sesConfigured: () => true, sesSend: async () => { throw new Error("no mail in tests"); } }));
   const { pinNoticeFor } = await import("./src/lib/approval-pin/team-reset.server.ts");
@@ -127,7 +137,7 @@ describe("an incomplete read stops the preview and the send (SEEDS-015)", () => 
     wipe(5);
     const n = await pinNoticeFor(BATCH);
     db.miscount = (table) => table === "email_messages";
-    await refused(() => send(n.setKey), /didn't match the people it was meant for, so it was cancelled\. Nothing was sent/);
+    await refused(() => send(n.setKey), /didn't match the people it was meant for, so it was cancelled\\. Nothing was sent/);
     // The lines it saved are cancelled, so nobody counts as waiting and the same five are offered again.
     db.miscount = undefined;
     same(db.tables.email_messages.map((l) => l.status), ["skipped", "skipped", "skipped", "skipped", "skipped"], "cancelled lines");

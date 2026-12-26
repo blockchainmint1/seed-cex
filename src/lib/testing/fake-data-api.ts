@@ -19,6 +19,8 @@ export type FakeDb = {
   users?: Record<string, { email: string | null }>;
   /** Rows written through insert(), per table, in order. */
   inserts: Record<string, Row[]>;
+  /** Database functions, by name. Unset, any rpc call throws. */
+  rpc?: (name: string, args: Record<string, unknown>) => { data: unknown; error: unknown };
   /** Return true to make a count request answer a wrong number (one fewer), to act out a list that doesn't reconcile. */
   miscount?: (table: string) => boolean;
 };
@@ -53,6 +55,7 @@ export function fakeClient(db: FakeDb) {
         update(values: Row) { patch = values; return q; },
         single() { single = true; max = 1; return q; },
         eq(col: string, v: unknown) { filters.push((r) => r[col] === v); return q; },
+        neq(col: string, v: unknown) { filters.push((r) => r[col] !== v); return q; },
         in(col: string, vs: unknown[]) { filters.push((r) => vs.includes(r[col])); return q; },
         gt(col: string, v: unknown) { filters.push((r) => compare(r[col], v) > 0); return q; },
         gte(col: string, v: unknown) { filters.push((r) => compare(r[col], v) >= 0); return q; },
@@ -64,7 +67,11 @@ export function fakeClient(db: FakeDb) {
         maybeSingle() { single = true; max = 1; return q; },
         then(resolve: (v: { data: unknown; error: unknown; count?: number | null }) => void) {
           if (inserted) return resolve({ data: single ? inserted[0] ?? null : inserted, error: null });
-          if (patch) { for (const r of db.tables[table] ?? []) if (filters.every((f) => f(r))) Object.assign(r, patch); return resolve({ data: null, error: null }); }
+          if (patch) {
+            const changed = (db.tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
+            for (const r of changed) Object.assign(r, patch);
+            return resolve({ data: changed.map((r) => ({ ...r })), error: null });
+          }
           const n = (db.reads[table] = (db.reads[table] ?? 0) + 1);
           db.beforeRead?.(table, n);
           if (db.failRead?.(table, n)) return resolve({ data: null, error: { message: "read failed" }, count: null });
@@ -77,6 +84,10 @@ export function fakeClient(db: FakeDb) {
         },
       };
       return q;
+    },
+    async rpc(name: string, args: Record<string, unknown>) {
+      if (!db.rpc) throw new Error(`fake data API: no rpc set up (${name})`);
+      return db.rpc(name, args);
     },
     auth: { admin: { async getUserById(id: string) {
       const u = db.users?.[id];

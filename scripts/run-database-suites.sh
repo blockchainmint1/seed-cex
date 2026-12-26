@@ -26,6 +26,7 @@ SUITES=(
   "BUNDLE_LOCAL_TEST_URL 55432 seedsbundle_test src/lib/billing/bundle-seller-database.test.ts"
   "PIN_LOCAL_TEST_URL 55432 seedspin_test src/lib/approval-pin/team-reset-database.test.ts"
   "ADMIN_TOTALS_LOCAL_TEST_URL 55432 seedsadmin_test src/lib/admin-overview-database.test.ts"
+  "EMAIL_LOCAL_TEST_URL 55432 seedsemail_test src/lib/email-campaign-database.test.ts"
   "ORDER_CLOSE_LOCAL_TEST_URL 55433 nobody src/lib/order-close-reason-database.test.ts"
 )
 if [ "${1:-}" = "reverse" ]; then

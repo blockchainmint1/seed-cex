@@ -175,7 +175,8 @@ describe("the send is tied to the list the admin was shown (SEEDS-015)", () => {
   test("an account notice is refused unless the recipients still match the fingerprint the admin's page carried", () => {
     expect(server).toMatch(/if \(aud\.setKey && input\.expect !== aud\.setKey\)[\s\S]{0,160}PIN_NOTICE_CHANGED/);
     // The check runs before the campaign row is written.
-    expect(server.indexOf("input.expect !== aud.setKey")).toBeLessThan(server.indexOf('from("email_campaigns").insert'));
+    expect(server.indexOf("input.expect !== aud.setKey")).toBeGreaterThan(0);
+    expect(server.indexOf("input.expect !== aud.setKey")).toBeLessThan(server.indexOf('sb.rpc("prepare_email_campaign"'));
   });
   test("the audience list, the admin panel and the send all read one function, and no audience means 'everyone with a PIN'", () => {
     expect(server).toContain("pinNoticeFor(batchId)");

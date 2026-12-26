@@ -73,7 +73,10 @@ async function matchOrderUnlocked(userId: string, pair: string, input: PlaceOrde
   // Approval and matching share this lookup: self-orders are excluded before
   // the 25-row cutoff, and a limit order only sees prices that cross.
   const { opposingBook } = await import("@/lib/order-book.server");
-  let candidates = await opposingBook(userId, pair, opposite, input.side, isMarket ? null : input.price);
+  // The Bitcoin book in early access holds early-access members' orders only (audit SEEDS-018): an order left
+  // on it by anyone else is never chosen, so a match is always between two members who may both settle.
+  const { matchableOwners } = await import("@/lib/btc/early-book.server");
+  let candidates = await opposingBook(userId, pair, opposite, input.side, isMarket ? null : input.price, await matchableOwners(pair));
 
   let price: number;
   if (isMarket) {

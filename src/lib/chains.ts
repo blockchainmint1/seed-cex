@@ -317,7 +317,7 @@ export function nativeBtcMarketStage(): NativeBtcMarketStage { return pathStage(
 export function nativeBtcMarketProblem(earlyAccess = false, stage: NativeBtcMarketStage = nativeBtcMarketStage()): string | null {
   if (stage === "open" || (stage === "testers" && earlyAccess)) return null;
   return stage === "testers"
-    ? "The BTC / TSD order book is open to early-access accounts only while real Bitcoin settlement is tested. Nothing was placed."
+    ? "The BTC / TSD order book is open to early-access accounts only while real Bitcoin settlement is tested. An order you placed here earlier is off the book until it reopens; it is still yours and you can cancel it. Nothing was placed."
     : "The BTC / TSD order book is paused while real Bitcoin settlement is reviewed and tested. Bitcoin will be sent on the Bitcoin network, not TEXITcoin. Nothing was placed.";
 }
 

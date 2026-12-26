@@ -32,7 +32,7 @@ test("real campaign selection and delivery reject unconfirmed and unsubscribed c
     const camp = { id:'camp', subject:'Coin news', body:'Hello coin subscriber', kind:'news', audience:'coin_waitlist', track_links:false };
     mock.module('@/lib/email/ses.server', () => ({sesConfigured:()=>true, sesSend:async()=>{sent++;return {messageId:'ses'};}}));
     mock.module('@/integrations/supabase/client.server', () => ({supabaseAdmin:{
-      rpc:async()=>({data:[{id:'message', to_email:'coin@example.com', to_name:null}],error:null}),
+      rpc:async(name,args)=>{ if(name==='prepare_email_campaign'){queued+=args._people.length;return {data:'camp',error:null};} return {data:[{id:'message', to_email:'coin@example.com', to_name:null}],error:null}; },
       from(table) {
         let filters=[], inserted=false;
         const result=()=> {

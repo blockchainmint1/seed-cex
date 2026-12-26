@@ -46,7 +46,8 @@ export async function requestOrder(userId: string, pair: string, input: PlaceOrd
     const { clampSlippagePct, marketOrderPrice } = await import("@/lib/market-order");
     const opposite = input.side === "buy" ? "sell" : "buy";
     const { opposingBook } = await import("@/lib/order-book.server");
-    const levels = await opposingBook(userId, pair, opposite, input.side, null)
+    // The price shown at the tap comes from the same orders the fill may choose (the Bitcoin book in early access).
+    const levels = await opposingBook(userId, pair, opposite, input.side, null, await (await import("@/lib/btc/early-book.server")).matchableOwners(pair))
       .catch(() => { throw new Error("Couldn't read the order book. Try again before placing this order."); });
     if (!levels.length) {
       throw new Error(input.side === "buy"

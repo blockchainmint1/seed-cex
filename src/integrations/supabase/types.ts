@@ -9659,6 +9659,10 @@ export type Database = {
         Args: { _actor: string; _key: string; _state: string; _notes: string; _tested: boolean }
         Returns: string
       }
+      prepare_email_campaign: {
+        Args: { _campaign: Json; _people: Json }
+        Returns: string
+      }
       admin_trade_totals: {
         Args: { _since: string }
         Returns: {

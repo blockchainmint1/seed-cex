@@ -7,7 +7,7 @@ import { Eye, LayoutTemplate, MousePointerClick, Plus, Search, Send } from "luci
 import { toast } from "sonner";
 import {
   addEmailSubscribers, getEmailCampaign, getEmailHistory, getEmailOverview, getEmailSubscribers,
-  previewEmail, sendEmailBatch, sendEmailTest, setEmailSubscriber, startEmailCampaign,
+  previewEmail, recoverEmailCampaign, sendEmailBatch, sendEmailTest, setEmailSubscriber, startEmailCampaign,
 } from "@/lib/email-admin.functions";
 import { BODY_MAX, RESUBSCRIBE_REASON_MAX, STATUS_LABEL, SUBJECT_MAX, draftProblem, resubscribeReasonProblem, type Draft } from "@/lib/email-admin";
 import { Card, Note, TabTitle, Toggle, fieldLabel, inputCls } from "@/components/account/ui";
@@ -18,7 +18,7 @@ import { fmtAgo } from "@/lib/format";
 import { getCoinWaitlist, unsubscribeCoinWaitlist } from "@/lib/coin-waitlist.functions";
 import { PinResetPanel } from "@/components/admin/PinResetPanel";
 import { PIN_RESET_DRAFT } from "@/lib/approval-pin/team-reset";
-import { isAccountAudience } from "@/lib/email-admin";
+import { INTERRUPTED_AFTER_MINUTES, isAccountAudience } from "@/lib/email-admin";
 
 const TABS = [["send", "Write an email"], ["sent", "Sent emails"], ["person", "Look up a person"], ["subscribers", "Subscribers"], ["coin", "Coin waitlist"]] as const;
 type Tab = (typeof TABS)[number][0];
@@ -146,7 +146,7 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
         if (!r.sent && !r.failed && !r.skipped) break;
       }
       setProgress(null);
-      if (failed || left) toast.error(`Sent to ${sent}. ${failed} didn't send${left ? ` and ${left} are still waiting` : ""}. Open the email to see who.`);
+      if (failed || left) toast.error(`Sent to ${sent}. ${failed} didn't send${left ? ` and ${left} are still waiting` : ""}. Open the email under Sent emails to see who${left ? ", and to send to or cancel the ones waiting" : ""}.`);
       else toast.success(`Sent to ${sent} ${sent === 1 ? "person" : "people"}.`);
       setD(EMPTY); setHtml(null);
       await Promise.all([qc.invalidateQueries({ queryKey: ["admin-email"] }), qc.invalidateQueries({ queryKey: ["admin-pin-reset"] })]);
@@ -247,16 +247,63 @@ function MessageTable({ rows, showWhat }: { rows: Msg[]; showWhat: boolean }) {
 
 function CampaignDetail({ id }: { id: string }) {
   const load = useServerFn(getEmailCampaign);
+  const batch = useServerFn(sendEmailBatch);
+  const recover = useServerFn(recoverEmailCampaign);
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState<string | null>(null);
   const q = useQuery({ queryKey: ["admin-email-campaign", id], queryFn: () => load({ data: { id } }), retry: false });
   if (q.isPending) return <Loading />;
   if (q.error) return <p role="alert" className="text-sm text-destructive">{errText(q.error)}</p>;
   const c = q.data;
+  const refresh = () => Promise.all([q.refetch(), qc.invalidateQueries({ queryKey: ["admin-email"] }), qc.invalidateQueries({ queryKey: ["admin-pin-reset"] })]);
+  const act = async (label: string, fn: () => Promise<string>) => {
+    setBusy(label);
+    try { toast.success(await fn()); } catch (e) { toast.error(errText(e)); } finally { setBusy(null); await refresh(); }
+  };
+  // Carries on with the lines that were saved but never sent. Each line is claimed in the database before it is sent, so nobody gets two.
+  const sendWaiting = () => act("Sending…", async () => {
+    let sent = 0, failed = 0, left = c.recovery.waiting;
+    for (let i = 0; left > 0 && i < 500; i++) {
+      const r = await batch({ data: { campaignId: id } });
+      sent += r.sent; failed += r.failed; left = r.left;
+      if (!r.sent && !r.failed && !r.skipped) break;
+    }
+    return `Sent to ${sent}.${failed ? ` ${failed} didn't send.` : ""}${left ? ` ${left} are still waiting.` : ""}`;
+  });
+  const cancelWaiting = () => act("Cancelling…", async () => `${(await recover({ data: { campaignId: id, action: "cancel_waiting" } })).changed} cancelled. They can be included in a new email.`);
+  const markInterrupted = () => act("Saving…", async () => `${(await recover({ data: { campaignId: id, action: "mark_interrupted" } })).changed} marked as not sent.`);
   return (
     <div className="min-w-0 space-y-4">
       <DialogHeader>
         <DialogTitle>{c.subject}</DialogTitle>
         <DialogDescription>To {c.audienceLabel} · {when(c.createdAt)} · {c.trackLinks ? "link clicks counted" : "link clicks not counted"}</DialogDescription>
       </DialogHeader>
+      <p className="text-sm text-muted-foreground" data-testid="campaign-counts">
+        {c.counts.total} on this email: {c.counts.sent} sent, {c.counts.failed} not sent, {c.counts.skipped} left out or cancelled, {c.counts.waiting} waiting{c.counts.sending ? `, ${c.counts.sending} cut off or in progress` : ""}.
+      </p>
+      {c.recovery.waiting || c.recovery.interrupted || c.recovery.inProgress ? (
+        <div role="status" className="space-y-3 rounded-sm border border-warn/50 bg-warn/5 px-3 py-3 text-sm">
+          <p className="font-medium">This email didn't finish sending.</p>
+          {c.recovery.waiting ? (
+            <div className="space-y-2">
+              <p>{c.recovery.waiting} {c.recovery.waiting === 1 ? "person is" : "people are"} still waiting. While they wait, they are not offered in a new email, so choose one:</p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" disabled={busy !== null} onClick={sendWaiting}>{busy === "Sending…" ? busy : `Send to the ${c.recovery.waiting} waiting`}</Button>
+                <Button size="sm" variant="outline" disabled={busy !== null} onClick={cancelWaiting}>{busy === "Cancelling…" ? busy : `Cancel the ${c.recovery.waiting} waiting`}</Button>
+              </div>
+              <p className="text-xs text-muted-foreground">Sending carries on with exactly these people; nobody already sent to gets a second copy. Cancelling sends nothing and frees them for a new email.</p>
+            </div>
+          ) : null}
+          {c.recovery.interrupted ? (
+            <div className="space-y-2">
+              <p>{c.recovery.interrupted} {c.recovery.interrupted === 1 ? "email was" : "emails were"} cut off while sending. It isn't known whether {c.recovery.interrupted === 1 ? "it" : "they"} went out.</p>
+              <Button size="sm" variant="outline" disabled={busy !== null} onClick={markInterrupted}>{busy === "Saving…" ? busy : `Mark the ${c.recovery.interrupted} as not sent`}</Button>
+              <p className="text-xs text-muted-foreground">After that they can be included in a new email. Anyone whose email did go out would then get a second copy.</p>
+            </div>
+          ) : null}
+          {c.recovery.inProgress ? <p className="text-xs text-muted-foreground">{c.recovery.inProgress} may still be sending. If that number is still here {INTERRUPTED_AFTER_MINUTES} minutes after the email was started, open it again to mark them as not sent.</p> : null}
+        </div>
+      ) : null}
       <details className="rounded-sm border border-border px-3 py-2 text-sm">
         <summary className="cursor-pointer font-medium">What was written</summary>
         <pre className="mt-2 whitespace-pre-wrap font-sans text-sm text-muted-foreground">{c.body}</pre>

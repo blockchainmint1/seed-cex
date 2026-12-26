@@ -7,6 +7,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { PathKey } from "./registry";
 import { pathState } from "./state";
+import { collectByKey } from "@/lib/market-stats";
 
 export async function isEarlyAccess(userId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId).in("role", ["admin", "beta"]).limit(1);
@@ -41,4 +42,15 @@ export async function pathOpenToAll(key: PathKey, userIds: string[]): Promise<bo
   if (s === "off") return false;
   const inGroup = await earlyAccessAmong(userIds);
   return userIds.every((id) => inGroup.has(id));
+}
+
+/** Every member in early access. Read whole; throws when it can't be, so a caller never works from part of the group. */
+export async function earlyAccessMembers(): Promise<string[]> {
+  const got = await collectByKey<{ user_id: string }>(async (after, limit) => {
+    const q = supabaseAdmin.from("user_roles").select("user_id").in("role", ["admin", "beta"]).order("user_id").limit(limit);
+    const page = await (after ? q.gt("user_id", after) : q);
+    return page.error ? null : (page.data ?? []);
+  }, (r) => r.user_id);
+  if (!got.ok) throw new Error("Couldn't read who is in early access.");
+  return got.rows.map((r) => r.user_id);
 }

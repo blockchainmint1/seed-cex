@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAdmin } from "./admin-guard";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { addSubscribers, campaignDetail, createCampaign, emailHistory, emailOverview, emailTemplates, listSubscribers, previewDraft, previewTemplate, sendCampaignBatch, sendTest, setSubscriber } from "./email-admin.server";
+import { addSubscribers, campaignDetail, createCampaign, emailHistory, emailOverview, emailTemplates, listSubscribers, previewDraft, previewTemplate, recoverCampaign, sendCampaignBatch, sendTest, setSubscriber } from "./email-admin.server";
+import { RECOVERY_ACTIONS } from "./email-admin";
 
 const draft = z.object({ subject: z.string().max(400), body: z.string().max(20_000), eyebrow: z.string().max(200), buttonLabel: z.string().max(200), buttonUrl: z.string().max(2000) });
 const kind = z.enum(["class", "news"]);
@@ -38,6 +39,12 @@ export const sendEmailBatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ campaignId: uuid }).parse(d))
   .handler(async ({ data, context }) => { await requireAdmin(context as never); return sendCampaignBatch(data.campaignId); });
+
+/** A send that didn't finish: cancel the lines never sent, or mark the ones cut off mid-send as not sent. */
+export const recoverEmailCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ campaignId: uuid, action: z.enum(RECOVERY_ACTIONS) }).parse(d))
+  .handler(async ({ data, context }) => { await requireAdmin(context as never); return recoverCampaign(data.campaignId, data.action, context.userId); });
 
 export const getEmailCampaign = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

@@ -1,3 +1,9 @@
+## Fourth audit round on the launch branch (Dec 26)
+- [x] SEEDS-017: a send and its whole list are saved in one database transaction (migration 0288). The Sent emails view can send to, or cancel, anyone left waiting, and mark emails cut off mid-send as not sent.
+- [x] SEEDS-018: while the BTC / TSD book is in early access, other members' orders are off the book: never matched, never shown, not cancelled. The Paths page says so.
+- [x] The one new lint error is gone.
+- [ ] Still staging only: everything listed under the third round, plus the recovery buttons on screen.
+
 ## Third audit round on the launch branch (Dec 25)
 - [x] SEEDS-015: the PIN notice reads every list whole and checks the member list against a separate count; an incomplete read stops the preview and the send. Tested on the auditor's cases (1,000 unrelated holders, 1,001 members, archive past the first page, failed page, changed list).
 - [x] Early-access stage for the BTC / TSD book and for P2P USDC payout. Both still start off.

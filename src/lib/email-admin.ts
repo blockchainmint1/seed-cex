@@ -70,6 +70,34 @@ export function audienceKind(key: string): { kind: AudienceKind; classId?: strin
 
 export type Person = { email: string; name: string | null; userId: string | null };
 
+/** How long a line may sit in "sending" before the archive treats it as cut off. A healthy batch takes seconds. */
+export const INTERRUPTED_AFTER_MINUTES = 15;
+export type CampaignCounts = { total: number; waiting: number; sending: number; sent: number; failed: number; skipped: number };
+export function campaignCounts(rows: readonly { status: string }[]): CampaignCounts {
+  const n = (s: string) => rows.filter((r) => r.status === s).length;
+  return { total: rows.length, waiting: n("queued"), sending: n("sending"), sent: n("sent"), failed: n("failed"), skipped: n("skipped") };
+}
+export type CampaignRecovery = {
+  /** Lines that were saved but never sent: they can be sent now, or cancelled. */
+  waiting: number;
+  /** Lines cut off mid-send long enough ago to be treated as stuck. Whether they went out is not known. */
+  interrupted: number;
+  /** Lines still inside the window in which a send may be running. Nothing is offered for these yet. */
+  inProgress: number;
+};
+/** What the archive offers for a send that didn't finish (audit SEEDS-017). Pure. */
+export function campaignRecovery(c: CampaignCounts, createdAt: string, now: number = Date.now()): CampaignRecovery {
+  const old = now - Date.parse(createdAt) >= INTERRUPTED_AFTER_MINUTES * 60_000;
+  return { waiting: c.waiting, interrupted: old ? c.sending : 0, inProgress: old ? 0 : c.sending };
+}
+export const RECOVERY_ACTIONS = ["cancel_waiting", "mark_interrupted"] as const;
+export type RecoveryAction = (typeof RECOVERY_ACTIONS)[number];
+/** The note kept on each line a recovery action changes, so the archive shows why. */
+export const RECOVERY_NOTES: Record<RecoveryAction, string> = {
+  cancel_waiting: "Cancelled by an admin before it was sent.",
+  mark_interrupted: "Cut off while sending. Marked as not sent by an admin; it may have gone out.",
+};
+
 /** One email per address: lower-cased, bad or placeholder addresses dropped, first name seen kept. */
 export function uniquePeople(rows: { email: string | null; name?: string | null; userId?: string | null }[], isPlaceholder: (e: string) => boolean = () => false): Person[] {
   const seen = new Map<string, Person>();

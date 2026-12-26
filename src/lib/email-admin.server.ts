@@ -6,7 +6,9 @@
  * Sending is two steps so nobody is emailed twice: createCampaign saves one
  * waiting line per address (unique per send), then sendCampaignBatch claims
  * waiting lines in the database before it sends them. A line whose send was
- * cut off stays "sending" and is never retried automatically.
+ * cut off stays "sending" and is never retried automatically. A send that
+ * didn't finish is recovered from the archive (recoverCampaign, and the same
+ * sendCampaignBatch to carry on): nothing waits forever without an action.
  */
 import { SITE } from "./email/components";
 import { parseBody, personalize } from "./email/compose";
@@ -17,7 +19,7 @@ import { EMAIL_FROM, EMAIL_REPLY_TO } from "./email/send.server";
 import { sesConfigured, sesSend } from "./email/ses.server";
 import { isPlaceholderEmail } from "./key-signin/rules";
 import { isCoinAudience, coinEmailStatus } from "./coin-waitlist";
-import { audienceKind, isAccountAudience, BATCH_SIZE, cleanEmail, cleanSearch, draftProblem, MAX_RECIPIENTS, parseSubscriberLines, resubscribeReasonProblem, templateRows, uniquePeople, type Draft, type Person } from "./email-admin";
+import { campaignCounts, campaignRecovery, INTERRUPTED_AFTER_MINUTES, RECOVERY_NOTES, type RecoveryAction, audienceKind, isAccountAudience, BATCH_SIZE, cleanEmail, cleanSearch, draftProblem, MAX_RECIPIENTS, parseSubscriberLines, resubscribeReasonProblem, templateRows, uniquePeople, type Draft, type Person } from "./email-admin";
 
 async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -142,7 +144,7 @@ export async function previewDraft(d: Draft, kind: "class" | "news", coinUpdates
   return { html: r.html, subject: r.subject };
 }
 
-/** Saves the send and one waiting line per person. Nothing is emailed yet. */
+/** Saves the send and one waiting line per person, all or nothing. Nothing is emailed yet. */
 export async function createCampaign(input: Draft & { audience: string; trackLinks: boolean; expect?: string }, adminId: string): Promise<{ id: string; total: number }> {
   const problem = draftProblem(input);
   if (problem) throw new Error(problem);
@@ -157,15 +159,17 @@ export async function createCampaign(input: Draft & { audience: string; trackLin
   }
   const sb = await db();
   const row = draftRow(input, aud.kind);
-  const { data: camp, error } = await sb.from("email_campaigns").insert({ ...row, audience: input.audience, audience_label: aud.label, track_links: input.trackLinks, created_by: adminId }).select("id").single();
-  if (error || !camp) throw new Error("Couldn't save this email. Nothing was sent.");
-  for (let i = 0; i < aud.people.length; i += 500) {
-    const { error: e } = await sb.from("email_messages").insert(aud.people.slice(i, i + 500).map((p) => ({
-      campaign_id: camp.id, user_id: p.userId, to_email: p.email, to_name: p.name, template: "announcement",
-      subject: personalize(row.subject, p.name).slice(0, 200), status: "queued", sent_by: adminId,
-    })));
-    if (e) throw new Error("Couldn't line up everyone for this email. Open Sent emails to see who is waiting.");
+  // One database transaction saves the send and every line, or nothing at all (migration 0288, audit SEEDS-017).
+  // A failure here can't leave part of the list "waiting" in a send that never starts.
+  const { data: campId, error } = await sb.rpc("prepare_email_campaign", {
+    _campaign: { ...row, audience: input.audience, audience_label: aud.label, track_links: input.trackLinks, created_by: adminId },
+    _people: aud.people.map((p) => ({ user_id: p.userId, to_email: p.email, to_name: p.name, subject: personalize(row.subject, p.name).slice(0, 200) })),
+  });
+  if (error || typeof campId !== "string" || !campId) {
+    console.error("[email-admin] campaign not saved", error?.message);
+    throw new Error("Couldn't save this email. Nothing was saved and nothing was sent. You can try again.");
   }
+  const camp = { id: campId };
   // The archive must hold one line per person shown. If it doesn't, say so before anything is sent.
   const lined = await sb.from("email_messages").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id);
   if (lined.error || lined.count !== aud.people.length) {
@@ -256,19 +260,51 @@ const toRow = (m: RawMessage): MessageRow => ({
 
 export async function campaignDetail(id: string) {
   const sb = await db();
-  const [{ data: camp }, { data: msgs }, { data: clicks }] = await Promise.all([
+  const [{ data: camp }, { data: clicks }] = await Promise.all([
     sb.from("email_campaigns").select("id, subject, body, audience_label, created_at, track_links").eq("id", id).maybeSingle(),
-    sb.from("email_messages").select(MSG_COLS).eq("campaign_id", id).order("to_email").limit(1000),
     sb.from("email_link_clicks").select("url").eq("campaign_id", id).order("clicked_at", { ascending: false }).limit(1000),
   ]);
   if (!camp) throw new Error("That email wasn't found.");
+  // Every line, not the first 1,000: the counts and the recovery actions below must describe the whole send.
+  const { collectByKey } = await import("./market-stats");
+  const lines = await collectByKey<RawMessage>(async (after, limit) => {
+    const q = sb.from("email_messages").select(MSG_COLS).eq("campaign_id", id).order("id").limit(limit);
+    const page = await (after ? q.gt("id", after) : q);
+    return page.error ? null : ((page.data ?? []) as RawMessage[]);
+  }, (m) => m.id);
+  if (!lines.ok) throw new Error("Couldn't read everyone on this email. Try again.");
+  const msgs = [...lines.rows].sort((x, y) => (x.to_email < y.to_email ? -1 : x.to_email > y.to_email ? 1 : 0));
   const links = new Map<string, number>();
   for (const c of clicks ?? []) links.set(c.url, (links.get(c.url) ?? 0) + 1);
+  const counts = campaignCounts(msgs);
   return {
     subject: camp.subject, body: camp.body, audienceLabel: camp.audience_label, createdAt: camp.created_at, trackLinks: camp.track_links,
-    people: (msgs ?? []).map(toRow),
+    people: msgs.map(toRow), counts, recovery: campaignRecovery(counts, camp.created_at),
     links: [...links.entries()].map(([url, clicks]) => ({ url, clicks })).sort((a, b) => b.clicks - a.clicks),
   };
+}
+
+/**
+ * Recovery for a send that didn't finish (audit SEEDS-017). To carry on sending, call sendCampaignBatch again.
+ *  - cancel_waiting: lines never sent become "skipped", so those people are offered in the next send.
+ *  - mark_interrupted: lines stuck in "sending" become "failed". Only once the send is old enough that no batch can
+ *    still be running; whether those emails went out is not known, and the note on each line says so.
+ * Each line changes at most once: the update names the status it expects.
+ */
+export async function recoverCampaign(campaignId: string, action: RecoveryAction, adminId: string): Promise<{ changed: number }> {
+  const sb = await db();
+  const { data: camp, error } = await sb.from("email_campaigns").select("id, created_at").eq("id", campaignId).maybeSingle();
+  if (error) throw new Error("Couldn't read that email. Nothing was changed.");
+  if (!camp) throw new Error("That email wasn't found.");
+  if (action === "mark_interrupted" && Date.now() - Date.parse(camp.created_at) < INTERRUPTED_AFTER_MINUTES * 60_000) {
+    throw new Error(`This email was started less than ${INTERRUPTED_AFTER_MINUTES} minutes ago and may still be sending. Nothing was changed.`);
+  }
+  const from = action === "cancel_waiting" ? "queued" : "sending";
+  const to = action === "cancel_waiting" ? "skipped" : "failed";
+  const { data, error: e } = await sb.from("email_messages").update({ status: to, note: RECOVERY_NOTES[action] }).eq("campaign_id", campaignId).eq("status", from).select("id");
+  if (e) throw new Error("Couldn't change those lines. Open the email again to see where it stands.");
+  console.info("[email-admin] campaign recovery", { id: campaignId, action, by: adminId, changed: data?.length ?? 0 });
+  return { changed: data?.length ?? 0 };
 }
 
 /** Everything Seeds emailed to addresses containing `q`, their link clicks and their subscribe history. */
