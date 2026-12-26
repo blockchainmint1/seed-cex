@@ -70,7 +70,11 @@ export function audienceKind(key: string): { kind: AudienceKind; classId?: strin
 
 export type Person = { email: string; name: string | null; userId: string | null };
 
-/** How long a line may sit in "sending" before the archive treats it as cut off. A healthy batch takes seconds. */
+/**
+ * How long after it was picked up a line may sit in "sending" before the archive treats it as cut off.
+ * Counted per line from its own pick-up time (claimed_at), never from the age of the send: a line
+ * picked up a moment ago from an old send is live work. A healthy batch takes under a minute.
+ */
 export const INTERRUPTED_AFTER_MINUTES = 15;
 export type CampaignCounts = { total: number; waiting: number; sending: number; sent: number; failed: number; skipped: number };
 export function campaignCounts(rows: readonly { status: string }[]): CampaignCounts {
@@ -85,10 +89,16 @@ export type CampaignRecovery = {
   /** Lines still inside the window in which a send may be running. Nothing is offered for these yet. */
   inProgress: number;
 };
+/** Was this "sending" line picked up long enough ago to be called cut off? A line with no pick-up time never is. */
+export function claimIsStale(claimedAt: string | null, now: number = Date.now()): boolean {
+  const at = claimedAt ? Date.parse(claimedAt) : NaN;
+  return Number.isFinite(at) && now - at >= INTERRUPTED_AFTER_MINUTES * 60_000;
+}
 /** What the archive offers for a send that didn't finish (audit SEEDS-017). Pure. */
-export function campaignRecovery(c: CampaignCounts, createdAt: string, now: number = Date.now()): CampaignRecovery {
-  const old = now - Date.parse(createdAt) >= INTERRUPTED_AFTER_MINUTES * 60_000;
-  return { waiting: c.waiting, interrupted: old ? c.sending : 0, inProgress: old ? 0 : c.sending };
+export function campaignRecovery(rows: readonly { status: string; claimed_at: string | null }[], now: number = Date.now()): CampaignRecovery {
+  const sending = rows.filter((r) => r.status === "sending");
+  const interrupted = sending.filter((r) => claimIsStale(r.claimed_at, now)).length;
+  return { waiting: rows.filter((r) => r.status === "queued").length, interrupted, inProgress: sending.length - interrupted };
 }
 export const RECOVERY_ACTIONS = ["cancel_waiting", "mark_interrupted"] as const;
 export type RecoveryAction = (typeof RECOVERY_ACTIONS)[number];

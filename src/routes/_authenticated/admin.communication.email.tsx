@@ -137,17 +137,18 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
     setConfirm(false);
     await run("send", async () => {
       const c = await start({ data: { draft: d, audience: aud.key, trackLinks: track, expect: aud.expect } });
-      let sent = 0, failed = 0, left = c.total;
+      let sent = 0, failed = 0, skipped = 0, left = c.total;
       // Each call sends a small batch; keep going until nobody is waiting.
       for (let i = 0; left > 0 && i < 500; i++) {
         setProgress(`Sending… ${sent} of ${c.total}`);
         const r = await batch({ data: { campaignId: c.id } });
-        sent += r.sent; failed += r.failed; left = r.left;
+        sent += r.sent; failed += r.failed; skipped += r.skipped; left = r.left;
         if (!r.sent && !r.failed && !r.skipped) break;
       }
       setProgress(null);
-      if (failed || left) toast.error(`Sent to ${sent}. ${failed} didn't send${left ? ` and ${left} are still waiting` : ""}. Open the email under Sent emails to see who${left ? ", and to send to or cancel the ones waiting" : ""}.`);
-      else toast.success(`Sent to ${sent} ${sent === 1 ? "person" : "people"}.`);
+      const leftOut = skipped ? ` ${skipped} ${skipped === 1 ? "was" : "were"} left out because the email no longer applies to them; Sent emails shows why.` : "";
+      if (failed || left) toast.error(`Sent to ${sent}. ${failed} didn't send${left ? ` and ${left} are still waiting` : ""}. Open the email under Sent emails to see who${left ? ", and to send to or cancel the ones waiting" : ""}.${leftOut}`);
+      else toast.success(`Sent to ${sent} ${sent === 1 ? "person" : "people"}.${leftOut}`);
       setD(EMPTY); setHtml(null);
       await Promise.all([qc.invalidateQueries({ queryKey: ["admin-email"] }), qc.invalidateQueries({ queryKey: ["admin-pin-reset"] })]);
       onSent(c.id);
@@ -262,13 +263,13 @@ function CampaignDetail({ id }: { id: string }) {
   };
   // Carries on with the lines that were saved but never sent. Each line is claimed in the database before it is sent, so nobody gets two.
   const sendWaiting = () => act("Sending…", async () => {
-    let sent = 0, failed = 0, left = c.recovery.waiting;
+    let sent = 0, failed = 0, skipped = 0, left = c.recovery.waiting;
     for (let i = 0; left > 0 && i < 500; i++) {
       const r = await batch({ data: { campaignId: id } });
-      sent += r.sent; failed += r.failed; left = r.left;
+      sent += r.sent; failed += r.failed; skipped += r.skipped; left = r.left;
       if (!r.sent && !r.failed && !r.skipped) break;
     }
-    return `Sent to ${sent}.${failed ? ` ${failed} didn't send.` : ""}${left ? ` ${left} are still waiting.` : ""}`;
+    return `Sent to ${sent}.${failed ? ` ${failed} didn't send.` : ""}${skipped ? ` ${skipped} left out because the email no longer applies to them.` : ""}${left ? ` ${left} are still waiting.` : ""}`;
   });
   const cancelWaiting = () => act("Cancelling…", async () => `${(await recover({ data: { campaignId: id, action: "cancel_waiting" } })).changed} cancelled. They can be included in a new email.`);
   const markInterrupted = () => act("Saving…", async () => `${(await recover({ data: { campaignId: id, action: "mark_interrupted" } })).changed} marked as not sent.`);
@@ -301,7 +302,7 @@ function CampaignDetail({ id }: { id: string }) {
               <p className="text-xs text-muted-foreground">After that they can be included in a new email. Anyone whose email did go out would then get a second copy.</p>
             </div>
           ) : null}
-          {c.recovery.inProgress ? <p className="text-xs text-muted-foreground">{c.recovery.inProgress} may still be sending. If that number is still here {INTERRUPTED_AFTER_MINUTES} minutes after the email was started, open it again to mark them as not sent.</p> : null}
+          {c.recovery.inProgress ? <p className="text-xs text-muted-foreground">{c.recovery.inProgress} {c.recovery.inProgress === 1 ? "was" : "were"} picked up for sending in the last {INTERRUPTED_AFTER_MINUTES} minutes and may still be going out, so nothing is offered for {c.recovery.inProgress === 1 ? "it" : "them"} yet. If {c.recovery.inProgress === 1 ? "it is" : "they are"} still here {INTERRUPTED_AFTER_MINUTES} minutes after that, open this email again to mark {c.recovery.inProgress === 1 ? "it" : "them"} as not sent.</p> : null}
         </div>
       ) : null}
       <details className="rounded-sm border border-border px-3 py-2 text-sm">

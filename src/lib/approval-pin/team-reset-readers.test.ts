@@ -149,10 +149,14 @@ describe("the reader's shape (SEEDS-015)", () => {
   const reader = readFileSync("src/lib/approval-pin/team-reset.server.ts", "utf8");
   const email = readFileSync("src/lib/email-admin.server.ts", "utf8");
   test("no list is read with a single capped request", () => {
-    const body = reader.slice(reader.indexOf("export async function pinNoticeFor"), reader.indexOf("export async function pinNotices"));
+    const body = reader.slice(reader.indexOf("export async function pinNoticeFor"), reader.indexOf("export async function pinNoticeSkips"));
     expect(body).not.toMatch(/\.limit\(\d/);
     expect(body.match(/await whole\(/g)?.length).toBe(5);
     expect(body).toContain('{ count: "exact", head: true }');
+    // The check before each batch reads the same way.
+    const check = reader.slice(reader.indexOf("export async function pinNoticeSkips"), reader.indexOf("export async function pinNotices"));
+    expect(check).not.toMatch(/\.limit\(\d/);
+    expect(check.match(/await whole\(/g)?.length).toBe(4);
   });
   test("the email page offers no account notice when the list can't be read, and says why", () => {
     expect(email).toContain("accountNoticeProblem = \"The PIN reset notice can't be offered right now");

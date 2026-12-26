@@ -88,6 +88,22 @@ export function noticeCountsText(r: { affected: number; toSend: number; alreadyS
       : "No notice has been sent for this reset yet.",
   };
 }
+/**
+ * Why a notice that was approved and saved must not go out now, checked again before every batch
+ * (audit SEEDS-015). The notice tells a member their PIN was wiped; it must not reach someone who
+ * has already set a new one, or who already has this notice from another send. Only ever removes.
+ */
+export const NOTICE_SKIP = {
+  hasPin: "Set a new PIN before this was sent, so the notice no longer applies.",
+  notInReset: "Not part of this PIN reset.",
+  inAnotherSend: "Already sent this notice, or being sent it, in another send.",
+} as const;
+export function noticeSkipReason(p: { inReset: boolean; hasPinNow: boolean; inAnotherSend: boolean }): string | null {
+  if (!p.inReset) return NOTICE_SKIP.notInReset;
+  if (p.hasPinNow) return NOTICE_SKIP.hasPin;
+  if (p.inAnotherSend) return NOTICE_SKIP.inAnotherSend;
+  return null;
+}
 export const PIN_NOTICE_CHANGED = "The list of members for this notice changed since you looked at it. Nothing was sent. Check the list above and send again.";
 
 /** Typed by the admin before the wipe runs. */

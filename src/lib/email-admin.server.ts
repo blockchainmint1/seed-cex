@@ -204,10 +204,35 @@ export async function sendCampaignBatch(campaignId: string): Promise<{ sent: num
       for (const s of data ?? []) subs.set(s.email, { id: s.id, status: s.status });
     }
   }
+  // An account notice is checked again before every batch, a resumed one included (audit SEEDS-015): someone
+  // who no longer needs it is skipped with the reason. If that check can't be completed, nothing in this batch is
+  // sent and its lines go back to waiting, so trying again is safe.
+  let noticeSkips = new Map<string, string>();
+  if (isAccountAudience(camp.audience) && rows.length) {
+    try {
+      const { pinResetBatchOf } = await import("./approval-pin/team-reset");
+      const { pinNoticeSkips } = await import("./approval-pin/team-reset.server");
+      noticeSkips = await pinNoticeSkips(pinResetBatchOf(camp.audience), campaignId, rows);
+    } catch (e) {
+      console.error("[email-admin] notice check failed; batch returned to waiting", campaignId, e instanceof Error ? e.message : "error");
+      const back = await sb.from("email_messages").update({ status: "queued" }).in("id", rows.map((r) => r.id)).eq("status", "sending").select("id");
+      if (back.error) console.error("[email-admin] batch could not be returned to waiting", campaignId);
+      throw new Error("Couldn't check who still needs this notice, so nothing was sent in this step. Open this email under Sent emails to carry on or cancel.");
+    }
+  }
   const out = { sent: 0, failed: 0, skipped: 0, left: 0 };
   const one = async (m: (typeof rows)[number]) => {
-    const done = (patch: { status: "sent" | "failed" | "skipped"; note?: string; ses_message_id?: string }) =>
-      sb.from("email_messages").update({ ...patch, sent_at: patch.status === "sent" ? new Date().toISOString() : null }).eq("id", m.id).eq("status", "sending");
+    const done = async (patch: { status: "sent" | "failed" | "skipped"; note?: string; ses_message_id?: string }) => {
+      const row = { ...patch, sent_at: patch.status === "sent" ? new Date().toISOString() : null };
+      const saved = await sb.from("email_messages").update(row).eq("id", m.id).eq("status", "sending").select("id");
+      // The mail service accepted it. If the line was marked "not sent" while this was in flight, the known
+      // result wins: it is recorded as sent, counted once, and that person is not offered again (audit SEEDS-017).
+      if (patch.status === "sent" && !saved.error && !saved.data?.length) {
+        await sb.from("email_messages").update({ ...row, note: null }).eq("id", m.id).eq("status", "failed").eq("note", RECOVERY_NOTES.mark_interrupted);
+      }
+    };
+    const stale = noticeSkips.get(m.id);
+    if (stale) { out.skipped++; await done({ status: "skipped", note: stale }); return; }
     let unsubscribeUrl: string | undefined;
     if (camp.kind === "news") {
       const s = subs.get(m.to_email);
@@ -250,8 +275,8 @@ export async function sendTest(d: Draft, kind: "class" | "news", admin: { userId
 }
 
 export type MessageRow = { id: string; toEmail: string; toName: string | null; what: string; subject: string; status: string; note: string | null; at: string; clicks: number; lastClickedAt: string | null; campaignId: string | null };
-type RawMessage = { id: string; to_email: string; to_name: string | null; template: string; subject: string; status: string; note: string | null; created_at: string; sent_at: string | null; click_count: number; last_clicked_at: string | null; campaign_id: string | null };
-const MSG_COLS = "id, to_email, to_name, template, subject, status, note, created_at, sent_at, click_count, last_clicked_at, campaign_id";
+type RawMessage = { claimed_at: string | null; id: string; to_email: string; to_name: string | null; template: string; subject: string; status: string; note: string | null; created_at: string; sent_at: string | null; click_count: number; last_clicked_at: string | null; campaign_id: string | null };
+const MSG_COLS = "id, to_email, to_name, template, subject, status, note, created_at, sent_at, click_count, last_clicked_at, campaign_id, claimed_at";
 const toRow = (m: RawMessage): MessageRow => ({
   id: m.id, toEmail: m.to_email, toName: m.to_name, subject: m.subject, status: m.status, note: m.note,
   what: m.template in TEMPLATES ? TEMPLATES[m.template as TemplateName].label : m.template === "ignite-message" ? "To the Moon: message from Seeds" : "Email from Seeds",
@@ -279,7 +304,7 @@ export async function campaignDetail(id: string) {
   const counts = campaignCounts(msgs);
   return {
     subject: camp.subject, body: camp.body, audienceLabel: camp.audience_label, createdAt: camp.created_at, trackLinks: camp.track_links,
-    people: msgs.map(toRow), counts, recovery: campaignRecovery(counts, camp.created_at),
+    people: msgs.map(toRow), counts, recovery: campaignRecovery(msgs),
     links: [...links.entries()].map(([url, clicks]) => ({ url, clicks })).sort((a, b) => b.clicks - a.clicks),
   };
 }
@@ -287,24 +312,33 @@ export async function campaignDetail(id: string) {
 /**
  * Recovery for a send that didn't finish (audit SEEDS-017). To carry on sending, call sendCampaignBatch again.
  *  - cancel_waiting: lines never sent become "skipped", so those people are offered in the next send.
- *  - mark_interrupted: lines stuck in "sending" become "failed". Only once the send is old enough that no batch can
+ *  - mark_interrupted: lines stuck in "sending" become "failed". Only lines picked up 15 or more minutes ago, so no batch can
  *    still be running; whether those emails went out is not known, and the note on each line says so.
  * Each line changes at most once: the update names the status it expects.
  */
 export async function recoverCampaign(campaignId: string, action: RecoveryAction, adminId: string): Promise<{ changed: number }> {
   const sb = await db();
-  const { data: camp, error } = await sb.from("email_campaigns").select("id, created_at").eq("id", campaignId).maybeSingle();
+  const { data: camp, error } = await sb.from("email_campaigns").select("id").eq("id", campaignId).maybeSingle();
   if (error) throw new Error("Couldn't read that email. Nothing was changed.");
   if (!camp) throw new Error("That email wasn't found.");
-  if (action === "mark_interrupted" && Date.now() - Date.parse(camp.created_at) < INTERRUPTED_AFTER_MINUTES * 60_000) {
-    throw new Error(`This email was started less than ${INTERRUPTED_AFTER_MINUTES} minutes ago and may still be sending. Nothing was changed.`);
+  let changed = 0;
+  if (action === "cancel_waiting") {
+    const { data, error: e } = await sb.from("email_messages").update({ status: "skipped", note: RECOVERY_NOTES[action] }).eq("campaign_id", campaignId).eq("status", "queued").select("id");
+    if (e) throw new Error("Couldn't change those lines. Open the email again to see where it stands.");
+    changed = data?.length ?? 0;
+  } else {
+    // The database decides, line by line, from when each was picked up and by its own clock (migration 0289).
+    // A line picked up less than 15 minutes ago is never touched, however old the send is.
+    const { data, error: e } = await sb.rpc("mark_stale_email_sends", { _campaign: campaignId, _note: RECOVERY_NOTES[action] });
+    if (e) throw new Error("Couldn't change those lines. Open the email again to see where it stands.");
+    changed = Number(data ?? 0);
+    if (!changed) {
+      const live = await sb.from("email_messages").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId).eq("status", "sending");
+      if (live.count) throw new Error(`Those emails were picked up less than ${INTERRUPTED_AFTER_MINUTES} minutes ago and may still be sending. Nothing was changed.`);
+    }
   }
-  const from = action === "cancel_waiting" ? "queued" : "sending";
-  const to = action === "cancel_waiting" ? "skipped" : "failed";
-  const { data, error: e } = await sb.from("email_messages").update({ status: to, note: RECOVERY_NOTES[action] }).eq("campaign_id", campaignId).eq("status", from).select("id");
-  if (e) throw new Error("Couldn't change those lines. Open the email again to see where it stands.");
-  console.info("[email-admin] campaign recovery", { id: campaignId, action, by: adminId, changed: data?.length ?? 0 });
-  return { changed: data?.length ?? 0 };
+  console.info("[email-admin] campaign recovery", { id: campaignId, action, by: adminId, changed });
+  return { changed };
 }
 
 /** Everything Seeds emailed to addresses containing `q`, their link clicks and their subscribe history. */

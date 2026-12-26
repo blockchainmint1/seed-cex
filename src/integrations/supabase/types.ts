@@ -2080,6 +2080,7 @@ export type Database = {
       email_messages: {
         Row: {
           campaign_id: string | null
+          claimed_at: string | null
           click_count: number
           created_at: string
           id: string
@@ -2098,6 +2099,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           campaign_id?: string | null
+          claimed_at?: string | null
           click_count?: number
           created_at?: string
           id?: string
@@ -2115,6 +2117,7 @@ export type Database = {
         }
         Update: {
           campaign_id?: string | null
+          claimed_at?: string | null
           click_count?: number
           created_at?: string
           id?: string
@@ -8828,6 +8831,7 @@ export type Database = {
         Args: { _campaign: string; _n: number }
         Returns: {
           campaign_id: string | null
+          claimed_at: string | null
           click_count: number
           created_at: string
           id: string
@@ -9659,6 +9663,7 @@ export type Database = {
         Args: { _actor: string; _key: string; _state: string; _notes: string; _tested: boolean }
         Returns: string
       }
+      mark_stale_email_sends: { Args: { _campaign: string; _note: string }; Returns: number }
       prepare_email_campaign: {
         Args: { _campaign: Json; _people: Json }
         Returns: string

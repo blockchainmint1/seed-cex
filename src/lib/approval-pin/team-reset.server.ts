@@ -11,7 +11,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { isPlaceholderEmail } from "@/lib/key-signin/rules";
 import { collectByKey } from "@/lib/market-stats";
 import type { Person } from "@/lib/email-admin";
-import { deliveryCounts, notifiedMembers, pinNoticePlan, pinResetAudience, pinResetAudienceLabel, pinResetProblem, recipientSetText, type NoticeMember, type NoticePlan } from "./team-reset";
+import { deliveryCounts, noticeSkipReason, notifiedMembers, pinNoticePlan, pinResetAudience, pinResetAudienceLabel, pinResetProblem, recipientSetText, type NoticeMember, type NoticePlan } from "./team-reset";
 
 function fail(what: string): never { throw new Error(`Couldn't read ${what}. No notice can be sent until this works.`); }
 
@@ -106,6 +106,49 @@ export async function pinNoticeFor(batchId: string): Promise<PinNotice | null> {
     setKey: createHash("sha256").update(recipientSetText(plan.recipients)).digest("hex").slice(0, 32),
     delivery: deliveryCounts(sent),
   };
+}
+
+/**
+ * Asked again before every batch of a notice, including a batch resumed from the archive (audit
+ * SEEDS-015): which of these saved lines must not go out now, by line id, with the reason.
+ *
+ * It only ever removes people from a batch; nobody is added to what the admin approved. A member is
+ * left out when they have set a PIN again, are not in this reset, or have this notice sent or being
+ * sent in ANOTHER send. The send's own lines are not counted against it: they are the lines being sent.
+ * Every read is whole or it throws, and then the caller sends nothing from the batch.
+ */
+export async function pinNoticeSkips(batchId: string | null, campaignId: string, lines: readonly { id: string; user_id: string | null }[]): Promise<Map<string, string>> {
+  const db = supabaseAdmin;
+  const out = new Map<string, string>();
+  const ids = [...new Set(lines.map((l) => l.user_id).filter((id): id is string => !!id))];
+  const inReset = new Set<string>(), hasPinNow = new Set<string>(), elsewhere = new Set<string>();
+  if (batchId && ids.length) {
+    for (const group of groups(ids)) {
+      for (const r of await whole("the PIN reset list", (after, limit) => {
+        const q = db.from("approval_pin_reset_members").select("user_id").eq("batch_id", batchId).in("user_id", group).order("user_id").limit(limit);
+        return after ? q.gt("user_id", after) : q;
+      }, (r) => r.user_id)) inReset.add(r.user_id);
+      for (const r of await whole("who has set a new PIN", (after, limit) => {
+        const q = db.from("approval_pins").select("user_id").in("user_id", group).order("user_id").limit(limit);
+        return after ? q.gt("user_id", after) : q;
+      }, (r) => r.user_id)) hasPinNow.add(r.user_id);
+    }
+    const others = (await whole("the sends of this notice", (after, limit) => {
+      const q = db.from("email_campaigns").select("id").eq("audience", pinResetAudience(batchId)).order("id").limit(limit);
+      return after ? q.gt("id", after) : q;
+    }, (r) => r.id)).map((c) => c.id).filter((id) => id !== campaignId);
+    for (const camps of groups(others, 50)) for (const group of groups(ids)) {
+      for (const m of await whole("the sent notices", (after, limit) => {
+        const q = db.from("email_messages").select("id, user_id").in("campaign_id", camps).in("user_id", group).in("status", ["sending", "sent"]).order("id").limit(limit);
+        return after ? q.gt("id", after) : q;
+      }, (r) => r.id)) if (m.user_id) elsewhere.add(m.user_id);
+    }
+  }
+  for (const l of lines) {
+    const why = noticeSkipReason({ inReset: !!l.user_id && inReset.has(l.user_id), hasPinNow: !!l.user_id && hasPinNow.has(l.user_id), inAnotherSend: !!l.user_id && elsewhere.has(l.user_id) });
+    if (why) out.set(l.id, why);
+  }
+  return out;
 }
 
 /** The newest reset batches, each with its notice. */

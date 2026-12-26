@@ -1,3 +1,9 @@
+## Fifth audit round on the launch branch (Dec 26)
+- [x] SEEDS-015: the PIN notice is checked again before every batch. A member who set a new PIN after the list was saved is skipped, with the reason shown in Sent emails.
+- [x] SEEDS-017: "cut off" is 15 minutes from each email's own pick-up (migration 0289). An email going out now can't be marked as not sent, and an accepted email is always recorded as sent.
+- [x] SEEDS-013: the lint baseline is written down (docs/lint-baseline.md) with a script that reproduces it.
+- [ ] Still staging only: the items under the third and fourth rounds. Migrations 0288 and 0289 must be applied before this version starts.
+
 ## Fourth audit round on the launch branch (Dec 26)
 - [x] SEEDS-017: a send and its whole list are saved in one database transaction (migration 0288). The Sent emails view can send to, or cancel, anyone left waiting, and mark emails cut off mid-send as not sent.
 - [x] SEEDS-018: while the BTC / TSD book is in early access, other members' orders are off the book: never matched, never shown, not cancelled. The Paths page says so.
