@@ -10,7 +10,7 @@ const suite = url ? describe : describe.skip;
 const sql = url ? postgres(url, { max: 1, onnotice: () => {} }) : null;
 
 const ADMIN = "00000000-0000-4000-8000-0000000000aa";
-const campaign = { subject: "Your Seeds PIN was reset", body: "Set a new PIN.", eyebrow: "Account notice", button_label: null, button_url: null, audience: "pin_reset:test", audience_label: "Test", kind: "class", track_links: false, created_by: ADMIN };
+const campaign = { subject: "Your Seeds PIN was reset", body: "Set a new PIN.", eyebrow: "Account notice", button_label: null, button_url: null, audience: "everyone", audience_label: "Test", kind: "class", track_links: false, created_by: ADMIN };
 const people = (n: number) => Array.from({ length: n }, (_, i) => ({ user_id: null, to_email: `m${String(i).padStart(5, "0")}@members.test`, to_name: null, subject: "Your Seeds PIN was reset" }));
 const prepare = (list: unknown[], c: unknown = campaign) => sql!.unsafe("SELECT public.prepare_email_campaign($1::text::jsonb, $2::text::jsonb) AS id", [JSON.stringify(c), JSON.stringify(list)]).then((r) => r[0]!.id as string);
 const saved = async () => {
@@ -20,6 +20,14 @@ const saved = async () => {
 };
 
 let legacy: Record<string, unknown> | undefined;
+let backfilled: Record<string, unknown>[] = [];
+const NOTICE = "pin_reset:00000000-0000-4000-8000-000000000001";
+const [MEMBER_A, MEMBER_B] = ["00000000-0000-4000-8000-00000000000a", "00000000-0000-4000-8000-00000000000b"];
+const member = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
+/** A notice list: every line names its member, as the app sends it. */
+const members = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ user_id: member(from + i), to_email: `m${String(from + i).padStart(5, "0")}@members.test`, to_name: null, subject: "Your Seeds PIN was reset" }));
+const notice = { ...campaign, audience: NOTICE };
+const live = async () => (await sql!.unsafe("SELECT count(*)::int AS n FROM public.email_messages WHERE notice_key = $1 AND status IN ('queued','sending','sent')", [NOTICE]))[0]!.n as number;
 const NOTE = "Cut off while sending. Marked as not sent by an admin; it may have gone out.";
 const reset = () => sql!.unsafe("TRUNCATE public.email_link_clicks, public.email_messages, public.email_campaigns");
 const claim = (id: string, n: number) => sql!.unsafe("SELECT id, status, claimed_at FROM public.claim_email_batch($1, $2)", [id, n]);
@@ -44,6 +52,14 @@ suite("a send and its list are saved in one transaction on real PostgreSQL (SEED
     await sql!.unsafe("INSERT INTO public.email_messages (to_email, template, subject, status, created_at) VALUES ('legacy@members.test', 'announcement', 'x', 'sending', now() - interval '3 days')");
     await sql!.unsafe(readFileSync("drizzle/migrations/0289_email_claim_time.sql", "utf8"));
     [legacy] = await sql!.unsafe("SELECT status, round(extract(epoch FROM clock_timestamp() - claimed_at))::int AS age FROM public.email_messages WHERE to_email = 'legacy@members.test'");
+    // Before migration 0290: two sends of one notice that both hold member A (the state audit SEEDS-019 found),
+    // and member B whose first line failed and whose second is live.
+    const [first, second] = [await prepare(people(1), { ...campaign, audience: NOTICE }), await prepare(people(1), { ...campaign, audience: NOTICE })];
+    await sql!.unsafe("UPDATE public.email_campaigns SET created_at = now() - interval '2 minutes' WHERE id = $1", [first]);
+    for (const [send, status, at] of [[first, "queued", "2 minutes"], [second, "sending", "1 minute"]]) await sql!.unsafe(`UPDATE public.email_messages SET user_id = $2, status = $3, claimed_at = now(), created_at = now() - interval '${at}' WHERE campaign_id = $1`, [send, MEMBER_A, status]);
+    for (const [send, status, at] of [[first, "failed", "2 minutes"], [second, "queued", "1 minute"]]) await sql!.unsafe(`INSERT INTO public.email_messages (campaign_id, user_id, to_email, template, subject, status, created_at) VALUES ($1, $2, 'b@members.test', 'announcement', 'x', $3, now() - interval '${at}')`, [send, MEMBER_B, status]);
+    await sql!.unsafe(readFileSync("drizzle/migrations/0290_email_notice_owner.sql", "utf8"));
+    backfilled = (await sql!.unsafe("SELECT m.user_id, m.status, m.notice_key, (m.campaign_id = $1) AS first FROM public.email_messages m WHERE m.campaign_id IN ($1, $2) ORDER BY m.user_id, m.created_at", [first, second])).map((r) => ({ ...r }));
   });
   for (const n of [1, 500, 501, 1001]) {
     test(`${n} recipients: one send and ${n} waiting lines`, async () => {
@@ -140,7 +156,7 @@ suite("a line is called cut off 15 minutes after its own pick-up, never by the a
 
   test("a line that finished is never touched, and another send's lines are never touched", async () => {
     await reset();
-    const [a, b] = [await prepare(people(4)), await prepare(people(4), { ...campaign, audience: "pin_reset:other" })];
+    const [a, b] = [await prepare(people(4)), await prepare(people(4), { ...campaign, audience: "another-list" })];
     await claim(a, 4); await claim(b, 4);
     await pickedUp(a, "40 minutes"); await pickedUp(b, "40 minutes");
     // A concurrent success and a refusal were recorded before the admin pressed the button.
@@ -165,6 +181,109 @@ suite("a line is called cut off 15 minutes after its own pick-up, never by the a
     for (const fn of ["public.claim_email_batch(uuid, integer)", "public.mark_stale_email_sends(uuid, text)"]) {
       expect([await can("service_role", fn), await can("authenticated", fn), await can("anon", fn)]).toEqual([true, false, false]);
     }
+  });
+});
+
+suite("one send owns each member of an account notice (SEEDS-019, migration 0290)", () => {
+  const other = url ? postgres(url, { max: 1, onnotice: () => {} }) : null;
+  afterAll(async () => { await other?.end(); });
+  const prepareOn = (db: NonNullable<typeof sql>, list: unknown[]) => db.unsafe("SELECT public.prepare_email_campaign($1::text::jsonb, $2::text::jsonb) AS id", [JSON.stringify(notice), JSON.stringify(list)]).then((r) => r[0]!.id as string);
+
+  for (const n of [1, 26, 41]) {
+    test(`${n} members, two saves at the same moment on two connections: exactly one is saved`, async () => {
+      await reset();
+      const results = await Promise.allSettled([prepareOn(sql!, members(n)), prepareOn(other!, members(n))]);
+      const refused = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
+      expect([results.filter((r) => r.status === "fulfilled").length, refused.length]).toEqual([1, 1]);
+      expect(String(refused[0]!.reason.message)).toMatch(/duplicate key value violates unique constraint "email_messages_one_live_notice"/);
+      expect(refused[0]!.reason.code).toBe("23505");
+      expect([await saved(), await live()]).toEqual([[1, n], n]);
+    });
+  }
+
+  test("a second send is refused whole on any overlap, and nothing of it is saved", async () => {
+    await reset();
+    await prepare(members(10), notice);
+    await expect(prepare(members(26), notice)).rejects.toThrow(/email_messages_one_live_notice/);
+    expect(await saved()).toEqual([1, 10]);
+    // The other 16 are free.
+    await prepare(members(16, 10), notice);
+    expect([await saved(), await live()]).toEqual([[2, 26], 26]);
+  });
+
+  test("a line that is waiting, sending or sent holds its member; one that failed or was cancelled does not", async () => {
+    for (const [status, held] of [["queued", true], ["sending", true], ["sent", true], ["failed", false], ["skipped", false]] as const) {
+      await reset();
+      const first = await prepare(members(1), notice);
+      await sql!.unsafe("UPDATE public.email_messages SET status = $2, claimed_at = now() WHERE campaign_id = $1", [first, status]);
+      const again = prepare(members(1), notice);
+      if (held) await expect(again).rejects.toThrow(/email_messages_one_live_notice/); else await again;
+      expect((await saved())[0]).toBe(held ? 1 : 2);
+    }
+  });
+
+  test("a failed line can't be put back to sent once a newer send holds that member", async () => {
+    await reset();
+    const first = await prepare(members(1), notice);
+    await sql!.unsafe("UPDATE public.email_messages SET status = 'failed' WHERE campaign_id = $1", [first]);
+    await prepare(members(1), notice);
+    await expect(sql!.unsafe("UPDATE public.email_messages SET status = 'sent' WHERE campaign_id = $1", [first])).rejects.toThrow(/email_messages_one_live_notice/);
+  });
+
+  test("another notice, and emails that are not notices, are not affected", async () => {
+    await reset();
+    await prepare(members(3), notice);
+    await prepare(members(3), { ...campaign, audience: "pin_reset:00000000-0000-4000-8000-000000000002" });
+    await prepare(members(3), { ...campaign, audience: "everyone", kind: "news" });
+    await prepare(members(3), { ...campaign, audience: "everyone", kind: "news" });
+    const rows = await sql!.unsafe("SELECT c.audience, count(*)::int AS n, count(m.notice_key)::int AS stamped FROM public.email_messages m JOIN public.email_campaigns c ON c.id = m.campaign_id GROUP BY c.audience ORDER BY c.audience");
+    expect(rows.map((r) => ({ ...r }))).toEqual([
+      { audience: "everyone", n: 6, stamped: 0 },
+      { audience: NOTICE, n: 3, stamped: 3 },
+      { audience: "pin_reset:00000000-0000-4000-8000-000000000002", n: 3, stamped: 3 },
+    ]);
+  });
+
+  test("a notice line with no member is refused, and nothing is saved", async () => {
+    await reset();
+    await expect(prepare(people(3), notice)).rejects.toThrow(/needs a member on every line/);
+    expect(await saved()).toEqual([0, 0]);
+  });
+
+  test("lines saved before the rule: the earliest live line of each member keeps the notice, so the index could be built", () => {
+    expect(backfilled).toEqual([
+      // Member A was live in both sends: the first send keeps the member.
+      { user_id: MEMBER_A, status: "queued", notice_key: NOTICE, first: true },
+      { user_id: MEMBER_A, status: "sending", notice_key: null, first: false },
+      // Member B failed in the first send and is live in the second: both are stamped, only the live one holds.
+      { user_id: MEMBER_B, status: "failed", notice_key: NOTICE, first: true },
+      { user_id: MEMBER_B, status: "queued", notice_key: NOTICE, first: false },
+    ]);
+  });
+});
+
+suite("one cut-off line recorded as sent by an admin (SEEDS-020, migration 0290)", () => {
+  const record = (campaignId: string, line: string) => sql!.unsafe("SELECT public.record_stale_email_sent($1, $2, 'Cut off while sending. Recorded as sent by an admin.') AS n", [campaignId, line]).then((r) => r[0]!.n as number);
+  test("only that line, only when picked up 15 or more minutes ago, and only once", async () => {
+    await reset();
+    const id = await prepare(people(3));
+    const [a, b] = await claim(id, 2);
+    expect(await record(id, a!.id as string)).toBe(0);
+    await pickedUp(id, "14 minutes 59 seconds");
+    expect([await record(id, a!.id as string), await byStatus(id)]).toEqual([0, { sending: 2, queued: 1 }]);
+    await pickedUp(id, "15 minutes");
+    expect([await record(id, a!.id as string), await byStatus(id)]).toEqual([1, { sent: 1, sending: 1, queued: 1 }]);
+    const [line] = await sql!.unsafe("SELECT note, sent_at = claimed_at AS at_pickup FROM public.email_messages WHERE id = $1", [a!.id]);
+    expect({ ...line }).toEqual({ note: "Cut off while sending. Recorded as sent by an admin.", at_pickup: true });
+    expect(await record(id, a!.id as string)).toBe(0);
+    // A waiting line, a line of another send, and a wrong send id change nothing.
+    const [waiting] = await sql!.unsafe("SELECT id FROM public.email_messages WHERE campaign_id = $1 AND status = 'queued'", [id]);
+    const otherSend = await prepare(people(1), { ...campaign, audience: "other" });
+    expect([await record(id, waiting!.id as string), await record(otherSend, b!.id as string), await byStatus(id)]).toEqual([0, 0, { sent: 1, sending: 1, queued: 1 }]);
+  });
+  test("only the server role may run it", async () => {
+    const can = (role: string) => sql!.unsafe("SELECT has_function_privilege($1, 'public.record_stale_email_sent(uuid, uuid, text)', 'EXECUTE') AS ok", [role]).then((r) => r[0]!.ok as boolean);
+    expect([await can("service_role"), await can("authenticated"), await can("anon")]).toEqual([true, false, false]);
   });
 });
 

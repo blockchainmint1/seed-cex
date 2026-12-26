@@ -27,15 +27,26 @@ const SCRIPT = (body: string) => `
       if (failSave && failSave(saves, args._people.length)) return { data: null, error: { message: "simulated write failure after the first 500 rows" } };
       const emails = args._people.map((p) => p.to_email);
       if (new Set(emails).size !== emails.length) return { data: null, error: { message: "duplicate key value violates unique constraint" } };
+      // As migration 0290: one live line per member per account notice, across every send.
+      const notice = String(args._campaign.audience).startsWith("pin_reset:") ? args._campaign.audience : null;
+      const live = (m) => m.notice_key === notice && ["queued", "sending", "sent"].includes(m.status);
+      if (notice && args._people.some((p) => db.tables.email_messages.some((m) => live(m) && m.user_id === p.user_id))) {
+        return { data: null, error: { code: "23505", message: 'duplicate key value violates unique constraint "email_messages_one_live_notice"' } };
+      }
       const id = "c" + String(db.tables.email_campaigns.length + 1).padStart(4, "0");
       db.tables.email_campaigns.push({ id, created_at: new Date().toISOString(), ...args._campaign });
-      args._people.forEach((p, i) => db.tables.email_messages.push({ id: id + "-" + String(i).padStart(6, "0"), campaign_id: id, status: "queued", claimed_at: null, template: "announcement", note: null, sent_at: null, click_count: 0, last_clicked_at: null, created_at: new Date().toISOString(), ...p }));
+      args._people.forEach((p, i) => db.tables.email_messages.push({ id: id + "-" + String(i).padStart(6, "0"), campaign_id: id, status: "queued", claimed_at: null, notice_key: notice, ses_message_id: null, template: "announcement", note: null, sent_at: null, click_count: 0, last_clicked_at: null, created_at: new Date().toISOString(), ...p }));
       return { data: id, error: null };
     }
     if (name === "claim_email_batch") {
       const rows = db.tables.email_messages.filter((m) => m.campaign_id === args._campaign && m.status === "queued").slice(0, Math.min(Math.max(args._n, 1), 100));
       for (const r of rows) { r.status = "sending"; r.claimed_at = new Date().toISOString(); }
       return { data: rows.map((r) => ({ ...r })), error: null };
+    }
+    if (name === "record_stale_email_sent") {
+      const rows = db.tables.email_messages.filter((m) => m.id === args._line && m.campaign_id === args._campaign && m.status === "sending" && m.claimed_at && Date.parse(m.claimed_at) <= Date.now() - 15 * MINUTE);
+      for (const r of rows) { r.status = "sent"; r.sent_at = r.claimed_at; r.note = args._note; }
+      return { data: rows.length, error: null };
     }
     if (name === "mark_stale_email_sends") {
       // As migration 0289: only lines picked up 15 or more minutes ago (tested on PostgreSQL in email-campaign-database.test.ts).
@@ -54,14 +65,17 @@ const SCRIPT = (body: string) => `
     mail.sent.push(to); return { messageId: "ses-" + mail.sent.length };
   } }));
   const { pinNoticeFor } = await import("./src/lib/approval-pin/team-reset.server.ts");
-  const { createCampaign, sendCampaignBatch, campaignDetail, recoverCampaign } = await import("./src/lib/email-admin.server.ts");
+  process.env.EMAIL_LINK_SECRET = "test-only-secret";
+  const { createCampaign, sendCampaignBatch, campaignDetail, recoverCampaign, confirmAccepted } = await import("./src/lib/email-admin.server.ts");
   const { PIN_RESET_DRAFT, pinResetAudience } = await import("./src/lib/approval-pin/team-reset.ts");
   const same = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(what + ": got " + JSON.stringify(a) + ", wanted " + JSON.stringify(b)); };
   const id = (i) => "m" + String(i).padStart(5, "0");
   const wipe = (n) => { for (let i = 0; i < n; i++) { db.tables.approval_pin_reset_members.push({ batch_id: BATCH, user_id: id(i) }); db.users[id(i)] = { email: id(i) + "@members.test" }; } };
   const eligible = async () => (await pinNoticeFor(BATCH)).plan.recipients.length;
   const start = async () => createCampaign({ ...PIN_RESET_DRAFT, audience: pinResetAudience(BATCH), trackLinks: false, expect: (await pinNoticeFor(BATCH)).setKey }, "admin");
-  const sendAll = async (campaignId) => { for (let i = 0; i < 500; i++) { const r = await sendCampaignBatch(campaignId); if (!r.left || (!r.sent && !r.failed && !r.skipped)) return; } };
+  const sendAll = async (campaignId) => { for (let i = 0; i < 500; i++) { const r = await sendCampaignBatch(campaignId); if (r.stopped || !r.left || (!r.sent && !r.failed && !r.skipped)) return r; } };
+  const accepted = (address) => mail.sent.filter((to) => to === address).length;
+  const settled = async (promises) => (await Promise.allSettled(promises)).map((r) => r.status === "fulfilled" ? r.value : { refused: r.reason.message });
   const refused = async (fn, pattern) => { try { await fn(); } catch (e) { if (pattern.test(e.message)) return; throw new Error("wrong error: " + e.message); } throw new Error("should have been refused"); };
   const statuses = () => { const out = {}; for (const m of db.tables.email_messages) out[m.status] = (out[m.status] ?? 0) + 1; return out; };
   const pinOf = (i) => db.tables.approval_pins.push({ user_id: id(i) });

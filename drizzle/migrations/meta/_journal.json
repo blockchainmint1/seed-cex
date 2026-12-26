@@ -2031,6 +2031,13 @@
       "when": 1798320901771,
       "tag": "0289_email_claim_time",
       "breakpoints": true
+    },
+    {
+      "idx": 290,
+      "version": "7",
+      "when": 1798407301771,
+      "tag": "0290_email_notice_owner",
+      "breakpoints": true
     }
   ]
 }

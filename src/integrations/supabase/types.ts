@@ -2086,6 +2086,7 @@ export type Database = {
           id: string
           last_clicked_at: string | null
           note: string | null
+          notice_key: string | null
           sent_at: string | null
           sent_by: string | null
           ses_message_id: string | null
@@ -2105,6 +2106,7 @@ export type Database = {
           id?: string
           last_clicked_at?: string | null
           note?: string | null
+          notice_key?: string | null
           sent_at?: string | null
           sent_by?: string | null
           ses_message_id?: string | null
@@ -2123,6 +2125,7 @@ export type Database = {
           id?: string
           last_clicked_at?: string | null
           note?: string | null
+          notice_key?: string | null
           sent_at?: string | null
           sent_by?: string | null
           ses_message_id?: string | null
@@ -8837,6 +8840,7 @@ export type Database = {
           id: string
           last_clicked_at: string | null
           note: string | null
+          notice_key: string | null
           sent_at: string | null
           sent_by: string | null
           ses_message_id: string | null
@@ -9663,6 +9667,7 @@ export type Database = {
         Args: { _actor: string; _key: string; _state: string; _notes: string; _tested: boolean }
         Returns: string
       }
+      record_stale_email_sent: { Args: { _campaign: string; _line: string; _note: string }; Returns: number }
       mark_stale_email_sends: { Args: { _campaign: string; _note: string }; Returns: number }
       prepare_email_campaign: {
         Args: { _campaign: Json; _people: Json }

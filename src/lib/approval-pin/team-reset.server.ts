@@ -11,7 +11,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { isPlaceholderEmail } from "@/lib/key-signin/rules";
 import { collectByKey } from "@/lib/market-stats";
 import type { Person } from "@/lib/email-admin";
-import { deliveryCounts, noticeSkipReason, notifiedMembers, pinNoticePlan, pinResetAudience, pinResetAudienceLabel, pinResetProblem, recipientSetText, type NoticeMember, type NoticePlan } from "./team-reset";
+import { deliveryCounts, noticeSkipReason, notifiedMembers, pinNoticePlan, sendIsEarlier, pinResetAudience, pinResetAudienceLabel, pinResetProblem, recipientSetText, type NoticeMember, type NoticePlan } from "./team-reset";
 
 function fail(what: string): never { throw new Error(`Couldn't read ${what}. No notice can be sent until this works.`); }
 
@@ -113,8 +113,12 @@ export async function pinNoticeFor(batchId: string): Promise<PinNotice | null> {
  * SEEDS-015): which of these saved lines must not go out now, by line id, with the reason.
  *
  * It only ever removes people from a batch; nobody is added to what the admin approved. A member is
- * left out when they have set a PIN again, are not in this reset, or have this notice sent or being
- * sent in ANOTHER send. The send's own lines are not counted against it: they are the lines being sent.
+ * left out when they have set a PIN again, are not in this reset, or already have this notice from
+ * ANOTHER send: sent by any other send, or held (waiting, sending or sent) by an earlier one. The
+ * send's own lines are not counted against it. Of two sends holding the same member the earlier one
+ * owns them and only the later one gives way, whatever the timing, so two lines can never skip each
+ * other and never both go out (audit SEEDS-019). The database refuses the second line when it is
+ * saved (migration 0290); this rule covers lines saved before that.
  * Every read is whole or it throws, and then the caller sends nothing from the batch.
  */
 export async function pinNoticeSkips(batchId: string | null, campaignId: string, lines: readonly { id: string; user_id: string | null }[]): Promise<Map<string, string>> {
@@ -133,15 +137,19 @@ export async function pinNoticeSkips(batchId: string | null, campaignId: string,
         return after ? q.gt("user_id", after) : q;
       }, (r) => r.user_id)) hasPinNow.add(r.user_id);
     }
-    const others = (await whole("the sends of this notice", (after, limit) => {
-      const q = db.from("email_campaigns").select("id").eq("audience", pinResetAudience(batchId)).order("id").limit(limit);
+    const sends = await whole("the sends of this notice", (after, limit) => {
+      const q = db.from("email_campaigns").select("id, created_at").eq("audience", pinResetAudience(batchId)).order("id").limit(limit);
       return after ? q.gt("id", after) : q;
-    }, (r) => r.id)).map((c) => c.id).filter((id) => id !== campaignId);
-    for (const camps of groups(others, 50)) for (const group of groups(ids)) {
+    }, (r) => r.id);
+    const mine = sends.find((c) => c.id === campaignId);
+    if (!mine) fail("this send");
+    const others = sends.filter((c) => c.id !== campaignId);
+    const earlier = new Set(others.filter((c) => sendIsEarlier(c, mine)).map((c) => c.id));
+    for (const camps of groups(others.map((c) => c.id), 50)) for (const group of groups(ids)) {
       for (const m of await whole("the sent notices", (after, limit) => {
-        const q = db.from("email_messages").select("id, user_id").in("campaign_id", camps).in("user_id", group).in("status", ["sending", "sent"]).order("id").limit(limit);
+        const q = db.from("email_messages").select("id, user_id, status, campaign_id").in("campaign_id", camps).in("user_id", group).in("status", ["queued", "sending", "sent"]).order("id").limit(limit);
         return after ? q.gt("id", after) : q;
-      }, (r) => r.id)) if (m.user_id) elsewhere.add(m.user_id);
+      }, (r) => r.id)) if (m.user_id && (m.status === "sent" || (m.campaign_id && earlier.has(m.campaign_id)))) elsewhere.add(m.user_id);
     }
   }
   for (const l of lines) {

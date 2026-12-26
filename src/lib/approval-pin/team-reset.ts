@@ -96,13 +96,18 @@ export function noticeCountsText(r: { affected: number; toSend: number; alreadyS
 export const NOTICE_SKIP = {
   hasPin: "Set a new PIN before this was sent, so the notice no longer applies.",
   notInReset: "Not part of this PIN reset.",
-  inAnotherSend: "Already sent this notice, or being sent it, in another send.",
+  inAnotherSend: "Already has this notice from another send.",
 } as const;
 export function noticeSkipReason(p: { inReset: boolean; hasPinNow: boolean; inAnotherSend: boolean }): string | null {
   if (!p.inReset) return NOTICE_SKIP.notInReset;
   if (p.hasPinNow) return NOTICE_SKIP.hasPin;
   if (p.inAnotherSend) return NOTICE_SKIP.inAnotherSend;
   return null;
+}
+/** Was send a started before send b? By time, then by id, so any two sends always have one order. */
+export function sendIsEarlier(a: { id: string; created_at: string }, b: { id: string; created_at: string }): boolean {
+  const [ta, tb] = [Date.parse(a.created_at), Date.parse(b.created_at)];
+  return ta !== tb ? ta < tb : a.id < b.id;
 }
 export const PIN_NOTICE_CHANGED = "The list of members for this notice changed since you looked at it. Nothing was sent. Check the list above and send again.";
 
@@ -139,6 +144,8 @@ export const PIN_RESET_DRAFT: Draft = {
       "- Link your trading wallet again. Linking moves no coins.",
       "- Set a new 6-digit PIN within 15 minutes of linking.",
     ].join("\n"),
+    // A member can set a PIN in the seconds between the last check and their email going out (audit round 5).
+    "If you have already set a new PIN since the move, you're done. You don't need to do anything else.",
     "> Until you set a new PIN, Seeds asks for your Approve tap in Telegram instead. If you approve with a PIN only and have not connected Telegram, you can't approve trades, swaps or withdrawals until your new PIN is set.",
     "Nobody from Seeds will ever ask for your PIN or your recovery phrase. If anything looks wrong, reply to this email.",
   ].join("\n\n"),

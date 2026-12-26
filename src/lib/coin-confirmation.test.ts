@@ -34,7 +34,7 @@ test("real campaign selection and delivery reject unconfirmed and unsubscribed c
     mock.module('@/integrations/supabase/client.server', () => ({supabaseAdmin:{
       rpc:async(name,args)=>{ if(name==='prepare_email_campaign'){queued+=args._people.length;return {data:'camp',error:null};} return {data:[{id:'message', to_email:'coin@example.com', to_name:null}],error:null}; },
       from(table) {
-        let filters=[], inserted=false;
+        let filters=[], inserted=false, updated=false;
         const result=()=> {
           if(table==='seeds_coin_waitlist') {
             let data=[coin()];
@@ -42,13 +42,13 @@ test("real campaign selection and delivery reject unconfirmed and unsubscribed c
             return {data,error:null,count:data.length};
           }
           if(table==='email_campaigns')return {data:[camp],error:null};
-          if(table==='email_messages')return {data:[],error:null,count:queued};
+          if(table==='email_messages')return {data:updated?[{id:'message'}]:[],error:null,count:queued}; // an update answers with the line it changed
           throw Error('unexpected table '+table);
         };
         const q={
           select(){return q},order(){return q},range(){return q},in(){return q},eq(){return q},
           not(key,op,value){filters.push(['not',key,value]);return q},is(key,value){filters.push(['is',key,value]);return q},
-          insert(rows){inserted=true;if(table==='email_messages')queued+=rows.length;return q},update(){return q},
+          insert(rows){inserted=true;if(table==='email_messages')queued+=rows.length;return q},update(){updated=true;return q},
           single:async()=>({...result(),data:result().data[0]}),maybeSingle:async()=>({...result(),data:result().data[0]??null}),
           then(resolve,reject){return Promise.resolve(result()).then(resolve,reject)}
         };return q;

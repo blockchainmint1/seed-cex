@@ -15,6 +15,13 @@ export type FakeDb = {
   beforeRead?: (table: string, readNumber: number) => void;
   /** Return true to make this request fail. */
   failRead?: (table: string, readNumber: number) => boolean;
+  /**
+   * Acts out a failing update. "error": nothing changes and the request reports an error.
+   * "lost": the change is applied, but the request still reports an error (the answer never arrived).
+   */
+  failWrite?: (table: string, patch: Row, writeNumber: number) => false | "error" | "lost";
+  /** Updates made so far, per table. */
+  writes: Record<string, number>;
   /** Accounts by id, for auth.admin.getUserById. A missing id answers 404, like a deleted account. */
   users?: Record<string, { email: string | null }>;
   /** Rows written through insert(), per table, in order. */
@@ -25,7 +32,7 @@ export type FakeDb = {
   miscount?: (table: string) => boolean;
 };
 export function fakeDb(tables: Record<string, Row[]>, cap = 1000): FakeDb {
-  return { tables, cap, reads: {}, inserts: {} };
+  return { tables, cap, reads: {}, inserts: {}, writes: {} };
 }
 
 const asTime = (v: unknown) => (typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v) ? Date.parse(v) : null);
@@ -68,8 +75,12 @@ export function fakeClient(db: FakeDb) {
         then(resolve: (v: { data: unknown; error: unknown; count?: number | null }) => void) {
           if (inserted) return resolve({ data: single ? inserted[0] ?? null : inserted, error: null });
           if (patch) {
+            const w = (db.writes[table] = (db.writes[table] ?? 0) + 1);
+            const fail = db.failWrite?.(table, patch, w) || false;
+            if (fail === "error") return resolve({ data: null, error: { message: "write failed" } });
             const changed = (db.tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
             for (const r of changed) Object.assign(r, patch);
+            if (fail === "lost") return resolve({ data: null, error: { message: "connection lost before the answer arrived" } });
             return resolve({ data: changed.map((r) => ({ ...r })), error: null });
           }
           const n = (db.reads[table] = (db.reads[table] ?? 0) + 1);

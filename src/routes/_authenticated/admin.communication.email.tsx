@@ -7,7 +7,7 @@ import { Eye, LayoutTemplate, MousePointerClick, Plus, Search, Send } from "luci
 import { toast } from "sonner";
 import {
   addEmailSubscribers, getEmailCampaign, getEmailHistory, getEmailOverview, getEmailSubscribers,
-  previewEmail, recoverEmailCampaign, sendEmailBatch, sendEmailTest, setEmailSubscriber, startEmailCampaign,
+  confirmEmailsAccepted, previewEmail, recoverEmailCampaign, sendEmailBatch, sendEmailTest, setEmailSubscriber, startEmailCampaign,
 } from "@/lib/email-admin.functions";
 import { BODY_MAX, RESUBSCRIBE_REASON_MAX, STATUS_LABEL, SUBJECT_MAX, draftProblem, resubscribeReasonProblem, type Draft } from "@/lib/email-admin";
 import { Card, Note, TabTitle, Toggle, fieldLabel, inputCls } from "@/components/account/ui";
@@ -137,17 +137,20 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
     setConfirm(false);
     await run("send", async () => {
       const c = await start({ data: { draft: d, audience: aud.key, trackLinks: track, expect: aud.expect } });
-      let sent = 0, failed = 0, skipped = 0, left = c.total;
+      let sent = 0, failed = 0, skipped = 0, left = c.total, unconfirmed = 0, stopped: string | null = null;
       // Each call sends a small batch; keep going until nobody is waiting.
       for (let i = 0; left > 0 && i < 500; i++) {
         setProgress(`Sending… ${sent} of ${c.total}`);
         const r = await batch({ data: { campaignId: c.id } });
         sent += r.sent; failed += r.failed; skipped += r.skipped; left = r.left;
+        addUnconfirmed(c.id, r.unconfirmed); unconfirmed += r.unconfirmed.length;
+        if (r.stopped) { stopped = r.stopped; break; }
         if (!r.sent && !r.failed && !r.skipped) break;
       }
       setProgress(null);
       const leftOut = skipped ? ` ${skipped} ${skipped === 1 ? "was" : "were"} left out because the email no longer applies to them; Sent emails shows why.` : "";
-      if (failed || left) toast.error(`Sent to ${sent}. ${failed} didn't send${left ? ` and ${left} are still waiting` : ""}. Open the email under Sent emails to see who${left ? ", and to send to or cancel the ones waiting" : ""}.${leftOut}`);
+      if (stopped || unconfirmed) toast.error(`Sent to ${sent}, then sending stopped. ${unconfirmed ? `${unconfirmed} ${unconfirmed === 1 ? "email was" : "emails were"} accepted by the mail service but couldn't be recorded. ` : ""}${stopped ?? ""} Open the email under Sent emails to finish.`, { duration: 30_000 });
+      else if (failed || left) toast.error(`Sent to ${sent}. ${failed} didn't send${left ? ` and ${left} are still waiting` : ""}. Open the email under Sent emails to see who${left ? ", and to send to or cancel the ones waiting" : ""}.${leftOut}`);
       else toast.success(`Sent to ${sent} ${sent === 1 ? "person" : "people"}.${leftOut}`);
       setD(EMPTY); setHtml(null);
       await Promise.all([qc.invalidateQueries({ queryKey: ["admin-email"] }), qc.invalidateQueries({ queryKey: ["admin-pin-reset"] })]);
@@ -223,9 +226,30 @@ function Compose({ audiences, onSent }: { audiences: { key: string; label: strin
   );
 }
 
-type Msg = { id: string; toEmail: string; toName: string | null; what: string; subject: string; status: string; note: string | null; at: string; clicks: number; lastClickedAt: string | null };
+/**
+ * Emails the mail service accepted but whose result Seeds could not save (audit SEEDS-020), by send.
+ * Kept for this browser tab so the warning survives moving between Send and Sent emails. Each entry
+ * carries the server's signed receipt, which is what lets them be recorded as sent later.
+ */
+type Unconfirmed = { id: string; receipt: string };
+const unconfirmedKey = (campaignId: string) => `seeds-email-unconfirmed:${campaignId}`;
+function readUnconfirmed(campaignId: string): Unconfirmed[] {
+  try { const v: unknown = JSON.parse(window.sessionStorage.getItem(unconfirmedKey(campaignId)) ?? "[]"); return Array.isArray(v) ? (v as Unconfirmed[]) : []; } catch { return []; }
+}
+function writeUnconfirmed(campaignId: string, lines: Unconfirmed[]) {
+  try {
+    if (lines.length) window.sessionStorage.setItem(unconfirmedKey(campaignId), JSON.stringify(lines)); else window.sessionStorage.removeItem(unconfirmedKey(campaignId));
+  } catch { /* the warning in the result message still stands */ }
+}
+function addUnconfirmed(campaignId: string, lines: Unconfirmed[]) {
+  if (!lines.length) return;
+  const have = readUnconfirmed(campaignId);
+  writeUnconfirmed(campaignId, [...have, ...lines.filter((l) => !have.some((h) => h.id === l.id))]);
+}
 
-function MessageTable({ rows, showWhat }: { rows: Msg[]; showWhat: boolean }) {
+type Msg = { cutOff?: boolean; id: string; toEmail: string; toName: string | null; what: string; subject: string; status: string; note: string | null; at: string; clicks: number; lastClickedAt: string | null };
+
+function MessageTable({ rows, showWhat, onRecordSent }: { rows: Msg[]; showWhat: boolean; onRecordSent?: (id: string) => void }) {
   return (
     <table className="w-full whitespace-nowrap text-sm">
       <thead className="label-caps text-muted-foreground"><tr className="border-b border-border">{["To", ...(showWhat ? ["Email"] : []), "Subject", "Status", "When", "Clicks"].map((h) => <th key={h} scope="col" className={th}>{h}</th>)}</tr></thead>
@@ -235,7 +259,10 @@ function MessageTable({ rows, showWhat }: { rows: Msg[]; showWhat: boolean }) {
             <td className={td}>{m.toEmail}{m.toName ? <span className="ml-2 text-xs text-muted-foreground">{m.toName}</span> : null}</td>
             {showWhat ? <td className={`${td} text-xs`}>{m.what}</td> : null}
             <td className={`${td} max-w-[20rem] truncate`}>{m.subject}</td>
-            <td className={`${td} text-xs ${m.status === "sent" ? "text-primary" : m.status === "failed" || m.status === "sending" ? "text-destructive" : "text-muted-foreground"}`} title={m.note ?? undefined}>{STATUS_LABEL[m.status] ?? m.status}</td>
+            <td className={`${td} text-xs ${m.status === "sent" ? "text-primary" : m.status === "failed" || m.status === "sending" ? "text-destructive" : "text-muted-foreground"}`} title={m.note ?? undefined}>
+              {m.cutOff ? "Cut off while sending" : STATUS_LABEL[m.status] ?? m.status}
+              {m.cutOff && onRecordSent ? <button type="button" className="ml-2 underline underline-offset-2 hover:text-foreground" onClick={() => onRecordSent(m.id)}>Record as sent</button> : null}
+            </td>
             <td className={`${td} text-xs text-muted-foreground`}>{when(m.at)}</td>
             <td className={`${td} text-xs`}>{m.clicks ? <span className="inline-flex items-center gap-1"><MousePointerClick className="h-3 w-3" /> {m.clicks}{m.lastClickedAt ? ` · ${fmtAgo(m.lastClickedAt)}` : ""}</span> : "—"}</td>
           </tr>
@@ -250,6 +277,7 @@ function CampaignDetail({ id }: { id: string }) {
   const load = useServerFn(getEmailCampaign);
   const batch = useServerFn(sendEmailBatch);
   const recover = useServerFn(recoverEmailCampaign);
+  const confirm = useServerFn(confirmEmailsAccepted);
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
   const q = useQuery({ queryKey: ["admin-email-campaign", id], queryFn: () => load({ data: { id } }), retry: false });
@@ -267,11 +295,25 @@ function CampaignDetail({ id }: { id: string }) {
     for (let i = 0; left > 0 && i < 500; i++) {
       const r = await batch({ data: { campaignId: id } });
       sent += r.sent; failed += r.failed; skipped += r.skipped; left = r.left;
+      addUnconfirmed(id, r.unconfirmed);
+      if (r.stopped) throw new Error(`Sent to ${sent}, then sending stopped. ${r.stopped}`);
       if (!r.sent && !r.failed && !r.skipped) break;
     }
     return `Sent to ${sent}.${failed ? ` ${failed} didn't send.` : ""}${skipped ? ` ${skipped} left out because the email no longer applies to them.` : ""}${left ? ` ${left} are still waiting.` : ""}`;
   });
   const cancelWaiting = () => act("Cancelling…", async () => `${(await recover({ data: { campaignId: id, action: "cancel_waiting" } })).changed} cancelled. They can be included in a new email.`);
+  // Emails this tab saw accepted by the mail service but not recorded. Lines whose result is saved by now drop out.
+  const accepted = readUnconfirmed(id).filter((l) => c.people.some((p) => p.id === l.id && p.status !== "sent"));
+  const recordAccepted = () => act("Recording…", async () => {
+    const r = await confirm({ data: { campaignId: id, lines: accepted } });
+    writeUnconfirmed(id, r.unconfirmed);
+    if (r.unconfirmed.length) throw new Error(`${r.recorded} recorded as sent. ${r.unconfirmed.length} still couldn't be saved. Try again in a minute.`);
+    return `${r.recorded} recorded as sent.`;
+  });
+  const recordLineSent = (lineId: string) => {
+    if (!window.confirm("Record this email as sent? Do this only if you know it went out: for example the server log lists it as accepted by the mail service. The person will not be offered in a new email.")) return;
+    void act("Saving…", async () => { await recover({ data: { campaignId: id, action: "record_sent", lineId } }); return "Recorded as sent."; });
+  };
   const markInterrupted = () => act("Saving…", async () => `${(await recover({ data: { campaignId: id, action: "mark_interrupted" } })).changed} marked as not sent.`);
   return (
     <div className="min-w-0 space-y-4">
@@ -282,6 +324,13 @@ function CampaignDetail({ id }: { id: string }) {
       <p className="text-sm text-muted-foreground" data-testid="campaign-counts">
         {c.counts.total} on this email: {c.counts.sent} sent, {c.counts.failed} not sent, {c.counts.skipped} left out or cancelled, {c.counts.waiting} waiting{c.counts.sending ? `, ${c.counts.sending} cut off or in progress` : ""}.
       </p>
+      {accepted.length ? (
+        <div role="alert" className="space-y-2 rounded-sm border border-destructive/50 bg-destructive/5 px-3 py-3 text-sm">
+          <p className="font-medium">{accepted.length} {accepted.length === 1 ? "email was" : "emails were"} accepted by the mail service, but Seeds couldn't record that.</p>
+          <p>{accepted.length === 1 ? "It went out and shows" : "They went out and show"} below as still sending. Record {accepted.length === 1 ? "it" : "them"} as sent before doing anything else with this email. Do not mark {accepted.length === 1 ? "it" : "them"} as not sent: that would offer {accepted.length === 1 ? "that person" : "those people"} a second copy.</p>
+          <Button size="sm" disabled={busy !== null} onClick={recordAccepted}>{busy === "Recording…" ? busy : `Record the ${accepted.length} as sent`}</Button>
+        </div>
+      ) : null}
       {c.recovery.waiting || c.recovery.interrupted || c.recovery.inProgress ? (
         <div role="status" className="space-y-3 rounded-sm border border-warn/50 bg-warn/5 px-3 py-3 text-sm">
           <p className="font-medium">This email didn't finish sending.</p>
@@ -299,7 +348,7 @@ function CampaignDetail({ id }: { id: string }) {
             <div className="space-y-2">
               <p>{c.recovery.interrupted} {c.recovery.interrupted === 1 ? "email was" : "emails were"} cut off while sending. It isn't known whether {c.recovery.interrupted === 1 ? "it" : "they"} went out.</p>
               <Button size="sm" variant="outline" disabled={busy !== null} onClick={markInterrupted}>{busy === "Saving…" ? busy : `Mark the ${c.recovery.interrupted} as not sent`}</Button>
-              <p className="text-xs text-muted-foreground">After that they can be included in a new email. Anyone whose email did go out would then get a second copy.</p>
+              <p className="text-xs text-muted-foreground">After that they can be included in a new email. Anyone whose email did go out would then get a second copy. If you know one did go out, use "Record as sent" on its line in the list below first.</p>
             </div>
           ) : null}
           {c.recovery.inProgress ? <p className="text-xs text-muted-foreground">{c.recovery.inProgress} {c.recovery.inProgress === 1 ? "was" : "were"} picked up for sending in the last {INTERRUPTED_AFTER_MINUTES} minutes and may still be going out, so nothing is offered for {c.recovery.inProgress === 1 ? "it" : "them"} yet. If {c.recovery.inProgress === 1 ? "it is" : "they are"} still here {INTERRUPTED_AFTER_MINUTES} minutes after that, open this email again to mark {c.recovery.inProgress === 1 ? "it" : "them"} as not sent.</p> : null}
@@ -314,7 +363,7 @@ function CampaignDetail({ id }: { id: string }) {
           <table className="w-full text-sm"><tbody>{c.links.map((l) => <tr key={l.url} className="border-b border-border/50 last:border-0"><td className={`${td} break-all`}>{l.url}</td><td className={`${td} text-right`}>{l.clicks}</td></tr>)}</tbody></table>
         </Panel>
       ) : null}
-      <Panel title={`People (${c.people.length})`}><MessageTable rows={c.people} showWhat={false} /></Panel>
+      <Panel title={`People (${c.people.length})`}><MessageTable rows={c.people} showWhat={false} onRecordSent={recordLineSent} /></Panel>
     </div>
   );
 }

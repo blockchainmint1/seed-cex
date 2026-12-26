@@ -10,6 +10,7 @@
  * didn't finish is recovered from the archive (recoverCampaign, and the same
  * sendCampaignBatch to carry on): nothing waits forever without an action.
  */
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { SITE } from "./email/components";
 import { parseBody, personalize } from "./email/compose";
 import { makeUnsubToken, trackLinks } from "./email/links";
@@ -19,7 +20,7 @@ import { EMAIL_FROM, EMAIL_REPLY_TO } from "./email/send.server";
 import { sesConfigured, sesSend } from "./email/ses.server";
 import { isPlaceholderEmail } from "./key-signin/rules";
 import { isCoinAudience, coinEmailStatus } from "./coin-waitlist";
-import { campaignCounts, campaignRecovery, INTERRUPTED_AFTER_MINUTES, RECOVERY_NOTES, type RecoveryAction, audienceKind, isAccountAudience, BATCH_SIZE, cleanEmail, cleanSearch, draftProblem, MAX_RECIPIENTS, parseSubscriberLines, resubscribeReasonProblem, templateRows, uniquePeople, type Draft, type Person } from "./email-admin";
+import { campaignCounts, campaignRecovery, claimIsStale, INTERRUPTED_AFTER_MINUTES, isNoticeOverlap, NOTICE_OVERLAP, outcomeStored, RECOVERY_NOTES, SEND_STOPPED, type BatchResult, type Outcome, type RecoveryAction, audienceKind, isAccountAudience, BATCH_SIZE, cleanEmail, cleanSearch, draftProblem, MAX_RECIPIENTS, parseSubscriberLines, resubscribeReasonProblem, templateRows, uniquePeople, type Draft, type Person } from "./email-admin";
 
 async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -165,6 +166,12 @@ export async function createCampaign(input: Draft & { audience: string; trackLin
     _campaign: { ...row, audience: input.audience, audience_label: aud.label, track_links: input.trackLinks, created_by: adminId },
     _people: aud.people.map((p) => ({ user_id: p.userId, to_email: p.email, to_name: p.name, subject: personalize(row.subject, p.name).slice(0, 200) })),
   });
+  // One send owns each member of an account notice (migration 0290, audit SEEDS-019). A second send that
+  // overlaps a live one is refused whole here, before it exists, so two sends can never skip each other's people.
+  if (isNoticeOverlap(error)) {
+    console.info("[email-admin] campaign refused: another send of this notice covers some of these members", { by: adminId, audience: input.audience });
+    throw new Error(NOTICE_OVERLAP);
+  }
   if (error || typeof campId !== "string" || !campId) {
     console.error("[email-admin] campaign not saved", error?.message);
     throw new Error("Couldn't save this email. Nothing was saved and nothing was sent. You can try again.");
@@ -185,7 +192,7 @@ export async function createCampaign(input: Draft & { audience: string; trackLin
 }
 
 /** Sends the next waiting emails of one send. Call until `left` is 0. */
-export async function sendCampaignBatch(campaignId: string): Promise<{ sent: number; failed: number; skipped: number; left: number }> {
+export async function sendCampaignBatch(campaignId: string): Promise<BatchResult> {
   if (!sesConfigured()) throw new Error("Email isn't set up right now.");
   const sb = await db();
   const { data: camp } = await sb.from("email_campaigns").select("id, subject, body, eyebrow, button_label, button_url, kind, track_links, audience").eq("id", campaignId).maybeSingle();
@@ -220,48 +227,124 @@ export async function sendCampaignBatch(campaignId: string): Promise<{ sent: num
       throw new Error("Couldn't check who still needs this notice, so nothing was sent in this step. Open this email under Sent emails to carry on or cancel.");
     }
   }
-  const out = { sent: 0, failed: 0, skipped: 0, left: 0 };
+  const out: BatchResult = { sent: 0, failed: 0, skipped: 0, left: 0, unconfirmed: [], stopped: null };
+  // Set when a result could not be saved: no further email in this step is sent while results can't be recorded.
+  let unsaved = false;
+  const settle = async (m: { id: string }, what: "failed" | "skipped", note: string) => {
+    out[what]++;
+    if (!(await recordOutcome(sb, m.id, { status: what, note }))) { unsaved = true; console.error("[email-admin] result not saved; line stays in progress", m.id, what); }
+  };
   const one = async (m: (typeof rows)[number]) => {
-    const done = async (patch: { status: "sent" | "failed" | "skipped"; note?: string; ses_message_id?: string }) => {
-      const row = { ...patch, sent_at: patch.status === "sent" ? new Date().toISOString() : null };
-      const saved = await sb.from("email_messages").update(row).eq("id", m.id).eq("status", "sending").select("id");
-      // The mail service accepted it. If the line was marked "not sent" while this was in flight, the known
-      // result wins: it is recorded as sent, counted once, and that person is not offered again (audit SEEDS-017).
-      if (patch.status === "sent" && !saved.error && !saved.data?.length) {
-        await sb.from("email_messages").update({ ...row, note: null }).eq("id", m.id).eq("status", "failed").eq("note", RECOVERY_NOTES.mark_interrupted);
-      }
-    };
     const stale = noticeSkips.get(m.id);
-    if (stale) { out.skipped++; await done({ status: "skipped", note: stale }); return; }
+    if (stale) return settle(m, "skipped", stale);
     let unsubscribeUrl: string | undefined;
     if (camp.kind === "news") {
       const s = subs.get(m.to_email);
       // Someone who unsubscribed after the send was lined up is never emailed.
-      if (!s || s.status !== "subscribed") { out.skipped++; await done({ status: "skipped", note: "Unsubscribed before this was sent." }); return; }
+      if (!s || s.status !== "subscribed") return settle(m, "skipped", "Unsubscribed before this was sent.");
       unsubscribeUrl = `${SITE}/api/public/email/unsubscribe?t=${encodeURIComponent(makeUnsubToken(linkSecret(), isCoinAudience(camp.audience) ? "coin" : "news", s.id))}`;
     }
+    let accepted: { messageId: string };
     try {
       if (isCoinAudience(camp.audience)) {
         const { data: eligible, error: eligibilityError } = await sb.from("seeds_coin_waitlist").select("id")
           .eq("email", m.to_email).not("confirmed_at", "is", null).is("unsubscribed_at", null).maybeSingle();
         if (eligibilityError) throw new Error("Couldn't verify coin-email consent.");
-        if (!eligible) { out.skipped++; await done({ status: "skipped", note: "Coin email not confirmed or unsubscribed." }); return; }
+        if (!eligible) return settle(m, "skipped", "Coin email not confirmed or unsubscribed.");
       }
       const r = await renderTemplate("announcement", propsFor(camp, m.to_name, unsubscribeUrl));
       const html = camp.track_links ? trackLinks(r.html, linkSecret(), SITE, m.id, unsubscribeUrl ? [unsubscribeUrl] : []) : r.html;
-      const res = await sesSend({ from: EMAIL_FROM, replyTo: EMAIL_REPLY_TO, to: m.to_email, subject: r.subject, html, text: r.text, ...(unsubscribeUrl ? { unsubscribeUrl } : {}) });
-      out.sent++;
-      await done({ status: "sent", ses_message_id: res.messageId });
+      accepted = await sesSend({ from: EMAIL_FROM, replyTo: EMAIL_REPLY_TO, to: m.to_email, subject: r.subject, html, text: r.text, ...(unsubscribeUrl ? { unsubscribeUrl } : {}) });
     } catch (e) {
       // Never log the address: the history line id is enough to find it.
       console.error("[email-admin] send failed", m.id, e instanceof Error ? e.message.replace(/[^\s@]+@[^\s@]+/g, "[address]") : "error");
-      out.failed++;
-      await done({ status: "failed", note: "The mail service refused or didn't answer." });
+      return settle(m, "failed", "The mail service refused or didn't answer.");
     }
+    // The mail service has accepted this email. It counts as sent only once that is saved (audit SEEDS-020).
+    // If it can't be saved, the page is told so with a signed receipt, the line stays "in progress" (so this
+    // person is not offered in any new email), and the log keeps the line and the mail service's reference.
+    if (await recordOutcome(sb, m.id, { status: "sent", ses_message_id: accepted.messageId })) { out.sent++; return; }
+    unsaved = true;
+    out.unconfirmed.push({ id: m.id, receipt: acceptReceipt(m.id, accepted.messageId) });
+    console.error("[email-admin] ACCEPTED BY THE MAIL SERVICE BUT NOT RECORDED", { campaign: campaignId, line: m.id, reference: accepted.messageId });
   };
-  for (let i = 0; i < rows.length; i += 8) await Promise.all(rows.slice(i, i + 8).map(one));
-  const { count } = await sb.from("email_messages").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId).eq("status", "queued");
+  let next = 0;
+  for (; next < rows.length && !unsaved; next += 8) await Promise.all(rows.slice(next, next + 8).map(one));
+  if (unsaved) {
+    out.stopped = SEND_STOPPED;
+    // Lines of this step that were never tried go back to waiting, if that can be saved.
+    const untried = rows.slice(next).map((r) => r.id);
+    if (untried.length) await sb.from("email_messages").update({ status: "queued" }).in("id", untried).eq("status", "sending").select("id");
+  }
+  const { count, error: countError } = await sb.from("email_messages").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId).eq("status", "queued");
+  if (countError || count == null) out.stopped ??= "Seeds couldn't read how many are still waiting, so sending stopped. Open this email under Sent emails to carry on.";
   out.left = count ?? 0;
+  return out;
+}
+
+const SAVE_RETRY_MS = [0, 200, 600, 1500];
+type Sb = Awaited<ReturnType<typeof db>>;
+/**
+ * Saves what happened to one picked-up line, and says whether it is saved (audit SEEDS-020).
+ *
+ * The email is never sent again from here: only the write is repeated. After a write that failed,
+ * or that changed no line, the stored line is read before anything else, because a write can be
+ * applied and its answer lost. A known success also replaces an admin's "not sent" mark made while
+ * the email was in flight (audit SEEDS-017). False means the result is still not saved.
+ */
+async function recordOutcome(sb: Sb, id: string, want: Outcome): Promise<boolean> {
+  const row = { ...want, sent_at: want.status === "sent" ? new Date().toISOString() : null };
+  for (const wait of SAVE_RETRY_MS) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    const saved = await sb.from("email_messages").update(row).eq("id", id).eq("status", "sending").select("id");
+    if (!saved.error && saved.data?.length) return true;
+    const now = await sb.from("email_messages").select("status, note, ses_message_id").eq("id", id).maybeSingle();
+    if (now.error) continue;
+    const state = outcomeStored(want, now.data);
+    if (state === "saved") return true;
+    // The line was changed by something else. A failure or a skip has nothing left to save; an accepted email does.
+    if (state === "moved_on") return want.status !== "sent";
+    if (state === "restore") {
+      const back = await sb.from("email_messages").update({ ...row, note: null }).eq("id", id).eq("status", "failed").eq("note", RECOVERY_NOTES.mark_interrupted).select("id");
+      if (!back.error && back.data?.length) return true;
+      // A newer send already holds this member (migration 0290), so the line can't become live again. Say what happened on it.
+      if (isNoticeOverlap(back.error)) {
+        await sb.from("email_messages").update({ note: "The mail service accepted this after it was marked as not sent. A newer send also covers this member." }).eq("id", id).eq("status", "failed");
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Proof, signed by the server, that the mail service accepted one line. The page hands it back to record the line as sent. */
+function acceptReceipt(lineId: string, messageId: string): string {
+  return `${messageId}.${createHmac("sha256", linkSecret()).update(`accepted\n${lineId}\n${messageId}`).digest("hex")}`;
+}
+function receiptReference(lineId: string, receipt: string): string | null {
+  const cut = receipt.lastIndexOf(".");
+  if (cut <= 0) return null;
+  const messageId = receipt.slice(0, cut);
+  const [a, b] = [Buffer.from(acceptReceipt(lineId, messageId)), Buffer.from(receipt)];
+  return a.length === b.length && timingSafeEqual(a, b) ? messageId : null;
+}
+/**
+ * Records as sent the emails a step reported as accepted but not saved (audit SEEDS-020). Each line
+ * needs the receipt that step returned, so nothing can be recorded as sent that the mail service
+ * did not accept. Returns the lines that still could not be saved.
+ */
+export async function confirmAccepted(campaignId: string, lines: readonly { id: string; receipt: string }[], adminId: string): Promise<{ recorded: number; unconfirmed: { id: string; receipt: string }[] }> {
+  const sb = await db();
+  const out = { recorded: 0, unconfirmed: [] as { id: string; receipt: string }[] };
+  for (const l of lines) {
+    const reference = receiptReference(l.id, l.receipt);
+    if (!reference) throw new Error("That receipt isn't valid for this email. Nothing was changed.");
+    const mine = await sb.from("email_messages").select("id").eq("id", l.id).eq("campaign_id", campaignId).maybeSingle();
+    if (mine.error) { out.unconfirmed.push(l); continue; }
+    if (!mine.data) throw new Error("That line isn't part of this email. Nothing was changed.");
+    if (await recordOutcome(sb, l.id, { status: "sent", ses_message_id: reference })) out.recorded++; else out.unconfirmed.push(l);
+  }
+  console.info("[email-admin] accepted emails recorded", { id: campaignId, by: adminId, recorded: out.recorded, left: out.unconfirmed.length });
   return out;
 }
 
@@ -274,10 +357,11 @@ export async function sendTest(d: Draft, kind: "class" | "news", admin: { userId
   await deliver(admin.email, "announcement", propsFor({ ...draftRow(d, kind), audience: coinUpdates ? "coin_waitlist" : account ? "pin_reset" : "" }, admin.name), { subjectPrefix: "[Test] ", userId: admin.userId, sentBy: admin.userId });
 }
 
-export type MessageRow = { id: string; toEmail: string; toName: string | null; what: string; subject: string; status: string; note: string | null; at: string; clicks: number; lastClickedAt: string | null; campaignId: string | null };
+export type MessageRow = { /** A line picked up 15 or more minutes ago that never finished. */ cutOff: boolean; id: string; toEmail: string; toName: string | null; what: string; subject: string; status: string; note: string | null; at: string; clicks: number; lastClickedAt: string | null; campaignId: string | null };
 type RawMessage = { claimed_at: string | null; id: string; to_email: string; to_name: string | null; template: string; subject: string; status: string; note: string | null; created_at: string; sent_at: string | null; click_count: number; last_clicked_at: string | null; campaign_id: string | null };
 const MSG_COLS = "id, to_email, to_name, template, subject, status, note, created_at, sent_at, click_count, last_clicked_at, campaign_id, claimed_at";
 const toRow = (m: RawMessage): MessageRow => ({
+  cutOff: m.status === "sending" && claimIsStale(m.claimed_at),
   id: m.id, toEmail: m.to_email, toName: m.to_name, subject: m.subject, status: m.status, note: m.note,
   what: m.template in TEMPLATES ? TEMPLATES[m.template as TemplateName].label : m.template === "ignite-message" ? "To the Moon: message from Seeds" : "Email from Seeds",
   at: m.sent_at ?? m.created_at, clicks: m.click_count, lastClickedAt: m.last_clicked_at, campaignId: m.campaign_id,
@@ -316,21 +400,29 @@ export async function campaignDetail(id: string) {
  *    still be running; whether those emails went out is not known, and the note on each line says so.
  * Each line changes at most once: the update names the status it expects.
  */
-export async function recoverCampaign(campaignId: string, action: RecoveryAction, adminId: string): Promise<{ changed: number }> {
+export async function recoverCampaign(campaignId: string, action: RecoveryAction, adminId: string, lineId?: string): Promise<{ changed: number }> {
   const sb = await db();
   const { data: camp, error } = await sb.from("email_campaigns").select("id").eq("id", campaignId).maybeSingle();
   if (error) throw new Error("Couldn't read that email. Nothing was changed.");
   if (!camp) throw new Error("That email wasn't found.");
+  const failed = "Couldn't change those lines. Open the email again to see where it stands.";
   let changed = 0;
   if (action === "cancel_waiting") {
     const { data, error: e } = await sb.from("email_messages").update({ status: "skipped", note: RECOVERY_NOTES[action] }).eq("campaign_id", campaignId).eq("status", "queued").select("id");
-    if (e) throw new Error("Couldn't change those lines. Open the email again to see where it stands.");
+    if (e) throw new Error(failed);
     changed = data?.length ?? 0;
+  } else if (action === "record_sent") {
+    // One cut-off line the admin knows went out (audit SEEDS-020). Same 15-minute rule, by the database clock.
+    if (!lineId) throw new Error("Pick the email to record as sent.");
+    const { data, error: e } = await sb.rpc("record_stale_email_sent", { _campaign: campaignId, _line: lineId, _note: RECOVERY_NOTES[action] });
+    if (e) throw new Error(failed);
+    changed = Number(data ?? 0);
+    if (!changed) throw new Error(`That email isn't cut off: it was picked up less than ${INTERRUPTED_AFTER_MINUTES} minutes ago, or its result is already saved. Nothing was changed.`);
   } else {
     // The database decides, line by line, from when each was picked up and by its own clock (migration 0289).
     // A line picked up less than 15 minutes ago is never touched, however old the send is.
     const { data, error: e } = await sb.rpc("mark_stale_email_sends", { _campaign: campaignId, _note: RECOVERY_NOTES[action] });
-    if (e) throw new Error("Couldn't change those lines. Open the email again to see where it stands.");
+    if (e) throw new Error(failed);
     changed = Number(data ?? 0);
     if (!changed) {
       const live = await sb.from("email_messages").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId).eq("status", "sending");

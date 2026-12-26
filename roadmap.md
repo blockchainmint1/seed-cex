@@ -1,3 +1,11 @@
+## Sixth audit round on the launch branch (Dec 26)
+- [x] SEEDS-019: one send owns each member of a PIN notice (migration 0290). A second overlapping send is refused before it exists, so two sends can't skip everyone.
+- [x] SEEDS-020: an email counts as sent only once that is saved. A failed save is retried without resending; if it still can't be saved the page says so and offers "record as sent".
+- [x] SEEDS-021: the P2P release race tests observe competing calls from launch. Cause reproduced; 90 runs under load pass.
+- [x] The PIN notice tells a member who already set a new PIN that nothing more is needed.
+- [ ] Still staging only: everything under the earlier rounds. Migrations 0288, 0289 and 0290 must be applied before this version starts.
+- [ ] Later: convert the other database race suites to the same "observe from launch" pattern.
+
 ## Fifth audit round on the launch branch (Dec 26)
 - [x] SEEDS-015: the PIN notice is checked again before every batch. A member who set a new PIN after the list was saved is skipped, with the reason shown in Sent emails.
 - [x] SEEDS-017: "cut off" is 15 minutes from each email's own pick-up (migration 0289). An email going out now can't be marked as not sent, and an accepted email is always recorded as sent.

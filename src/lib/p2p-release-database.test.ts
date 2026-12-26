@@ -21,14 +21,32 @@ const link = "44444444-4444-4444-4444-444444444444";
 const from = "seller-txc-address";
 const to = "buyer-txc-address";
 
-async function blockedByRowLock() {
-  for (let i = 0; i < 200; i++) {
-    const rows = await control!.unsafe(
-      "SELECT 1 FROM pg_stat_activity WHERE application_name='p2p-b' AND wait_event_type='Lock'",
+/** Waits until the named connection is blocked on the trade's row lock, asking through another connection. */
+async function blockedByRowLock(
+  waiting: "p2p-b" | "p2p-control" = "p2p-b",
+  via: NonNullable<typeof control> = control!,
+) {
+  for (let i = 0; i < 400; i++) {
+    const rows = await via.unsafe(
+      "SELECT 1 FROM pg_stat_activity WHERE application_name=$1 AND wait_event_type='Lock'",
+      [waiting],
     );
     if (rows.length) return;
   }
-  throw new Error("Second PostgreSQL connection never reached the trade lock");
+  throw new Error(`${waiting} never reached the trade lock`);
+}
+
+/**
+ * Starts a competing call and records how it ends from the moment it is launched (audit SEEDS-021).
+ * The competing call answers on its own connection, so its rejection can arrive before the test's
+ * next line runs. A rejection with nothing listening fails the test with the very error it expects;
+ * observed from launch, it can't. The result keeps the database's own message for the assertion.
+ */
+function watch<T>(call: PromiseLike<T>): Promise<{ ended: "completed"; value: T } | { ended: "rejected"; reason: string }> {
+  return Promise.resolve(call).then(
+    (value) => ({ ended: "completed" as const, value }),
+    (error: unknown) => ({ ended: "rejected" as const, reason: error instanceof Error ? error.message : String(error) }),
+  );
 }
 
 async function fixture(systemError: string | null = "Invalid capacity reservation") {
@@ -279,12 +297,17 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
     await a!.unsafe("BEGIN");
     await a!.unsafe("SELECT id FROM public.p2p_trades WHERE id=$1 FOR UPDATE", [f.trade]);
     expect((await claim(ordinary, a!))[0]!.status).toBe("used");
-    const cancelling = b!
-      .unsafe("SELECT public.cancel_p2p_trade($1,$2,'refund_by_arbitration')", [f.trade, admin])
-      .execute();
+    const cancelling = watch(
+      b!
+        .unsafe("SELECT public.cancel_p2p_trade($1,$2,'refund_by_arbitration')", [f.trade, admin])
+        .execute(),
+    );
     await blockedByRowLock();
     await a!.unsafe("COMMIT");
-    await expect(cancelling).rejects.toThrow(/already claimed or recorded/);
+    expect(await cancelling).toEqual({
+      ended: "rejected",
+      reason: expect.stringMatching(/already claimed or recorded/),
+    });
     expect(
       (await control!.unsafe("SELECT status FROM public.p2p_trades WHERE id=$1", [f.trade]))[0]!
         .status,
@@ -304,10 +327,13 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
         ])
       )[0]!.ok,
     ).toBe(true);
-    const claiming = claim(ordinary, b!).execute();
+    const claiming = watch(claim(ordinary, b!).execute());
     await blockedByRowLock();
     await a!.unsafe("COMMIT");
-    await expect(claiming).rejects.toThrow(/trade is closed/);
+    expect(await claiming).toEqual({
+      ended: "rejected",
+      reason: expect.stringMatching(/trade is closed/),
+    });
   });
 
   test("an emergency ruling cannot overtake an ordinary send already claimed", async () => {
@@ -316,19 +342,26 @@ suite("P2P release real PostgreSQL races (isolated schema, exact installed funct
     await a!.unsafe("BEGIN");
     await a!.unsafe("SELECT id FROM public.p2p_trades WHERE id=$1 FOR UPDATE", [f.trade]);
     expect((await claim(ordinary, a!))[0]!.status).toBe("used");
-    const forcing = control!
-      .unsafe("SELECT public.force_p2p_release($1,$2,$3,$4,$5,'txc',$6,true)", [
-        f.trade,
-        admin,
-        f.codeAt,
-        f.source,
-        link,
-        from,
-      ])
-      .execute();
-    // This call uses the control connection, so wait on the separate competing connection instead.
+    const forcing = watch(
+      control!
+        .unsafe("SELECT public.force_p2p_release($1,$2,$3,$4,$5,'txc',$6,true)", [
+          f.trade,
+          admin,
+          f.codeAt,
+          f.source,
+          link,
+          from,
+        ])
+        .execute(),
+    );
+    // The ruling runs on the control connection, so the free connection confirms it is waiting on
+    // the trade lock before the ordinary send commits: the ruling is decided after the claim, not before.
+    await blockedByRowLock("p2p-control", b!);
     await a!.unsafe("COMMIT");
-    await expect(forcing).rejects.toThrow(/already in progress|ordinary release started first/);
+    expect(await forcing).toEqual({
+      ended: "rejected",
+      reason: expect.stringMatching(/already in progress|ordinary release started first/),
+    });
   });
 
   test("one code proof cannot authorize two trades and a txid blocks every retry", async () => {

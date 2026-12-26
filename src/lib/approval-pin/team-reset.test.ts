@@ -8,6 +8,10 @@ import { PIN_NOTICE_CHANGED, PIN_RESET_AUDIENCE, PIN_RESET_CONFIRM_WORDS, PIN_RE
 
 describe("PIN reset notice", () => {
   const text = PIN_RESET_DRAFT.body;
+  test("it tells a member who already set a new PIN that nothing more is needed", () => {
+    expect(text).toContain("If you have already set a new PIN since the move, you're done. You don't need to do anything else.");
+    expect(text.indexOf("If you have already set a new PIN")).toBeGreaterThan(text.indexOf("## Set a new PIN"));
+  });
   test("the saved draft is sendable as it stands", () => {
     expect(draftProblem(PIN_RESET_DRAFT)).toBeNull();
     expect(PIN_RESET_DRAFT.buttonUrl).toBe("https://seeds.honest.money/account/security");

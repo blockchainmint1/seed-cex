@@ -37,7 +37,7 @@ describe("a member who set a new PIN after the list was saved is not sent the no
     db.tables.approval_pins.push({ user_id: waiting[0].user_id });
     same([(await plan()).alreadySet, (await campaignDetail(made.id)).recovery.waiting], [1, 1], "a new PIN, and the archive still shows one waiting");
     // "Send to the 1 waiting" in the archive runs the same batch sender.
-    same(await sendCampaignBatch(made.id), { sent: 0, failed: 0, skipped: 1, left: 0 }, "the resumed batch skips it");
+    same(await sendCampaignBatch(made.id), { sent: 0, failed: 0, skipped: 1, left: 0, unconfirmed: [], stopped: null }, "the resumed batch skips it");
     once();
     same([mail.sent.length, mail.sent.includes(waiting[0].to_email), statuses(), waiting[0].note], [40, false, { sent: 40, skipped: 1 }, "Set a new PIN before this was sent, so the notice no longer applies."], "40 sent, one skipped");
     await sendAll(made.id);
@@ -77,21 +77,25 @@ describe("if the check can't be completed, nothing in that batch is sent and try
 });
 
 describe("the check only ever removes people, and counts other sends but not its own lines (SEEDS-015)", () => {
-  test("already sent, or being sent, this notice in another send: skipped. Failed or waiting there: still sent here", () => ok(run(`
-    wipe(6);
+  test("sent by another send, or held by an earlier one: skipped. Failed there, or being sent by a later send: still sent here", () => ok(run(`
+    wipe(7);
     const made = await start();
+    const ago = (minutes) => new Date(Date.now() - minutes * MINUTE).toISOString();
     // An earlier send of the same notice holds a line for members 0 to 3, in four different states.
-    db.tables.email_campaigns.push({ id: "earlier", audience: pinResetAudience(BATCH), created_at: new Date().toISOString() });
+    db.tables.email_campaigns.push({ id: "earlier", audience: pinResetAudience(BATCH), created_at: ago(30) });
     ["sent", "sending", "failed", "queued"].forEach((status, i) => db.tables.email_messages.push({ id: "earlier-" + i, campaign_id: "earlier", user_id: id(i), to_email: address(i), status, claimed_at: status === "sending" ? new Date().toISOString() : null }));
+    // A later send is sending to member 6 right now: the earlier of the two (this one) keeps the member.
+    db.tables.email_campaigns.push({ id: "later", audience: pinResetAudience(BATCH), created_at: new Date(Date.now() + MINUTE).toISOString() });
+    db.tables.email_messages.push({ id: "later-6", campaign_id: "later", user_id: id(6), to_email: address(6), status: "sending", claimed_at: new Date().toISOString() });
     // The same members in a send of a different notice don't count.
-    db.tables.email_campaigns.push({ id: "other-notice", audience: "pin_reset:00000000-0000-4000-8000-000000000002", created_at: new Date().toISOString() });
+    db.tables.email_campaigns.push({ id: "other-notice", audience: "pin_reset:00000000-0000-4000-8000-000000000002", created_at: ago(30) });
     db.tables.email_messages.push({ id: "other-0", campaign_id: "other-notice", user_id: id(5), to_email: address(5), status: "sent" });
     await sendAll(made.id);
     once();
     const mine = (i) => db.tables.email_messages.find((m) => m.campaign_id === made.id && m.user_id === id(i));
-    same(mail.sent.slice().sort(), [2, 3, 4, 5].map(address), "sent to the four who don't have it");
-    same([mine(0).status, mine(0).note, mine(1).status, mine(1).note], ["skipped", "Already sent this notice, or being sent it, in another send.", "skipped", "Already sent this notice, or being sent it, in another send."], "the two who have it elsewhere");
-    // Its own 40-line batch was "sending" while it was checked, and that did not count against it.
+    same(mail.sent.slice().sort(), [2, 4, 5, 6].map(address), "sent to the four the earlier send doesn't hold");
+    same([0, 1, 3].map((i) => mine(i).status + ": " + mine(i).note), Array(3).fill("skipped: Already has this notice from another send."), "sent, sending or waiting in the earlier send");
+    // Its own batch was "sending" while it was checked, and that did not count against it.
     same(db.tables.email_messages.filter((m) => m.campaign_id === made.id && m.status === "sent").length, 4, "its own lines are not prior delivery");
   `)), T);
   test("removed from the reset: skipped. Added to the reset after approval: not sent in this send, and still offered in the next preview", () => ok(run(`

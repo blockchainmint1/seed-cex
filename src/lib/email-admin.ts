@@ -100,13 +100,37 @@ export function campaignRecovery(rows: readonly { status: string; claimed_at: st
   const interrupted = sending.filter((r) => claimIsStale(r.claimed_at, now)).length;
   return { waiting: rows.filter((r) => r.status === "queued").length, interrupted, inProgress: sending.length - interrupted };
 }
-export const RECOVERY_ACTIONS = ["cancel_waiting", "mark_interrupted"] as const;
+export const RECOVERY_ACTIONS = ["cancel_waiting", "mark_interrupted", "record_sent"] as const;
 export type RecoveryAction = (typeof RECOVERY_ACTIONS)[number];
 /** The note kept on each line a recovery action changes, so the archive shows why. */
 export const RECOVERY_NOTES: Record<RecoveryAction, string> = {
   cancel_waiting: "Cancelled by an admin before it was sent.",
   mark_interrupted: "Cut off while sending. Marked as not sent by an admin; it may have gone out.",
+  record_sent: "Cut off while sending. Recorded as sent by an admin.",
 };
+/**
+ * One step of a send, as the page gets it back (audits SEEDS-017, SEEDS-020).
+ * `sent` counts only emails whose result is saved. An email the mail service accepted but whose result
+ * could not be saved is in `unconfirmed`, with a receipt the server signed; it is never counted as sent
+ * and never sent again. `stopped` says why the step ended early, when it did.
+ */
+export type BatchResult = { sent: number; failed: number; skipped: number; left: number; unconfirmed: { id: string; receipt: string }[]; stopped: string | null };
+export const SEND_STOPPED = "Seeds couldn't save the results of this step, so sending stopped. Nothing is sent twice by carrying on later from Sent emails.";
+export const NOTICE_OVERLAP = "Another send of this notice already covers some of these members. Nothing was saved and nothing was sent. Open that send under Sent emails, or check the list again.";
+/** What the data API reports when the one-live-line-per-member rule (migration 0290) refuses a save. */
+export function isNoticeOverlap(error: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  return !!error && (error.code === "23505" || /duplicate key/i.test(error.message ?? "")) && /email_messages_one_live_notice/.test(error.message ?? "");
+}
+/** After a write whose answer is missing or matched nothing: what the stored line says about it. Pure. */
+export type Outcome = { status: "sent" | "failed" | "skipped"; note?: string; ses_message_id?: string };
+export function outcomeStored(want: Outcome, stored: { status: string; note: string | null; ses_message_id: string | null } | null): "saved" | "retry" | "restore" | "moved_on" {
+  if (!stored) return "retry";
+  if (stored.status === want.status && (want.status === "sent" ? stored.ses_message_id === want.ses_message_id : (stored.note ?? "") === (want.note ?? ""))) return "saved";
+  if (stored.status === "sending") return "retry";
+  // Marked as not sent while the mail service was accepting it: the known success is put back.
+  if (want.status === "sent" && stored.status === "failed" && stored.note === RECOVERY_NOTES.mark_interrupted) return "restore";
+  return "moved_on";
+}
 
 /** One email per address: lower-cased, bad or placeholder addresses dropped, first name seen kept. */
 export function uniquePeople(rows: { email: string | null; name?: string | null; userId?: string | null }[], isPlaceholder: (e: string) => boolean = () => false): Person[] {

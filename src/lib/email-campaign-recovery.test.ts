@@ -126,7 +126,7 @@ describe("an email being sent right now is never marked as not sent (SEEDS-017, 
       await refused(() => recoverCampaign(made.id, "mark_interrupted", "admin"), /picked up less than 15 minutes ago and may still be sending\\. Nothing was changed/);
       same(statuses(), { sending: 1 }, "nothing changed");
       mail.release();
-      same(await sending, { sent: 1, failed: 0, skipped: 0, left: 0 }, "the send reports one success");
+      same(await sending, { sent: 1, failed: 0, skipped: 0, left: 0, unconfirmed: [], stopped: null }, "the send reports one success");
       same([mail.sent.length, statuses(), (await campaignDetail(made.id)).counts.sent, await eligible()], [1, { sent: 1 }, 1, 0], "sent, counted once, not offered again");
       await refused(start, /Nobody is in that group yet/);
     `)), T);
@@ -205,7 +205,7 @@ describe("recovery rules (SEEDS-017)", () => {
     for (const words of ["Send to the ${c.recovery.waiting} waiting", "Cancel the ${c.recovery.waiting} waiting", "Mark the ${c.recovery.interrupted} as not sent", "It isn't known whether"]) expect(page).toContain(words);
     const migration = readFileSync("drizzle/migrations/0288_prepare_email_campaign.sql", "utf8");
     expect(migration).toMatch(/REVOKE ALL ON FUNCTION public\.prepare_email_campaign\(jsonb, jsonb\) FROM PUBLIC, anon, authenticated;/);
-    expect(JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8")).entries.slice(-2).map((e: { tag: string }) => e.tag)).toEqual(["0288_prepare_email_campaign", "0289_email_claim_time"]);
+    expect(JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8")).entries.slice(-3).map((e: { tag: string }) => e.tag)).toEqual(["0288_prepare_email_campaign", "0289_email_claim_time", "0290_email_notice_owner"]);
     // The age of the send is no longer part of the rule anywhere.
     const from = server.indexOf("export async function recoverCampaign");
     const recover = server.slice(from, server.indexOf("\n}\n", from));
